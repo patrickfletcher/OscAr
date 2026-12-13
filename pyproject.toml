@@ -114,3 +114,4 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
 
 [tool.codespell]
 skip = "matlab/*,uv.lock"
+ignore-words-list = "trough"
