@@ -1,0 +1,62 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        exclude: ^matlab/
+      - id: trailing-whitespace
+        exclude: ^matlab/
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: ^matlab/
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.15
+    hooks:
+      - id: uv-lock
+
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-github-workflows
+      - id: check-dependabot
+
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.3
+    hooks:
+      - id: codespell
+        exclude: ^matlab/
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run --no-sync mypy
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+        require_serial: true
+      - id: no-raw-data
+        name: no raw recordings or acquisition files
+        entry: Keep recordings outside the repository; test with manufactured data.
+        language: fail
+        files: (?i)\.(xls|xlsx|mat|tif|tiff|nd2|czi|lif|lsm)$
+      - id: no-personal-paths
+        name: no absolute paths into a user's home folder
+        entry: (?i)\b[a-z]:[\\/]users[\\/]|/home/[a-z0-9_.-]+/|/users/[a-z0-9_.-]+/
+        language: pygrep
+        exclude: ^\.pre-commit-config\.yaml$
