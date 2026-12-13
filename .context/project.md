@@ -26,7 +26,7 @@ for the port; it is not published.
 without analysis code. The [desktop design](../docs/design/desktop.md),
 [trace inspector](../docs/design/trace-inspector.md),
 [workflow](../docs/design/workflow.md) and [glossary](../docs/glossary.md).
-The programming interface is still a proposal.
+The [API proposal](../docs/design/api.md) is under review.
 
 **How a result or behavior is checked**: Tests and pre-commit hooks run locally.
 The CI workflow has not run, because nothing is pushed yet.
@@ -35,9 +35,10 @@ The CI workflow has not run, because nothing is pushed yet.
 
 **Current focus**: Settle the programming interface and the package name.
 
-**Next meaningful step**: Decide the open questions of the API proposal: time
-units, array container, window bounds rule and project format. Then port the
-prototype's calculation core, using its tests as the behavior specification.
+**Next meaningful step**: Decide the [open questions](../docs/design/api.md#15-open-decisions)
+of the API proposal. Then capture the prototype's reference outputs on
+manufactured traces and build the first vertical slice, stages S0 and S2 of
+its [implementation sequence](../docs/design/api.md#16-proposed-implementation-sequence).
 
 ## Scientific Work, Evidence, and Outputs
 
