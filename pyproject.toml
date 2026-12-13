@@ -1,0 +1,116 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "oscarkit"
+version = "0.2.0.dev0"
+description = "Measure and inspect oscillations in imaging time series, from scripts or a desktop application"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Patrick Allen Fletcher" }]
+requires-python = ">=3.13"
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+    "Private :: Do Not Upload",
+]
+keywords = [
+    "oscillations",
+    "time series",
+    "fluorescence imaging",
+    "calcium imaging",
+    "spectral analysis",
+    "event detection",
+]
+dependencies = ["numpy>=2.3", "scipy>=1.15"]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.8", "pyqtgraph>=0.13.7"]
+
+[project.urls]
+Source = "https://github.com/patrickfletcher/OscAr"
+Issues = "https://github.com/patrickfletcher/OscAr/issues"
+Changelog = "https://github.com/patrickfletcher/OscAr/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+test = ["pytest>=8.3", "pytest-cov>=6"]
+typing = ["mypy>=1.15"]
+context = [
+    "scientific-project-context @ git+https://github.com/patrickfletcher/scientific-project-context.git@v0.1.0.dev29",
+]
+dev = [{ include-group = "test" }, { include-group = "typing" }, "pre-commit>=4"]
+
+[tool.uv]
+default-groups = ["dev", "context"]
+required-version = ">=0.13"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oscarkit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/docs", "/CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 88
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "B",   # bugbear
+    "UP",  # pyupgrade
+    "SIM", # simplify
+    "C4",  # comprehensions
+    "PIE", # misc lints
+    "PT",  # pytest style
+    "NPY", # numpy-specific rules
+    "N",   # naming
+    "D",   # docstrings
+    "T20", # print statements
+    "RUF", # ruff-specific rules
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[tool.pytest.ini_options]
+minversion = "8.3"
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+testpaths = ["tests"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source_pkgs = ["oscarkit"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError"]
+
+[tool.codespell]
+skip = "matlab/*,uv.lock"

@@ -1,3 +1,38 @@
-*.*~
-.vscode
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments and tool caches
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# MATLAB
 *.asv
+*.*~
+
+# Raw recordings and acquisition files stay outside the repository.
+*.xls
+*.xlsx
+*.mat
+*.tif
+*.tiff
+*.nd2
+*.czi
+*.lif

@@ -1,0 +1,11 @@
+"""Measure and inspect oscillations in imaging time series.
+
+The numerical library never imports the optional desktop application, so
+scripts and batch jobs run without Qt installed.
+"""
+
+from importlib.metadata import version
+
+__version__ = version("oscarkit")
+
+__all__ = ["__version__"]
