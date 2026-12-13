@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Python package skeleton with uv, hatchling, pytest, mypy, ruff, pre-commit
+  and continuous integration.
+
+### Changed
+
+- Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
+  marks its last commit at the repository root.
+
+## [0.1.0] - 2023-04-03
+
+MATLAB release.
+
+[Unreleased]: https://github.com/patrickfletcher/OscAr/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/patrickfletcher/OscAr/releases/tag/v0.1.0
