@@ -45,9 +45,11 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical task**: Check the quadratic-anchored Butterworth trend on
-its own before extending project configuration. Test its frequency response,
-grid limits and native corrected values. Keep the peak decision below visible.
+**Next numerical decision**: Settle how a detector reports a whole stretch
+whose corrected variation is at floating-point precision. Use the exact
+quadratic control below. After that decision, check an independent Hann
+spectrum on signals with known frequency and power before building smoothing
+that uses it.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -80,7 +82,7 @@ Comparisons on experimental recordings stay with the project that collected them
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
 | S4. Native samples and peak support | Implemented both support policies. The [two-pulse case](design/api.md#two-pulses-separated-by-a-gap) checks the default, the opt-in result, the reference and the missing crossing interval. |
-| S4. Baselines, corrections and exclusions | Polynomial trends, both corrections, split fits and bounded repairs work through the headless calculation. Checks cover missing divisors, native sample membership and cycles that cross a repair. [Baseline guide](../docs/baseline.md) and [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
+| S4. Baselines, corrections and exclusions | Polynomial and quadratic-anchored filtered trends support both corrections and split fits. Checks cover gain at the transition, gaps, native membership, missing divisors and cycles that cross a repair. [Baseline guide](../docs/baseline.md) and [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | S4. Spectra and detectors | Check the Hann spectrum's frequency and integrated power on known signals. Add plateau detection on known state transitions. Fixed smoothing can use the verified segments. Spectrum-guided smoothing needs a checked spectrum for each segment it uses. |
 | After the numerical methods | Add readout recipes and project or cohort handling once the required quantities and units are established. Keep a single-recording first look available directly. Compare serial batch with repeated single calls before adding a pipeline or CLI. Profile representative workloads before optimization. |
 | Desktop alongside the library | Follow one ROI across exposures when scheduling the [next desktop task](design/desktop.md#implementation-priorities). Check one script, export and inspector view together when a result they share changes. |
@@ -106,8 +108,8 @@ measurements and reasons for unavailable values on all three manufactured cases.
 
 **Current findings and limits**: One complete pulse has a measurable height
 in the short window. It supplies no interval between successive half-height
-crossings in the same direction. The first implementation covers unsmoothed
-peaks on raw samples or after a constant, linear or quadratic baseline fit.
+crossings in the same direction. The headless library measures unsmoothed
+peaks on original samples or after polynomial or filtered baseline correction.
 The [baseline guide](../docs/baseline.md) describes the choice between original
 signal units and fractional change. Native clock, masked samples, zero
 denominators and insufficient fit support have [known-answer tests](../tests/test_baseline.py).

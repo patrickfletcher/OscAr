@@ -414,7 +414,7 @@ def analyze(
         if not blocks:
             status = (
                 "upstream_unavailable"
-                if baseline.status in ("fit_failed", "zero_denominator")
+                if baseline.n_untrended or baseline.n_zero_denominator
                 else baseline.status
             )
         else:

@@ -1,13 +1,18 @@
 """Fit trends on native samples and express a readout relative to its trend."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._support import observed_blocks
 from oscarkit.model import Observation
-from oscarkit.settings import BaselineSettings, validate_sampling
+from oscarkit.settings import (
+    AnchoredButterworthTrend,
+    BaselineSettings,
+    PolynomialTrend,
+    validate_sampling,
+)
 
 type Floats = NDArray[np.float64]
 
@@ -19,7 +24,8 @@ _DIVISOR_TOLERANCE = 1e-12
 class TrendPiece:
     """One fit on retained samples within a half-open range of source indices.
 
-    Coefficients are in descending powers of (time_s - center_s) / scale_s.
+    Polynomial coefficients (the anchor for a filtered fit) are in descending
+    powers of (time_s - center_s) / scale_s.
     The fitted trend and the root mean square residual use the input units.
     """
 
@@ -30,6 +36,9 @@ class TrendPiece:
     scale_s: float | None = None
     coefficients: tuple[float, ...] = ()
     rmse: float | None = None
+    grid_interval_s: float | None = None
+    n_grid: int | None = None
+    unused_tail_s: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +101,83 @@ def _fit_polynomial(
     return piece, fitted
 
 
+def _lowpass_residual(
+    residual: Floats, order: int, cycles_per_sample: float
+) -> Floats | None:
+    from scipy.signal import butter, filtfilt, freqz  # type: ignore[import-untyped]
+
+    # Gustafsson uses direct-form coefficients. A low cutoff or high order
+    # can make those coefficients inaccurate even when SciPy returns numbers.
+    try:
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            b, a = butter(order, cycles_per_sample, fs=1.0)
+            if not np.all(np.abs(np.roots(a)) < 1):
+                return None
+            _, response = freqz(b, a, worN=[0.0, cycles_per_sample], fs=1.0)
+            if not np.allclose(
+                np.abs(response), [1.0, np.sqrt(0.5)], rtol=1e-6, atol=0
+            ):
+                return None
+            return np.asarray(filtfilt(b, a, residual, method="gust"), dtype=np.float64)
+    except (ValueError, OverflowError, np.linalg.LinAlgError):
+        return None
+
+
+def _fit_anchored(
+    time: Floats,
+    signal: Floats,
+    settings: AnchoredButterworthTrend,
+    cadence: float | None,
+    bounds: tuple[int, int],
+) -> tuple[TrendPiece, Floats | None]:
+    required = max(5, 2 * settings.order + 1)
+    n = len(time)
+    step = settings.grid_interval_s if settings.grid_interval_s is not None else cadence
+    if n < required:
+        return TrendPiece(bounds, n, "too_few_samples"), None
+    if step is None:
+        return TrendPiece(bounds, n, "unknown_sampling_interval"), None
+    if settings.transition_hz >= 0.5 / step:
+        return TrendPiece(bounds, n, "filter_unsupported", grid_interval_s=step), None
+    if np.max(np.diff(time)) > settings.max_interpolation_gap_s + 6e-8:
+        return TrendPiece(bounds, n, "gap_exceeds_limit", grid_interval_s=step), None
+    elapsed = time - time[0]
+    with np.errstate(over="ignore"):
+        intervals = elapsed[-1] / step
+    if intervals >= np.iinfo(np.intp).max // np.dtype(np.float64).itemsize:
+        return TrendPiece(bounds, n, "filter_unsupported", grid_interval_s=step), None
+    n_grid = int(np.floor(intervals + 1e-9)) + 1
+    if n_grid < required:
+        return TrendPiece(
+            bounds, n, "too_few_grid_samples", grid_interval_s=step, n_grid=n_grid
+        ), None
+    anchor_piece, anchor = _fit_polynomial(time, signal, settings.anchor_degree, bounds)
+    if anchor is None:
+        return anchor_piece, None
+    grid = np.arange(n_grid) * step
+    residual = np.interp(grid, elapsed, signal - anchor)
+    filtered = _lowpass_residual(
+        residual, settings.order, settings.transition_hz * step
+    )
+    if filtered is None:
+        return TrendPiece(
+            bounds, n, "filter_unsupported", grid_interval_s=step, n_grid=n_grid
+        ), None
+    fitted = anchor + np.interp(elapsed, grid, filtered)
+    rmse = float(np.hypot.reduce(np.abs(signal - fitted) / np.sqrt(n)))
+    if not np.isfinite(rmse):
+        return TrendPiece(
+            bounds, n, "fit_failed", grid_interval_s=step, n_grid=n_grid
+        ), None
+    return replace(
+        anchor_piece,
+        rmse=rmse,
+        grid_interval_s=step,
+        n_grid=n_grid,
+        unused_tail_s=max(0.0, float(elapsed[-1] - grid[-1])),
+    ), fitted
+
+
 def fit_trend(
     observation: Observation,
     baseline: BaselineSettings,
@@ -141,9 +227,13 @@ def fit_trend(
             observation.sample_offset + int(block[0]),
             observation.sample_offset + int(block[-1]) + 1,
         )
-        piece, fitted = _fit_polynomial(
-            observation.time_s[block], signal[block], baseline.trend.degree, bounds
-        )
+        t, y = observation.time_s[block], signal[block]
+        if isinstance(baseline.trend, PolynomialTrend):
+            piece, fitted = _fit_polynomial(t, y, baseline.trend.degree, bounds)
+        else:
+            piece, fitted = _fit_anchored(
+                t, y, baseline.trend, observation.cadence_s, bounds
+            )
         pieces.append(piece)
         if fitted is not None:
             trend[block] = fitted
@@ -151,6 +241,14 @@ def fit_trend(
     zero = 0
     if untrended and status == "ok":
         status = "partial" if untrended < indices.size else "fit_failed"
+        if status == "fit_failed" and len({piece.status for piece in pieces}) == 1:
+            reason = pieces[0].status
+            if reason in (
+                "gap_exceeds_limit",
+                "unknown_sampling_interval",
+                "filter_unsupported",
+            ):
+                status = reason
     if baseline.correction != "none":
         corrected = signal - trend
         if baseline.correction == "fractional":

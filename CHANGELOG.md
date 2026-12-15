@@ -13,6 +13,8 @@ All notable changes are recorded here. The format follows
   sample counts. [Baseline guide](docs/baseline.md)
 - Piecewise trends and bounded processing across explicitly excluded samples.
   Peak results retain the affected time spans and cycles crossing an exclusion.
+- A quadratic-anchored Butterworth baseline for slower drift. The selected
+  correction is returned on the original clock with the fit support and grid.
 
 - Python package skeleton with uv, hatchling, pytest, mypy, ruff, pre-commit
   and continuous integration.

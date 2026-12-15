@@ -23,6 +23,16 @@ any sustained biological change as well as drift. To compare steady levels
 between exposures, keep the original signal available. Independently
 centering each exposure can remove the difference you want to measure.
 
+If the drift bends more than a quadratic can follow, a filtered baseline
+can follow slower changes. OscarKit first fits a quadratic, then adds the
+slow component of the remaining signal to that fit. Choose the transition
+frequency with the pulse periods you want to preserve in mind. For example,
+a period of 100 seconds corresponds to 0.01 Hz. A pulse repeating at that
+frequency can lose substantial height. For a long sine wave sampled at
+regular intervals, subtraction retains half its amplitude at the transition,
+away from the recording edges. Always inspect the original trace alongside
+the fit when a slow response matters.
+
 By default, one fit uses all retained samples in the selected window.
 Set `split = "at_breaks"` under `[baseline]` to fit separate pieces on either
 side of an interruption. Choose `"when_excluded"` to split only windows with
@@ -31,6 +41,9 @@ no fitted trend. The other pieces can still give measurements.
 
 The threshold for detecting a pulse uses the corrected signal's units.
 For fractional change, a minimum range of 0.05 means 5% of baseline.
+With a minimum range of zero, even rounding left by a fit can produce
+apparent peaks. Choose a physically meaningful range when interpreting
+small pulses.
 At a fitted magnitude of $10^{-12}$ or less in source units, fractional
 change is unavailable for that sample. Check whether your baseline is
 meaningful even when it exceeds this numerical limit.
@@ -60,6 +73,32 @@ settings file, use a section like this one.
 trend = { method = "polynomial", degree = 1 }
 correction = "fractional"
 ```
+
+For a filtered fit, use the following settings as a worked example. Here
+the interpolation limit is two seconds between retained samples. The
+filter uses a one-second grid internally and returns the trend at the
+original retained times. Missing and excluded samples stay empty. A longer
+gap within a fit makes that fit unavailable. Dropping `grid_interval_s`
+uses the recording's sampling interval when known.
+
+```toml
+[baseline]
+correction = "subtract"
+
+[baseline.trend]
+method = "anchored_butterworth"
+transition_hz = 0.01
+grid_interval_s = 1
+max_interpolation_gap_s = 2
+order = 3
+```
+
+The filter runs forward and backward with Gustafsson's edge treatment.
+The transition frequency is the cutoff for one pass. If the last native
+point falls between grid times, the last filtered residual is held there
+while the quadratic continues to the native endpoint. Short windows and
+numerically unsupported filter settings return a reason with the fit.
+[SciPy Butterworth filter](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.butter.html) and [forward-backward filtering](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.filtfilt.html)
 
 Other fluorescence packages also distinguish subtraction from normalization.
 For example, CaImAn offers a subtraction-only option and separately sets

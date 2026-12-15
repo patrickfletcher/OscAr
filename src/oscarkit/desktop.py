@@ -39,7 +39,7 @@ from oscarkit.io import (
     read_workbook,
 )
 from oscarkit.model import Recording, SignalColumn, Window
-from oscarkit.settings import AnalysisSettings, BaselineSettings
+from oscarkit.settings import AnalysisSettings, BaselineSettings, PolynomialTrend
 
 type MappingOptions = ColumnMapping | MetaFluorOptions
 
@@ -374,11 +374,11 @@ class Inspector(W.QMainWindow):
             self.baseline.removeItem(2)
         choice = draft.settings.baseline
         if isinstance(choice, BaselineSettings):
-            label = (
-                f"Degree {choice.trend.degree}, {choice.correction}"
-                if choice.trend
-                else "None"
-            )
+            label = "None"
+            if isinstance(choice.trend, PolynomialTrend):
+                label = f"Degree {choice.trend.degree}, {choice.correction}"
+            elif choice.trend is not None:
+                label = f"Anchored filter, {choice.correction}"
             self.baseline.addItem(label, choice)
             self.baseline.setCurrentIndex(2)
         else:

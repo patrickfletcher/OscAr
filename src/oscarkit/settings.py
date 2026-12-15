@@ -19,16 +19,60 @@ class PolynomialTrend:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class AnchoredButterworthTrend:
+    """Fit a quadratic anchor and low-pass filter its residual in both directions."""
+
+    transition_hz: float
+    max_interpolation_gap_s: float
+    grid_interval_s: float | None = None
+    order: int = 3
+    anchor_degree: int = 2
+    edge: str = "gustafsson"
+    method: Literal["anchored_butterworth"] = field(
+        default="anchored_butterworth", init=False
+    )
+
+    def __post_init__(self) -> None:
+        """Check filter and grid settings in seconds and hertz."""
+        for value in (self.transition_hz, self.max_interpolation_gap_s):
+            if type(value) is bool or not isfinite(value) or value <= 0:
+                raise ValueError(
+                    "Frequency and interpolation gap must be positive and finite."
+                )
+        if self.grid_interval_s is not None:
+            if (
+                type(self.grid_interval_s) is bool
+                or not isfinite(self.grid_interval_s)
+                or self.grid_interval_s <= 0
+            ):
+                raise ValueError("Grid interval must be positive and finite.")
+            if self.transition_hz >= 0.5 / self.grid_interval_s:
+                raise ValueError("Transition frequency must be below grid Nyquist.")
+        if type(self.order) is not int or self.order < 1:
+            raise ValueError("Filter order must be a positive integer.")
+        if (
+            type(self.anchor_degree) is not int
+            or self.anchor_degree != 2
+            or self.edge != "gustafsson"
+        ):
+            raise ValueError(
+                "The anchored filter uses a quadratic and Gustafsson edges."
+            )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class BaselineSettings:
     """Specify the trend estimate independently of the reported signal units."""
 
-    trend: PolynomialTrend | None = None
+    trend: PolynomialTrend | AnchoredButterworthTrend | None = None
     correction: Literal["none", "subtract", "fractional"] = "none"
     split: Literal["never", "at_breaks", "when_excluded"] = "never"
 
     def __post_init__(self) -> None:
         """Require a fitted trend for either correction."""
-        if self.trend is not None and not isinstance(self.trend, PolynomialTrend):
+        if self.trend is not None and not isinstance(
+            self.trend, (PolynomialTrend, AnchoredButterworthTrend)
+        ):
             raise ValueError("Choose a supported trend.")
         if self.correction not in ("none", "subtract", "fractional"):
             raise ValueError("Choose none, subtract or fractional for correction.")

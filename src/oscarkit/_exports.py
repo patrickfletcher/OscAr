@@ -76,6 +76,7 @@ def export_results(
     for result in observations:
         obs, peak = result.observation, result.peak
         key = asdict(obs.key)
+        trend = result.settings.resolved_baseline.trend
         label = {**key, "unit": result.baseline.unit}
         features.append(
             {
@@ -141,9 +142,7 @@ def export_results(
                     "n_untrended": result.baseline.n_untrended,
                     "n_zero_denominator": result.baseline.n_zero_denominator,
                     "pieces": [asdict(piece) for piece in result.baseline.pieces],
-                    "rule": "trend.polynomial@1"
-                    if result.settings.resolved_baseline.trend
-                    else None,
+                    "rule": f"trend.{trend.method}@1" if trend is not None else None,
                 },
             }
         )

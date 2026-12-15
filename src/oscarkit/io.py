@@ -21,6 +21,7 @@ import numpy as np
 from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
 from oscarkit.settings import (
     AnalysisSettings,
+    AnchoredButterworthTrend,
     BaselineSettings,
     DetectorInputSettings,
     PeakSettings,
@@ -638,12 +639,15 @@ def _parse_settings(text: str) -> AnalysisSettings:
             section = data["baseline"].copy()
             trend = section.pop("trend", None)
             if trend is not None:
-                if (
-                    not isinstance(trend, dict)
-                    or trend.pop("method", None) != "polynomial"
-                ):
+                if not isinstance(trend, dict):
                     raise ValueError("Choose a supported trend method.")
-                trend = PolynomialTrend(**trend)
+                method = trend.pop("method", None)
+                if method == "polynomial":
+                    trend = PolynomialTrend(**trend)
+                elif method == "anchored_butterworth":
+                    trend = AnchoredButterworthTrend(**trend)
+                else:
+                    raise ValueError("Choose a supported trend method.")
             data["baseline"] = BaselineSettings(trend=trend, **section)
         detector = DetectorInputSettings(**data.pop("detector_input", {}))
         peak = PeakSettings(**data.pop("peak", {}))

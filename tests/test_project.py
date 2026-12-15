@@ -8,6 +8,7 @@ import subprocess
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import pytest
@@ -21,6 +22,7 @@ from oscarkit.io import (
     read_workbook,
 )
 from oscarkit.model import Observation, Window
+from oscarkit.settings import AnchoredButterworthTrend, BaselineSettings
 
 
 def _starter(tmp_path: Path) -> tuple[Path, Draft]:
@@ -204,16 +206,35 @@ def test_external_csv_edit_preserves_file_and_draft(tmp_path: Path) -> None:
     assert Project.open(project.path).draft.exclusions == pending.exclusions
 
 
-def test_settings_save_and_stale_editor(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "baseline",
+    [
+        "constant_subtract",
+        BaselineSettings(
+            trend=AnchoredButterworthTrend(
+                transition_hz=0.005, max_interpolation_gap_s=30
+            ),
+            correction="fractional",
+        ),
+    ],
+)
+def test_settings_save_and_stale_editor(
+    tmp_path: Path, baseline: BaselineSettings | Literal["constant_subtract"]
+) -> None:
     _, draft = _starter(tmp_path)
     project = Project.create(tmp_path / "saved", draft)
     stale = Project.open(project.path)
     changed = project.draft.set_settings(
-        replace(project.draft.settings, baseline="constant_subtract")
+        replace(project.draft.settings, baseline=baseline)
     )
     saved = project.save(changed)
     assert saved.base_revision != changed.base_revision
-    assert Project.open(project.path).draft.settings == changed.settings
+    reopened = Project.open(project.path).draft
+    assert reopened.settings == changed.settings
+    before = analyze(changed.observation("Second", "R2", "ratio"), changed.settings)
+    after = analyze(reopened.observation("Second", "R2", "ratio"), reopened.settings)
+    assert before == after
+    assert after.baseline.status == "ok"
     with pytest.raises(ProjectConflictError, match="revision"):
         stale.save(_trim(stale.draft))
     assert project.save(saved.undo()).settings.baseline == "none"

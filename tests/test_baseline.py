@@ -12,6 +12,7 @@ from oscarkit import analyze, export_results, fit_trend, load_settings
 from oscarkit.model import Observation
 from oscarkit.settings import (
     AnalysisSettings,
+    AnchoredButterworthTrend,
     BaselineSettings,
     DetectorInputSettings,
     PolynomialTrend,
@@ -176,3 +177,156 @@ def test_unsupported_trend_piece_does_not_erase_another_fit() -> None:
         trend=PolynomialTrend(degree=1), correction="subtract", split="when_excluded"
     )
     assert fit_trend(obs, whole).pieces[0].n_support == 3
+
+
+@pytest.mark.parametrize("frequency", [1 / 128, 1 / 32, 1 / 8])
+def test_filtered_baseline_gain_and_phase(frequency: float) -> None:
+    time = np.arange(2048.0)
+    x = (time - time.mean()) / 512
+    pulse = 10 * np.sin(2 * np.pi * frequency * time)
+    quadratic = 100 + 0.5 * x + x**2
+    obs = Observation.from_arrays(time, quadratic + pulse, cadence_s=1)
+    cutoff = 1 / 32
+    trend = AnchoredButterworthTrend(transition_hz=cutoff, max_interpolation_gap_s=1)
+    fit = fit_trend(obs, BaselineSettings(trend=trend, correction="subtract"))
+    assert fit.status == "ok"
+    assert fit.trend is not None
+    assert fit.pieces[0].n_grid == len(time)
+    # The digital Butterworth frequency ratio uses the bilinear transform.
+    # Two passes square its amplitude response and cancel the phase shift.
+    warped = np.tan(np.pi * frequency) / np.tan(np.pi * cutoff)
+    gain = 1 / (1 + warped ** (2 * trend.order))
+    interior = slice(256, -256)
+    np.testing.assert_allclose(
+        fit.trend[interior],
+        (quadratic + gain * pulse)[interior],
+        atol=1e-8,
+        rtol=0,
+    )
+    np.testing.assert_allclose(
+        fit.corrected[interior], (1 - gain) * pulse[interior], atol=1e-8, rtol=0
+    )
+
+
+def test_filtered_quadratic_stays_on_its_native_clock() -> None:
+    time = np.append(np.arange(20.0), 19.5)
+    quadratic = 40 + time**2
+    raw = quadratic.copy()
+    raw[3] = np.nan
+    raw[8] = -5000
+    mask = np.arange(time.size) == 8
+    obs = Observation.from_arrays(
+        time + 1e8, raw, excluded=mask, cadence_s=None, unit="counts"
+    )
+    trend = AnchoredButterworthTrend(
+        transition_hz=0.1, grid_interval_s=1, max_interpolation_gap_s=2
+    )
+    settings = BaselineSettings(trend=trend, correction="fractional")
+    fit = fit_trend(obs, settings)
+    expected = np.where(mask | ~np.isfinite(raw), np.nan, quadratic)
+    assert fit.status == "ok"
+    assert fit.unit == "1"
+    assert fit.trend is not None
+    np.testing.assert_allclose(fit.trend, expected, atol=2e-12, rtol=0)
+    np.testing.assert_allclose(
+        fit.corrected, (raw - expected) / expected, atol=1e-12, rtol=0
+    )
+    (piece,) = fit.pieces
+    assert (
+        piece.n_support,
+        piece.n_grid,
+        piece.grid_interval_s,
+        piece.unused_tail_s,
+    ) == (19, 20, 1.0, 0.5)
+
+
+@pytest.mark.parametrize(
+    ("time", "cadence", "trend", "reason"),
+    [
+        (
+            np.arange(6.0),
+            1,
+            AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1),
+            "too_few_samples",
+        ),
+        (
+            np.arange(10.0),
+            1,
+            AnchoredButterworthTrend(
+                transition_hz=0.1, grid_interval_s=2, max_interpolation_gap_s=1
+            ),
+            "too_few_grid_samples",
+        ),
+        (
+            np.arange(10.0),
+            None,
+            AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1),
+            "unknown_sampling_interval",
+        ),
+        (
+            np.arange(10.0),
+            1,
+            AnchoredButterworthTrend(transition_hz=0.5, max_interpolation_gap_s=1),
+            "filter_unsupported",
+        ),
+        (
+            [0, 1, 2, 4, 5, 6, 7, 8],
+            1,
+            AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1),
+            "gap_exceeds_limit",
+        ),
+        (
+            np.arange(100.0),
+            1,
+            AnchoredButterworthTrend(
+                transition_hz=0.001, order=12, max_interpolation_gap_s=1
+            ),
+            "filter_unsupported",
+        ),
+    ],
+)
+def test_filtered_fit_reports_unsupported_measurements(
+    time: list[float],
+    cadence: float | None,
+    trend: AnchoredButterworthTrend,
+    reason: str,
+) -> None:
+    obs = Observation.from_arrays(time, np.ones(len(time)), cadence_s=cadence)
+    recipe = BaselineSettings(trend=trend, correction="subtract")
+    out = analyze(obs, AnalysisSettings(baseline=recipe))
+    assert out.baseline.pieces[0].status == reason
+    assert out.baseline.n_untrended == len(time)
+    assert np.isnan(out.detector_values).all()
+    assert out.peak.status == "upstream_unavailable"
+    assert out.peak.n_cycles is None
+
+
+def test_filtered_recipe_and_grid_diagnostics_in_exports(tmp_path: Path) -> None:
+    path = tmp_path / "settings.toml"
+    path.write_text(
+        '[baseline]\ncorrection = "subtract"\n[baseline.trend]\n'
+        'method = "anchored_butterworth"\ntransition_hz = 0.1\n'
+        "grid_interval_s = 1.0\nmax_interpolation_gap_s = 2\n",
+        encoding="utf-8",
+    )
+    settings = load_settings(path)
+    time = np.arange(30.0)
+    obs = Observation.from_arrays(time, np.cos(time) + 5, unit="ratio", cadence_s=1)
+    out = analyze(obs, settings)
+    folder = export_results(out, tmp_path)
+    row = json.loads((folder / "manifest.json").read_bytes())["observations"][0]
+    assert row["baseline"]["rule"] == "trend.anchored_butterworth@1"
+    assert row["baseline"]["pieces"][0]["n_grid"] == len(time)
+    assert row["settings"]["baseline"]["trend"]["transition_hz"] == 0.1
+    assert row["unit"] == row["raw_unit"] == "ratio"
+
+
+def test_filter_rejects_an_invalid_recipe() -> None:
+    with pytest.raises(ValueError, match="Nyquist"):
+        AnchoredButterworthTrend(
+            transition_hz=0.5, grid_interval_s=1, max_interpolation_gap_s=1
+        )
+    with pytest.raises(ValueError, match="positive and finite"):
+        AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=np.nan)
+    with pytest.raises(ValueError, match="positive integer"):
+        AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1, order=0)

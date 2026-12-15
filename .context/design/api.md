@@ -639,6 +639,12 @@ support after correction.
    define on the uncorrected signal. `"when_excluded"` reproduces the
    prototype: pieces only when the observation has excluded samples. A piece
    with fewer samples than its method needs gets no trend.
+   The anchored Butterworth fit needs at least `max(5, 2 * order + 1)`
+   retained samples and as many internal grid points. Its direct-form filter
+   must have stable poles. Before filtering, its single-pass gains at zero
+   and the cutoff must match 1 and $1/\sqrt{2}$ within $10^{-6}$ relative
+   error. An unsupported filter leaves the fit unavailable. The returned
+   grid interval, count and unused tail describe the successful fit.
 3. **Correction.** Corrected values are `NaN` at missing, excluded, untrended
    and zero-denominator samples.
 4. **Measurement support.** Resolve each footprint's bridgeability on the
