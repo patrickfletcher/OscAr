@@ -1342,6 +1342,11 @@ populated numeric cell can be a measurement with missing neighbors. When it
 could also be a marker label, preserve the source row and report the ambiguity.
 Resolve its role before accepting the import. A recognized marker at the
 same time as a sample keeps its own identity.
+
+The implemented reader exposes all ambiguous source cells together.
+For a sheet with numeric mark labels, `numeric_marker` sets one convention
+and `row_roles` records individual exceptions. This also applies when a
+script selects only some acquisition columns. [Import guide](../../docs/import.md)
 `suggest_roi_parents(rois, *, min_child_coverage=0.75, min_parent_overlap=0.01)`
 computes ellipse overlap with numpy and returns suggestions.
 

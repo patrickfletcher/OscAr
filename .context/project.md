@@ -22,8 +22,9 @@ for the port; it is not published.
 
 ## Current Reality
 
-**Main materials and entry points**: The headless package infers a recording's
-sampling interval and selects the samples in a window. The [API design](design/api.md) specifies the calculations to port.
+**Main materials and entry points**: Scripts open original and edited Excel files
+or CSV, inspect source marks, infer the sampling interval and select the original
+samples in a window. [Import guide](../docs/import.md)
 The [desktop design](design/desktop.md) describes the researcher’s first session.
 
 **How a result or behavior is checked**: Tests and pre-commit hooks run locally.
@@ -31,9 +32,9 @@ The CI workflow has not run, because nothing is pushed yet.
 
 ## Current Work
 
-**Current focus**: Open both forms of Excel file used in the lab from an installed
-package. Follow the same recording from a script to the desktop, save a
-window edit, close the application and resume work.
+**Current focus**: Port the unsmoothed peak calculation against the captured
+reference. The script and inspector can then use the same imported recording
+and the same event result.
 
 ## Product decisions
 

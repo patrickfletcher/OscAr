@@ -11,6 +11,7 @@ All notable changes are recorded here. The format follows
 - Python package skeleton with uv, hatchling, pytest, mypy, ruff, pre-commit
   and continuous integration.
 - Recording sampling interval inference and exact, inclusive window selection.
+- Excel and CSV recording import with source-row mark decisions and original clocks.
 
 ### Changed
 

@@ -7,8 +7,12 @@ OscarKit is the Python successor to OscAr, a MATLAB toolbox for oscillation
 analysis. It is in early development. There is no release yet, and the
 programming interface will change.
 
-The current Python package can infer the nominal sampling interval and
-select the original samples in a time window. Both calls take seconds.
+Open an original MetaFluor Excel file, an edited ratio-only sheet or a CSV
+from Python. The reader keeps the original samples and protocol marks.
+[Open a recording](docs/import.md)
+
+The library can infer the nominal sampling interval and select the
+original samples in a time window. Both calls take seconds.
 
 ```python
 from oscarkit import infer_cadence
@@ -21,9 +25,7 @@ window_slice(times, 15.0, 45.0)  # slice(1, 4) includes the sample at 45 s
 
 ## Planned scope
 
-Researchers will be able to open an original MetaFluor Excel file, an edited
-sheet containing only time and a saved ratio, or a CSV table. The planned
-starter project uses a manufactured recording that a researcher can open in
+The planned starter project uses a manufactured recording that a researcher can open in
 the desktop application or measure from Python.
 
 The library will correct slow trends, estimate power spectra and detect peak

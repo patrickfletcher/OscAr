@@ -34,7 +34,8 @@ keywords = [
 dependencies = ["numpy>=2.3", "scipy>=1.15"]
 
 [project.optional-dependencies]
-gui = ["PySide6>=6.8", "pyqtgraph>=0.13.7"]
+excel = ["xlrd>=2.0.1", "openpyxl>=3.1.5"]
+gui = ["oscarkit[excel]", "PySide6>=6.8", "pyqtgraph>=0.13.7"]
 
 [project.urls]
 Source = "https://github.com/patrickfletcher/OscAr"
@@ -42,7 +43,7 @@ Issues = "https://github.com/patrickfletcher/OscAr/issues"
 Changelog = "https://github.com/patrickfletcher/OscAr/blob/main/CHANGELOG.md"
 
 [dependency-groups]
-test = ["pytest>=8.3", "pytest-cov>=6"]
+test = ["pytest>=8.3", "pytest-cov>=6", "xlrd>=2.0.1", "openpyxl>=3.1.5", "xlwt>=1.3"]
 typing = ["mypy>=1.15"]
 context = [
     "scientific-project-context @ git+https://github.com/patrickfletcher/scientific-project-context.git@v0.1.0.dev29",
