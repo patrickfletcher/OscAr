@@ -7,9 +7,12 @@ OscarKit is the Python successor to OscAr, a MATLAB toolbox for oscillation
 analysis. It is in early development. There is no release yet, and the
 programming interface will change.
 
-Open an original MetaFluor Excel file, an edited ratio-only sheet or a CSV
-from Python. The reader keeps the original samples and protocol marks.
-[Open a recording](docs/import.md)
+Open the manufactured example in the desktop inspector or measure it from
+Python. Select a peak on the trace and find its original sample, time and
+value in the exported table. [Get started](docs/getting-started.md)
+
+Open an original MetaFluor Excel file, an edited ratio-only sheet or a CSV.
+The reader keeps the original samples and protocol marks. [Open a recording](docs/import.md)
 
 Scripts can measure unsmoothed peaks on a source channel and inspect the
 sample and confirmation time for each event. [Measure peaks](docs/peaks.md)
@@ -28,14 +31,10 @@ window_slice(times, 15.0, 45.0)  # slice(1, 4) includes the sample at 45 s
 
 ## Planned scope
 
-The planned starter project uses a manufactured recording that a researcher can open in
-the desktop application or measure from Python.
-
 The library will add slow-trend correction, power spectra and plateau
 detection for each region of interest (ROI). Researchers will be
-able to save window edits and exclusions, reopen a project and export each
-measurement with its units, settings and any reason it is unavailable. The
-desktop will use the same calculations as a script. [Glossary](docs/glossary.md)
+able to save window edits and exclusions, reopen a project and reproduce
+its edited measurements. [Glossary](docs/glossary.md)
 
 ## Develop
 

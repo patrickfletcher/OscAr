@@ -1,0 +1,6 @@
+# Demonstration settings for the manufactured pulse and drift-and-noise signals.
+baseline = "none"
+minimum_intervals = 2
+
+[detector_input]
+minimum_range = 0.5

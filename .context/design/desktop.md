@@ -30,12 +30,11 @@ The prototype is a desktop application built with the Qt toolkit for one researc
 
 ## Implementation priorities
 
-1. **Open and measure.** In a fresh installation, open the original-style
-   MetaFluor file and its edited, ratio-only counterpart. Use surviving column
-   labels or the same positional mapping available to a script. Find the retained
-   marks and a periodic region's event in each. Compare that event with the
-   script's export. Select the control and see its measured count or reason
-   for an unavailable period. Begin with a read-only view.
+1. **Open and measure.** The installed read-only inspector opens both Excel
+   layouts and CSV. The script and inspector export the same samples, landmarks
+   and stored settings for a selection. A failed recalculation clears the
+   earlier markers, leaves the raw trace visible and disables export for that
+   selection. [Inspector checks](../../tests/test_inspector.py)
 2. **Save and resume.** Trim a window, exclude a region in that window with
    a reason, and undo the edit. Save a change, close the application, reopen
    the project and compare its result to a new Python process. Restore the

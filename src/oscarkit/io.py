@@ -8,6 +8,7 @@ import io
 import json
 import math
 import re
+import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.metadata import version
@@ -18,6 +19,7 @@ from typing import Literal
 import numpy as np
 
 from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
+from oscarkit.settings import AnalysisSettings, DetectorInputSettings, PeakSettings
 
 type Row = Sequence[object]
 type Table = Sequence[Row]
@@ -32,6 +34,24 @@ class ReaderError(ValueError):
     """The selected sheet or row cannot be interpreted using this mapping."""
 
 
+class SheetSelectionError(ReaderError):
+    """More than one sheet matches the recording layout."""
+
+    def __init__(self, sheets: Sequence[str]) -> None:
+        self.sheets = tuple(sheets)
+        super().__init__(f"Select a sheet from {list(sheets)}.")
+
+
+class MappingRequiredError(ReaderError):
+    """The available sheets require explicit column positions or names."""
+
+    def __init__(self, sheets: Sequence[str]) -> None:
+        self.sheets = tuple(sheets)
+        super().__init__(
+            "No matching table. Supply a column mapping for unnamed signals."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class CandidateRow:
     """An ambiguous source row, including its one-based address and cells."""
@@ -39,6 +59,7 @@ class CandidateRow:
     row: int
     time_s: float
     cells: tuple[object, ...]
+    pattern: Literal["time_only", "numeric_marker"]
 
 
 class AmbiguousRowsError(ReaderError):
@@ -340,7 +361,11 @@ def _read_rows(
             else:
                 role = "sample"
         if role == "ask":
-            candidates.append(CandidateRow(i, time_s, tuple(row)))
+            candidates.append(
+                CandidateRow(
+                    i, time_s, tuple(row), "numeric_marker" if occupied else "time_only"
+                )
+            )
         elif role == "mark":
             marks.append(
                 ProtocolMark(
@@ -408,7 +433,15 @@ def _read_rows(
         for v in line.split(":", 1)[1].strip().split("\t")
         if v
     )
+    channels: dict[str, dict[str, int]] = {}
+    for column in columns:
+        channels.setdefault(column.channel, {})[column.roi_id] = column.source_column
     saved_options = dict(
+        header=header is not None,
+        time_column=layout.time + 1,
+        time_unit=layout.unit,
+        channels=channels,
+        units={c.channel: c.unit for c in columns},
         time_only=options.time_only,
         numeric_marker=options.numeric_marker,
         row_roles=dict(options.row_roles),
@@ -511,11 +544,9 @@ def read_workbook(
         if (layout := _layout(rows, options, ".")) is not None
     ]
     if not matches:
-        raise ReaderError(
-            "No matching table. Supply a column mapping for unnamed signals."
-        )
+        raise MappingRequiredError(tuple(tables))
     if len(matches) > 1:
-        raise ReaderError(f"Select a sheet from {[name for name, _, _ in matches]}.")
+        raise SheetSelectionError([name for name, _, _ in matches])
     name, rows, layout = matches[0]
     return _read_rows(
         rows,
@@ -563,3 +594,22 @@ def read_csv(
         decimal=decimal,
         dialect={"delimiter": delimiter, "decimal": decimal, "encoding": encoding},
     )
+
+
+def load_column_mapping(path: Path | str) -> ColumnMapping:
+    """Load the same explicit TOML column mapping used by scripts and the desktop."""
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    if "row_roles" in data:
+        data["row_roles"] = {int(k): v for k, v in data["row_roles"].items()}
+    return ColumnMapping(**data)
+
+
+def load_settings(path: Path | str) -> AnalysisSettings:
+    """Load settings for the supported unsmoothed peak calculation."""
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        detector = DetectorInputSettings(**data.pop("detector_input", {}))
+        peak = PeakSettings(**data.pop("peak", {}))
+        return AnalysisSettings(detector_input=detector, peak=peak, **data)
+    except TypeError as exc:
+        raise ValueError(f"Unrecognized peak analysis settings: {exc}") from exc

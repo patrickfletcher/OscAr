@@ -25,16 +25,17 @@ for the port; it is not published.
 **Main materials and entry points**: Scripts open original and edited Excel files
 or CSV, inspect source marks, infer the sampling interval and select the original
 samples in a window. The shared headless calculation measures unsmoothed
-peaks on that recording. [Import guide](../docs/import.md) and [peak guide](../docs/peaks.md)
-The [desktop design](design/desktop.md) describes the researcher’s first session.
+peaks on that recording. The installed inspector and script can reproduce the
+same event and export its source sample, units, settings and confirmation time.
+[Starter walkthrough](../docs/getting-started.md), [import guide](../docs/import.md) and [peak guide](../docs/peaks.md)
 
 **How a result or behavior is checked**: Tests and pre-commit hooks run locally.
 The CI workflow has not run, because nothing is pushed yet.
 
 ## Current Work
 
-**Current focus**: Export the same event a researcher sees in the read-only
-inspector. Exercise the installed starter outside a source checkout.
+**Current focus**: Save the first local session. Trim a window, exclude a region
+with a reason, undo the edit and reopen the saved measurements in a new process.
 
 ## Product decisions
 
@@ -57,7 +58,7 @@ checkout alone.
 | Stage | Deliverable and check |
 | --- | --- |
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
-| S2. Standalone Excel file to result | Install a local wheel outside both checkouts. Open genuine files manufactured in both lab layouts. Match the retained ratio samples and source marks. Exercise an edited copy without column labels. For one region, match the script's exported event time, units and status to the read-only inspector. |
+| S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
 | S3. First lab session | Add trim, exclude with a reason, undo, save and reopen. Reopen the starter in a new process and reproduce its edited result by script. Recover an interrupted save and detect an externally edited file. Try the walkthrough on Windows first and exercise the installed example on macOS and Linux. |
 | S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |

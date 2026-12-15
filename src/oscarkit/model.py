@@ -198,6 +198,7 @@ class Observation:
     _times: bytes = field(repr=False)
     _values: bytes = field(repr=False)
     _excluded: bytes = field(repr=False)
+    source: SourceInfo | None = field(default=None, repr=False)
 
     @classmethod
     def from_arrays(
@@ -210,6 +211,7 @@ class Observation:
         key: ObservationKey | None = None,
         excluded: ArrayLike | None = None,
         sample_offset: int = 0,
+        source: SourceInfo | None = None,
     ) -> Observation:
         """Copy one window with the cadence determined for the full recording."""
         times = _time_axis(time_s)
@@ -220,6 +222,8 @@ class Observation:
             raise ValueError("The recording cadence must be positive and finite.")
         if type(sample_offset) is not int or sample_offset < 0:
             raise ValueError("Supply a nonnegative recording sample offset.")
+        if source is not None and sample_offset + times.size > len(source.sample_rows):
+            raise ValueError("The observation extends beyond the source rows.")
         mask = (
             np.zeros(times.size, dtype=bool)
             if excluded is None
@@ -238,6 +242,7 @@ class Observation:
             _times=times.tobytes(),
             _values=signal.tobytes(),
             _excluded=mask.tobytes(),
+            source=source,
         )
 
     @property
@@ -257,14 +262,18 @@ class Observation:
 
 
 def build_observation(
-    recording: Recording, window: Window, roi_id: str, readout: ReadoutSpec
+    recording: Recording, window: Window | None, roi_id: str, readout: ReadoutSpec
 ) -> Observation:
-    """Select the original samples once for either a script or an inspector."""
-    indices = recording.timebase.index_range(window.start_s, window.end_s)
+    """Select a closed window, or the full recording when the window is None."""
+    indices = (
+        slice(0, recording.timebase.time_s.size)
+        if window is None
+        else recording.timebase.index_range(window.start_s, window.end_s)
+    )
     values = recording.channel_values(readout.expr.channel, roi_id)
     key = ObservationKey(
         recording_id=recording.recording_id,
-        window_id=window.window_id,
+        window_id="full" if window is None else window.window_id,
         roi_id=roi_id,
         readout=readout.key,
     )
@@ -275,4 +284,5 @@ def build_observation(
         unit=readout.unit,
         cadence_s=recording.timebase.cadence_s,
         sample_offset=indices.start,
+        source=recording.source,
     )

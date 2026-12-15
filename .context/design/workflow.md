@@ -24,36 +24,23 @@ metadata are optional. [Save and resume](api.md#85-resuming-a-session)
 
 ## The starter project
 
-A lab member should be able to complete this exercise with an installed
-package, a writable folder and no source checkout or Excel installation.
+The [public walkthrough](../../docs/getting-started.md) takes a lab member
+from **Open example…** to the peak in the exported event table. Both the
+desktop and `create_example(destination)` make a new writable copy. A
+script can measure it from any working directory using the Excel extra.
 
-1. Choose **Open example** or call the proposed `oscarkit.create_example(destination)`
-   from Python. Both create the same writable example in a new folder. Generate
-   a genuine Excel file (`.xlsx`) starting with a time label in minutes
-   and a named ratio column for each of two regions. Include a time-only
-   protocol mark and declare that row convention. Include an equivalent CSV,
-   the column mapping, the settings and a short runnable script with relative paths.
-   Leave an existing example intact when the researcher requests a fresh copy.
-2. Open the Excel file, select the periodic region and locate one event.
-   Locate a protocol mark on the timeline. Inspect the drift-and-noise
-   control with the same settings. Compare the event time and status on
-   screen with the script's CSV export.
-3. Trim a window and save the project. Close and reopen it. Run the script
-   on that saved folder. It must recover the edited bounds, original sample
-   indices and the same feature value or reason for its absence.
+For the original-style file used in development, run
+`uv run python tests/make_original_example.py <example-folder>`. It writes
+a genuine binary MetaFluor-style `.xls` with the starter's ratios and mark.
+The inspector tests also exercise positional mapping with the column labels
+removed. [Reader rules](api.md#9-io)
 
-For the first lab trial, also supply a manufactured original-style
-MetaFluor `.xls` with the same retained ratios and marks. Open both files
-through the shipping reader. Repeat with just one region and its time
-column. Also remove the column labels and map the two columns by position.
-The first numeric row must remain a sample. [Reader rules](api.md#9-io)
-
-Use the same installed wheel and relative-path instructions on Windows,
-macOS and Linux. For the script, install the Excel extra in an environment
-without Qt. Exercise desktop opening with the GUI extra on all three systems.
-Try the interactive walkthrough on a clean Windows lab machine first. If
-installing Python is the obstacle, test a bundled launcher before extending
-the desktop. Publish the quickstart with the working example.
+The next exercise adds trim, exclusion, undo and save. After reopening a
+saved project in a fresh process, the script must recover the edited bounds,
+original sample indices and the same feature value or reason for its absence.
+Try the walkthrough on a clean Windows lab machine first. Exercise the same
+wheel on macOS and Linux. A bundled launcher depends on what prevents a
+colleague from installing the wheel.
 
 ## Where things belong
 

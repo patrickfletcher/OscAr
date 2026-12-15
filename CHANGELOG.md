@@ -13,6 +13,8 @@ All notable changes are recorded here. The format follows
 - Recording sampling interval inference and exact, inclusive window selection.
 - Excel and CSV recording import with source-row mark decisions and original clocks.
 - Unsmoothed peak detection with original event indices, cycle heights and supported edge timing.
+- Writable Excel and CSV starter, read-only peak inspector and feature and event
+  exports with the settings used for each observation.
 
 ### Changed
 

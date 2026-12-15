@@ -1,0 +1,11 @@
+header = true
+time_column = "Time (min)"
+time_unit = "min"
+time_only = "mark"
+
+[channels.ratio]
+R1 = "R1 R1"
+R2 = "R2 R1"
+
+[units]
+ratio = "ratio"

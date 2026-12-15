@@ -383,13 +383,16 @@ class ObservationLabels:                 # never read by calculations
     readout_label: str
     metadata: FrozenMap[str, str]        # declared project metadata fields only
 
-def build_observation(recording: Recording, window: Window, roi_id: str,
+def build_observation(recording: Recording, window: Window | None, roi_id: str,
                       readout: ReadoutSpec, *,
                       sample_exclusions: Sequence[SampleExclusion] = (),
                       rules: Sequence[AfterGapRule] = ()) -> Observation: ...
 def observation_labels(recording: Recording, window: Window, roi_id: str,
                        readout: ReadoutSpec) -> ObservationLabels: ...
 ```
+
+Passing `window=None` selects the entire recording, including a recording
+with one sample. Its raw value and original row remain available for inspection.
 
 `data_id` hashes, with a format version: the sample count, `time_s` and
 `values` as little-endian float64 (one canonical `NaN` bit pattern), the
@@ -1207,9 +1210,12 @@ it:
 | `settings.toml`, `settings_resolved.json` | Saved settings and the canonical form per readout |
 | `project/` | `project.toml`, curation files, and `samples.csv` when `include_samples` |
 
-`open_snapshot(path)` reopens a snapshot read-only after verifying digests.
-`export_results(results, directory, labels=...)` writes the same numerical
-tables and manifest for scripts without projects.
+The working `export_results(results, directory)` accepts one stored result
+or several distinct observations. It publishes `features.csv`, `events.csv`
+and `manifest.json` together in a new run folder. The manifest records the
+settings used for each result. The script and inspector share this exporter.
+The planned project snapshot adds curation and revision information.
+`open_snapshot(path)` will verify its digests before opening it read-only.
 
 ### 8.8 Migration from the prototype's saved layout
 

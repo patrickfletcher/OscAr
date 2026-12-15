@@ -6,8 +6,10 @@ scripts and batch jobs run without Qt installed.
 
 from importlib.metadata import version
 
+from oscarkit._example import create_example
+from oscarkit._exports import export_results
 from oscarkit.compute import analyze
-from oscarkit.io import read_csv, read_workbook
+from oscarkit.io import load_settings, read_csv, read_workbook
 from oscarkit.model import build_observation, infer_cadence
 
 __version__ = version("oscarkit")
@@ -16,7 +18,10 @@ __all__ = [
     "__version__",
     "analyze",
     "build_observation",
+    "create_example",
+    "export_results",
     "infer_cadence",
+    "load_settings",
     "read_csv",
     "read_workbook",
 ]
