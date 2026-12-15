@@ -42,8 +42,10 @@ The prototype is a desktop application built with the Qt toolkit for one researc
    current computer. The [inspector test](../../tests/test_inspector.py)
    compares results before and after reopen and checks a reordered source.
 
-The following steps are the recommended order after save and reopen. Each
-adds a task the researcher can try with a manufactured recording.
+The following steps order desktop work. The library has its own
+[numerical delivery order](../project.md#delivery-order). When a result changes,
+check that the plot and export identify the same samples, events and settings.
+The project API continues to handle drafts, undo and atomic saves.
 
 3. **Follow one ROI across exposures.** Keep the ratio-only example full width.
    Add a paired example with two named readouts, two ROIs and two saved windows.
@@ -58,18 +60,18 @@ adds a task the researcher can try with a manufactured recording.
    Trim one edge, undo, redo, save and reopen. The edited window's sample indices
    must match Python. The other window must keep its events. Clear affected
    markers as soon as their inputs change. [Navigation and drawing](trace-inspector.md#navigation-and-drawing)
-5. **Explain what processing did to a peak.** Start with one fitted baseline,
-   such as the prototype's polynomial fit. Show the raw samples with their
+5. **Explain what processing did to a peak.** When the library supplies a
+   fitted baseline, show the raw samples with their
    fitted trend, the corrected trace and the resulting events. Preview and
    revert a change on the same axes. Save settings with their readout and units.
    Give a setting shared by two detectors one editable value per readout.
    Compare the saved result and its settings with the script export.
    [Processing controls](trace-inspector.md#which-controls-belong-together)
-6. **Compare measurements, then recordings.** Extend the peak calculation
-   beyond its current longest uninterrupted stretch. For a repaired gap,
-   preserve clean cycles on either side and reject a cycle that
-   crosses it. Introduce plateau events and spectra with examples that show
-   what each measures. A first cohort task is to open a measured or unavailable row
+6. **Compare measurements, then recordings.** Draw the stretches and cycles
+   returned by the library. Show an allowed processing bridge distinctly
+   from observed samples. Explain why an interval is unavailable. Show
+   plateau events and spectra as those results become available. A first
+   cohort task is to open a measured or unavailable row
    from a saved snapshot at its exact recording, window, ROI and readout.
    [Porting examples](api.md#how-to-use-the-earlier-implementations) and
    [cohort workflow](workflow.md#cohort-results-and-models)

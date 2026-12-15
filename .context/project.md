@@ -6,9 +6,10 @@ Update when: the purpose, a current answer, the focus, a protected input, what l
 
 ## Purpose and Useful Outcome
 
-**What this project does**: It replaces the MATLAB OscAr toolbox with a Python
-library and an optional desktop application. Both measure recurring activity in
-imaging time series through one programming interface.
+**What this project does**: The Python successor to the MATLAB toolbox
+measures recurring activity in imaging time series. The optional desktop
+uses the script API to display results, save decisions and resume work.
+Planned batch runs will call the same calculation for each observation.
 
 **Who uses the result and what useful outcome they need**: The biologist who
 recorded the data needs to follow one region of interest (ROI) across exposures,
@@ -44,10 +45,11 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Recommended next development task**: Let a researcher follow one ROI across
-two exposures with one or two readouts in view. The existing reader, windows
-and peak calculation are enough to start. The [desktop priorities](design/desktop.md#implementation-priorities)
-give the first comparison and the later steps for editing and processing.
+**Next numerical task**: Extend unsmoothed peaks to every eligible stretch
+of an observation. Return each stretch's original sample indices and cycles.
+Identify which stretch serves as the reference. Use the [two-pulse case](design/api.md#two-pulses-separated-by-a-gap)
+to check both the count and the unavailable crossing interval. Keep the
+current longest-stretch result reproducible with saved projects and settings.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -59,7 +61,7 @@ install, open a recording or recover an edit. macOS and Linux trials remain open
 | --- | --- |
 | Use `oscarkit` locally. Confirm the name before the first public push. | Development can proceed with one import name. |
 | Open original MetaFluor `.xls` and edited, ratio-only `.xlsx` files. Read surviving column labels and units. Offer positional mapping when labels are gone. Use the same mapping for CSV. | A colleague can open either file directly and see raw samples and protocol marks, with **Baseline** set to **None**. [Reader design](design/api.md#9-io) |
-| Scripts and the desktop use the same recording, settings, calculation and results. | A plotted landmark must refer to the same samples and settings as an exported value. [Package responsibilities](design/api.md#3-package-layout-and-dependencies) |
+| Develop and verify measurements through the headless library. Scripts, exports and the desktop consume the returned values and reasons. | A plotted landmark and an exported value must refer to the same samples, units and settings. [Package responsibilities](design/api.md#3-package-layout-and-dependencies) |
 | Preserve exact, inclusive window membership. Use seconds and hertz internally and accept declared display and entry units. | Migration can compare the original sample indices. Two included windows cannot share a sample. [Window rules](design/api.md#46-windows-and-bounds) |
 | Anchor a readout-specific sample exclusion to the recording. Apply a post-gap rule before selecting a window. | Trimming keeps the same affected samples and allows the other readout to remain usable. [Exclusion rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | Build for one person saving a local project. Persist bounds, settings, scoped exclusions with reasons and notes. Save atomically and resume the session. | These records let a researcher recover an edit and reproduce a measurement. Formal reviews, signatures, reviewer queues and person-by-person audit history are deferred until a concrete request identifies who relies on them. [Session and save design](design/api.md#85-resuming-a-session) |
@@ -67,23 +69,25 @@ install, open a recording or recover an edit. macOS and Linux trials remain open
 
 ## Delivery order
 
-Package development and testing take place in this checkout. Each numerical
-port adds its reference case here. Comparisons on experimental recordings
-stay with the project that collected them.
+Package development and testing take place in this checkout. Advance in
+small headless ports using the [method checks](design/api.md#checking-a-numerical-port).
+A working script can demonstrate each new result while desktop work continues independently.
+Comparisons on experimental recordings stay with the project that collected them.
 
 | Stage | Deliverable and check |
 | --- | --- |
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
-| After S3. Inspect one recording across exposures | The [desktop priorities](design/desktop.md#implementation-priorities) propose linked readouts and visual window editing using the working calculation. |
-| S4. Extend numerical coverage | Pair each new trend method, spectrum or detector with a task that uses its result. Start with its [numerical rules](design/api.md#142-versioned-algorithm-rules). Request a prototype comparison when a reference value or unavailable outcome is unclear. Compare covered measurements downstream. Serial cohort export and saved snapshots extend this workflow across recordings. |
+| S4. Native samples and peak support | Measure stretches on either side of a real break. Keep same-direction timing intervals within a stretch. Return the reference stretch for future spectral comparisons. |
+| S4. Baselines, corrections and exclusions | Start with a polynomial of known degree. Check fitted values, additive and fractional units, and missing results at a zero denominator. Extend to readout-specific masks and bounded repairs with the [footprint rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint). |
+| S4. Spectra and detectors | Check the Hann spectrum's frequency and integrated power on known signals. Add plateau detection on known state transitions. Fixed smoothing can use the verified segments. Spectrum-guided smoothing needs a checked spectrum for each segment it uses. |
+| S4. Batch and performance | Compare serial batch results with repeated single-observation calls, including missing outcomes. Profile representative workloads before optimizing a measured bottleneck. Build snapshots from the same stored results. |
+| Desktop alongside the library | Follow one ROI across exposures when scheduling the [next desktop task](design/desktop.md#implementation-priorities). Check one script, export and inspector view together when a result they share changes. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
 
-Bring the first detector's definition, units, sample selection and support
-rule with its S0 reference. Add each later method's assumptions and failure
-cases when implementing it. Publish the measurement definition and limits
-with its first working example. [Numerical rules](design/api.md#142-versioned-algorithm-rules)
+Bring each method's assumptions and failure cases with its implementation.
+Publish its definition, units and limits with its first working example.
 
 ## Scientific Work, Evidence, and Outputs
 

@@ -113,7 +113,7 @@ reports.
 | Immutable values | Frozen dataclasses, read-only arrays, `FrozenMap` mappings. Edits return new values. |
 | Native samples are the record | Steps never sort, drop or move observed samples. Regular-grid steps may interpolate within bounded limits and report how many values they filled. |
 | Identity covers every numerical input | Data identity includes the cadence and the exclusion mask; settings identity covers every scientific choice; algorithm identity covers every versioned rule. |
-| Labels are not inputs | Condition, ROI role, metadata and inclusion travel in separate records joined by key, so they cannot change numbers. |
+| Descriptive labels stay separate | Renaming a condition or ROI role preserves the values on a fixed observation. An exclusion can change eligibility. A sample mask changes the input to the calculation. |
 | Unavailable is not zero | Every value has an availability status. Unavailable scalars are `None`. |
 | Qualification is not availability | Support tiers and "supported cadence" describe how well a measured value is supported; they never remove it. |
 | Curation is data | Exclusions and rules carry their scope and reason. Settings contain no recording identities. |
@@ -1548,6 +1548,31 @@ All exceptions derive from `OscarKitError` and all warnings from `OscarKitWarnin
 
 ## 13. Testing strategy
 
+### Checking a numerical port
+
+Start with one quantity that a script should return. Keep its mathematical
+definition and boundary rules with the [method specification](#142-versioned-algorithm-rules).
+Put the examples that distinguish those rules in executable tests.
+
+| Question | How to answer it |
+| --- | --- |
+| Does the code implement the definition? | State the input, units, eligible samples and expected output or reason it is unavailable. Calculate a small answer by hand, from an identity, or with an independent reference. A known polynomial checks a fit. For a Hann power spectrum, the sum of the density bins times their frequency spacing must equal the input mean square weighted by the squared window. Include an edge case where plausible implementations give different answers. [SciPy spectral analysis](https://docs.scipy.org/doc/scipy/tutorial/signal.html#spectral-analysis) |
+| Does the port preserve the intended behavior? | Where the prototype measures the same quantity, run its pinned version and the installed package on identical observations and explicit settings. Check indices, counts and statuses exactly. Use the [field-specific tolerances](#144-golden-comparisons-normalization-and-tolerances) for floating-point values. Reduce a discrepancy to a small case and resolve it against the definition before updating a reference. Version an intentional change so an earlier result can still be explained. |
+| Is the measurement accurate enough for its proposed use? | Set acceptable error from the intended use when possible. For a pulse detector, measure missed and extra events as well as timing error in seconds across relevant sampling intervals, drift and noise levels. Include a no-pulse control. Report the tested range and limits. A downstream study can compare representative recordings before relying on a preset. |
+
+Verification checks a calculation against its definition. Validation for a
+scientific use needs evidence about the signals and conditions the method
+will encounter. [NASA overview of verification and validation](https://www.grc.nasa.gov/www/wind/valid/tutorial/overview.html)
+
+Run each port through `analyze`. Return the effective settings, units,
+native sample membership, values and reasons an output is unavailable.
+For multiple stretches, expose each measured span and identify the reference
+span separately. A single start and end could otherwise imply measurements
+inside a gap. Record the method version and input provenance with each export.
+A desktop view can draw and explain the same result directly.
+
+### Cases by method
+
 For each method as it moves, **unit tests** should cover its rules in [14.2](#142-versioned-algorithm-rules)
 with small manufactured inputs: exact window membership at boundary samples,
 cadence inference, footprints and bridge widths, each trend method, fractional
@@ -1576,8 +1601,10 @@ refactor's scenarios port as behavior tests with neutral names.
 4. Affine invariance holds only in the cases listed in
    [5.2](#52-detector-thresholds-by-mode), with exactly representable
    transforms (power-of-two scales, integer offsets on integer-valued signals).
-5. Shifting time by an integer multiple of the cadence on integer-valued time
-   grids shifts event times and leaves everything else unchanged.
+5. Shift the sample times and window bounds together by a whole number of
+   steps on an integer-valued time grid. Landmark and confirmation times
+   shift by the same amount. Sample indices, heights, durations and
+   within-stretch intervals retain their values.
 6. Check availability for each group separately. A measured count can be
    zero when the detector reports `below_minimum_range`. An unanalyzable
    trace has an unavailable count. [Current peak cases](../../tests/test_compute.py)
@@ -1678,9 +1705,14 @@ trim and undo restore sample membership, snapping selects an original sample,
 and a save conflict preserves the draft and the externally edited file.
 Exercise stale replies and cache reuse when background calculation arrives.
 
-**Proposed performance targets.** Check on a named lab machine after the first
-installed example works. Use the measurements to decide whether a cache or a
-faster reader would improve the lab session.
+**Proposed performance targets.** After the numerical checks pass, time the
+verified code on fixed short and long traces and a representative serial batch.
+Measure file reading, computation and drawing separately. Record the machine,
+library versions, workload, median wall time and peak memory when it matters.
+Profile the requested steps. Reuse prepared data when repeated work dominates.
+Compare a faster implementation with the checked version on the same cases
+and tolerances. The budgets below are proposed targets for a named lab
+machine. [Wilson et al., Best Practices for Scientific Computing](https://doi.org/10.1371/journal.pbio.1001745)
 
 | Operation | Budget |
 | --- | --- |
