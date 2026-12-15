@@ -40,6 +40,8 @@ class PeakCycle:
     height: float
     up_s: float | None
     down_s: float | None
+    segment: int = 0
+    cycle: int = 0
 
     @property
     def period_s(self) -> float:
@@ -62,6 +64,7 @@ class TimingInterval:
     second_cycle: int
     start_s: float
     end_s: float
+    segment: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,8 +86,20 @@ class EdgeTiming:
 
 
 @dataclass(frozen=True, slots=True)
+class PeakSegment:
+    """Measurements on one uninterrupted, half-open range of source indices."""
+
+    sample_slice: tuple[int, int]
+    analyzed_duration_s: float | None
+    status: str
+    events: tuple[PeakEvent, ...]
+    cycles: tuple[PeakCycle, ...]
+    timing: EdgeTiming
+
+
+@dataclass(frozen=True, slots=True)
 class PeakResult:
-    """Events, complete cycles and their measurement availability."""
+    """Combined measurements. The legacy sample_slice identifies the reference."""
 
     status: str
     sample_slice: tuple[int, int] | None
@@ -92,6 +107,14 @@ class PeakResult:
     events: tuple[PeakEvent, ...]
     cycles: tuple[PeakCycle, ...]
     timing: EdgeTiming
+    segments: tuple[PeakSegment, ...] = ()
+    reference_segment: int | None = None
+    rule_versions: tuple[str, ...] = (
+        "support.gap@1",
+        "support.reference@1",
+        "detect.peak@1",
+        "timing.edges@1",
+    )
 
     @property
     def n_events(self) -> int | None:
@@ -147,7 +170,7 @@ class ObservationResult:
 
     @property
     def detector_values(self) -> Floats:
-        """Return the signal on which the events were measured."""
+        """Return corrected window values. Peak segments identify measured samples."""
         result = self.observation.values.copy()
         if self.baseline_level is not None:
             result -= self.baseline_level
@@ -155,7 +178,9 @@ class ObservationResult:
         return result
 
 
-def _extrema(t: Floats, x: Floats, reversal: float, offset: int) -> list[PeakEvent]:
+def _extrema(
+    t: Floats, x: Floats, reversal: float, offset: int, segment: int
+) -> list[PeakEvent]:
     events: list[PeakEvent] = []
     low = high = 0
     state: Literal["minimum", "maximum", "unknown"] = "unknown"
@@ -168,6 +193,7 @@ def _extrema(t: Floats, x: Floats, reversal: float, offset: int) -> list[PeakEve
             float(x[j]),
             confirmed,
             j == 0 or confirmed is None,
+            segment=segment,
         )
 
     for i in range(1, len(t)):
@@ -233,11 +259,21 @@ def _cycles(
                         threshold if interpolate else float(x[index]),
                         float(t[index]),
                         False,
+                        segment=peak.segment,
                         cycle=len(cycles),
                     )
                 )
         cycles.append(
-            PeakCycle(first.time_s, last.time_s, peak.time_s, height, up, down)
+            PeakCycle(
+                first.time_s,
+                last.time_s,
+                peak.time_s,
+                height,
+                up,
+                down,
+                segment=peak.segment,
+                cycle=len(cycles),
+            )
         )
     return tuple(cycles)
 
@@ -261,19 +297,22 @@ def _timing(
     edge: Literal["up", "down"] = "up" if rising >= falling else "down"
     intervals = []
     run = longest = 0
-    for i, (first, second) in enumerate(pairwise(cycles)):
+    for first, second in pairwise(cycles):
         start, end = (
             (first.up_s, second.up_s) if edge == "up" else (first.down_s, second.down_s)
         )
         if (
-            first.end_s != second.start_s
+            first.segment != second.segment
+            or first.end_s != second.start_s
             or start is None
             or end is None
             or end <= start
         ):
             run = 0
             continue
-        intervals.append(TimingInterval(i, i + 1, start, end))
+        intervals.append(
+            TimingInterval(first.cycle, second.cycle, start, end, first.segment)
+        )
         run += 1
         longest = max(longest, run)
     periods = [interval.end_s - interval.start_s for interval in intervals]
@@ -288,8 +327,39 @@ def _timing(
     )
 
 
+def _measure_segment(
+    t: Floats, x: Floats, offset: int, segment: int, settings: AnalysisSettings
+) -> PeakSegment:
+    native = (offset, offset + len(t))
+    if len(t) < 2:
+        status = "too_few_samples"
+        timing = EdgeTiming(None, None, None, None, status, None)
+        return PeakSegment(native, None, status, (), (), timing)
+    low, high = np.percentile(x, settings.detector_input.range_percentiles)
+    scale = float(high - low)
+    events: list[PeakEvent] = []
+    cycles: tuple[PeakCycle, ...] = ()
+    status = "below_minimum_range"
+    if scale > settings.detector_input.minimum_range:
+        reversal = max(
+            settings.peak.minimum_reversal, settings.peak.reversal_fraction * scale
+        )
+        events = _extrema(t, x, reversal, offset, segment)
+        cycles = _cycles(t, x, offset, events, settings)
+        events.sort(key=lambda e: e.time_s)
+        status = "ok" if cycles else "no_complete_cycles"
+    return PeakSegment(
+        native,
+        float(t[-1] - t[0]),
+        status,
+        tuple(events),
+        cycles,
+        _timing(t, x, cycles, settings.minimum_intervals),
+    )
+
+
 def analyze(observation: Observation, settings: AnalysisSettings) -> ObservationResult:
-    """Measure native peak events on the longest observed segment of a window.
+    """Measure native peaks on the selected stretches of a window.
 
     Missing and excluded samples split the signal. The full recording supplies
     the cadence used to identify gaps. Equal segment durations select the first.
@@ -324,42 +394,53 @@ def analyze(observation: Observation, settings: AnalysisSettings) -> Observation
     breaks = (np.diff(finite) > 1) | (
         np.diff(time[finite]) > cadence * settings.max_gap_intervals + tolerance_s
     )
-    segments = np.split(finite, np.flatnonzero(breaks) + 1)
-    segment = max(segments, key=lambda s: time[s[-1]] - time[s[0]])
-    first, stop = int(segment[0]), int(segment[-1]) + 1
-    offset = observation.sample_offset + first
-    native = (offset, observation.sample_offset + stop)
-    if len(segment) < 2:
+    blocks = np.split(finite, np.flatnonzero(breaks) + 1)
+    spans = [slice(int(block[0]), int(block[-1]) + 1) for block in blocks]
+    reference = max(
+        range(len(spans)), key=lambda i: time[spans[i].stop - 1] - time[spans[i].start]
+    )
+    if settings.support.policy == "longest_segment":
+        spans = [spans[reference]]
+        reference = 0
+    segments = tuple(
+        _measure_segment(
+            time[span],
+            values[span],
+            observation.sample_offset + span.start,
+            i,
+            settings,
+        )
+        for i, span in enumerate(spans)
+    )
+    ref = segments[reference]
+    events = tuple(event for seg in segments for event in seg.events)
+    cycles = tuple(cycle for seg in segments for cycle in seg.cycles)
+    durations = [
+        seg.analyzed_duration_s
+        for seg in segments
+        if seg.analyzed_duration_s is not None
+    ]
+    if not durations:
         status = "too_few_samples"
-        unavailable = PeakResult(
-            status,
-            native,
-            None,
-            (),
-            (),
-            EdgeTiming(None, None, None, None, status, None),
-        )
-        return ObservationResult(observation, settings, baseline, unavailable)
-    t, x = time[first:stop], values[first:stop]
-    low, high = np.percentile(x, settings.detector_input.range_percentiles)
-    scale = float(high - low)
-    events: list[PeakEvent] = []
-    cycles: tuple[PeakCycle, ...] = ()
-    status = "below_minimum_range"
-    if scale > settings.detector_input.minimum_range:
-        reversal = max(
-            settings.peak.minimum_reversal, settings.peak.reversal_fraction * scale
-        )
-        events = _extrema(t, x, reversal, offset)
-        cycles = _cycles(t, x, offset, events, settings)
-        events.sort(key=lambda e: e.time_s)
-        status = "ok" if cycles else "no_complete_cycles"
+    elif len(durations) < len(segments):
+        status = "partial"
+    elif cycles:
+        status = "ok"
+    elif any(seg.status == "no_complete_cycles" for seg in segments):
+        status = "no_complete_cycles"
+    else:
+        status = "below_minimum_range"
+    timing = ref.timing
+    if len(segments) > 1 and durations:
+        timing = _timing(time, values, cycles, settings.minimum_intervals)
     peak = PeakResult(
         status,
-        native,
-        float(t[-1] - t[0]),
-        tuple(events),
+        ref.sample_slice,
+        sum(durations) if durations else None,
+        events,
         cycles,
-        _timing(t, x, cycles, settings.minimum_intervals),
+        timing,
+        segments,
+        reference,
     )
     return ObservationResult(observation, settings, baseline, peak)

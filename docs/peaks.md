@@ -8,9 +8,10 @@ to locate the peak on the trace.
 
 ## Read a pulse on screen
 
-The small dots are recorded samples. The line connects samples in the
-longest uninterrupted stretch used for detection. A missing measurement
-or a long gap can split the trace. The inspector starts with **Baseline**
+The small dots are recorded samples. A line connects samples used for
+detection. A missing or excluded sample, or a long gap between samples,
+starts a new stretch. By default the detector uses the longest stretch
+by duration. If two tie, it uses the earlier one. The inspector starts with **Baseline**
 set to **None** when you open a file without settings. **Subtract constant**
 subtracts the mean of the usable samples in the selected observation.
 
@@ -25,6 +26,23 @@ peak in between. Height is the peak value minus the average of those two
 troughs. With **Show crossings** selected, the extra points show where the
 signal crosses a chosen fraction of that height. The default is halfway up
 the pulse. A crossing time can fall between two recorded samples.
+
+To measure both sides of an interruption, add this section to the settings
+file you open with the recording. The inspector draws each stretch separately.
+
+```toml
+[support]
+policy = "all_segments"
+```
+
+For the practice recording, open a terminal in the example folder and run
+`oscarkit-inspect recording.xlsx --mapping mapping.toml --settings settings.toml`.
+
+If you see one complete pulse on each side of a gap, the pulse count is two.
+The time between matching crossings stays blank because each stretch has only
+one pulse. Saving the project keeps your choice for the next session.
+If a stretch has only one sample, the other stretches can still supply a
+count. The feature table reports `partial` when only some stretches could be measured.
 
 ## Read the tables
 

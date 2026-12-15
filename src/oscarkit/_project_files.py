@@ -67,6 +67,7 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
     settings = asdict(state.settings)
     detector = settings.pop("detector_input")
     peak = settings.pop("peak")
+    support = settings.pop("support")
     files = {
         SETTINGS: (
             _toml_fields(settings)
@@ -74,6 +75,8 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
             + _toml_fields(detector)
             + "\n[peak]\n"
             + _toml_fields(peak)
+            + "\n[support]\n"
+            + _toml_fields(support)
         ).encode("utf-8"),
         WINDOWS: _table(
             ("window_id", "start_s", "end_s", "note", "allow_mark_crossing"),

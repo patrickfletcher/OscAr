@@ -13,6 +13,8 @@ All notable changes are recorded here. The format follows
 - Recording sampling interval inference and exact, inclusive window selection.
 - Excel and CSV recording import with source-row mark decisions and original clocks.
 - Unsmoothed peak detection with original event indices, cycle heights and supported edge timing.
+- Optional peak measurement on every uninterrupted stretch. Saved projects
+  keep the chosen policy, and exports identify the contributing samples.
 - Writable Excel and CSV starter, read-only peak inspector and feature and event
   exports with the settings used for each observation.
 - Desktop-first recording walkthrough, illustrated peak example and guidance

@@ -670,12 +670,13 @@ class Inspector(W.QMainWindow):
         if obs.exclusion_reason is not None:
             self.summary.setText(f"Excluded · {obs.exclusion_reason}")
             return
-        if peak.sample_slice is not None:
-            left, right = peak.sample_slice
+        detector_values = result.detector_values
+        for segment in peak.segments:
+            left, right = segment.sample_slice
             region = slice(left - obs.sample_offset, right - obs.sample_offset)
             self.plot.plot(
                 obs.time_s[region],
-                result.detector_values[region],
+                detector_values[region],
                 pen=pg.mkPen("#185c70", width=1.5),
             )
         self.visible_events = tuple(

@@ -19,7 +19,12 @@ from typing import Literal
 import numpy as np
 
 from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
-from oscarkit.settings import AnalysisSettings, DetectorInputSettings, PeakSettings
+from oscarkit.settings import (
+    AnalysisSettings,
+    DetectorInputSettings,
+    PeakSettings,
+    SupportSettings,
+)
 
 type Row = Sequence[object]
 type Table = Sequence[Row]
@@ -629,7 +634,10 @@ def _parse_settings(text: str) -> AnalysisSettings:
     try:
         detector = DetectorInputSettings(**data.pop("detector_input", {}))
         peak = PeakSettings(**data.pop("peak", {}))
-        return AnalysisSettings(detector_input=detector, peak=peak, **data)
+        support = SupportSettings(**data.pop("support", {}))
+        return AnalysisSettings(
+            detector_input=detector, peak=peak, support=support, **data
+        )
     except TypeError as exc:
         raise ValueError(f"Unrecognized peak analysis settings: {exc}") from exc
 

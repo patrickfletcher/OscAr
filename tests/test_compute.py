@@ -5,7 +5,12 @@ import pytest
 
 from oscarkit import analyze
 from oscarkit.model import Observation
-from oscarkit.settings import AnalysisSettings, DetectorInputSettings, PeakSettings
+from oscarkit.settings import (
+    AnalysisSettings,
+    DetectorInputSettings,
+    PeakSettings,
+    SupportSettings,
+)
 
 
 @pytest.mark.parametrize(
@@ -85,5 +90,74 @@ def test_wholly_excluded_observation_has_an_unavailable_count() -> None:
     obs = Observation.from_arrays([0, 1], [2, 3], excluded=[True, True], cadence_s=1)
     peak = analyze(obs, AnalysisSettings()).peak
     assert peak.status == "all_excluded"
+    assert peak.n_cycles is None
+    assert peak.timing.n_intervals is None
+
+
+def test_each_stretch_chooses_an_edge_and_the_combined_timing_pools_slopes() -> None:
+    # The longer stretch has two fast rises. The shorter one has three fast falls.
+    first = [6, 0, 6, 4, 2, 0, 6, 4, 2, 0, 6] + [6] * 10
+    second = [6, 0, 2, 4, 6, 0, 2, 4, 6, 0, 2, 4, 6, 0, 6]
+    times = np.r_[np.arange(len(first)), 30 + np.arange(len(second))]
+    obs = Observation.from_arrays(times, first + second, cadence_s=1)
+    settings = AnalysisSettings(
+        support=SupportSettings(policy="all_segments"), minimum_intervals=3
+    )
+    peak = analyze(obs, settings).peak
+    assert peak.reference_segment == 0
+    assert [s.timing.landmark for s in peak.segments] == ["up", "down"]
+    assert peak.timing.landmark == "down"
+    assert peak.timing.n_intervals == 3
+    assert peak.timing.longest_run == 2
+    assert peak.timing.cadence_supported is False
+    assert peak.timing.period_mean_s == 4.0
+    assert [
+        (i.segment, i.first_cycle, i.second_cycle) for i in peak.timing.intervals
+    ] == [(0, 0, 1), (1, 0, 1), (1, 1, 2)]
+    for interval in peak.timing.intervals:
+        cycles = peak.segments[interval.segment].cycles
+        assert (interval.start_s, interval.end_s) == (
+            cycles[interval.first_cycle].down_s,
+            cycles[interval.second_cycle].down_s,
+        )
+
+
+def test_missing_and_excluded_samples_isolate_quiet_and_active_stretches() -> None:
+    values = [1, np.nan] + [0] * 8 + [999, 4, 0, 4, 0, 4]
+    obs = Observation.from_arrays(
+        np.arange(16),
+        values,
+        excluded=np.arange(16) == 10,
+        cadence_s=1,
+        sample_offset=9,
+    )
+    peak = analyze(
+        obs, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    ).peak
+    assert [
+        (s.sample_slice, s.status, s.analyzed_duration_s) for s in peak.segments
+    ] == [
+        ((9, 10), "too_few_samples", None),
+        ((11, 19), "below_minimum_range", 7.0),
+        ((20, 25), "ok", 4.0),
+    ]
+    assert peak.reference_segment == 1
+    assert peak.status == "partial"
+    assert peak.sample_slice == (11, 19)
+    assert peak.n_cycles == 1
+    assert peak.analyzed_duration_s == 11.0
+    assert [
+        e.sample_index for e in peak.events if e.kind == "maximum" and not e.censored
+    ] == [22]
+
+
+def test_only_isolated_samples_cannot_supply_a_count_or_duration() -> None:
+    obs = Observation.from_arrays([1, 5, 9], [0, 4, 0], cadence_s=1)
+    peak = analyze(
+        obs, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    ).peak
+    assert [seg.sample_slice for seg in peak.segments] == [(0, 1), (1, 2), (2, 3)]
+    assert peak.status == "too_few_samples"
+    assert peak.analyzed_duration_s is None
     assert peak.n_cycles is None
     assert peak.timing.n_intervals is None

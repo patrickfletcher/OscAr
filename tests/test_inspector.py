@@ -1,6 +1,7 @@
 """Use the actual plotted marker coordinates, writer and rerun behavior."""
 
 import csv
+import json
 import os
 import subprocess
 import sys
@@ -9,8 +10,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from oscarkit import Project, create_example, load_settings
-from oscarkit.io import load_column_mapping
+from oscarkit import (
+    Draft,
+    Project,
+    create_example,
+    export_results,
+    load_settings,
+    read_csv,
+)
+from oscarkit.io import ColumnMapping, load_column_mapping
 
 
 @pytest.mark.parametrize("filename", ["recording.xlsx", "original.xls"])
@@ -115,6 +123,73 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         assert marks == [195.0]
     finally:
         view.baseline.setCurrentIndex(0)
+        view.close()
+
+
+def test_reopened_project_draws_and_exports_the_two_stretches(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    pg = pytest.importorskip("pyqtgraph")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+
+    times = [0, 15, 30, 45, 60, 150, 165, 180, 195, 210]
+    csv_path = tmp_path / "pulses.csv"
+    with csv_path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["Time", "Ratio"])
+        writer.writerows(zip(times, [4, 0, 4, 0, 4] * 2, strict=True))
+    mapping = ColumnMapping(
+        header=True,
+        time_column="Time",
+        time_unit="s",
+        channels={"ratio": {"R1": "Ratio"}},
+    )
+    rec = read_csv(csv_path, mapping, recording_id="pulses").recording
+    recipe = tmp_path / "settings.toml"
+    recipe.write_text('[support]\npolicy = "all_segments"\n', encoding="utf-8")
+    project = Project.create(
+        tmp_path / "saved", Draft.start(rec, load_settings(recipe))
+    )
+    app = QApplication.instance() or QApplication([])
+    view = Inspector()
+    try:
+        assert view.open_project(project.path)
+        app.processEvents()
+        result = view.result
+        assert result is not None
+        lines = [
+            item.getData()[0].tolist()
+            for item in view.plot.listDataItems()
+            if isinstance(item, pg.PlotDataItem)
+        ]
+        assert lines == [times, times[:5], times[5:]]
+        assert result.peak.n_cycles == 2
+        assert result.peak.timing.period_mean_s is None
+        output = export_results(result, tmp_path / "exports")
+        manifest = json.loads((output / "manifest.json").read_text())["observations"][0]
+        assert manifest["settings"]["support"]["policy"] == "all_segments"
+        assert manifest["reference_segment"] == 0
+        assert manifest["peak_rule_versions"] == [
+            "support.gap@1",
+            "support.reference@1",
+            "detect.peak@1",
+            "timing.edges@1",
+        ]
+        assert manifest["support_slice"] == [0, 5]
+        assert [s["sample_slice"] for s in manifest["support_segments"]] == [
+            [0, 5],
+            [5, 10],
+        ]
+        with (output / "events.csv").open(newline="") as stream:
+            peaks = [
+                (int(r["segment"]), int(r["sample_index"]))
+                for r in csv.DictReader(stream)
+                if r["kind"] == "maximum" and r["censored"] == "False"
+            ]
+        assert peaks == [(0, 2), (1, 7)]
+    finally:
         view.close()
 
 

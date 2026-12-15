@@ -115,6 +115,17 @@ def export_results(
                     obs.sample_offset + obs.values.size,
                 ],
                 "support_slice": peak.sample_slice,
+                "reference_segment": peak.reference_segment,
+                "peak_rule_versions": peak.rule_versions,
+                "support_segments": [
+                    {
+                        "segment": i,
+                        "sample_slice": segment.sample_slice,
+                        "analyzed_duration_s": segment.analyzed_duration_s,
+                        "status": segment.status,
+                    }
+                    for i, segment in enumerate(peak.segments)
+                ],
                 "exclusion_reason": obs.exclusion_reason,
                 "settings": asdict(result.settings),
                 "baseline_level": result.baseline_level,

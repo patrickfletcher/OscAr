@@ -46,14 +46,27 @@ class DetectorInputSettings:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SupportSettings:
+    """Choose which uninterrupted stretches supply peak measurements."""
+
+    policy: Literal["longest_segment", "all_segments"] = "longest_segment"
+
+    def __post_init__(self) -> None:
+        """Reject unknown policies when loading settings."""
+        if self.policy not in {"longest_segment", "all_segments"}:
+            raise ValueError("Choose longest_segment or all_segments for support.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class AnalysisSettings:
-    """Settings for unsmoothed peaks on the longest continuous segment."""
+    """Settings for unsmoothed peaks on the selected observed stretches."""
 
     baseline: Literal["none", "constant_subtract"] = "none"
     max_gap_intervals: float = 1.5
     minimum_intervals: int = 2
     detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
     peak: PeakSettings = field(default_factory=PeakSettings)
+    support: SupportSettings = field(default_factory=SupportSettings)
 
     def __post_init__(self) -> None:
         """Check the baseline and support settings."""

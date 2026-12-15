@@ -1666,11 +1666,17 @@ at 30 s and 180 s. Each has height 4 and a trough-to-trough duration of 30 s.
 Each supplies one rising crossing. There are zero within-stretch intervals
 between successive rising crossings, so their mean is unavailable.
 
-The current longest-stretch policy measures the earlier pulse on the joined
-trace. The test also checks each stretch separately through `analyze`. The
-first multi-segment port should return both pulses in one call and keep the
-crossing interval unavailable. The earlier stretch remains the reference
-when durations tie. This case exercises a real gap in sampling. Reconstruction
+The default policy measures the earlier pulse on the joined trace.
+With `support.policy = "all_segments"`, one call to `analyze` returns both
+pulses and the crossing interval stays unavailable. Each entry in
+`peak.segments` holds its half-open native index range, events, cycles and
+timing. Cycle numbers start at zero within each stretch. The index
+`peak.reference_segment` selects the reference, and `peak.sample_slice`
+gives its native bounds. The earlier stretch wins the duration tie.
+The export manifest records each measured range and the peak rules used
+for gaps, reference selection, detection and crossing timing.
+The [edge timing tests](../../tests/test_compute.py) also exercise differing
+edge choices for the combined result and its reference. Reconstruction
 across explicitly excluded samples needs its own [repair case](#47-exclusions-sample-exclusions-and-the-repair-footprint).
 
 #### Additional reference cases
@@ -1753,9 +1759,8 @@ example and an entry in the [intended differences](#143-intended-differences).
 
 For the later method ports, keep cycle height, same-direction crossing
 intervals, time above a plateau threshold and spectral power distinct.
-The working peak detector measures the longest uninterrupted stretch. The
-later multi-segment port must retain eligible events on both sides of a
-break and use the same reference stretch for any event–spectrum comparison.
+The working peak detector can combine events from every measured stretch.
+Use the returned reference stretch and its own timing for an event–spectrum comparison.
 When gap recovery arrives, exercise a clean cycle on each side and reject
 one that crosses the repair. A fitted or spectral peak can be a harmonic of a longer repeating
 pattern. The first port needs no fitted rhythm classification or generic
