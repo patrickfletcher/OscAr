@@ -45,11 +45,9 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical decision**: Settle how a detector reports a whole stretch
-whose corrected variation is at floating-point precision. Use the exact
-quadratic control below. After that decision, check an independent Hann
-spectrum on signals with known frequency and power before building smoothing
-that uses it.
+**Next numerical task**: Check a Hann spectrum on signals with known
+frequency and power before building smoothing that uses it. The detector's
+amplitude floor applies to events. Spectral power has its own units and support.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -64,6 +62,7 @@ trim and exclusions. macOS and Linux trials remain open.
 | Use `oscarkit` locally. Confirm the name before the first public push. | Development can proceed with one import name. |
 | Open original MetaFluor `.xls` and edited, ratio-only `.xlsx` files. Read surviving column labels and units. Offer positional mapping when labels are gone. Use the same mapping for CSV. | A colleague can open either file directly and see raw samples and protocol marks, with **Baseline** set to **None**. [Reader design](design/api.md#9-io) |
 | Develop and verify measurements through the headless library. Scripts, exports and the desktop consume the returned values and reasons. | A plotted landmark and an exported value must refer to the same samples, units and settings. [Package responsibilities](design/api.md#3-package-layout-and-dependencies) |
+| Give zero event and cycle counts for an otherwise measurable stretch at floating-point precision. Use an automatic scale-aware range floor by default. A numeric override is literal. | An exact quadratic leaves small residuals after a fit. A measurable pulse near zero should survive a change of units. The lab can choose thresholds for observed noise separately. [Amplitude guide](../docs/peaks.md#choose-a-minimum-amplitude) |
 | Preserve exact, inclusive window membership. Use seconds and hertz internally and accept declared display and entry units. | Migration can compare the original sample indices. Two included windows cannot share a sample. [Window rules](design/api.md#46-windows-and-bounds) |
 | Anchor a readout-specific sample exclusion to the recording. Apply a post-gap rule before selecting a window. | Trimming keeps the same affected samples and allows the other readout to remain usable. [Exclusion rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | Build for one person saving a local project. Persist bounds, settings, scoped exclusions with reasons and notes. Save atomically and resume the session. | These records let a researcher recover an edit and reproduce a measurement. Formal reviews, signatures, reviewer queues and person-by-person audit history are deferred until a concrete request identifies who relies on them. [Session and save design](design/api.md#85-resuming-a-session) |
@@ -128,7 +127,6 @@ what a result means or which settings the lab should use.
 
 | When | What to settle | Evidence to bring to the decision |
 | --- | --- | --- |
-| Before another detector consumes fitted residuals | How to report an entire stretch at floating-point precision with a zero amplitude floor. The working detector applies the literal configured threshold. | An exactly quadratic 24-sample trace gave two apparent cycles from residual variation below $2\times10^{-15}$ in a local build. A positive floor gives zero. Keep the numerical question separate from choosing a physical threshold for a lab readout. [Control](../tests/test_baseline.py) |
 | First proposed correction or repair preset | Recommend subtraction for differences in ratio units, or fractional change for relative intensity, when that matches the stated question. The researcher chooses the correction. | Show both results on the same trace. For a proposed repair width, measure the clean cycles on both sides and reject the cycle that crosses the repair. Keep repairs off unless selected. [Exclusion and repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | First spectrum or second detector | Which calculation belongs in a shared module, and what each method can measure on a short or broken trace. | Reuse the native ranges and reference selection when the second method needs them. Check a known frequency and integrated power, a harmonic and a short control. Check plateau occupancy against known transitions. [Method checks](design/api.md#checking-a-numerical-port) |
 | First proposed lab preset | Which question the preset answers and what size of timing error, missed pulse or extra pulse would change its use. Change the new-project support default only if the extra stretches matter for that use. | Compare the candidate with existing settings on known signals and representative recordings. Show differences in measurements and availability. Keep the exact recipe when reopening an existing project. |

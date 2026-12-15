@@ -102,6 +102,7 @@ class PeakSegment:
     timing: EdgeTiming
     observed_slices: tuple[tuple[int, int], ...]
     rejected_cycles: tuple[PeakCycle, ...] = ()
+    effective_minimum_range: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +120,7 @@ class PeakResult:
     rule_versions: tuple[str, ...] = (
         "support.gap@1",
         "support.reference@1",
+        "detect.range@1",
         "detect.peak@1",
         "timing.edges@1",
     )
@@ -340,6 +342,31 @@ def _timing(
     )
 
 
+def _minimum_range(
+    observation: Observation,
+    baseline: BaselineResult,
+    block: Indices,
+    settings: AnalysisSettings,
+) -> float:
+    minimum = settings.detector_input.minimum_range
+    if minimum != "auto":
+        return minimum
+    correction = settings.resolved_baseline.correction
+    magnitude = float(np.max(np.abs(observation.values[block])))
+    fitted = baseline.trend
+    divisor = None
+    if fitted is not None and correction != "none":
+        divisor = np.abs(fitted[block])
+        magnitude = max(magnitude, float(np.max(divisor)))
+    precision = np.finfo(np.float64)
+    # Use the operands of the subtraction, before their common level cancels.
+    allowance = max((8 * precision.eps) * magnitude, 8 * precision.smallest_subnormal)
+    if divisor is not None and correction == "fractional":
+        # Precision lost at the fit's scale matters most at its smallest divisor.
+        allowance /= np.min(divisor)
+    return float(allowance)
+
+
 def _measure_segment(
     t: Floats,
     x: Floats,
@@ -347,6 +374,7 @@ def _measure_segment(
     segment: int,
     settings: AnalysisSettings,
     footprints: tuple[Footprint, ...],
+    minimum_range: float,
 ) -> PeakSegment:
     bounds = (int(native[0]), int(native[-1]) + 1)
     observed = tuple((int(run[0]), int(run[-1]) + 1) for run in contiguous_runs(native))
@@ -360,7 +388,7 @@ def _measure_segment(
     cycles: tuple[PeakCycle, ...] = ()
     rejected: tuple[PeakCycle, ...] = ()
     status = "below_minimum_range"
-    if scale > settings.detector_input.minimum_range:
+    if scale > minimum_range:
         reversal = max(
             settings.peak.minimum_reversal, settings.peak.reversal_fraction * scale
         )
@@ -386,6 +414,7 @@ def _measure_segment(
         _timing(t, x, cycles, settings.minimum_intervals),
         observed,
         rejected,
+        minimum_range,
     )
 
 
@@ -447,6 +476,7 @@ def analyze(
             i,
             settings,
             footprints,
+            _minimum_range(observation, baseline, block, settings),
         )
         for i, block in enumerate(blocks)
     )

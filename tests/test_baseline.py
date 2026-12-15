@@ -97,20 +97,29 @@ def test_fit_uses_only_finite_unmasked_samples_even_without_a_known_cadence() ->
     assert raw.corrected[0] == 8
 
 
-def test_exact_quadratic_residual_against_a_positive_detector_floor() -> None:
+@pytest.mark.parametrize("mode", ["subtract", "fractional"])
+@pytest.mark.parametrize("factor", [1e-6, 1.0, 1e9])
+def test_exact_quadratic_counts_zero_under_the_default_floor(
+    mode: Literal["subtract", "fractional"], factor: float
+) -> None:
     time = np.arange(24.0)
     x = time - 12
     values = 1 + x / 8 + x * x / 16  # All native samples are exactly representable.
-    obs = Observation.from_arrays(time, values, cadence_s=1)
-    recipe = BaselineSettings(trend=PolynomialTrend(degree=2), correction="subtract")
-    result = analyze(
+    obs = Observation.from_arrays(time, values * factor, cadence_s=1)
+    recipe = BaselineSettings(trend=PolynomialTrend(degree=2), correction=mode)
+    result = analyze(obs, AnalysisSettings(baseline=recipe))
+    exact = analyze(
         obs,
         AnalysisSettings(
-            baseline=recipe, detector_input=DetectorInputSettings(minimum_range=1e-12)
+            baseline=recipe, detector_input=DetectorInputSettings(minimum_range=0)
         ),
     )
-    np.testing.assert_allclose(result.detector_values, 0.0, atol=1e-13, rtol=0)
-    assert result.peak.n_cycles == 0
+    np.testing.assert_array_equal(result.detector_values, exact.detector_values)
+    (segment,) = result.peak.segments
+    assert segment.effective_minimum_range is not None
+    assert np.ptp(result.detector_values) <= segment.effective_minimum_range
+    assert result.peak.n_cycles == result.peak.n_events == 0
+    assert result.peak.status == "below_minimum_range"
     assert result.peak.timing.period_mean_s is None
 
 
@@ -130,6 +139,11 @@ def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) ->
     assert (manifest["raw_unit"], manifest["unit"]) == ("counts", "1")
     assert manifest["baseline_level"] == 104
     assert manifest["baseline"]["pieces"][0]["n_support"] == 5
+    assert manifest["settings"]["detector_input"]["minimum_range"] == "auto"
+    assert (
+        manifest["support_segments"][0]["effective_minimum_range"]
+        == result.peak.segments[0].effective_minimum_range
+    )
     with (run / "features.csv").open(newline="") as stream:
         (feature,) = csv.DictReader(stream)
     assert feature["unit"] == "1"

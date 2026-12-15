@@ -23,6 +23,30 @@ marks a turning point cut off by a boundary. For example, a high point near
 the end can remain unconfirmed when the recording stops. The table retains it
 and marks it as censored.
 
+### Choose a minimum amplitude
+
+Two settings answer different questions. `minimum_range` decides whether
+a whole stretch varies enough to examine. By default (`"auto"`), differences
+at the precision of the calculation give zero detected peaks and a blank
+period. The original and corrected samples are still available. A small
+signal near zero can pass because the tolerance scales with the signal.
+
+If a quiet control spans 0.02 ratio units, for example, setting
+`minimum_range = 0.02` skips stretches whose selected range is that small
+or smaller. A noisy stretch that contains one large pulse can still pass.
+Use `minimum_reversal` to require a minimum rise or fall for **each**
+turning point. Both numbers use the detector signal's units. Start from a
+control recorded and processed in the same way as the signal of interest.
+
+An explicit `minimum_range = 0` admits any positive range. This can be
+useful for simulations involving changes only a few representable values
+apart. It also admits fit roundoff. The automatic tolerance uses OscarKit's
+64-bit arithmetic. A solver's integration error and an instrument's noise
+can both be much larger. The export manifest gives the effective floor for
+each stretch under `support_segments`.
+
+### Complete cycles
+
 A complete cycle runs from one confirmed trough to the next, with a confirmed
 peak in between. Height is the peak value minus the average of those two
 troughs. With **Show crossings** selected, the extra points show where the

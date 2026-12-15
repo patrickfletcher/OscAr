@@ -66,6 +66,55 @@ def test_exact_reversal_does_not_confirm_and_flat_top_keeps_first_maximum() -> N
     assert flat.peak.status == "below_minimum_range"
 
 
+def test_literal_zero_and_resolvable_peaks_at_two_signal_scales() -> None:
+    time = np.arange(14.0)
+    pulse = time % 2
+    offset = 128.0
+    raw = offset + 4 * np.spacing(offset) * pulse
+    obs = Observation.from_arrays(time, raw, cadence_s=1)
+    assert analyze(obs).peak.n_cycles == 0
+    literal = AnalysisSettings(detector_input=DetectorInputSettings(minimum_range=0.0))
+    assert analyze(obs, literal).peak.n_cycles == 5
+    larger = offset + 64 * np.spacing(offset) * pulse
+    separated = Observation.from_arrays(
+        np.r_[time, time + 50], np.r_[larger, 1e-24 * pulse], cadence_s=1
+    )
+    result = analyze(
+        separated, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    )
+    assert [len(s.cycles) for s in result.peak.segments] == [5, 5]
+    first, second = (s.effective_minimum_range for s in result.peak.segments)
+    assert first is not None
+    assert second is not None
+    assert first > 1e-14
+    assert second < 1e-38
+
+
+def test_physical_range_floor_and_reversal_answer_different_questions() -> None:
+    # A large excursion qualifies the segment. Smaller reversals still need
+    # their own criterion if the researcher wants to suppress them.
+    time = np.arange(17.0)
+    y = np.array([0, 10, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 10, 0])
+    obs = Observation.from_arrays(time, y, cadence_s=1)
+    qualified = analyze(
+        obs,
+        AnalysisSettings(
+            detector_input=DetectorInputSettings(minimum_range=2),
+            peak=PeakSettings(reversal_fraction=0.05),
+        ),
+    )
+    quieter = analyze(
+        obs,
+        AnalysisSettings(
+            detector_input=DetectorInputSettings(minimum_range=2),
+            peak=PeakSettings(reversal_fraction=0.05, minimum_reversal=2),
+        ),
+    )
+    assert qualified.peak.n_cycles is not None
+    assert qualified.peak.n_cycles > 2
+    assert quieter.peak.n_cycles == 0
+
+
 def test_falling_edge_timing_and_sampled_crossings() -> None:
     values = np.tile([0, 1, 2, 3, 5, 7, 4, 1], 6)
     time = np.arange(len(values), dtype=float)

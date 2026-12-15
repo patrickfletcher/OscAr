@@ -113,7 +113,7 @@ class DetectorInputSettings:
     """Range anchors, amplitude floor and crossing convention for native samples."""
 
     range_percentiles: tuple[float, float] = (0.0, 100.0)
-    minimum_range: float = 0.0
+    minimum_range: float | Literal["auto"] = "auto"
     interpolate_crossings: bool = True
 
     def __post_init__(self) -> None:
@@ -124,8 +124,12 @@ class DetectorInputSettings:
                 "Range percentiles must be increasing and lie between 0 and 100."
             )
         object.__setattr__(self, "range_percentiles", (low, high))
-        if not isfinite(self.minimum_range) or self.minimum_range < 0:
-            raise ValueError("Minimum range must be finite and nonnegative.")
+        if self.minimum_range != "auto" and (
+            isinstance(self.minimum_range, (str, bool))
+            or not isfinite(self.minimum_range)
+            or self.minimum_range < 0
+        ):
+            raise ValueError("Minimum range must be 'auto' or finite and nonnegative.")
         if type(self.interpolate_crossings) is not bool:
             raise ValueError("Interpolate crossings must be boolean.")
 

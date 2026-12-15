@@ -130,6 +130,7 @@ def export_results(
                             asdict(cycle) for cycle in segment.rejected_cycles
                         ],
                         "analyzed_duration_s": segment.analyzed_duration_s,
+                        "effective_minimum_range": segment.effective_minimum_range,
                         "status": segment.status,
                     }
                     for i, segment in enumerate(peak.segments)
