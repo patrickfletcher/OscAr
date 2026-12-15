@@ -1,0 +1,65 @@
+"""Explicit settings for measurements available in the headless package."""
+
+from dataclasses import dataclass, field
+from math import isfinite
+from typing import Literal
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PeakSettings:
+    """Reversal threshold and the level used for a pulse's active span."""
+
+    reversal_fraction: float = 0.35
+    minimum_reversal: float = 0.0
+    active_level: float = 0.5
+
+    def __post_init__(self) -> None:
+        """Check the limits of the reversal rule and active level."""
+        if not (0 < self.reversal_fraction < 1 and 0 < self.active_level < 1):
+            raise ValueError(
+                "Reversal fraction and active level must lie strictly between 0 and 1."
+            )
+        if not isfinite(self.minimum_reversal) or self.minimum_reversal < 0:
+            raise ValueError("Minimum reversal must be finite and nonnegative.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DetectorInputSettings:
+    """Range anchors, amplitude floor and crossing convention for native samples."""
+
+    range_percentiles: tuple[float, float] = (0.0, 100.0)
+    minimum_range: float = 0.0
+    interpolate_crossings: bool = True
+
+    def __post_init__(self) -> None:
+        """Check the range anchors, floor and crossing convention."""
+        low, high = self.range_percentiles
+        if not 0 <= low < high <= 100:
+            raise ValueError(
+                "Range percentiles must be increasing and lie between 0 and 100."
+            )
+        object.__setattr__(self, "range_percentiles", (low, high))
+        if not isfinite(self.minimum_range) or self.minimum_range < 0:
+            raise ValueError("Minimum range must be finite and nonnegative.")
+        if type(self.interpolate_crossings) is not bool:
+            raise ValueError("Interpolate crossings must be boolean.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AnalysisSettings:
+    """Settings for unsmoothed peaks on the longest continuous segment."""
+
+    baseline: Literal["none", "constant_subtract"] = "none"
+    max_gap_intervals: float = 1.5
+    minimum_intervals: int = 2
+    detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
+    peak: PeakSettings = field(default_factory=PeakSettings)
+
+    def __post_init__(self) -> None:
+        """Check the baseline and support settings."""
+        if self.baseline not in {"none", "constant_subtract"}:
+            raise ValueError("Choose none or constant_subtract for the baseline.")
+        if not isfinite(self.max_gap_intervals) or self.max_gap_intervals < 1:
+            raise ValueError("Maximum gap must be finite and at least one interval.")
+        if type(self.minimum_intervals) is not int or self.minimum_intervals < 1:
+            raise ValueError("Minimum intervals must be a positive integer.")

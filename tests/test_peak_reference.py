@@ -1,19 +1,102 @@
-"""Check the manufactured inputs and their reference before porting the detector."""
+"""Compare the headless detector and native sample selection with the reference."""
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from oscarkit import infer_cadence
-from oscarkit.model import window_slice
+from oscarkit import analyze, infer_cadence
+from oscarkit.model import Observation, window_slice
+from oscarkit.settings import AnalysisSettings, DetectorInputSettings, PeakSettings
 
 REFERENCE = json.loads(
     (Path(__file__).parent / "fixtures" / "peak_reference.json").read_text(
         encoding="utf-8"
     )
 )
+
+
+def test_analyze_reproduces_every_saved_peak_field() -> None:
+    configured = REFERENCE["settings"]
+    detector = configured["detector_input"].copy()
+    assert detector.pop("smoothing") == "off"
+    assert configured["baseline"] == {
+        "method": "polynomial",
+        "degree": 0,
+        "correction": "subtract",
+        "scope": "window",
+    }
+    assert configured["support"] == "longest_continuous"
+    settings = AnalysisSettings(
+        baseline="constant_subtract",
+        peak=PeakSettings(**configured["peak"]),
+        detector_input=DetectorInputSettings(**detector),
+        max_gap_intervals=configured["maximum_gap_intervals"],
+        minimum_intervals=configured["minimum_intervals"],
+    )
+    time = np.asarray(REFERENCE["time_s"])
+    for case in REFERENCE["cases"]:
+        expected = case["expected"]
+        signal = REFERENCE["signals"][case["signal"]]
+        values = np.asarray(signal["values"])
+        selected = window_slice(time, *case["bounds_s"])
+        obs = Observation.from_arrays(
+            time[selected],
+            values[selected],
+            cadence_s=infer_cadence(time),
+            sample_offset=selected.start,
+            unit=REFERENCE["signal_unit"],
+        )
+        peak = analyze(obs, settings).peak
+        assert list(peak.sample_slice or ()) == expected["sample_slice"]
+        for key in ("status", "n_events", "n_cycles", "cycle_status", "span_status"):
+            assert getattr(peak, key) == expected[key]
+        for key in (
+            "analyzed_duration_s",
+            "cycle_period_mean_s",
+            "height_mean",
+            "half_height_span_fraction",
+        ):
+            actual = getattr(peak, key)
+            if expected[key] is None:
+                assert actual is None
+            else:
+                assert actual == pytest.approx(expected[key], rel=1e-12, abs=1e-12)
+        timing = expected["timing"]
+        for key in (
+            "landmark",
+            "n_intervals",
+            "longest_run",
+            "status",
+            "cadence_supported",
+        ):
+            assert getattr(peak.timing, key) == timing[key]
+        for key, atol in (("period_mean_s", 1e-9), ("frequency_hz", 1e-15)):
+            if timing[key] is None:
+                assert getattr(peak.timing, key) is None
+            else:
+                assert getattr(peak.timing, key) == pytest.approx(
+                    timing[key], rel=1e-12, abs=atol
+                )
+        for event, wanted in zip(peak.events, expected["events"], strict=True):
+            fields = asdict(event)
+            for key, value in wanted.items():
+                if isinstance(value, float):
+                    assert fields[key] == pytest.approx(value, rel=1e-12, abs=1e-9)
+                else:
+                    assert fields[key] == value
+        known = {
+            i for i in signal["component_maxima"] if selected.start <= i < selected.stop
+        }
+        found = {
+            e.sample_index
+            for e in peak.events
+            if e.kind == "maximum" and not e.censored
+        }
+        assert sorted(known - found) == expected["missed_maxima"]
+        assert sorted(found - known) == expected["extra_maxima"]
 
 
 def test_reference_uses_original_samples_and_recording_cadence() -> None:

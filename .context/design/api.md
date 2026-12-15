@@ -1584,8 +1584,11 @@ Each event keeps its zero-based sample index in the full recording.
 An interpolated crossing also keeps its time and the sample time that
 confirmed it. Missed and extra maxima compare uncensored maxima with peaks
 of the manufactured periodic component inside the selected window.
-The [reference tests](../../tests/test_peak_reference.py) check these inputs
-and the analytic waveform. Use the saved events for the detector comparison.
+The [reference tests](../../tests/test_peak_reference.py) check the analytic
+waveform and compare every saved event with the headless calculation.
+The working subset of `analyze` accepts one source-channel observation and
+explicit settings for unsmoothed peaks. Its result retains the observation,
+settings, baseline, support and timing intervals. [Peak guide](../../docs/peaks.md)
 
 #### Additional reference cases
 

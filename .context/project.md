@@ -24,7 +24,8 @@ for the port; it is not published.
 
 **Main materials and entry points**: Scripts open original and edited Excel files
 or CSV, inspect source marks, infer the sampling interval and select the original
-samples in a window. [Import guide](../docs/import.md)
+samples in a window. The shared headless calculation measures unsmoothed
+peaks on that recording. [Import guide](../docs/import.md) and [peak guide](../docs/peaks.md)
 The [desktop design](design/desktop.md) describes the researcher’s first session.
 
 **How a result or behavior is checked**: Tests and pre-commit hooks run locally.
@@ -32,9 +33,8 @@ The CI workflow has not run, because nothing is pushed yet.
 
 ## Current Work
 
-**Current focus**: Port the unsmoothed peak calculation against the captured
-reference. The script and inspector can then use the same imported recording
-and the same event result.
+**Current focus**: Export the same event a researcher sees in the read-only
+inspector. Exercise the installed starter outside a source checkout.
 
 ## Product decisions
 
@@ -79,17 +79,19 @@ from windows too short to support them. An unavailable value can be replaced by
 a zero.
 
 **Smallest useful check**: Run `uv run pytest tests/test_peak_reference.py`.
-It checks sample selection and sampling interval against the captured values,
-then checks the expected peak measurements against the manufactured waveform.
+It compares the working detector with the captured landmarks, times, counts,
+measurements and reasons for unavailable values on all three manufactured cases.
 
 **Current findings and limits**: One complete pulse has a measurable height
 in the short window. It supplies no interval between successive half-height
-crossings in the same direction. Peak detection in the package remains pending.
+crossings in the same direction. The first implementation covers unsmoothed
+peaks with baseline set to none or constant subtraction. Missing and excluded
+samples break support. Recovery bridges and smoothing belong with their method ports.
 
 **What later work depends on**: The Excel reader, script and inspector must
-agree on the same original samples. The first peak port must reproduce the
-saved landmarks, including the final censored maximum, and the measurement
-availability in each case.
+agree on the same original samples. The peak calculation reproduces the
+saved landmarks, including the final censored maximum. The inspector and
+export must consume those returned events and their recorded settings.
 
 ## Unresolved Questions
 

@@ -9,8 +9,10 @@ import openpyxl  # type: ignore[import-untyped]
 import pytest
 import xlwt  # type: ignore[import-untyped]
 
-from oscarkit import read_csv, read_workbook
+from oscarkit import analyze, build_observation, read_csv, read_workbook
 from oscarkit.io import AmbiguousRowsError, ColumnMapping, MetaFluorOptions, ReaderError
+from oscarkit.model import FromChannel, ReadoutSpec, Window
+from oscarkit.settings import AnalysisSettings
 
 
 def write_book(path: Path, data: dict[str, list[list[object]]]) -> None:
@@ -174,3 +176,37 @@ def test_sole_ratio_without_region_label(tmp_path: Path) -> None:
         result.recording.channel_values("ratio", "R1"), [7, 8]
     )
     assert [i.kind for i in result.issues] == ["local_roi"]
+
+
+def test_peak_uses_the_same_recording_from_both_excel_layouts(tmp_path: Path) -> None:
+    raw = tmp_path / "original.xls"
+    edit = tmp_path / "edited.xlsx"
+    pulse = [0, 1, 4, 6, 7, 5, 3, 1]
+    acquisition: list[list[object]] = [["Time (min)", "R1 W1 Avg", "R1 R1"]]
+    edited: list[list[object]] = [["Time (min)", "R1 R1"]]
+    for i in range(37):
+        t, y = (i + 1) / 4, pulse[i % 8]
+        if i == 12:
+            acquisition.append([t, "switch"])
+            edited.append([t])
+        acquisition.append([t, 20 + y, y])
+        edited.append([t, y])
+    write_book(raw, {"Data": acquisition})
+    write_book(edit, {"Data": edited})
+    events = []
+    for path in (raw, edit):
+        rec = read_workbook(
+            path, MetaFluorOptions(time_only="mark"), recording_id="trial"
+        ).recording
+        readout = ReadoutSpec(
+            key="ratio", label="Ratio", expr=FromChannel("R1"), unit="ratio"
+        )
+        window = Window(window_id="whole", start_s=15.0, end_s=555.0)
+        result = analyze(
+            build_observation(rec, window, "R1", readout), AnalysisSettings()
+        )
+        assert result.peak.n_cycles == 3
+        assert result.peak.timing.period_mean_s == pytest.approx(120.0)
+        assert rec.marks[0].time_s == 195.0
+        events.append(result.peak.events)
+    assert events[0] == events[1]

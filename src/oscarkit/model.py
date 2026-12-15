@@ -149,3 +149,130 @@ class Recording:
             if column.channel == channel and column.roi_id == roi_id:
                 return column.values
         raise KeyError((channel, roi_id))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Window:
+    """A named closed interval on the recording's source clock."""
+
+    window_id: str
+    start_s: float
+    end_s: float
+
+
+@dataclass(frozen=True, slots=True)
+class FromChannel:
+    """Use the measured values in one source channel."""
+
+    channel: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadoutSpec:
+    """A named readout of a source channel, including a source-computed ratio."""
+
+    key: str
+    label: str
+    expr: FromChannel
+    unit: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ObservationKey:
+    """Identify one recording, window, region and readout."""
+
+    recording_id: str
+    window_id: str
+    roi_id: str
+    readout: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Observation:
+    """Immutable native samples for one measurement and their recording offset."""
+
+    key: ObservationKey
+    unit: str
+    cadence_s: float | None
+    sample_offset: int
+    _times: bytes = field(repr=False)
+    _values: bytes = field(repr=False)
+    _excluded: bytes = field(repr=False)
+
+    @classmethod
+    def from_arrays(
+        cls,
+        time_s: ArrayLike,
+        values: ArrayLike,
+        *,
+        cadence_s: float | None,
+        unit: str = "a.u.",
+        key: ObservationKey | None = None,
+        excluded: ArrayLike | None = None,
+        sample_offset: int = 0,
+    ) -> Observation:
+        """Copy one window with the cadence determined for the full recording."""
+        times = _time_axis(time_s)
+        signal = np.asarray(values, dtype=np.float64)
+        if signal.shape != times.shape or np.isinf(signal).any():
+            raise ValueError("Supply one finite or missing value per sample time.")
+        if cadence_s is not None and (not np.isfinite(cadence_s) or cadence_s <= 0):
+            raise ValueError("The recording cadence must be positive and finite.")
+        if type(sample_offset) is not int or sample_offset < 0:
+            raise ValueError("Supply a nonnegative recording sample offset.")
+        mask = (
+            np.zeros(times.size, dtype=bool)
+            if excluded is None
+            else np.asarray(excluded)
+        )
+        if mask.shape != times.shape or mask.dtype != np.bool_:
+            raise ValueError("Supply a boolean exclusion per sample.")
+        identity = key or ObservationKey(
+            recording_id="adhoc", window_id="all", roi_id="trace", readout="signal"
+        )
+        return cls(
+            key=identity,
+            unit=unit,
+            cadence_s=cadence_s,
+            sample_offset=sample_offset,
+            _times=times.tobytes(),
+            _values=signal.tobytes(),
+            _excluded=mask.tobytes(),
+        )
+
+    @property
+    def time_s(self) -> NDArray[np.float64]:
+        """Return the original sample times in seconds."""
+        return np.frombuffer(self._times, dtype=np.float64)
+
+    @property
+    def values(self) -> NDArray[np.float64]:
+        """Return the original readout in its declared unit."""
+        return np.frombuffer(self._values, dtype=np.float64)
+
+    @property
+    def excluded(self) -> NDArray[np.bool_]:
+        """Return samples explicitly excluded from this measurement."""
+        return np.frombuffer(self._excluded, dtype=np.bool_)
+
+
+def build_observation(
+    recording: Recording, window: Window, roi_id: str, readout: ReadoutSpec
+) -> Observation:
+    """Select the original samples once for either a script or an inspector."""
+    indices = recording.timebase.index_range(window.start_s, window.end_s)
+    values = recording.channel_values(readout.expr.channel, roi_id)
+    key = ObservationKey(
+        recording_id=recording.recording_id,
+        window_id=window.window_id,
+        roi_id=roi_id,
+        readout=readout.key,
+    )
+    return Observation.from_arrays(
+        recording.timebase.time_s[indices],
+        values[indices],
+        key=key,
+        unit=readout.unit,
+        cadence_s=recording.timebase.cadence_s,
+        sample_offset=indices.start,
+    )

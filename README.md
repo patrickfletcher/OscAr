@@ -11,6 +11,9 @@ Open an original MetaFluor Excel file, an edited ratio-only sheet or a CSV
 from Python. The reader keeps the original samples and protocol marks.
 [Open a recording](docs/import.md)
 
+Scripts can measure unsmoothed peaks on a source channel and inspect the
+sample and confirmation time for each event. [Measure peaks](docs/peaks.md)
+
 The library can infer the nominal sampling interval and select the
 original samples in a time window. Both calls take seconds.
 
@@ -28,8 +31,8 @@ window_slice(times, 15.0, 45.0)  # slice(1, 4) includes the sample at 45 s
 The planned starter project uses a manufactured recording that a researcher can open in
 the desktop application or measure from Python.
 
-The library will correct slow trends, estimate power spectra and detect peak
-and plateau events for each region of interest (ROI). Researchers will be
+The library will add slow-trend correction, power spectra and plateau
+detection for each region of interest (ROI). Researchers will be
 able to save window edits and exclusions, reopen a project and export each
 measurement with its units, settings and any reason it is unavailable. The
 desktop will use the same calculations as a script. [Glossary](docs/glossary.md)
