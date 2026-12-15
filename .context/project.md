@@ -45,15 +45,18 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical task**: Extend unsmoothed peaks to every eligible stretch
-of an observation. Return each stretch's original sample indices and cycles.
-Identify which stretch serves as the reference. Use the [two-pulse case](design/api.md#two-pulses-separated-by-a-gap)
-to check both the count and the unavailable crossing interval. Keep the
-current longest-stretch result reproducible with saved projects and settings.
+**Next numerical task**: Fit a polynomial baseline on retained native samples
+through the headless calculation. Start with a known linear trend and recover
+its fitted values and the units of the corrected signal. Exercise a constant,
+a near-zero baseline and too few retained samples before adding another fit.
+Keep the current constant-subtraction recipe reproducible. See the
+[pipeline order](design/api.md#61-pipeline-order) and the decisions below.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
-install, open a recording or recover an edit. macOS and Linux trials remain open.
+install, open a recording or recover an edit. If Windows blocks a save, check
+whether the message helps them reopen the project and find their intended
+trim and exclusions. macOS and Linux trials remain open.
 
 ## Product decisions
 
@@ -79,7 +82,7 @@ Comparisons on experimental recordings stay with the project that collected them
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
-| S4. Native samples and peak support | Measure stretches on either side of a real break. Keep same-direction timing intervals within a stretch. Return the reference stretch for future spectral comparisons. |
+| S4. Native samples and peak support | Implemented both support policies. The [two-pulse case](design/api.md#two-pulses-separated-by-a-gap) checks the default, the opt-in result, the reference and the missing crossing interval. |
 | S4. Baselines, corrections and exclusions | Start with a polynomial of known degree. Check fitted values, additive and fractional units, and missing results at a zero denominator. Extend to readout-specific masks and bounded repairs with the [footprint rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint). |
 | S4. Spectra and detectors | Check the Hann spectrum's frequency and integrated power on known signals. Add plateau detection on known state transitions. Fixed smoothing can use the verified segments. Spectrum-guided smoothing needs a checked spectrum for each segment it uses. |
 | S4. Batch and performance | Compare serial batch results with repeated single-observation calls, including missing outcomes. Profile representative workloads before optimizing a measured bottleneck. Build snapshots from the same stored results. |
@@ -117,11 +120,24 @@ export must consume those returned events and their recorded settings.
 
 ## Unresolved Questions
 
-- Can colleagues install a Python wheel on their lab machines? Try one clean
-  Windows machine before deciding whether a bundled launcher is needed.
-- Can someone who performs the recordings follow the public walkthrough and
-  identify their own time units, protocol marks and first result? Use the
-  first lab trial to find the step where they need a colleague's help.
+The headless ports can proceed under the [current product decisions](#product-decisions).
+Reduce a disagreement with the prototype to a trace with an independently
+known answer. Involve the recording scientist when the resolution changes
+what a result means or which settings the lab should use.
+
+| When | What to settle | Evidence to bring to the decision |
+| --- | --- | --- |
+| First fitted baseline and first proposed repair | Which corrections and repair widths, if any, to recommend for a named readout. Subtraction preserves signal units. Fractional correction measures change relative to the fitted baseline. | Recover a known trend and residual, including a near-zero denominator. On a masked trace, measure the clean cycles on both sides and reject the cycle that crosses the repair. Keep repairs off unless selected. [Exclusion and repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
+| First spectrum or second detector | Which calculation belongs in a shared module, and what each method can measure on a short or broken trace. | Reuse the native ranges and reference selection when the second method needs them. Check a known frequency and integrated power, a harmonic and a short control. Check plateau occupancy against known transitions. [Method checks](design/api.md#checking-a-numerical-port) |
+| First proposed lab preset | Which question the preset answers and what size of timing error, missed pulse or extra pulse would change its use. Change the new-project support default only if the extra stretches matter for that use. | Compare the candidate with existing settings on known signals and representative recordings. Show differences in measurements and availability. Keep the exact recipe when reopening an existing project. |
+| First downstream script or frozen table | Which fields and rule versions that consumer will depend on. A stretch number is local to the calculation. The original sample index locates an event on its recording. | Reopen a saved example and reproduce the observation, units, native indices, settings, values and reasons before promising compatibility. Exercise an edited window to distinguish a changed result from the saved one. [Result identity](design/api.md#63-analyze-and-computation-identity) |
+| First representative serial batch | Whether measured time or memory warrants caching or parallel work. | Compare the batch with repeated single calls, including unavailable results. Profile a typical run and the slowest representative observation before choosing an optimization. |
+| First colleague's session | Which inspector change would help most, and whether installation needs a bundled launcher. | On clean Windows, watch a colleague open their usual Excel file, explain a pulse, follow one region through two exposures, trim, save and reopen. Repeat on macOS and Linux as machines become available. [Starter walkthrough](../docs/getting-started.md) |
+
+Ask the originating project for a missing reference or a material discrepancy.
+An adopter can test a pinned build on a copy when it covers the measurements
+that project relies on. Confirm the package name before the first public push.
+Settle credit, citation and distribution before publishing.
 
 ## Sharing and Reuse
 
