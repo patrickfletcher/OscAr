@@ -1070,6 +1070,12 @@ identifiers appear in the report. Conflicting or unmapped decisions remain
 available with their original identities until the researcher resolves them.
 Save the new recording only after the researcher accepts the reconciliation.
 
+The reader stores both the requested selection and the resolved one-based
+columns with the source digest. A reordered named header can identify the
+same region. Positional selections and the local `R1` assigned to a sole
+unlabeled ratio need an explicit match when the source digest changes.
+The same constraint applies to overrides that refer to individual source rows.
+
 ### 8.3 Curation model
 
 | Type | Fields | Rules |

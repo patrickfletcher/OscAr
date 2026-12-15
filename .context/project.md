@@ -34,8 +34,9 @@ The CI workflow has not run, because nothing is pushed yet.
 
 ## Current Work
 
-**Current focus**: Save the first local session. Trim a window, exclude a region
-with a reason, undo the edit and reopen the saved measurements in a new process.
+**Current focus**: Implement the first local save in this repository using the
+manufactured starter. The [saved-session cases](design/workflow.md#saving-decisions)
+cover a scoped edit, an interrupted save and re-import with reordered regions.
 
 ## Product decisions
 
@@ -59,7 +60,7 @@ checkout alone.
 | --- | --- |
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
-| S3. First lab session | Add trim, exclude with a reason, undo, save and reopen. Reopen the starter in a new process and reproduce its edited result by script. Recover an interrupted save and detect an externally edited file. Try the walkthrough on Windows first and exercise the installed example on macOS and Linux. |
+| S3. First lab session | Start with a headless trim, scoped exclusion, undo and atomic save. Reopen the starter in another process and reproduce the edited result. Check interruption, external edits and reordered or missing regions. Then wire the same operations into the inspector. Try the walkthrough on a clean Windows lab machine and exercise it on macOS and Linux. |
 | S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
 

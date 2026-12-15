@@ -68,8 +68,10 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
         manifest["observations"][0]["settings"]["detector_input"]["minimum_range"]
         == 0.5
     )
-    assert manifest["observations"][0]["source"]["options"]["channels"] == {
-        "ratio": {"R1": 2, "R2": 3}
+    options = manifest["observations"][0]["source"]["options"]
+    assert options["channels"] == {"ratio": {"R1": 2, "R2": 3}}
+    assert options["column_selection"]["channels"] == {
+        "ratio": {"R1": "R1 R1", "R2": "R2 R1"}
     }
     with pytest.raises(FileExistsError):
         create_example(folder)

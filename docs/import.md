@@ -49,3 +49,9 @@ row choices take precedence. The recording retains the selected conventions.
 
 For a CSV export, pass the same mapping to `read_csv(path, mapping, recording_id="trial")`.
 Set `delimiter`, `decimal` and `encoding` for the file's format.
+
+The export manifest records how you selected each column and where the
+reader found it. A mapping that names `R2 R1` will find that header if a
+colleague moves the column. A mapping that specifies column 3 will read
+whatever occupies column 3. Check the mapping when a headerless file changes.
+The reader assigns the local name `R1` to a sole ratio with no region label.

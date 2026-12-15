@@ -80,6 +80,20 @@ excluding that region in that window. Its parent, siblings and earlier
 exposure retain their own decisions. A note can record uncertainty while
 keeping the observation included. [Product decisions](../project.md#product-decisions)
 
+For the first saved-session check, trim one window and exclude `R2` in that
+window with a reason. Verify that undo restores the draft. Save, reopen in
+a fresh process, and verify that another window and region keep their values.
+Interrupt a save between two file replacements and recover the complete
+revision. An external edit in Excel must be preserved alongside the pending draft.
+
+Re-import the two named regions with their columns exchanged. The saved
+reason belongs to `R2` after it moves. A removed, renamed or ambiguous region
+needs reconciliation. If the changed sheet has only positions or a locally
+assigned region name, ask the researcher to map the affected region. Keep
+row-number overrides tied to the version of the source that supplied those
+rows. The [reader tests](../../tests/test_readers.py) exercise the identities
+and changed-file cases that the saved-session tests will use.
+
 ## What can be measured after an edit
 
 A window edit changes which periods the data can measure. Show duration support beside the boundary grips. Duration support says whether the usable data last long enough for a measurement.

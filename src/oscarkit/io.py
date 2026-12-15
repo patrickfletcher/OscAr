@@ -256,7 +256,7 @@ def _layout(
 def _read_rows(
     rows: Table,
     layout: _Layout,
-    options: RowOptions,
+    options: ColumnMapping | MetaFluorOptions,
     *,
     path: Path,
     digest: str,
@@ -282,11 +282,12 @@ def _read_rows(
     labels = [] if header is None else [_text(v) for v in rows[header]]
     issues: list[ImportIssue] = []
     marker_column = layout.acquisition and sum(bool(label) for label in labels) > 2
-    if (
+    assigned_roi = (
         isinstance(options, MetaFluorOptions)
         and len(layout.signals) == 1
         and not _SIGNAL.fullmatch(labels[layout.signals[0][2]])
-    ):
+    )
+    if assigned_roi:
         issues.append(
             ImportIssue("local_roi", "Assigned R1 to the sole ratio column.", first, 2)
         )
@@ -436,8 +437,22 @@ def _read_rows(
     channels: dict[str, dict[str, int]] = {}
     for column in columns:
         channels.setdefault(column.channel, {})[column.roi_id] = column.source_column
+    selection: dict[str, object]
+    if isinstance(options, ColumnMapping):
+        selection = {
+            "mode": "explicit",
+            "time_column": options.time_column,
+            "channels": {key: dict(rois) for key, rois in options.channels.items()},
+        }
+    else:
+        selection = {
+            "mode": "metafluor",
+            "channel_keys": dict(options.channel_keys),
+            "local_roi_ids": ["R1"] if assigned_roi else [],
+        }
     saved_options = dict(
         header=header is not None,
+        column_selection=selection,
         time_column=layout.time + 1,
         time_unit=layout.unit,
         channels=channels,

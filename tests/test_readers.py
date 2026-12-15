@@ -1,6 +1,7 @@
 """Genuine Excel files and CSV exercise original cell addresses and clocks."""
 
 import hashlib
+import json
 import pickle
 from pathlib import Path
 
@@ -176,6 +177,85 @@ def test_sole_ratio_without_region_label(tmp_path: Path) -> None:
         result.recording.channel_values("ratio", "R1"), [7, 8]
     )
     assert [i.kind for i in result.issues] == ["local_roi"]
+    selection = json.loads(result.recording.source.options_json)["column_selection"]
+    assert selection["local_roi_ids"] == ["R1"]
+
+
+def test_named_regions_stay_with_their_samples_when_columns_move(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "regions.xlsx"
+    named = ColumnMapping(
+        header=True,
+        time_column="Time (s)",
+        time_unit="s",
+        channels={"ratio": {"R1": "R1 R1", "R2": "R2 R1"}},
+    )
+    automatic = MetaFluorOptions(channel_keys={"R1": "ratio"})
+    readout = ReadoutSpec(
+        key="ratio", label="Ratio", expr=FromChannel("ratio"), unit="ratio"
+    )
+    originals: list[list[object]] = [
+        ["Time (s)", "R1 R1", "R2 R1"],
+        [15, 1, 8],
+        [30, 2, 9],
+    ]
+    for order in ((0, 1, 2), (0, 2, 1)):
+        write_book(path, {"Data": [[row[i] for i in order] for row in originals]})
+        for mapping in (named, automatic):
+            rec = read_workbook(path, mapping, recording_id="example").recording
+            options = json.loads(rec.source.options_json)
+            assert options["channels"]["ratio"]["R2"] == order.index(2) + 1
+            obs = build_observation(rec, None, "R2", readout)
+            assert obs.key.roi_id == "R2"
+            np.testing.assert_array_equal(obs.values, [8, 9])
+            selection = options["column_selection"]
+            if mapping is named:
+                assert selection == {
+                    "mode": "explicit",
+                    "time_column": "Time (s)",
+                    "channels": named.channels,
+                }
+            else:
+                assert selection == {
+                    "mode": "metafluor",
+                    "channel_keys": {"R1": "ratio"},
+                    "local_roi_ids": [],
+                }
+
+    bad_headers = (["Time (s)", "R1 R1", "R3 R1"], ["Time (s)", "R1 R1", "R1 R1"])
+    for header in bad_headers:
+        write_book(path, {"Data": [list(header), *originals[1:]]})
+        with pytest.raises(ReaderError):
+            read_workbook(path, named, recording_id="example")
+    with pytest.raises(ReaderError, match="more than one"):
+        read_workbook(path, automatic, recording_id="example")
+
+
+def test_positional_mapping_records_the_limits_of_region_identity(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "unnamed.xlsx"
+    mapping = ColumnMapping(
+        header=False,
+        time_column=1,
+        time_unit="s",
+        channels={"ratio": {"R1": 2, "R2": 3}},
+    )
+    write_book(path, {"Data": [[15, 1, 8], [30, 2, 9]]})
+    original = read_workbook(path, mapping, recording_id="example").recording
+    write_book(path, {"Data": [[15, 8, 1], [30, 9, 2]]})
+    changed = read_workbook(path, mapping, recording_id="example").recording
+    assert original.source.sha256 != changed.source.sha256
+    assert original.source.options_json == changed.source.options_json
+    selection = json.loads(changed.source.options_json)["column_selection"]
+    assert selection == {
+        "mode": "explicit",
+        "time_column": 1,
+        "channels": mapping.channels,
+    }
+    np.testing.assert_array_equal(original.channel_values("ratio", "R2"), [8, 9])
+    np.testing.assert_array_equal(changed.channel_values("ratio", "R2"), [1, 2])
 
 
 def test_peak_uses_the_same_recording_from_both_excel_layouts(tmp_path: Path) -> None:
