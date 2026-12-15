@@ -1630,6 +1630,22 @@ The working subset of `analyze` accepts one source-channel observation and
 explicit settings for unsmoothed peaks. Its result retains the observation,
 settings, baseline, support and timing intervals. [Peak guide](../../docs/peaks.md)
 
+#### Two pulses separated by a gap
+
+The [two-pulse case](../../tests/test_peak_reference.py) has two equal-duration
+stretches separated by a 90 s acquisition gap. Each contains a confirmed
+trough, peak and trough. The complete pulses peak at native indices 2 and 7,
+at 30 s and 180 s. Each has height 4 and a trough-to-trough duration of 30 s.
+Each supplies one rising crossing. There are zero within-stretch intervals
+between successive rising crossings, so their mean is unavailable.
+
+The current longest-stretch policy measures the earlier pulse on the joined
+trace. The test also checks each stretch separately through `analyze`. The
+first multi-segment port should return both pulses in one call and keep the
+crossing interval unavailable. The earlier stretch remains the reference
+when durations tie. This case exercises a real gap in sampling. Reconstruction
+across explicitly excluded samples needs its own [repair case](#47-exclusions-sample-exclusions-and-the-repair-footprint).
+
 #### Additional reference cases
 
 **Synthetic fixtures.** The starter and numerical tests share deterministic

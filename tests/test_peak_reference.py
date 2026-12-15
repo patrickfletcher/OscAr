@@ -179,3 +179,38 @@ def test_control_range_is_below_the_shared_floor() -> None:
     assert expected["height_mean"] is None
     assert expected["timing"]["status"] == "no_crossings"
     assert expected["timing"]["frequency_hz"] is None
+
+
+@pytest.mark.parametrize(
+    ("start", "stop", "peak_index", "cycle_s"),
+    [
+        pytest.param(0, 5, 2, (15.0, 30.0, 45.0), id="first-stretch"),
+        pytest.param(5, 10, 7, (165.0, 180.0, 195.0), id="second-stretch"),
+        pytest.param(0, 10, 2, (15.0, 30.0, 45.0), id="current-longest-stretch"),
+    ],
+)
+def test_two_pulses_separated_by_a_gap(
+    start: int, stop: int, peak_index: int, cycle_s: tuple[float, float, float]
+) -> None:
+    """Each observed stretch has one complete pulse and one rising crossing."""
+    time_s = [0, 15, 30, 45, 60, 150, 165, 180, 195, 210]
+    values = [4, 0, 4, 0, 4] * 2
+    observation = Observation.from_arrays(
+        time_s[start:stop], values[start:stop], cadence_s=15, sample_offset=start
+    )
+    settings = AnalysisSettings(
+        baseline="constant_subtract",
+        detector_input=DetectorInputSettings(minimum_range=0.5),
+    )
+    peak = analyze(observation, settings).peak
+    maxima = [
+        event.sample_index
+        for event in peak.events
+        if event.kind == "maximum" and not event.censored
+    ]
+    assert maxima == [peak_index]
+    (cycle,) = peak.cycles
+    assert (cycle.start_s, cycle.peak_s, cycle.end_s) == cycle_s
+    assert cycle.height == pytest.approx(4, rel=0, abs=1e-12)
+    assert peak.timing.n_intervals == 0
+    assert peak.timing.period_mean_s is None
