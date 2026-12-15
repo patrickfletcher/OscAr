@@ -731,7 +731,8 @@ can match results cheaply. `analyze` raises only for invalid settings
 ### 6.4 Facade and an end-to-end script
 
 For an executable example today, run the [packaged measurement script](../../src/oscarkit/example/measure.py).
-The examples below show the planned batch and project interfaces.
+For saving and reopening one recording today, use the [project and draft methods](#8-projects-and-curation).
+The examples below show the proposed batch workflow and additional project interfaces.
 
 ```python
 # Intended public names as their implementations become available
@@ -1066,6 +1067,9 @@ into the replacement reader.
 
 ### 8.2 On-disk layout
 
+Version 1 uses the single-recording files listed in [Projects and curation](#8-projects-and-curation).
+The layout below also shows files proposed for later features.
+
 ```text
 <project>/
     project.toml                  identity, schema version, entry time unit, channels,
@@ -1082,7 +1086,6 @@ into the replacement reader.
     .oscarkit/                    lock, revision.json, temporary save journal
 ```
 
-This layout describes the developed design, including later project features.
 Text files diff in version control and open in spreadsheets and R. Curation
 files live beside their recording, so one recording's save touches few files.
 Display preferences live outside the project ([10.5](#105-display-preferences)).
@@ -1368,8 +1371,8 @@ command retains its own time and source.
 with options for delimiter, decimal separator and encoding. For the starter,
 use exactly representable or consistently rounded sample values. Check that
 its Excel file and CSV select the same samples and produce matching results.
-The planned project format uses `time_s` and `<channel>|<roi>` columns
-for normalized samples.
+Saved projects store normalized samples in `samples.csv`. Its first column is
+`time_s`, followed by one `<channel>|<roi>` column for each signal.
 
 **MetaFluor acquisition layout.** The reader finds the table header, retains
 the region description lines and records the wavelength names. It maps
@@ -1400,7 +1403,8 @@ with verified channel mappings and example files.
 `oscarkit-inspect` opens one recording and measures the selected channel
 through the headless API. The current widget runs the calculation
 synchronously. It draws the result and exports its stored settings.
-For editing, put drafts and save operations in the headless project code.
+The inspector edits a [headless draft](../../src/oscarkit/session.py) and calls
+the [same save and reopen operations](../../src/oscarkit/project.py) as a script.
 Introduce background requests and result matching when the desktop needs
 them. The view model below describes that later interface.
 

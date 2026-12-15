@@ -47,6 +47,11 @@ on a colleague's computer, macOS and Linux remains to be tried.
 with a researcher on a clean Windows lab machine. Exercise the same workflow
 on macOS and Linux. Measure where installation or the edit sequence needs help.
 
+While arranging the trial, development can proceed with one numerical method
+from S4. Start with its [numerical rules](design/api.md#142-versioned-algorithm-rules)
+and manufactured cases. If an expected value or an unavailable outcome is
+unclear, ask the prototype project for that specific comparison.
+
 ## Product decisions
 
 | Decision | Reason |

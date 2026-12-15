@@ -18,7 +18,7 @@ methods or curating recordings.
 | Readout | A signal analyzed for every region of interest. It is a channel or a signal derived from channels, such as the ratio of two excitation channels. |
 | Region of interest (ROI) | The part of an image you outlined for measurement. Each signal measured there gives one trace. |
 | Field | The ROIs imaged together in one recording. |
-| Window | The part of a recording selected for measurement. The current inspector measures the full recording. A Python script can select a shorter window. |
+| Window | The part of a recording selected for measurement. Choose **Full recording** to see the whole trace, or **Add window…** to name an interval. Samples at both bounds are included. |
 | Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. |
 | Observation | One measurement unit, identified by its recording, window, ROI and readout. |
 | Biological unit | The source of biological replication, such as one donor or one cell culture. Metadata can link several recordings to one unit. |
