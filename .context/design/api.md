@@ -268,15 +268,16 @@ class Window:
     note: str = ""                       # why the bounds are where they are
     seed: tuple[float, float] | None = None   # generated candidate bounds, kept for audit
 
-def window_slice(timebase: TimeBase, window: Window) -> slice: ...
+def window_slice(time_s: FloatArray, start_s: float, end_s: float) -> slice: ...
 def snap_to_sample(timebase: TimeBase, value_s: float,
                    direction: Literal["nearest", "previous", "next"]) -> float: ...
 ```
 
 **Membership is exact** (rule `window.membership@1`): a sample belongs to a
 window when `start_s <= t <= end_s`, with no tolerance, exactly as the
-prototype compares. `window_slice` returns the half-open index slice of those
-samples; no other module compares times to bounds. Dragged bounds keep their
+prototype compares. `model.window_slice` accepts a recording time array and
+returns the half-open index slice of those samples. `TimeBase.index_range`
+will delegate to it when the recording model lands. Dragged bounds keep their
 raw values. Moving a bound onto a sample time is an explicit editing action
 (`snap_to_sample`), used by the desktop's step-to-sample command.
 
@@ -1559,6 +1560,29 @@ and stored in this repository. Comparisons apply the normalization and
 tolerances in [14.4](#144-golden-comparisons-normalization-and-tolerances).
 Each intended difference ([14.3](#143-intended-differences)) has an
 expected-difference test.
+
+#### First peak reference
+
+The [manufactured reference](../../tests/fixtures/peak_reference.json) stores the
+full time axis in seconds, two signals in arbitrary intensity units and one
+set of settings. The baseline subtracts a fitted constant from each window.
+The detector uses the unsmoothed result and the same absolute range floor
+for every case.
+
+| Case | What the port must reproduce |
+| --- | --- |
+| Full periodic trace | Three complete trough-to-trough cycles and two successive rising half-height intervals give a period of 120 s. The maximum on the final sample is censored because the recording ends before a reversal confirms it. |
+| Short window on that trace | Moving both bounds just beyond their respective samples leaves one complete pulse of height 7. Its half-height span is measurable. There are zero intervals between successive rising crossings, so cadence is unavailable. |
+| Drift and noise | The signal stays below the range floor. The event count is zero. Height and timing each carry their own reason for a missing value. |
+
+Each event keeps its zero-based sample index in the full recording.
+An interpolated crossing also keeps its time and the sample time that
+confirmed it. Missed and extra maxima compare uncensored maxima with peaks
+of the manufactured periodic component inside the selected window.
+The [reference tests](../../tests/test_peak_reference.py) check these inputs
+and the analytic waveform. Use the saved events for the detector comparison.
+
+#### Additional reference cases
 
 **Synthetic fixtures.** The starter and numerical tests share deterministic
 recordings from a seed with component ground truth (oscillation, drift,

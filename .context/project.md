@@ -22,8 +22,8 @@ for the port; it is not published.
 
 ## Current Reality
 
-**Main materials and entry points**: The local Python package is an importable
-skeleton. The [API design](design/api.md) specifies the calculations to port.
+**Main materials and entry points**: The headless package infers a recording's
+sampling interval and selects the samples in a window. The [API design](design/api.md) specifies the calculations to port.
 The [desktop design](design/desktop.md) describes the researcher’s first session.
 
 **How a result or behavior is checked**: Tests and pre-commit hooks run locally.
@@ -49,13 +49,13 @@ window edit, close the application and resume work.
 
 ## Delivery order
 
-The skeleton (S1) is in place locally. Reference capture (S0) begins with
-the first calculation and expands as each method moves. The public package
-must build and run with the reference fixtures alone.
+The skeleton (S1) and the first peak reference (S0) are in place locally.
+Add references as each calculation moves. Run the package tests from this
+checkout alone.
 
 | Stage | Deliverable and check |
 | --- | --- |
-| S0. First reference | Run the peak detector on a periodic trace and a drift-and-noise control with identical settings. A peak gives the script and inspector a specific event to compare. Include a window endpoint on a sample. Save native indices, expected values or reasons for missing values, and units. |
+| S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Install a local wheel outside both checkouts. Open genuine files manufactured in both lab layouts. Match the retained ratio samples and source marks. Exercise an edited copy without column labels. For one region, match the script's exported event time, units and status to the read-only inspector. |
 | S3. First lab session | Add trim, exclude with a reason, undo, save and reopen. Reopen the starter in a new process and reproduce its edited result by script. Recover an interrupted save and detect an externally edited file. Try the walkthrough on Windows first and exercise the installed example on macOS and Linux. |
 | S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
@@ -69,8 +69,7 @@ with its first working example. [Numerical rules](design/api.md#142-versioned-al
 ## Scientific Work, Evidence, and Outputs
 
 **Protected inputs**: The frozen MATLAB code in `matlab/` and the tag
-`matlab-final`, which reproduce earlier analyses. Reference outputs generated
-from the prototype, once added, record its behavior at a pinned revision.
+`matlab-final`, which reproduce earlier analyses. The [manufactured peak reference](../tests/fixtures/peak_reference.json) records the prototype's behavior.
 
 **What could make the result wrong even if the workflow completes or looks
 plausible**: A port can diverge silently from the prototype, for example in the
@@ -78,14 +77,18 @@ window bounds rule, gap handling or support policy. Features can look plausible
 from windows too short to support them. An unavailable value can be replaced by
 a zero.
 
-**Smallest useful check**: For each ported calculation, compare outputs with the
-prototype's reference outputs on manufactured traces with known periods, gaps,
-flat signals and short windows, within stated tolerances. The current test
-checks only that importing the library never loads Qt.
+**Smallest useful check**: Run `uv run pytest tests/test_peak_reference.py`.
+It checks sample selection and sampling interval against the captured values,
+then checks the expected peak measurements against the manufactured waveform.
 
-**Current findings and limits**: No findings yet.
+**Current findings and limits**: One complete pulse has a measurable height
+in the short window. It supplies no interval between successive half-height
+crossings in the same direction. Peak detection in the package remains pending.
 
-**What later work depends on**: Nothing yet.
+**What later work depends on**: The Excel reader, script and inspector must
+agree on the same original samples. The first peak port must reproduce the
+saved landmarks, including the final censored maximum, and the measurement
+availability in each case.
 
 ## Unresolved Questions
 

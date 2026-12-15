@@ -27,6 +27,9 @@ Change a protected input only when the request clearly means to. If a change wou
 
 ## Project Essentials
 
+For a numerical port, start with the [manufactured reference](.context/design/api.md#first-peak-reference).
+Compare the original indices, values, units and reasons for unavailable measurements.
+
 - **What this project is**: The Python successor to the MATLAB OscAr toolbox: a library and an optional desktop application that measure oscillations in imaging time series. The package name `oscarkit` is provisional. `.context/project.md` gives the current state.
 - **Environment**: From the repository root, `uv sync --all-extras` creates `.venv` with Python from `.python-version`, the `gui` extra, and the `dev` and `context` dependency groups. Run every tool through `uv run`. Do not use system Python or another project's environment.
 - **Run and test**: From the repository root: `uv run pytest`, `uv run mypy`, `uv run pre-commit run --all-files` and `uv build`. Set `QT_QPA_PLATFORM=offscreen` for desktop tests without a display.
