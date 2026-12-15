@@ -11,9 +11,10 @@ library and an optional desktop application. Both measure recurring activity in
 imaging time series through one programming interface.
 
 **Who uses the result and what useful outcome they need**: The biologist who
-recorded a fluorescence trace should be able to open the Excel file, find a
-region of interest (ROI) and explain one measured peak. A colleague using
-Python should recover the same samples, units, settings and result.
+recorded the data needs to follow one region of interest (ROI) across exposures,
+compare its readouts and see how trimming or processing changes a measurement.
+Opening an Excel file and explaining one peak is the starter exercise.
+A colleague using Python should recover the same samples, units, settings and result.
 
 **What this builds on**: The [frozen MATLAB toolbox](../matlab/README.md)
 provides the detector lineage. The later Python research prototype supplies
@@ -43,14 +44,14 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Current focus**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
-with a researcher on a clean Windows lab machine. Exercise the same workflow
-on macOS and Linux. Measure where installation or the edit sequence needs help.
+**Recommended next development task**: Let a researcher follow one ROI across
+two exposures with one or two readouts in view. The existing reader, windows
+and peak calculation are enough to start. The [desktop priorities](design/desktop.md#implementation-priorities)
+give the first comparison and the later steps for editing and processing.
 
-While arranging the trial, development can proceed with one numerical method
-from S4. Start with its [numerical rules](design/api.md#142-versioned-algorithm-rules)
-and manufactured cases. If an expected value or an unavailable outcome is
-unclear, ask the prototype project for that specific comparison.
+**Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
+on a clean Windows lab machine. Observe where the researcher needs help to
+install, open a recording or recover an edit. macOS and Linux trials remain open.
 
 ## Product decisions
 
@@ -75,7 +76,8 @@ stay with the project that collected them.
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
-| S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
+| After S3. Inspect one recording across exposures | The [desktop priorities](design/desktop.md#implementation-priorities) propose linked readouts and visual window editing using the working calculation. |
+| S4. Extend numerical coverage | Pair each new trend method, spectrum or detector with a task that uses its result. Start with its [numerical rules](design/api.md#142-versioned-algorithm-rules). Request a prototype comparison when a reference value or unavailable outcome is unclear. Compare covered measurements downstream. Serial cohort export and saved snapshots extend this workflow across recordings. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
 
 Bring the first detector's definition, units, sample selection and support

@@ -41,13 +41,43 @@ The prototype is a desktop application built with the Qt toolkit for one researc
    and its zoom, on the
    current computer. The [inspector test](../../tests/test_inspector.py)
    compares results before and after reopen and checks a reordered source.
-3. **Expand the measurements.** Add the other detector and spectral display
-   as the matching library methods land. Give each common detector setting
-   one stored value and keep draft previews visible until saved.
-4. **Add cohort navigation for a named task.** A future cohort view can open
-   the same inspector on an exported observation, including a missing value.
 
-The [starter walkthrough](workflow.md#the-starter-project) is the first lab trial.
+The following steps are the recommended order after save and reopen. Each
+adds a task the researcher can try with a manufactured recording.
+
+3. **Follow one ROI across exposures.** Keep the ratio-only example full width.
+   Add a paired example with two named readouts, two ROIs and two saved windows.
+   If the file contains extra acquisition channels, choose the readouts once.
+   Select one ROI for both plots. Link their time axes and label each with
+   its own signal units. Keep the time zoom when browsing. Show marks and
+   bounds on the same clock. Check both windows' plotted samples against a
+   script. A missing signal should say which readout is unavailable.
+4. **Trim while looking at the recording.** Add draggable bounds and a
+   one-sample nudge alongside exact numeric entry. Show the selected ROI's
+   events across calculated windows. Selecting a window chooses what to edit.
+   Trim one edge, undo, redo, save and reopen. The edited window's sample indices
+   must match Python. The other window must keep its events. Clear affected
+   markers as soon as their inputs change. [Navigation and drawing](trace-inspector.md#navigation-and-drawing)
+5. **Explain what processing did to a peak.** Start with one fitted baseline,
+   such as the prototype's polynomial fit. Show the raw samples with their
+   fitted trend, the corrected trace and the resulting events. Preview and
+   revert a change on the same axes. Save settings with their readout and units.
+   Give a setting shared by two detectors one editable value per readout.
+   Compare the saved result and its settings with the script export.
+   [Processing controls](trace-inspector.md#which-controls-belong-together)
+6. **Compare measurements, then recordings.** Extend the peak calculation
+   beyond its current longest uninterrupted stretch. For a repaired gap,
+   preserve clean cycles on either side and reject a cycle that
+   crosses it. Introduce plateau events and spectra with examples that show
+   what each measures. A first cohort task is to open a measured or unavailable row
+   from a saved snapshot at its exact recording, window, ROI and readout.
+   [Porting examples](api.md#how-to-use-the-earlier-implementations) and
+   [cohort workflow](workflow.md#cohort-results-and-models)
+
+The [starter walkthrough](workflow.md#the-starter-project) tests installation
+and saving. For the next inspector trial, ask a researcher to follow the same
+ROI through two exposures and explain one event from the trace. Observe where
+they lose the ROI, the time scale or the event's window.
 
 ## Ideas to keep open
 
