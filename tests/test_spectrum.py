@@ -130,3 +130,52 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
     assert out.total_power == pytest.approx(0.04)
     with pytest.raises(ValueError, match="segment"):
         estimate_spectrum(obs, segment=1)
+
+
+def test_band_integral_includes_partial_bins_even_without_a_bin_center() -> None:
+    t = np.arange(256.0)
+    obs = Observation.from_arrays(
+        t, np.cos(2 * np.pi * t / 8), cadence_s=1, unit="counts"
+    )
+    spectrum = estimate_spectrum(obs)
+    df = spectrum.bin_spacing_hz
+    assert df is not None
+    i = int(np.argmax(spectrum.psd))
+    center = spectrum.frequency_hz[i]
+    # The edge lies 1/2 bin above the maximum. These bounds straddle that edge.
+    band = spectrum.band_power(center + df / 4, center + 3 * df / 4)
+    assert band.status == "ok"
+    assert band.unit == "counts^2"
+    assert band.power == pytest.approx(df / 4 * (spectrum.psd[i] + spectrum.psd[i + 1]))
+    full = spectrum.band_power(0.08, 0.18)
+    first, second = spectrum.band_power(0.08, 0.1201), spectrum.band_power(0.1201, 0.18)
+    assert first.power is not None
+    assert second.power is not None
+    assert full.power == pytest.approx(first.power + second.power)
+    assert full.power == pytest.approx(0.5, rel=1e-5)
+
+
+def test_band_support_includes_exact_limits_and_preserves_measured_zero() -> None:
+    t = np.arange(33.0)
+    flat = estimate_spectrum(
+        Observation.from_arrays(t, np.zeros_like(t), cadence_s=1, unit="1")
+    )
+    eligible = flat.band_power(1 / 16, 0.5)
+    assert (eligible.status, eligible.power, eligible.unit) == ("ok", 0.0, "1")
+    assert (
+        eligible.cycles_at_lower_edge,
+        eligible.samples_per_cycle_at_upper_edge,
+    ) == (2, 2)
+    short = flat.band_power(np.nextafter(1 / 16, 0.0), 0.5)
+    assert (short.status, short.power) == ("insufficient_duration", None)
+    nyquist = flat.band_power(1 / 16, np.nextafter(0.5, 1.0))
+    assert (nyquist.status, nyquist.power) == ("band_exceeds_nyquist", None)
+    for lo, hi in [(0.0, 0.1), (0.1, 0.1), (0.1, np.inf), (np.nan, 0.5)]:
+        with pytest.raises(ValueError, match="edges"):
+            flat.band_power(lo, hi)
+    with pytest.raises(ValueError, match="cycle"):
+        flat.band_power(1 / 16, 0.5, minimum_cycles=0)
+    unavailable = estimate_spectrum(
+        Observation.from_arrays([0, 1], [5, 5], cadence_s=1)
+    ).band_power(0.1, 0.3)
+    assert (unavailable.status, unavailable.power) == ("too_few_samples", None)

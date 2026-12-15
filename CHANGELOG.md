@@ -10,6 +10,8 @@ All notable changes are recorded here. The format follows
 
 - A headless Hann power spectrum with native support, internal interpolation
   counts, frequency in hertz and calibrated power density. [Spectrum guide](docs/spectrum.md)
+- Fixed-band power with partial frequency bins and explicit reasons for a
+  band outside the duration or sampling limits.
 
 - Polynomial baseline fits with subtraction in signal units or fractional
   change relative to baseline. Exports include the fit, units and unavailable

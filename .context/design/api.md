@@ -689,6 +689,10 @@ The standalone Hann step is available as
 It uses the same trend and stretch selection as peak analysis. It runs
 without the detector, a saved project or a cohort. The [spectrum guide](../../docs/spectrum.md)
 gives its units, measured support and a known example.
+Its `band_power(low_hz, high_hz, minimum_cycles=2)` method reports
+power in a supported positive-frequency band. Bands above Nyquist or too
+short at their lower edge return a reason. Each call uses the existing
+spectrum and requires no choice of spectral peak.
 
 Steps live in `oscarkit.compute`, take model and result objects, and return
 results **without** identity (rule 2 in [section 3](#3-package-layout-and-dependencies)).

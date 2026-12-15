@@ -1,6 +1,7 @@
 """A one-sided Hann power spectral density on one retained stretch."""
 
 from dataclasses import dataclass, field, replace
+from math import isfinite
 from typing import Literal
 
 import numpy as np
@@ -14,6 +15,20 @@ from oscarkit.settings import AnalysisSettings
 type Floats = NDArray[np.float64]
 type Detrend = Literal["none", "constant", "linear"]
 _DEFAULT_SETTINGS = AnalysisSettings()
+
+
+@dataclass(frozen=True, slots=True)
+class BandPower:
+    """Power in a requested band, and the duration and sampling that support it."""
+
+    low_hz: float
+    high_hz: float
+    minimum_cycles: float
+    unit: str
+    status: str
+    power: float | None = None
+    cycles_at_lower_edge: float | None = None
+    samples_per_cycle_at_upper_edge: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +86,51 @@ class SpectrumResult:
         if spacing is None or self.status != "ok":
             return None
         return float(np.sum(self.psd * spacing))
+
+    def band_power(
+        self, low_hz: float, high_hz: float, *, minimum_cycles: float = 2.0
+    ) -> BandPower:
+        """Integrate density over bin-cell overlap with an oscillatory band.
+
+        Both edges are positive frequencies in hertz. A supported band can
+        have zero power. A band beyond Nyquist or with too little duration
+        has no reportable power.
+        """
+        if not isfinite(high_hz) or not 0 < low_hz < high_hz:
+            raise ValueError("Supply increasing, positive, finite band edges in hertz.")
+        if not isfinite(minimum_cycles) or minimum_cycles <= 0:
+            raise ValueError("The minimum cycle count must be positive and finite.")
+        unit = "1" if self.unit == "1" else f"{self.unit}^2"
+        result = BandPower(low_hz, high_hz, minimum_cycles, unit, self.status)
+        if (
+            self.status != "ok"
+            or self.support_duration_s is None
+            or self.cadence_s is None
+        ):
+            return result
+        cycles = self.support_duration_s * low_hz
+        result = replace(
+            result,
+            cycles_at_lower_edge=cycles,
+            samples_per_cycle_at_upper_edge=(1 / self.cadence_s) / high_hz,
+        )
+        frequencies = self.frequency_hz
+        if high_hz > 0.5 / self.cadence_s:
+            return replace(result, status="band_exceeds_nyquist")
+        if cycles < minimum_cycles:
+            return replace(result, status="insufficient_duration")
+        # Bound each bin by the midpoints to its neighbors, including a
+        # partial endpoint cell when a band edge cuts across it.
+        midpoints = frequencies[:-1] + np.diff(frequencies) / 2
+        edges = np.r_[
+            2 * frequencies[0] - midpoints[0],
+            midpoints,
+            frequencies[-1] + (frequencies[-1] - midpoints[-1]),
+        ]
+        widths = np.maximum(
+            0.0, np.minimum(edges[1:], high_hz) - np.maximum(edges[:-1], low_hz)
+        )
+        return replace(result, power=float(np.sum(widths * self.psd)))
 
 
 def _detrended(values: Floats, mode: Detrend) -> Floats:
