@@ -6,6 +6,36 @@ from typing import Literal
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PolynomialTrend:
+    """Fit a constant, line or quadratic on retained native samples."""
+
+    degree: int = 0
+    method: Literal["polynomial"] = field(default="polynomial", init=False)
+
+    def __post_init__(self) -> None:
+        """Limit the degree to the fitted methods supported by the package."""
+        if type(self.degree) is not int or self.degree not in (0, 1, 2):
+            raise ValueError("Polynomial degree must be 0, 1 or 2.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BaselineSettings:
+    """Specify the trend estimate independently of the reported signal units."""
+
+    trend: PolynomialTrend | None = None
+    correction: Literal["none", "subtract", "fractional"] = "none"
+
+    def __post_init__(self) -> None:
+        """Require a fitted trend for either correction."""
+        if self.trend is not None and not isinstance(self.trend, PolynomialTrend):
+            raise ValueError("Choose a supported trend.")
+        if self.correction not in ("none", "subtract", "fractional"):
+            raise ValueError("Choose none, subtract or fractional for correction.")
+        if self.trend is None and self.correction != "none":
+            raise ValueError("A baseline correction needs a fitted trend.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PeakSettings:
     """Reversal threshold and the level used for a pulse's active span."""
 
@@ -61,7 +91,7 @@ class SupportSettings:
 class AnalysisSettings:
     """Settings for unsmoothed peaks on the selected observed stretches."""
 
-    baseline: Literal["none", "constant_subtract"] = "none"
+    baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
     max_gap_intervals: float = 1.5
     minimum_intervals: int = 2
     detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
@@ -70,9 +100,21 @@ class AnalysisSettings:
 
     def __post_init__(self) -> None:
         """Check the baseline and support settings."""
-        if self.baseline not in {"none", "constant_subtract"}:
-            raise ValueError("Choose none or constant_subtract for the baseline.")
+        if not isinstance(self.baseline, BaselineSettings) and self.baseline not in (
+            "none",
+            "constant_subtract",
+        ):
+            raise ValueError("Supply baseline settings or a supported baseline name.")
         if not isfinite(self.max_gap_intervals) or self.max_gap_intervals < 1:
             raise ValueError("Maximum gap must be finite and at least one interval.")
         if type(self.minimum_intervals) is not int or self.minimum_intervals < 1:
             raise ValueError("Minimum intervals must be a positive integer.")
+
+    @property
+    def resolved_baseline(self) -> BaselineSettings:
+        """Resolve the two original recipe names without rewriting saved settings."""
+        if isinstance(self.baseline, BaselineSettings):
+            return self.baseline
+        if self.baseline == "constant_subtract":
+            return BaselineSettings(trend=PolynomialTrend(), correction="subtract")
+        return BaselineSettings()

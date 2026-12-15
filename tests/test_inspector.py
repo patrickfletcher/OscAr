@@ -126,7 +126,10 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         view.close()
 
 
-def test_reopened_project_draws_and_exports_the_two_stretches(tmp_path: Path) -> None:
+@pytest.mark.parametrize("fractional", [False, True])
+def test_reopened_project_draws_and_exports_the_two_stretches(
+    tmp_path: Path, *, fractional: bool
+) -> None:
     pytest.importorskip("PySide6")
     pg = pytest.importorskip("pyqtgraph")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -148,7 +151,13 @@ def test_reopened_project_draws_and_exports_the_two_stretches(tmp_path: Path) ->
     )
     rec = read_csv(csv_path, mapping, recording_id="pulses").recording
     recipe = tmp_path / "settings.toml"
-    recipe.write_text('[support]\npolicy = "all_segments"\n', encoding="utf-8")
+    settings_text = '[support]\npolicy = "all_segments"\n'
+    if fractional:
+        settings_text += (
+            '[baseline]\ntrend = {method="polynomial", degree=0}\n'
+            'correction="fractional"\n'
+        )
+    recipe.write_text(settings_text, encoding="utf-8")
     project = Project.create(
         tmp_path / "saved", Draft.start(rec, load_settings(recipe))
     )
@@ -160,11 +169,17 @@ def test_reopened_project_draws_and_exports_the_two_stretches(tmp_path: Path) ->
         result = view.result
         assert result is not None
         lines = [
-            item.getData()[0].tolist()
+            item.getData()
             for item in view.plot.listDataItems()
             if isinstance(item, pg.PlotDataItem)
         ]
-        assert lines == [times, times[:5], times[5:]]
+        assert [t.tolist() for t, _ in lines] == [times, times[:5], times[5:]]
+        if fractional:
+            expected = (np.array([4, 0, 4, 0, 4]) - 2.4) / 2.4
+            assert view.baseline.currentData() == load_settings(recipe).baseline
+            assert view.plot.getAxis("left").labelText.endswith("(1)")
+            np.testing.assert_allclose(lines[0][1], np.tile(expected, 2))
+            np.testing.assert_allclose(lines[1][1], expected)
         assert result.peak.n_cycles == 2
         assert result.peak.timing.period_mean_s is None
         output = export_results(result, tmp_path / "exports")

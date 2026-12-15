@@ -21,8 +21,10 @@ import numpy as np
 from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
 from oscarkit.settings import (
     AnalysisSettings,
+    BaselineSettings,
     DetectorInputSettings,
     PeakSettings,
+    PolynomialTrend,
     SupportSettings,
 )
 
@@ -632,6 +634,17 @@ def load_settings(path: Path | str) -> AnalysisSettings:
 def _parse_settings(text: str) -> AnalysisSettings:
     data = tomllib.loads(text)
     try:
+        if isinstance(data.get("baseline"), dict):
+            section = data["baseline"].copy()
+            trend = section.pop("trend", None)
+            if trend is not None:
+                if (
+                    not isinstance(trend, dict)
+                    or trend.pop("method", None) != "polynomial"
+                ):
+                    raise ValueError("Choose a supported trend method.")
+                trend = PolynomialTrend(**trend)
+            data["baseline"] = BaselineSettings(trend=trend, **section)
         detector = DetectorInputSettings(**data.pop("detector_input", {}))
         peak = PeakSettings(**data.pop("peak", {}))
         support = SupportSettings(**data.pop("support", {}))

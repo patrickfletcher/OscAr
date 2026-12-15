@@ -45,12 +45,10 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical task**: Fit a polynomial baseline on retained native samples
-through the headless calculation. Start with a known linear trend and recover
-its fitted values and the units of the corrected signal. Exercise a constant,
-a near-zero baseline and too few retained samples before adding another fit.
-Keep the current constant-subtraction recipe reproducible. See the
-[pipeline order](design/api.md#61-pipeline-order) and the decisions below.
+**Next numerical task**: Reuse native sample support for fitting separate
+trend pieces and for measuring peaks around an explicit sample exclusion.
+Use the [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint)
+to retain clean cycles on either side of an interruption.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -110,8 +108,10 @@ measurements and reasons for unavailable values on all three manufactured cases.
 **Current findings and limits**: One complete pulse has a measurable height
 in the short window. It supplies no interval between successive half-height
 crossings in the same direction. The first implementation covers unsmoothed
-peaks with baseline set to none or constant subtraction. Missing and excluded
-samples break support. Recovery bridges and smoothing belong with their method ports.
+peaks on raw samples or after a constant, linear or quadratic baseline fit.
+The [baseline guide](../docs/baseline.md) describes the choice between original
+signal units and fractional change. Native clock, masked samples, zero
+denominators and insufficient fit support have [known-answer tests](../tests/test_baseline.py).
 
 **What later work depends on**: The Excel reader, script and inspector must
 agree on the same original samples. The peak calculation reproduces the
@@ -127,7 +127,7 @@ what a result means or which settings the lab should use.
 
 | When | What to settle | Evidence to bring to the decision |
 | --- | --- | --- |
-| First fitted baseline and first proposed repair | Which corrections and repair widths, if any, to recommend for a named readout. Subtraction preserves signal units. Fractional correction measures change relative to the fitted baseline. | Recover a known trend and residual, including a near-zero denominator. On a masked trace, measure the clean cycles on both sides and reject the cycle that crosses the repair. Keep repairs off unless selected. [Exclusion and repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
+| First proposed correction or repair preset | Recommend subtraction for differences in ratio units, or fractional change for relative intensity, when that matches the stated question. The researcher chooses the correction. | Show both results on the same trace. For a proposed repair width, measure the clean cycles on both sides and reject the cycle that crosses the repair. Keep repairs off unless selected. [Exclusion and repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | First spectrum or second detector | Which calculation belongs in a shared module, and what each method can measure on a short or broken trace. | Reuse the native ranges and reference selection when the second method needs them. Check a known frequency and integrated power, a harmonic and a short control. Check plateau occupancy against known transitions. [Method checks](design/api.md#checking-a-numerical-port) |
 | First proposed lab preset | Which question the preset answers and what size of timing error, missed pulse or extra pulse would change its use. Change the new-project support default only if the extra stretches matter for that use. | Compare the candidate with existing settings on known signals and representative recordings. Show differences in measurements and availability. Keep the exact recipe when reopening an existing project. |
 | First downstream script or frozen table | Which fields and rule versions that consumer will depend on. A stretch number is local to the calculation. The original sample index locates an event on its recording. | Reopen a saved example and reproduce the observation, units, native indices, settings, values and reasons before promising compatibility. Exercise an edited window to distinguish a changed result from the saved one. [Result identity](design/api.md#63-analyze-and-computation-identity) |

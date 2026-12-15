@@ -9,11 +9,15 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from oscarkit._baseline import BaselineResult
+from oscarkit._baseline import fit_trend as fit_trend
 from oscarkit.model import Observation
 from oscarkit.settings import AnalysisSettings
 
 type Floats = NDArray[np.float64]
 type Kind = Literal["minimum", "maximum", "up", "down"]
+
+_DEFAULT_SETTINGS = AnalysisSettings()
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,17 +169,21 @@ class ObservationResult:
 
     observation: Observation
     settings: AnalysisSettings
-    baseline_level: float | None
+    baseline: BaselineResult
     peak: PeakResult
+
+    @property
+    def baseline_level(self) -> float | None:
+        """Return the original scalar field when one constant was fitted."""
+        pieces = self.baseline.pieces
+        if len(pieces) == 1 and len(pieces[0].coefficients) == 1:
+            return pieces[0].coefficients[0]
+        return None
 
     @property
     def detector_values(self) -> Floats:
         """Return corrected window values. Peak segments identify measured samples."""
-        result = self.observation.values.copy()
-        if self.baseline_level is not None:
-            result -= self.baseline_level
-        result[self.observation.excluded] = np.nan
-        return result
+        return self.baseline.corrected.copy()
 
 
 def _extrema(
@@ -358,29 +366,25 @@ def _measure_segment(
     )
 
 
-def analyze(observation: Observation, settings: AnalysisSettings) -> ObservationResult:
+def analyze(
+    observation: Observation, settings: AnalysisSettings = _DEFAULT_SETTINGS
+) -> ObservationResult:
     """Measure native peaks on the selected stretches of a window.
 
     Missing and excluded samples split the signal. The full recording supplies
     the cadence used to identify gaps. Equal segment durations select the first.
     """
     time = observation.time_s
-    values = observation.values.copy()
-    values[observation.excluded] = np.nan
+    baseline = fit_trend(observation, settings.resolved_baseline)
+    values = baseline.corrected
     finite = np.flatnonzero(np.isfinite(values))
-    baseline = None
-    if settings.baseline == "constant_subtract" and finite.size:
-        baseline = float(np.mean(values[finite]))
-        values -= baseline
     cadence = observation.cadence_s
     if not finite.size or cadence is None:
-        if observation.exclusion_reason is not None:
-            status = "excluded"
-        elif not finite.size:
+        if not finite.size:
             status = (
-                "all_excluded"
-                if values.size and observation.excluded.all()
-                else "no_samples"
+                "upstream_unavailable"
+                if baseline.status in ("fit_failed", "zero_denominator")
+                else baseline.status
             )
         else:
             status = (

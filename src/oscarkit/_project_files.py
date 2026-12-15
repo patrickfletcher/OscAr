@@ -68,9 +68,17 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
     detector = settings.pop("detector_input")
     peak = settings.pop("peak")
     support = settings.pop("support")
+    baseline_table = ""
+    if isinstance(settings["baseline"], dict):
+        baseline = settings.pop("baseline")
+        trend = baseline.pop("trend")
+        baseline_table = "\n[baseline]\n" + _toml_fields(baseline)
+        if trend is not None:
+            baseline_table += "\n[baseline.trend]\n" + _toml_fields(trend)
     files = {
         SETTINGS: (
             _toml_fields(settings)
+            + baseline_table
             + "\n[detector_input]\n"
             + _toml_fields(detector)
             + "\n[peak]\n"

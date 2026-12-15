@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Polynomial baseline fits with subtraction in signal units or fractional
+  change relative to baseline. Exports include the fit, units and unavailable
+  sample counts. [Baseline guide](docs/baseline.md)
+
 - Python package skeleton with uv, hatchling, pytest, mypy, ruff, pre-commit
   and continuous integration.
 - Recording sampling interval inference and exact, inclusive window selection.

@@ -76,7 +76,7 @@ def export_results(
     for result in observations:
         obs, peak = result.observation, result.peak
         key = asdict(obs.key)
-        label = {**key, "unit": obs.unit}
+        label = {**key, "unit": result.baseline.unit}
         features.append(
             {
                 **label,
@@ -107,7 +107,8 @@ def export_results(
         manifest.append(
             {
                 "observation": key,
-                "unit": obs.unit,
+                "unit": result.baseline.unit,
+                "raw_unit": obs.unit,
                 "source": source,
                 "cadence_s": obs.cadence_s,
                 "sample_slice": [
@@ -129,6 +130,15 @@ def export_results(
                 "exclusion_reason": obs.exclusion_reason,
                 "settings": asdict(result.settings),
                 "baseline_level": result.baseline_level,
+                "baseline": {
+                    "status": result.baseline.status,
+                    "n_untrended": result.baseline.n_untrended,
+                    "n_zero_denominator": result.baseline.n_zero_denominator,
+                    "pieces": [asdict(piece) for piece in result.baseline.pieces],
+                    "rule": "trend.polynomial@1"
+                    if result.settings.resolved_baseline.trend
+                    else None,
+                },
             }
         )
     parent = Path(directory)

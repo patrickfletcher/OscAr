@@ -1,0 +1,61 @@
+# Choose what a change in signal means
+
+Open a recording with **Baseline** set to **None** to inspect its original
+values and protocol marks. Before measuring a pulse, decide what its height
+should mean. Let $F$ be the recorded value and $B$ the baseline at that time.
+
+| Question | Calculation | Example |
+| --- | --- | --- |
+| How much did the ratio or intensity change in its original units? | Subtract the baseline, $F-B$. | A ratio of 1.24 against a baseline of 1.20 gives a change of 0.04 ratio units. |
+| How large was the change compared with the local fluorescence level? | Use fractional change, $(F-B)/B$. | An intensity of 220 against 200 gives 0.10, or 10%. OscarKit exports the fraction with unit `1`. |
+
+Subtraction is a useful starting point for a ratio whose differences already
+have meaning. Fractional change can help compare intensities on different
+brightness scales. Multiplying the entire intensity trace by two also doubles
+its fitted baseline, leaving the fraction unchanged. Adding a background
+offset changes the denominator and therefore changes the fraction.
+Choose the correction for the question you want to answer.
+
+**Choose the baseline separately.** A polynomial fit uses the finite,
+unexcluded samples in your selected window. Degree 0 fits their mean.
+Degree 1 fits a line and degree 2 fits a quadratic. A fit follows part of
+any sustained biological change as well as drift. To compare steady levels
+between exposures, keep the original signal available. Independently
+centering each exposure can remove the difference you want to measure.
+
+The threshold for detecting a pulse uses the corrected signal's units.
+For fractional change, a minimum range of 0.05 means 5% of baseline.
+At a fitted magnitude of $10^{-12}$ or less in source units, fractional
+change is unavailable for that sample. Check whether your baseline is
+meaningful even when it exceeds this numerical limit.
+
+## Try both on one trace
+
+```python
+from oscarkit import fit_trend
+from oscarkit.model import Observation
+from oscarkit.settings import BaselineSettings, PolynomialTrend
+
+trace = Observation.from_arrays(
+    [0, 1, 2, 3, 4], [90, 100, 120, 100, 90], cadence_s=1, unit="counts"
+)
+for mode in ("subtract", "fractional"):
+    recipe = BaselineSettings(trend=PolynomialTrend(degree=0), correction=mode)
+    result = fit_trend(trace, recipe)
+    print(result.corrected[2], result.unit)  # 20 counts, then 0.2 in unit 1
+```
+
+To use a fitted baseline for peaks, pass the same recipe as
+`AnalysisSettings(baseline=recipe)` to `analyze`. To save that choice in a
+settings file, use a section like this one.
+
+```toml
+[baseline]
+trend = { method = "polynomial", degree = 1 }
+correction = "fractional"
+```
+
+Other fluorescence packages also distinguish subtraction from normalization.
+For example, CaImAn offers a subtraction-only option and separately sets
+how it estimates baseline fluorescence. Its running-quantile estimate and
+a polynomial fit can give different baselines on the same trace. [CaImAn 1.10.3 fluorescence settings](https://caiman.readthedocs.io/en/v1.10.3/core_functions.html#caiman.source_extraction.cnmf.estimates.Estimates.detrend_df_f)

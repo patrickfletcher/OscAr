@@ -11,6 +11,8 @@ can open in Excel. The desktop and Python use the same calculation.
   ratio-only `.xlsx`, or a CSV. [Open a recording](docs/import.md)
 - **Interpreting a result?** Find out how a peak is confirmed, what the
   reported period measures and why a cell can be blank. [Understand the peak measurements](docs/peaks.md)
+- **Comparing pulse heights?** Choose original signal units or a fraction
+  of baseline fluorescence. [Choose a baseline correction](docs/baseline.md)
 
 OscarKit is the Python successor to the MATLAB OscAr toolbox. The Python
 version is available as a local development build. [Install and open the inspector](docs/install.md)

@@ -39,7 +39,7 @@ from oscarkit.io import (
     read_workbook,
 )
 from oscarkit.model import Recording, SignalColumn, Window
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import AnalysisSettings, BaselineSettings
 
 type MappingOptions = ColumnMapping | MetaFluorOptions
 
@@ -190,7 +190,8 @@ class Inspector(W.QMainWindow):
         controls = W.QHBoxLayout()
         self.columns = W.QComboBox()
         self.baseline = W.QComboBox()
-        self.baseline.addItems(["None", "Subtract constant"])
+        self.baseline.addItem("None", "none")
+        self.baseline.addItem("Subtract constant", "constant_subtract")
         self.crossings = W.QCheckBox("Show crossings")
         controls.addWidget(W.QLabel("Region and channel"))
         controls.addWidget(self.columns, 1)
@@ -369,9 +370,19 @@ class Inspector(W.QMainWindow):
         self.windows.setCurrentIndex(max(0, self.windows.findData(window_id)))
         self.windows.blockSignals(False)
         self.baseline.blockSignals(True)
-        self.baseline.setCurrentIndex(
-            int(draft.settings.baseline == "constant_subtract")
-        )
+        if self.baseline.count() > 2:
+            self.baseline.removeItem(2)
+        choice = draft.settings.baseline
+        if isinstance(choice, BaselineSettings):
+            label = (
+                f"Degree {choice.trend.degree}, {choice.correction}"
+                if choice.trend
+                else "None"
+            )
+            self.baseline.addItem(label, choice)
+            self.baseline.setCurrentIndex(2)
+        else:
+            self.baseline.setCurrentIndex(int(choice == "constant_subtract"))
         self.baseline.blockSignals(False)
         self.recalculate()
 
@@ -438,7 +449,7 @@ class Inspector(W.QMainWindow):
             self.draft = self.draft.set_settings(
                 replace(
                     self.draft.settings,
-                    baseline="constant_subtract" if index else "none",
+                    baseline=self.baseline.itemData(index),
                 )
             )
             self.recalculate()
@@ -629,10 +640,19 @@ class Inspector(W.QMainWindow):
             return
         result = self.result
         times = rec.timebase.time_s
-        baseline = None if result is None else result.baseline_level
-        values = column.values if baseline is None else column.values - baseline
-        scale = " - baseline" if baseline is not None else ""
-        self.plot.setLabel("left", f"{column.channel}{scale} ({column.unit})")
+        values, unit, scale = column.values, column.unit, ""
+        if (
+            result is not None
+            and result.settings.resolved_baseline.correction != "none"
+        ):
+            times = result.observation.time_s
+            values, unit = result.baseline.corrected, result.baseline.unit
+            scale = (
+                " fractional change"
+                if result.settings.resolved_baseline.correction == "fractional"
+                else " - baseline"
+            )
+        self.plot.setLabel("left", f"{column.channel}{scale} ({unit})")
         self.plot.plot(
             times,
             values,

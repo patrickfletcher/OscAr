@@ -14,6 +14,8 @@ starts a new stretch. By default the detector uses the longest stretch
 by duration. If two tie, it uses the earlier one. The inspector starts with **Baseline**
 set to **None** when you open a file without settings. **Subtract constant**
 subtracts the mean of the usable samples in the selected observation.
+For fitted trends and measurements relative to fluorescence intensity, see
+[Choose what a change in signal means](baseline.md).
 
 Triangles mark maxima and minima. The detector confirms each turning point
 when the signal reverses by more than the chosen threshold. A hollow triangle
