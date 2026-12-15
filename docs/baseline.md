@@ -23,6 +23,12 @@ any sustained biological change as well as drift. To compare steady levels
 between exposures, keep the original signal available. Independently
 centering each exposure can remove the difference you want to measure.
 
+By default, one fit uses all retained samples in the selected window.
+Set `split = "at_breaks"` under `[baseline]` to fit separate pieces on either
+side of an interruption. Choose `"when_excluded"` to split only windows with
+an explicit sample exclusion. A piece too short for the requested degree has
+no fitted trend. The other pieces can still give measurements.
+
 The threshold for detecting a pulse uses the corrected signal's units.
 For fractional change, a minimum range of 0.05 means 5% of baseline.
 At a fitted magnitude of $10^{-12}$ or less in source units, fractional

@@ -288,5 +288,12 @@ def test_peak_uses_the_same_recording_from_both_excel_layouts(tmp_path: Path) ->
         assert result.peak.n_cycles == 3
         assert result.peak.timing.period_mean_s == pytest.approx(120.0)
         assert rec.marks[0].time_s == 195.0
+        trimmed = Window(window_id="trim", start_s=180.0, end_s=240.0)
+        mask = rec.timebase.time_s == 195.0
+        obs = build_observation(rec, trimmed, "R1", readout, excluded=mask)
+        assert obs.sample_offset == 11
+        assert obs.excluded.tolist() == [False, True, False, False, False]
+        with pytest.raises(ValueError, match="full-recording"):
+            build_observation(rec, trimmed, "R1", readout, excluded=obs.excluded)
         events.append(result.peak.events)
     assert events[0] == events[1]

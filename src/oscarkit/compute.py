@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from oscarkit._baseline import BaselineResult
 from oscarkit._baseline import fit_trend as fit_trend
+from oscarkit._support import Footprint, Indices, contiguous_runs, observed_blocks
 from oscarkit.model import Observation
 from oscarkit.settings import AnalysisSettings
 
@@ -91,7 +92,7 @@ class EdgeTiming:
 
 @dataclass(frozen=True, slots=True)
 class PeakSegment:
-    """Measurements on one uninterrupted, half-open range of source indices."""
+    """One processing block, its observed native ranges and measured cycles."""
 
     sample_slice: tuple[int, int]
     analyzed_duration_s: float | None
@@ -99,6 +100,8 @@ class PeakSegment:
     events: tuple[PeakEvent, ...]
     cycles: tuple[PeakCycle, ...]
     timing: EdgeTiming
+    observed_slices: tuple[tuple[int, int], ...]
+    rejected_cycles: tuple[PeakCycle, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +122,7 @@ class PeakResult:
         "detect.peak@1",
         "timing.edges@1",
     )
+    footprints: tuple[Footprint, ...] = ()
 
     @property
     def n_events(self) -> int | None:
@@ -187,7 +191,7 @@ class ObservationResult:
 
 
 def _extrema(
-    t: Floats, x: Floats, reversal: float, offset: int, segment: int
+    t: Floats, x: Floats, reversal: float, native: Indices, segment: int
 ) -> list[PeakEvent]:
     events: list[PeakEvent] = []
     low = high = 0
@@ -196,7 +200,7 @@ def _extrema(
     def extremum(kind: Kind, j: int, confirmed: float | None) -> PeakEvent:
         return PeakEvent(
             kind,
-            offset + j,
+            int(native[j]),
             float(t[j]),
             float(x[j]),
             confirmed,
@@ -233,7 +237,7 @@ def _crossing(
 def _cycles(
     t: Floats,
     x: Floats,
-    offset: int,
+    native: Indices,
     events: list[PeakEvent],
     settings: AnalysisSettings,
 ) -> tuple[PeakCycle, ...]:
@@ -246,7 +250,7 @@ def _cycles(
         low = (first.value + last.value) * 0.5
         height = peak.value - low
         threshold = low + settings.peak.active_level * height
-        left, right = first.sample_index - offset, last.sample_index - offset
+        left, right = np.searchsorted(native, [first.sample_index, last.sample_index])
         above = np.flatnonzero(x[left : right + 1] >= threshold) + left
         up = down = None
         if len(above) and above[0] > left and above[-1] < right:
@@ -262,7 +266,7 @@ def _cycles(
                 events.append(
                     PeakEvent(
                         kind,
-                        offset + index,
+                        int(native[index]),
                         when,
                         threshold if interpolate else float(x[index]),
                         float(t[index]),
@@ -311,6 +315,7 @@ def _timing(
         )
         if (
             first.segment != second.segment
+            or second.cycle != first.cycle + 1
             or first.end_s != second.start_s
             or start is None
             or end is None
@@ -336,33 +341,51 @@ def _timing(
 
 
 def _measure_segment(
-    t: Floats, x: Floats, offset: int, segment: int, settings: AnalysisSettings
+    t: Floats,
+    x: Floats,
+    native: Indices,
+    segment: int,
+    settings: AnalysisSettings,
+    footprints: tuple[Footprint, ...],
 ) -> PeakSegment:
-    native = (offset, offset + len(t))
+    bounds = (int(native[0]), int(native[-1]) + 1)
+    observed = tuple((int(run[0]), int(run[-1]) + 1) for run in contiguous_runs(native))
     if len(t) < 2:
         status = "too_few_samples"
         timing = EdgeTiming(None, None, None, None, status, None)
-        return PeakSegment(native, None, status, (), (), timing)
+        return PeakSegment(bounds, None, status, (), (), timing, observed)
     low, high = np.percentile(x, settings.detector_input.range_percentiles)
     scale = float(high - low)
     events: list[PeakEvent] = []
     cycles: tuple[PeakCycle, ...] = ()
+    rejected: tuple[PeakCycle, ...] = ()
     status = "below_minimum_range"
     if scale > settings.detector_input.minimum_range:
         reversal = max(
             settings.peak.minimum_reversal, settings.peak.reversal_fraction * scale
         )
-        events = _extrema(t, x, reversal, offset, segment)
-        cycles = _cycles(t, x, offset, events, settings)
+        events = _extrema(t, x, reversal, native, segment)
+        cycles = _cycles(t, x, native, events, settings)
+        if footprints:
+            rejected = tuple(
+                c
+                for c in cycles
+                if any(c.start_s < f.end_s and c.end_s > f.start_s for f in footprints)
+            )
+            lost = {c.cycle for c in rejected}
+            cycles = tuple(c for c in cycles if c.cycle not in lost)
+            events = [event for event in events if event.cycle not in lost]
         events.sort(key=lambda e: e.time_s)
         status = "ok" if cycles else "no_complete_cycles"
     return PeakSegment(
-        native,
-        float(t[-1] - t[0]),
+        bounds,
+        float(np.sum(np.diff(t)[np.diff(native) == 1])),
         status,
         tuple(events),
         cycles,
         _timing(t, x, cycles, settings.minimum_intervals),
+        observed,
+        rejected,
     )
 
 
@@ -371,16 +394,24 @@ def analyze(
 ) -> ObservationResult:
     """Measure native peaks on the selected stretches of a window.
 
-    Missing and excluded samples split the signal. The full recording supplies
-    the cadence used to identify gaps. Equal segment durations select the first.
+    Missing samples split the signal. Explicitly excluded runs can join a
+    processing block within the chosen bridge limit. Cycles crossing a repair
+    do not count. Equal segment durations select the first.
     """
     time = observation.time_s
-    baseline = fit_trend(observation, settings.resolved_baseline)
+    baseline = fit_trend(
+        observation,
+        settings.resolved_baseline,
+        max_gap_intervals=settings.max_gap_intervals,
+        bridge_max_s=settings.bridge_max_s,
+    )
     values = baseline.corrected
-    finite = np.flatnonzero(np.isfinite(values))
+    blocks, footprints = observed_blocks(
+        observation, values, settings.max_gap_intervals, settings.bridge_max_s
+    )
     cadence = observation.cadence_s
-    if not finite.size or cadence is None:
-        if not finite.size:
+    if not blocks or cadence is None:
+        if not blocks:
             status = (
                 "upstream_unavailable"
                 if baseline.status in ("fit_failed", "zero_denominator")
@@ -388,33 +419,36 @@ def analyze(
             )
         else:
             status = (
-                "too_few_samples" if finite.size == 1 else "unknown_sampling_interval"
+                "too_few_samples"
+                if sum(map(len, blocks)) == 1
+                else "unknown_sampling_interval"
             )
         unavailable = PeakResult(
-            status, None, None, (), (), EdgeTiming(None, None, None, None, status, None)
+            status,
+            None,
+            None,
+            (),
+            (),
+            EdgeTiming(None, None, None, None, status, None),
+            footprints=footprints,
         )
         return ObservationResult(observation, settings, baseline, unavailable)
-    tolerance_s = max(6e-8, cadence * 1e-6)
-    breaks = (np.diff(finite) > 1) | (
-        np.diff(time[finite]) > cadence * settings.max_gap_intervals + tolerance_s
-    )
-    blocks = np.split(finite, np.flatnonzero(breaks) + 1)
-    spans = [slice(int(block[0]), int(block[-1]) + 1) for block in blocks]
     reference = max(
-        range(len(spans)), key=lambda i: time[spans[i].stop - 1] - time[spans[i].start]
+        range(len(blocks)), key=lambda i: time[blocks[i][-1]] - time[blocks[i][0]]
     )
     if settings.support.policy == "longest_segment":
-        spans = [spans[reference]]
+        blocks = [blocks[reference]]
         reference = 0
     segments = tuple(
         _measure_segment(
-            time[span],
-            values[span],
-            observation.sample_offset + span.start,
+            time[block],
+            values[block],
+            observation.sample_offset + block,
             i,
             settings,
+            footprints,
         )
-        for i, span in enumerate(spans)
+        for i, block in enumerate(blocks)
     )
     ref = segments[reference]
     events = tuple(event for seg in segments for event in seg.events)
@@ -446,5 +480,6 @@ def analyze(
         timing,
         segments,
         reference,
+        footprints=footprints,
     )
     return ObservationResult(observation, settings, baseline, peak)

@@ -24,6 +24,7 @@ class BaselineSettings:
 
     trend: PolynomialTrend | None = None
     correction: Literal["none", "subtract", "fractional"] = "none"
+    split: Literal["never", "at_breaks", "when_excluded"] = "never"
 
     def __post_init__(self) -> None:
         """Require a fitted trend for either correction."""
@@ -33,6 +34,16 @@ class BaselineSettings:
             raise ValueError("Choose none, subtract or fractional for correction.")
         if self.trend is None and self.correction != "none":
             raise ValueError("A baseline correction needs a fitted trend.")
+        if self.split not in ("never", "at_breaks", "when_excluded"):
+            raise ValueError("Choose never, at_breaks or when_excluded for trend fits.")
+
+
+def validate_sampling(max_gap_intervals: float, bridge_max_s: float) -> None:
+    """Check the shared limits for original acquisition gaps and marked exclusions."""
+    if not isfinite(max_gap_intervals) or max_gap_intervals < 1:
+        raise ValueError("Maximum gap must be finite and at least one interval.")
+    if not isfinite(bridge_max_s) or bridge_max_s < 0:
+        raise ValueError("Maximum bridge width must be finite and nonnegative.")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,6 +104,7 @@ class AnalysisSettings:
 
     baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
     max_gap_intervals: float = 1.5
+    bridge_max_s: float = 0.0
     minimum_intervals: int = 2
     detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
     peak: PeakSettings = field(default_factory=PeakSettings)
@@ -105,8 +117,7 @@ class AnalysisSettings:
             "constant_subtract",
         ):
             raise ValueError("Supply baseline settings or a supported baseline name.")
-        if not isfinite(self.max_gap_intervals) or self.max_gap_intervals < 1:
-            raise ValueError("Maximum gap must be finite and at least one interval.")
+        validate_sampling(self.max_gap_intervals, self.bridge_max_s)
         if type(self.minimum_intervals) is not int or self.minimum_intervals < 1:
             raise ValueError("Minimum intervals must be a positive integer.")
 

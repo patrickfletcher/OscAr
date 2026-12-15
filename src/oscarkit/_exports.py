@@ -118,10 +118,16 @@ def export_results(
                 "support_slice": peak.sample_slice,
                 "reference_segment": peak.reference_segment,
                 "peak_rule_versions": peak.rule_versions,
+                "footprint_rule": "footprint@1" if peak.footprints else None,
+                "footprints": [asdict(f) for f in peak.footprints],
                 "support_segments": [
                     {
                         "segment": i,
                         "sample_slice": segment.sample_slice,
+                        "observed_slices": segment.observed_slices,
+                        "cycles_crossing_exclusions": [
+                            asdict(cycle) for cycle in segment.rejected_cycles
+                        ],
                         "analyzed_duration_s": segment.analyzed_duration_s,
                         "status": segment.status,
                     }

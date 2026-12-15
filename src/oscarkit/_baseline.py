@@ -5,8 +5,9 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import NDArray
 
+from oscarkit._support import observed_blocks
 from oscarkit.model import Observation
-from oscarkit.settings import BaselineSettings
+from oscarkit.settings import BaselineSettings, validate_sampling
 
 type Floats = NDArray[np.float64]
 
@@ -91,12 +92,19 @@ def _fit_polynomial(
     return piece, fitted
 
 
-def fit_trend(observation: Observation, baseline: BaselineSettings) -> BaselineResult:
+def fit_trend(
+    observation: Observation,
+    baseline: BaselineSettings,
+    *,
+    max_gap_intervals: float = 1.5,
+    bridge_max_s: float = 0.0,
+) -> BaselineResult:
     """Estimate the trend on retained native samples and apply the chosen correction.
 
     Fractional change uses (signal - trend) / trend and has unit "1".
     A near-zero divisor removes only that sample from the corrected signal.
     """
+    validate_sampling(max_gap_intervals, bridge_max_s)
     signal = observation.values
     retained = ~observation.excluded & np.isfinite(signal)
     indices = np.flatnonzero(retained)
@@ -115,21 +123,34 @@ def fit_trend(observation: Observation, baseline: BaselineSettings) -> BaselineR
 
     trend = np.full_like(signal, np.nan)
     pieces: list[TrendPiece] = []
-    if indices.size:
+    blocks = [indices] if indices.size else []
+    split = baseline.split == "at_breaks" or (
+        baseline.split == "when_excluded" and observation.excluded.any()
+    )
+    if split and indices.size:
+        if observation.cadence_s is None:
+            # A sample clock is needed to distinguish a delay from an ordinary step.
+            blocks = []
+            status = "unknown_sampling_interval"
+        else:
+            blocks, _ = observed_blocks(
+                observation, signal, max_gap_intervals, bridge_max_s
+            )
+    for block in blocks:
         bounds = (
-            observation.sample_offset + int(indices[0]),
-            observation.sample_offset + int(indices[-1]) + 1,
+            observation.sample_offset + int(block[0]),
+            observation.sample_offset + int(block[-1]) + 1,
         )
         piece, fitted = _fit_polynomial(
-            observation.time_s[indices], signal[indices], baseline.trend.degree, bounds
+            observation.time_s[block], signal[block], baseline.trend.degree, bounds
         )
         pieces.append(piece)
         if fitted is not None:
-            trend[indices] = fitted
+            trend[block] = fitted
     untrended = int(np.count_nonzero(retained & ~np.isfinite(trend)))
     zero = 0
-    if untrended:
-        status = "fit_failed"
+    if untrended and status == "ok":
+        status = "partial" if untrended < indices.size else "fit_failed"
     if baseline.correction != "none":
         corrected = signal - trend
         if baseline.correction == "fractional":

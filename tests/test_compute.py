@@ -161,3 +161,59 @@ def test_only_isolated_samples_cannot_supply_a_count_or_duration() -> None:
     assert peak.analyzed_duration_s is None
     assert peak.n_cycles is None
     assert peak.timing.n_intervals is None
+
+
+def test_bounded_repair_preserves_native_peaks_and_rejects_the_crossing_cycle() -> None:
+    times = np.arange(24) * 15.0
+    values = np.tile([4.0, 0.0], 12)
+    mask = np.arange(24) == 10
+    for artifact in (1e4, -9e3):
+        values[mask] = artifact
+        obs = Observation.from_arrays(
+            times, values, excluded=mask, cadence_s=15, sample_offset=40
+        )
+        peak = analyze(obs, AnalysisSettings(bridge_max_s=30)).peak
+        (footprint,) = peak.footprints
+        assert (footprint.first_excluded, footprint.last_excluded) == (50, 50)
+        assert (footprint.start_s, footprint.end_s, footprint.bridgeable) == (
+            135,
+            165,
+            True,
+        )
+        (segment,) = peak.segments
+        assert segment.observed_slices == ((40, 50), (51, 64))
+        assert peak.analyzed_duration_s == 315.0
+        np.testing.assert_array_equal(
+            [c.peak_s for c in peak.cycles], times[[2, 4, 6, 8, 14, 16, 18, 20]]
+        )
+        (rejected,) = segment.rejected_cycles
+        assert (rejected.start_s, rejected.end_s) == (135, 195)
+        assert all(
+            e.sample_index != 50 and e.cycle != rejected.cycle for e in peak.events
+        )
+        assert peak.timing.n_intervals == 6
+        assert peak.timing.longest_run == 3
+        assert all(i.end_s <= 135 or i.start_s >= 165 for i in peak.timing.intervals)
+
+
+@pytest.mark.parametrize(
+    ("times", "values", "mask", "width"),
+    [
+        ([0, 1, 2, 3, 4], [0, 4, 0, 4, 0], [False, False, True, False, False], 1.9),
+        ([0, 1, 8, 9, 10], [0, 4, 0, 4, 0], [False, False, True, False, False], 20),
+        ([0, 1, 2, 3, 4], [0, 4, np.nan, 4, 0], [False] * 5, 20),
+        ([0, 1, 2, 3, 4], [0, 4, 0, np.nan, 0], [False, False, True, False, False], 20),
+    ],
+)
+def test_wide_missing_and_delayed_runs_do_not_bridge(
+    times: list[float], values: list[float], mask: list[bool], width: float
+) -> None:
+    obs = Observation.from_arrays(times, values, excluded=mask, cadence_s=1)
+    peak = analyze(
+        obs,
+        AnalysisSettings(
+            bridge_max_s=width, support=SupportSettings(policy="all_segments")
+        ),
+    ).peak
+    assert len(peak.segments) == 2
+    assert not any(f.bridgeable for f in peak.footprints)

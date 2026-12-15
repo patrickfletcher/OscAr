@@ -46,6 +46,20 @@ one pulse. Saving the project keeps your choice for the next session.
 If a stretch has only one sample, the other stretches can still supply a
 count. The feature table reports `partial` when only some stretches could be measured.
 
+### A marked interruption
+
+In Python, pass an exclusion mask for the affected readout when building
+the observation. The default `bridge_max_s = 0` keeps the two sides separate.
+If you know a short run of marked samples is an artifact, set a maximum bridge
+width in seconds. Measure that width between the retained neighbors.
+Unmarked missing samples and long acquisition delays still break the signal.
+
+A bridge lets the detector follow a pulse up to the interruption and resume
+on the other side. Missing time contributes no measured duration. A cycle
+that overlaps the marked interval contributes no height, count or period.
+The export manifest preserves its bounds under `cycles_crossing_exclusions`
+and lists which source samples were observed.
+
 ## Read the tables
 
 | Question | Where to look |

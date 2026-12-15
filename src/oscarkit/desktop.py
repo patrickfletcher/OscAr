@@ -692,13 +692,13 @@ class Inspector(W.QMainWindow):
             return
         detector_values = result.detector_values
         for segment in peak.segments:
-            left, right = segment.sample_slice
-            region = slice(left - obs.sample_offset, right - obs.sample_offset)
-            self.plot.plot(
-                obs.time_s[region],
-                detector_values[region],
-                pen=pg.mkPen("#185c70", width=1.5),
-            )
+            for left, right in segment.observed_slices:
+                region = slice(left - obs.sample_offset, right - obs.sample_offset)
+                self.plot.plot(
+                    obs.time_s[region],
+                    detector_values[region],
+                    pen=pg.mkPen("#185c70", width=1.5),
+                )
         self.visible_events = tuple(
             e
             for e in peak.events

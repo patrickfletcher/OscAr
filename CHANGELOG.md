@@ -11,6 +11,8 @@ All notable changes are recorded here. The format follows
 - Polynomial baseline fits with subtraction in signal units or fractional
   change relative to baseline. Exports include the fit, units and unavailable
   sample counts. [Baseline guide](docs/baseline.md)
+- Piecewise trends and bounded processing across explicitly excluded samples.
+  Peak results retain the affected time spans and cycles crossing an exclusion.
 
 - Python package skeleton with uv, hatchling, pytest, mypy, ruff, pre-commit
   and continuous integration.

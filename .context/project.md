@@ -45,10 +45,9 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical task**: Reuse native sample support for fitting separate
-trend pieces and for measuring peaks around an explicit sample exclusion.
-Use the [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint)
-to retain clean cycles on either side of an interruption.
+**Next numerical task**: Check the quadratic-anchored Butterworth trend on
+its own before extending project configuration. Test its frequency response,
+grid limits and native corrected values. Keep the peak decision below visible.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -81,9 +80,9 @@ Comparisons on experimental recordings stay with the project that collected them
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
 | S4. Native samples and peak support | Implemented both support policies. The [two-pulse case](design/api.md#two-pulses-separated-by-a-gap) checks the default, the opt-in result, the reference and the missing crossing interval. |
-| S4. Baselines, corrections and exclusions | Start with a polynomial of known degree. Check fitted values, additive and fractional units, and missing results at a zero denominator. Extend to readout-specific masks and bounded repairs with the [footprint rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint). |
+| S4. Baselines, corrections and exclusions | Polynomial trends, both corrections, split fits and bounded repairs work through the headless calculation. Checks cover missing divisors, native sample membership and cycles that cross a repair. [Baseline guide](../docs/baseline.md) and [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | S4. Spectra and detectors | Check the Hann spectrum's frequency and integrated power on known signals. Add plateau detection on known state transitions. Fixed smoothing can use the verified segments. Spectrum-guided smoothing needs a checked spectrum for each segment it uses. |
-| S4. Batch and performance | Compare serial batch results with repeated single-observation calls, including missing outcomes. Profile representative workloads before optimizing a measured bottleneck. Build snapshots from the same stored results. |
+| After the numerical methods | Add readout recipes and project or cohort handling once the required quantities and units are established. Keep a single-recording first look available directly. Compare serial batch with repeated single calls before adding a pipeline or CLI. Profile representative workloads before optimization. |
 | Desktop alongside the library | Follow one ROI across exposures when scheduling the [next desktop task](design/desktop.md#implementation-priorities). Check one script, export and inspector view together when a result they share changes. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
 
@@ -127,6 +126,7 @@ what a result means or which settings the lab should use.
 
 | When | What to settle | Evidence to bring to the decision |
 | --- | --- | --- |
+| Before another detector consumes fitted residuals | How to report an entire stretch at floating-point precision with a zero amplitude floor. The working detector applies the literal configured threshold. | An exactly quadratic 24-sample trace gave two apparent cycles from residual variation below $2\times10^{-15}$ in a local build. A positive floor gives zero. Keep the numerical question separate from choosing a physical threshold for a lab readout. [Control](../tests/test_baseline.py) |
 | First proposed correction or repair preset | Recommend subtraction for differences in ratio units, or fractional change for relative intensity, when that matches the stated question. The researcher chooses the correction. | Show both results on the same trace. For a proposed repair width, measure the clean cycles on both sides and reject the cycle that crosses the repair. Keep repairs off unless selected. [Exclusion and repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
 | First spectrum or second detector | Which calculation belongs in a shared module, and what each method can measure on a short or broken trace. | Reuse the native ranges and reference selection when the second method needs them. Check a known frequency and integrated power, a harmonic and a short control. Check plateau occupancy against known transitions. [Method checks](design/api.md#checking-a-numerical-port) |
 | First proposed lab preset | Which question the preset answers and what size of timing error, missed pulse or extra pulse would change its use. Change the new-project support default only if the extra stretches matter for that use. | Compare the candidate with existing settings on known signals and representative recordings. Show differences in measurements and availability. Keep the exact recipe when reopening an existing project. |

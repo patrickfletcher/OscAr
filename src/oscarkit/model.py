@@ -276,15 +276,19 @@ def build_observation(
     roi_id: str,
     readout: ReadoutSpec,
     *,
+    excluded: ArrayLike | None = None,
     exclusion_reason: str | None = None,
 ) -> Observation:
-    """Select a closed window, or the full recording when the window is None."""
+    """Select a closed window and slice this readout's full-recording mask with it."""
     indices = (
         slice(0, recording.timebase.time_s.size)
         if window is None
         else recording.timebase.index_range(window.start_s, window.end_s)
     )
     values = recording.channel_values(readout.expr.channel, roi_id)
+    mask = None if excluded is None else np.asarray(excluded)
+    if mask is not None and (mask.shape != values.shape or mask.dtype != np.bool_):
+        raise ValueError("Supply a boolean exclusion per full-recording sample.")
     key = ObservationKey(
         recording_id=recording.recording_id,
         window_id="full" if window is None else window.window_id,
@@ -298,6 +302,7 @@ def build_observation(
         unit=readout.unit,
         cadence_s=recording.timebase.cadence_s,
         sample_offset=indices.start,
+        excluded=None if mask is None else mask[indices],
         source=recording.source,
         exclusion_reason=exclusion_reason,
     )

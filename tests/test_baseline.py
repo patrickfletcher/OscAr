@@ -10,7 +10,12 @@ import pytest
 
 from oscarkit import analyze, export_results, fit_trend, load_settings
 from oscarkit.model import Observation
-from oscarkit.settings import AnalysisSettings, BaselineSettings, PolynomialTrend
+from oscarkit.settings import (
+    AnalysisSettings,
+    BaselineSettings,
+    DetectorInputSettings,
+    PolynomialTrend,
+)
 
 
 @pytest.mark.parametrize("degree", [0, 1, 2])
@@ -91,6 +96,23 @@ def test_fit_uses_only_finite_unmasked_samples_even_without_a_known_cadence() ->
     assert raw.corrected[0] == 8
 
 
+def test_exact_quadratic_residual_against_a_positive_detector_floor() -> None:
+    time = np.arange(24.0)
+    x = time - 12
+    values = 1 + x / 8 + x * x / 16  # All native samples are exactly representable.
+    obs = Observation.from_arrays(time, values, cadence_s=1)
+    recipe = BaselineSettings(trend=PolynomialTrend(degree=2), correction="subtract")
+    result = analyze(
+        obs,
+        AnalysisSettings(
+            baseline=recipe, detector_input=DetectorInputSettings(minimum_range=1e-12)
+        ),
+    )
+    np.testing.assert_allclose(result.detector_values, 0.0, atol=1e-13, rtol=0)
+    assert result.peak.n_cycles == 0
+    assert result.peak.timing.period_mean_s is None
+
+
 def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) -> None:
     recipe = tmp_path / "settings.toml"
     recipe.write_text(
@@ -113,3 +135,44 @@ def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) ->
     assert float(feature["height_mean"]) == pytest.approx(40 / 104)
     with (run / "events.csv").open(newline="") as stream:
         assert all(row["unit"] == "1" for row in csv.DictReader(stream))
+
+
+@pytest.mark.parametrize(
+    ("bridge_max_s", "expected", "n_fits"),
+    [(0.0, [2.0, 2.0, np.nan, 8.0, 8.0], 2), (2.0, [5.0, 5.0, np.nan, 5.0, 5.0], 1)],
+)
+def test_fit_pieces_follow_only_marked_bridgeable_exclusions(
+    bridge_max_s: float, expected: list[float], n_fits: int
+) -> None:
+    settings = BaselineSettings(
+        trend=PolynomialTrend(), correction="subtract", split="when_excluded"
+    )
+    obs = Observation.from_arrays(
+        [0, 1, 2, 3, 4],
+        [2, 2, 999, 8, 8],
+        cadence_s=1,
+        excluded=[False, False, True, False, False],
+    )
+    fit = fit_trend(obs, settings, bridge_max_s=bridge_max_s)
+    assert fit.trend is not None
+    np.testing.assert_allclose(fit.trend, expected)
+    assert len(fit.pieces) == n_fits
+    assert sum(p.n_support for p in fit.pieces) == 4
+    np.testing.assert_allclose(fit.corrected, obs.values - expected)
+
+
+def test_unsupported_trend_piece_does_not_erase_another_fit() -> None:
+    obs = Observation.from_arrays([0, 1, 10], [5, 7, 900], cadence_s=1)
+    separate = BaselineSettings(
+        trend=PolynomialTrend(degree=1), correction="subtract", split="at_breaks"
+    )
+    result = analyze(obs, AnalysisSettings(baseline=separate))
+    assert result.baseline.status == "partial"
+    assert result.baseline.n_untrended == 1
+    assert [p.status for p in result.baseline.pieces] == ["ok", "too_few_samples"]
+    np.testing.assert_allclose(result.detector_values, [0, 0, np.nan], atol=1e-12)
+    assert result.peak.sample_slice == (0, 2)
+    whole = BaselineSettings(
+        trend=PolynomialTrend(degree=1), correction="subtract", split="when_excluded"
+    )
+    assert fit_trend(obs, whole).pieces[0].n_support == 3
