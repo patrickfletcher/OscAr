@@ -6,21 +6,18 @@ Update when: the lab exercise, supported input layout or meaning of a saved edit
 
 ## Opening one recording
 
-**Open recording** reads an Excel file or CSV into memory. **Open
-project** resumes a saved analysis. Use the same readers for both scripts
-and the desktop. An original MetaFluor export supplies its acquisition header.
-An edited sheet can start at the column labels, with time and just the saved
-calcium ratio for the remaining regions. Read its declared unit and use the
-ratio values directly. If the first row contains data, preview that row and
-map by position. Ask for the time unit when it is missing. Show source mark
-times and preserve their relationship to the sample clock.
-Display raw samples, marks and gaps. With no saved settings show **Baseline** set to **None**.
-For an unmarked recording preview its full span. When marks divide it,
-preview one candidate exposure while keeping the whole recording visible.
+**Open recording…** reads one Excel file or CSV into memory. The installed
+inspector opens on the full recording. It shows the selected region and
+channel, the source marks and the peak result. **Baseline** starts at
+**None** unless settings were supplied. Scripts and the desktop use the
+same reader. [Import guide](../../docs/import.md)
 
-**Save as project** persists the source mapping, normalized samples,
-settings and accepted bounds in a folder chosen by the researcher. Cohort
-metadata are optional. [Save and resume](api.md#85-resuming-a-session)
+The saved-session design adds **Save as project** and **Open project**.
+Store the source mapping, normalized samples, settings and accepted bounds
+in a folder chosen by the researcher. When marks divide a recording, an
+exposure suggested for editing must remain distinguishable from a saved
+window. A researcher can start with one recording and add cohort metadata
+when a comparison needs it. [Save and resume](api.md#85-resuming-a-session)
 
 ## The starter project
 
@@ -80,9 +77,12 @@ excluding that region in that window. Its parent, siblings and earlier
 exposure retain their own decisions. A note can record uncertainty while
 keeping the observation included. [Product decisions](../project.md#product-decisions)
 
-For the first saved-session check, trim one window and exclude `R2` in that
-window with a reason. Verify that undo restores the draft. Save, reopen in
-a fresh process, and verify that another window and region keep their values.
+For the first saved-session check, create two windows with disjoint sample
+sets in the starter. Trim the first and exclude `R2` there with a reason.
+Undo the exclusion, verify its scope, then reapply it and save. In a fresh
+Python process, reproduce the original sample indices and peak result for
+`R1` in the trimmed window. Recover the reason for `R2` and the measurements
+in the other window.
 Interrupt a save between two file replacements and recover the complete
 revision. An external edit in Excel must be preserved alongside the pending draft.
 

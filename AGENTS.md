@@ -39,13 +39,19 @@ Compare the original indices, values, units and reasons for unavailable measurem
 
 ## Writing
 
-Write for researchers who understand time-series analysis but not this repository. These rules adapt ASD-STE100 Simplified Technical English:
+Write public guides for the biologist who performed the recording. Assume
+they know their acquisition software and Excel. Give them a route through
+the inspector before offering Python. The [starter walkthrough](docs/getting-started.md)
+is the example. These rules adapt ASD-STE100 Simplified Technical English:
 
 - One statement per sentence. Keep sentences under about 20 words for instructions and 25 for descriptions.
 - Use active voice. Write instructions as commands.
 - Give every value its units. Define abbreviations on first use.
 - Use tables for comparisons and numbered lists for sequences. Keep paragraphs to five sentences or fewer.
 - Lead guides and reports with the task or the observed behavior.
+- For a working feature, give the control's on-screen name, one result the
+  reader can verify and the meaning of a blank or unavailable value. Keep
+  future controls and implementation plans in the project context.
 
 ## Method Work
 

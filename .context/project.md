@@ -10,15 +10,16 @@ Update when: the purpose, a current answer, the focus, a protected input, what l
 library and an optional desktop application. Both measure recurring activity in
 imaging time series through one programming interface.
 
-**Who uses the result and what useful outcome they need**: Researchers who
-analyze fluorescence time series from many regions of interest (ROIs). They
-need to see which samples, baseline and events account for each measurement.
-They need features exported with units, settings, exclusions and provenance.
+**Who uses the result and what useful outcome they need**: The biologist who
+recorded a fluorescence trace should be able to open the Excel file, find a
+region of interest (ROI) and explain one measured peak. A colleague using
+Python should recover the same samples, units, settings and result.
 
-**What this builds on**: The [frozen MATLAB toolbox](../matlab/README.md),
-including its peak and plateau detectors, and a Python prototype developed
-inside a private research project. The prototype is the behavioral reference
-for the port; it is not published.
+**What this builds on**: The [frozen MATLAB toolbox](../matlab/README.md)
+provides the detector lineage. The later Python research prototype supplies
+the numerical reference. An earlier MATLAB redesign supplies cases where an
+import, edit or export can quietly change a result. Their reusable lessons and
+executable checks live in the [porting guide](design/api.md#how-to-use-the-earlier-implementations).
 
 ## Current Reality
 
@@ -29,14 +30,19 @@ peaks on that recording. The installed inspector and script can reproduce the
 same event and export its source sample, units, settings and confirmation time.
 [Starter walkthrough](../docs/getting-started.md), [import guide](../docs/import.md) and [peak guide](../docs/peaks.md)
 
-**How a result or behavior is checked**: Tests and pre-commit hooks run locally.
-The CI workflow has not run, because nothing is pushed yet.
+**How a result or behavior is checked**: The [reference tests](../tests/test_peak_reference.py)
+check the numerical values. The [inspector tests](../tests/test_inspector.py)
+match the plotted landmarks to a script export. Both paths have run from a
+local wheel on Windows. Installation on a colleague's computer, macOS and
+Linux remain to be tried.
 
 ## Current Work
 
-**Current focus**: Implement the first local save in this repository using the
-manufactured starter. The [saved-session cases](design/workflow.md#saving-decisions)
-cover a scoped edit, an interrupted save and re-import with reordered regions.
+**Current focus**: Implement the first local save using the manufactured
+starter in this checkout. Start with the [saved-session exercise](design/workflow.md#saving-decisions)
+and the [transaction design](design/api.md#86-saving-a-project). The
+exercise can run entirely from this repository. A new numerical method brings
+its own reference case when that port begins.
 
 ## Product decisions
 
@@ -52,9 +58,9 @@ cover a scoped edit, an interrupted save and re-import with reordered regions.
 
 ## Delivery order
 
-The skeleton (S1) and the first peak reference (S0) are in place locally.
-Add references as each calculation moves. Run the package tests from this
-checkout alone.
+Package development and testing take place in this checkout. Each numerical
+port adds its reference case here. Comparisons on experimental recordings
+stay with the project that collected them.
 
 | Stage | Deliverable and check |
 | --- | --- |
@@ -99,6 +105,9 @@ export must consume those returned events and their recorded settings.
 
 - Can colleagues install a Python wheel on their lab machines? Try one clean
   Windows machine before deciding whether a bundled launcher is needed.
+- Can someone who performs the recordings follow the public walkthrough and
+  identify their own time units, protocol marks and first result? Use the
+  first lab trial to find the step where they need a colleague's help.
 
 ## Sharing and Reuse
 

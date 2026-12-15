@@ -10,7 +10,10 @@ The [desktop design](desktop.md) gives the goal and the build order. The
 
 ## First view
 
-The first view should tell a researcher which trace they are looking at, which part will be measured and which settings produced the marks. The same inspector should open from a single file, from a project's recording list or from a row of cohort results.
+The installed inspector shows one selected channel for one region. The
+[public walkthrough](../../docs/getting-started.md) follows that view from a
+source mark to an exported peak. The design below extends it to saved windows
+and multiple readouts. A later project or cohort view can open the same inspector.
 
 A recording with two readouts could open as shown below. The mock-up uses a manufactured family of regions of interest (ROIs): parent `B` and its children. Its bounds and processing settings are illustrative.
 

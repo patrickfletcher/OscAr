@@ -4,9 +4,11 @@ Purpose: specify the data model, numerical behavior and interfaces for the port.
 Read when: implementing a package feature or checking its result against a reference.
 Update when: a supported workflow, calculation rule or interface changes.
 
-This is a design for local development. The short [product decisions](../project.md#product-decisions)
-and [delivery order](../project.md#delivery-order) identify the first usable subset.
-The remaining calculations below specify later ports.
+The [installed Python interface](../../src/oscarkit/__init__.py) and the
+[starter script](../../src/oscarkit/example/measure.py) show what runs today.
+The [delivery order](../project.md#delivery-order) identifies the next task.
+The signatures, schemas and test cases below describe the intended design
+unless a section identifies a working implementation.
 
 The package replaces the retired MATLAB application. Scripts, batch jobs and
 an optional desktop application call one API. The design draws on a working
@@ -60,7 +62,7 @@ data only: readouts `signal_a` and `signal_b`, ROIs `R1` to `R3`, windows
 | ROI | Region of interest; ROIs form a tree of parents and children |
 | Window | A curated closed time interval of one recording with a condition label |
 | Observation | One readout of one ROI in one window; key (recording, window, ROI, readout) |
-| Cadence | The nominal sampling interval of a recording, inferred or declared |
+| Sampling interval (`cadence_s`) | The nominal time between acquired samples. Cycle cadence describes the interval between matching event landmarks. |
 | Segment | A maximal run of usable samples; missing values, long steps and unbridged exclusions end it |
 | Support | The segments, samples, cycles or intervals behind a value |
 | Exclusion | A curated decision with a reason that removes a recording, window, ROI or ROI-in-window |
@@ -85,7 +87,7 @@ per-observation feature tables with provenance.
 | Desktop user | Open a recording, inspect the same result, trim, save and resume | The optional desktop calls the headless functions |
 | Batch user | Measure saved observations and export them with their settings | `open_project`, `plan_observations`, `analyze_many`, `export_snapshot` |
 
-**Version 1.0** includes Excel and CSV import, explicit settings, spectra,
+**Planned for version 1.0** are Excel and CSV import, explicit settings, spectra,
 both event detectors, cycle measurements and serial batch. One researcher
 can inspect a recording, edit a saved project and export results with their
 sample membership, units, settings and exclusion reasons. The starter
@@ -140,9 +142,8 @@ reader and calculation, then draws their returned arrays. A writer consumes
 the result and its recorded settings. Compare one exported event with its
 plotted coordinates to exercise these boundaries.
 
-Core installation covers NumPy, SciPy and the settings codec. The proposed
-`excel` extra supplies the workbook engines. Installing `gui` should also
-install those engines so opening the starter takes one installation.
+The core installs NumPy and SciPy. The `excel` extra supplies the workbook
+readers. The `gui` extra includes both readers, Qt and pyqtgraph.
 Load optional engines at the point of use. Test the installed headless
 package with Qt absent. Keep caches, rule tables, synthetic generators and
 plot styles with their first consumer. Public extensions and additional
@@ -729,8 +730,11 @@ can match results cheaply. `analyze` raises only for invalid settings
 
 ### 6.4 Facade and an end-to-end script
 
+For an executable example today, run the [packaged measurement script](../../src/oscarkit/example/measure.py).
+The examples below show the planned batch and project interfaces.
+
 ```python
-# re-exported from oscarkit/__init__.py
+# Intended public names as their implementations become available
 analyze, analyze_many, computation_identity, build_observation, observation_labels,
 read_workbook, read_csv, create_example, open_project, create_project,
 plan_observations, export_results, export_snapshot,
@@ -1271,8 +1275,10 @@ def convert_legacy_project(source: Path, destination: Path, layout: LegacyLayout
 
 ## 9. I/O
 
-All file access lives in `oscarkit.io` (and `project` for transactions). In 1.0,
-readers are plain functions; a public reader registry is later work.
+The working readers and TOML loaders live in `oscarkit.io`. The
+[results writer](../../src/oscarkit/_exports.py) consumes stored observations
+and settings. Project transactions will own saved edits. The signatures below
+include the planned project-file operations.
 
 ```python
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1338,17 +1344,15 @@ command retains its own time and source.
 with options for delimiter, decimal separator and encoding. For the starter,
 use exactly representable or consistently rounded sample values. Check that
 its Excel file and CSV select the same samples and produce matching results.
-A saved project's normalized `samples.csv` uses `time_s` and `<channel>|<roi>`
-columns and reads back without a mapping.
+The planned project format uses `time_s` and `<channel>|<roi>` columns
+for normalized samples.
 
-**MetaFluor acquisition layout.** The reader finds the header block and
-the table header line; parses region lines into ellipse geometry; records
-wavelength names as channel provenance; maps intensity and source-computed
-ratio columns to channels through `MetaFluorOptions.channel_keys`; turns
-marker rows (a time with a label and blank signals, or a duplicated time with
-every signal blank) into protocol marks, including marks at time zero; sets
-the time origin at a clock-reset marker; and converts the source minutes to
-seconds. Unmapped columns are issues, not silent channels.
+**MetaFluor acquisition layout.** The reader finds the table header, retains
+the region description lines and records the wavelength names. It maps
+intensities and stored ratios through `MetaFluorOptions.channel_keys`.
+Resolved protocol marks retain their source rows, including marks at zero.
+A clock reset supplies the elapsed-time origin. The reader converts the
+declared time unit to seconds and reports unmapped columns.
 Classify a marker using the source layout before selecting readouts. One
 populated numeric cell can be a measurement with missing neighbors. When it
 could also be a marker label, preserve the source row and report the ambiguity.
@@ -1359,8 +1363,7 @@ The implemented reader exposes all ambiguous source cells together.
 For a sheet with numeric mark labels, `numeric_marker` sets one convention
 and `row_roles` records individual exceptions. This also applies when a
 script selects only some acquisition columns. [Import guide](../../docs/import.md)
-`suggest_roi_parents(rois, *, min_child_coverage=0.75, min_parent_overlap=0.01)`
-computes ellipse overlap with numpy and returns suggestions.
+Parsing ellipse geometry and suggesting ROI parents remain later work.
 
 **Adding a format.** Write a function that returns `ImportResult`, with tests
 on manufactured files. A new acquisition format is listed as supported only
@@ -1370,16 +1373,12 @@ with verified channel mappings and example files.
 
 ### 10.1 Desktop and headless responsibilities
 
-A Qt-free inspector model inside `desktop` owns selection, drafts, display
-preferences and current calculation requests. Widgets draw the returned
-arrays and deliver background results on the Qt main thread. Scripts import
-the readers, calculations and project store directly.
-
-The first inspector opens the manufactured workbook or a user's file without
-project setup. It shows raw samples, the measurement settings and event
-coordinates. The next version saves and reopens a single-recording project.
-Cohort queues and export dialogs can follow a demonstrated need.
-`oscarkit-gui` is the proposed desktop entry point.
+`oscarkit-inspect` opens one recording and measures the selected channel
+through the headless API. The current widget runs the calculation
+synchronously. It draws the result and exports its stored settings.
+For editing, put drafts and save operations in the headless project code.
+Introduce background requests and result matching when the desktop needs
+them. The view model below describes that later interface.
 
 ### 10.2 Inspector view model
 
@@ -1521,7 +1520,7 @@ All exceptions derive from `OscarKitError` and all warnings from `OscarKitWarnin
 
 ## 13. Testing strategy
 
-**Unit tests** cover every rule in [14.2](#142-versioned-algorithm-rules)
+For each method as it moves, **unit tests** should cover its rules in [14.2](#142-versioned-algorithm-rules)
 with small manufactured inputs: exact window membership at boundary samples,
 cadence inference, footprints and bridge widths, each trend method, fractional
 correction near zero, regularization limits, Parseval's identity for the Hann
@@ -1551,8 +1550,9 @@ refactor's scenarios port as behavior tests with neutral names.
    transforms (power-of-two scales, integer offsets on integer-valued signals).
 5. Shifting time by an integer multiple of the cadence on integer-valued time
    grids shifts event times and leaves everything else unchanged.
-6. In every group, `status == OK` exactly when every value is set; otherwise
-   every value is `None`. Counts are zero only with status `OK`.
+6. Check availability for each group separately. A measured count can be
+   zero when the detector reports `below_minimum_range`. An unanalyzable
+   trace has an unavailable count. [Current peak cases](../../tests/test_compute.py)
 7. `settings_id(load(dump(s, unit=u))) == settings_id(s)` for seconds and
    minutes; identities of shipped presets match pinned values on every
    platform.
@@ -1627,13 +1627,12 @@ array leaves an observation intact. Re-enabling writes on an exposed array
 fails before and after pickling. `FrozenMap` fields reject mutation. Rule
 versions and preset identities match their pinned values.
 
-**GUI tests** (pytest-qt, offscreen): stale results never draw; A to B to A
-redraws from cache; trim and undo restore samples and markers;
-step-to-sample snaps exactly; display toggles cause no computation; a save
-conflict changes no file.
-Exercise a successful run followed by a failed settings preview. The raw
-trace remains visible while the old markers disappear. Exporting the saved
-run writes its own settings and coordinates without invoking a detector.
+The [current Qt tests](../../tests/test_inspector.py) exercise a successful
+run followed by a failed preview. They check the source trace, removal of old
+markers and agreement with script exports. As editing arrives, check that
+trim and undo restore sample membership, snapping selects an original sample,
+and a save conflict preserves the draft and the externally edited file.
+Exercise stale replies and cache reuse when background calculation arrives.
 
 **Proposed performance targets.** Check on a named lab machine after the first
 installed example works. Use the measurements to decide whether a cache or a
@@ -1662,13 +1661,30 @@ faster reader would improve the lab session.
 | Navigation, plotting and background requests | `desktop` owns display state and requests measurements from the headless API. |
 | Sweeps, recurrence, optional models and spatial comparisons | Defer each until an adopter needs it. |
 
-The first-pass rewrite contributes the inspector structure, request-based
-stale rejection, read-only owned arrays and scoped undo. Its detectors
-provide test cases. Where numerical outputs differ, compare against the
-pinned Python prototype and the listed intended differences. The research
-project keeps its data and curation, its layout mapping file, legacy feature-bundle readers, output
-currency rules, the sample-exclusion count estimator, cohort summaries,
-statistical models, reports, benchmarks and report-specific plot styles.
+#### How to use the earlier implementations
+
+Use the current Python reference for units, sample membership, numerical
+values and unavailable results. The MATLAB redesign supplies failure cases
+and the reasons they matter. A deliberate numerical change needs a named
+example and an entry in the [intended differences](#143-intended-differences).
+
+| Decision for the port | Evidence available in this checkout |
+| --- | --- |
+| Keep exact closed bounds. A sample on a shared edge belongs to both separate selections. The project editor must identify that conflict when saving two included windows. | [On-sample, just-off-sample and final bounds](../../tests/test_model.py) |
+| Keep the first sample of a tied extremum and require a reversal strictly larger than the threshold. Count a complete pulse separately from the intervals needed for timing. | [Ties and threshold equality](../../tests/test_compute.py) and [periodic, short and control traces at identical settings](../../tests/test_peak_reference.py) |
+| Preserve source samples, clock and ambiguous mark rows. Match a named region after its column moves. A changed sheet can require a fresh mapping. | [Reader cases](../../tests/test_readers.py) and the [saved-session exercise](workflow.md#saving-decisions) |
+| A failed rerun clears its old markers. Export the settings and coordinates belonging to the selected stored result. | [Inspector failure case](../../tests/test_inspector.py) and [script export](../../tests/test_starter.py) |
+
+For the later method ports, keep cycle height, same-direction crossing
+intervals, time above a plateau threshold and spectral power distinct.
+The working peak detector measures the longest uninterrupted stretch. The
+later multi-segment port must retain eligible events on both sides of a
+break and use the same reference stretch for any event–spectrum comparison.
+When gap recovery arrives, exercise a clean cycle on each side and reject
+one that crosses the repair. A fitted or spectral peak can be a harmonic of a longer repeating
+pattern. The first port needs no fitted rhythm classification or generic
+biological presets. [Measurement definitions](../../docs/glossary.md) and
+[numerical rules](#142-versioned-algorithm-rules)
 
 ### 14.2 Versioned algorithm rules
 
