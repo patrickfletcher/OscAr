@@ -11,7 +11,14 @@ from numpy.typing import NDArray
 
 from oscarkit._baseline import BaselineResult
 from oscarkit._baseline import fit_trend as fit_trend
-from oscarkit._support import Footprint, Indices, contiguous_runs, observed_blocks
+from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
+from oscarkit._support import (
+    Footprint,
+    Indices,
+    contiguous_runs,
+    measured_blocks,
+    observed_blocks,
+)
 from oscarkit.model import Observation
 from oscarkit.settings import AnalysisSettings
 
@@ -462,12 +469,7 @@ def analyze(
             footprints=footprints,
         )
         return ObservationResult(observation, settings, baseline, unavailable)
-    reference = max(
-        range(len(blocks)), key=lambda i: time[blocks[i][-1]] - time[blocks[i][0]]
-    )
-    if settings.support.policy == "longest_segment":
-        blocks = [blocks[reference]]
-        reference = 0
+    blocks, reference = measured_blocks(time, blocks, settings.support)
     segments = tuple(
         _measure_segment(
             time[block],

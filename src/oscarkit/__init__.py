@@ -8,7 +8,7 @@ from importlib.metadata import version
 
 from oscarkit._example import create_example
 from oscarkit._exports import export_results
-from oscarkit.compute import analyze, fit_trend
+from oscarkit.compute import analyze, estimate_spectrum, fit_trend
 from oscarkit.io import load_settings, read_csv, read_workbook
 from oscarkit.model import build_observation, infer_cadence
 from oscarkit.project import Project, ProjectConflictError
@@ -24,6 +24,7 @@ __all__ = [
     "analyze",
     "build_observation",
     "create_example",
+    "estimate_spectrum",
     "export_results",
     "fit_trend",
     "infer_cadence",

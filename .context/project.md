@@ -45,9 +45,10 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical task**: Check a Hann spectrum on signals with known
-frequency and power before building smoothing that uses it. The detector's
-amplitude floor applies to events. Spectral power has its own units and support.
+**Next numerical task**: Measure power in a requested band on the verified
+Hann spectrum. Check bands that cut through frequency bins, exceed the
+sampling limit or need a longer recording. The detector's amplitude floor
+applies to events. Spectral power has its own units and support.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -82,7 +83,7 @@ Comparisons on experimental recordings stay with the project that collected them
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
 | S4. Native samples and peak support | Implemented both support policies. The [two-pulse case](design/api.md#two-pulses-separated-by-a-gap) checks the default, the opt-in result, the reference and the missing crossing interval. |
 | S4. Baselines, corrections and exclusions | Polynomial and quadratic-anchored filtered trends support both corrections and split fits. Checks cover gain at the transition, gaps, native membership, missing divisors and cycles that cross a repair. [Baseline guide](../docs/baseline.md) and [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
-| S4. Spectra and detectors | Check the Hann spectrum's frequency and integrated power on known signals. Add plateau detection on known state transitions. Fixed smoothing can use the verified segments. Spectrum-guided smoothing needs a checked spectrum for each segment it uses. |
+| S4. Spectra and detectors | The [Hann spectrum](../docs/spectrum.md) recovers known frequencies and total power on a selected stretch. Next come fixed bands and supported spectral peaks. Check plateau detection on known transitions. Fixed smoothing can use the verified segments. Spectrum-guided smoothing needs a supported peak for each segment it uses. |
 | After the numerical methods | Add readout recipes and project or cohort handling once the required quantities and units are established. Keep a single-recording first look available directly. Compare serial batch with repeated single calls before adding a pipeline or CLI. Profile representative workloads before optimization. |
 | Desktop alongside the library | Follow one ROI across exposures when scheduling the [next desktop task](design/desktop.md#implementation-priorities). Check one script, export and inspector view together when a result they share changes. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |

@@ -1,0 +1,187 @@
+"""A one-sided Hann power spectral density on one retained stretch."""
+
+from dataclasses import dataclass, field, replace
+from typing import Literal
+
+import numpy as np
+from numpy.typing import NDArray
+
+from oscarkit._baseline import fit_trend
+from oscarkit._support import contiguous_runs, measured_blocks, observed_blocks
+from oscarkit.model import Observation, ObservationKey
+from oscarkit.settings import AnalysisSettings
+
+type Floats = NDArray[np.float64]
+type Detrend = Literal["none", "constant", "linear"]
+_DEFAULT_SETTINGS = AnalysisSettings()
+
+
+@dataclass(frozen=True, slots=True)
+class SpectrumResult:
+    """Hann density on the selected stretch, with its native and grid support."""
+
+    key: ObservationKey
+    unit: str
+    cadence_s: float | None
+    detrend: Detrend
+    status: str
+    segment: int | None = None
+    sample_slice: tuple[int, int] | None = None
+    observed_slices: tuple[tuple[int, int], ...] = ()
+    n_native: int = 0
+    n_grid: int = 0
+    n_filled: int = 0
+    unused_tail_s: float | None = None
+    support_duration_s: float | None = None
+    nfft: int | None = None
+    _frequency: bytes = field(default=b"", repr=False)
+    _density: bytes = field(default=b"", repr=False)
+
+    @property
+    def frequency_hz(self) -> Floats:
+        """Return the regular evaluation frequencies from zero through Nyquist."""
+        return np.frombuffer(self._frequency, dtype=np.float64)
+
+    @property
+    def psd(self) -> Floats:
+        """Return one-sided power density in squared signal units per hertz."""
+        return np.frombuffer(self._density, dtype=np.float64)
+
+    @property
+    def psd_unit(self) -> str:
+        """Return the density unit for the selected correction."""
+        return "1/Hz" if self.unit == "1" else f"{self.unit}^2/Hz"
+
+    @property
+    def bin_spacing_hz(self) -> float | None:
+        """Return the spacing of the evaluated frequency bins."""
+        if self.nfft is None or self.cadence_s is None:
+            return None
+        return (1 / self.cadence_s) / self.nfft
+
+    @property
+    def resolution_hz(self) -> float | None:
+        """Return inverse grid duration, independent of zero padding."""
+        return 1 / self.support_duration_s if self.support_duration_s else None
+
+    @property
+    def total_power(self) -> float | None:
+        """Return the Hann-weighted mean square, including DC and Nyquist."""
+        spacing = self.bin_spacing_hz
+        if spacing is None or self.status != "ok":
+            return None
+        return float(np.sum(self.psd * spacing))
+
+
+def _detrended(values: Floats, mode: Detrend) -> Floats:
+    if mode == "none":
+        return values
+    # Remove an offset first, so a constant trace yields exact zero.
+    centered: Floats = values - values[0]
+    centered -= np.mean(centered)
+    if mode == "linear":
+        x = np.linspace(-1.0, 1.0, len(values))
+        centered -= x * (np.dot(x, centered) / np.dot(x, x))
+    return centered
+
+
+def estimate_spectrum(
+    observation: Observation,
+    settings: AnalysisSettings = _DEFAULT_SETTINGS,
+    *,
+    detrend: Detrend = "constant",
+    segment: int | None = None,
+) -> SpectrumResult:
+    """Measure the Hann power spectrum without running an event detector.
+
+    By default use the longest measured stretch, choosing the earliest tie.
+    With all segments selected, pass their zero-based index to inspect one.
+    The grid starts at the first retained sample and uses the recording cadence.
+    Ten retained samples and ten grid points are required.
+    """
+    from scipy.signal import periodogram  # type: ignore[import-untyped]
+
+    if detrend not in ("none", "constant", "linear"):
+        raise ValueError("Choose none, constant or linear for spectral detrending.")
+    if segment is not None and (type(segment) is not int or segment < 0):
+        raise ValueError("Choose a nonnegative measured segment index.")
+    baseline = fit_trend(
+        observation,
+        settings.resolved_baseline,
+        max_gap_intervals=settings.max_gap_intervals,
+        bridge_max_s=settings.bridge_max_s,
+    )
+    values = baseline.corrected
+    blocks, _ = observed_blocks(
+        observation, values, settings.max_gap_intervals, settings.bridge_max_s
+    )
+    cadence = observation.cadence_s
+    result = SpectrumResult(
+        observation.key, baseline.unit, cadence, detrend, baseline.status
+    )
+    if not blocks:
+        if baseline.n_untrended or baseline.n_zero_denominator:
+            return replace(result, status="upstream_unavailable")
+        return result
+    times = observation.time_s
+    blocks, reference = measured_blocks(times, blocks, settings.support)
+    selected = reference if segment is None else segment
+    if selected >= len(blocks):
+        raise ValueError("The requested segment is outside the measured stretches.")
+    indices = blocks[selected]
+    native = indices + observation.sample_offset
+    result = replace(
+        result,
+        segment=selected,
+        n_native=len(native),
+        sample_slice=(int(native[0]), int(native[-1]) + 1),
+        observed_slices=tuple(
+            (int(run[0]), int(run[-1]) + 1) for run in contiguous_runs(native)
+        ),
+    )
+    if cadence is None:
+        return replace(result, status="unknown_sampling_interval")
+    if len(indices) < 10:
+        return replace(result, status="too_few_samples")
+    elapsed = times[indices] - times[indices[0]]
+    with np.errstate(over="ignore"):
+        intervals = elapsed[-1] / cadence
+    if intervals >= np.iinfo(np.intp).max // np.dtype(
+        np.float64
+    ).itemsize or not np.isfinite(1 / cadence):
+        return replace(result, status="grid_unsupported")
+    n_grid = int(np.floor(intervals + 1e-9)) + 1
+    result = replace(result, n_grid=n_grid)
+    if n_grid < 10:
+        return replace(result, status="too_few_grid_samples")
+    grid = np.arange(n_grid, dtype=float) * cadence
+    resampled = np.interp(grid, elapsed, values[indices])
+    right = np.searchsorted(elapsed, grid).clip(0, len(elapsed) - 1)
+    left = np.maximum(right - 1, 0)
+    nearest = np.minimum(np.abs(grid - elapsed[left]), np.abs(grid - elapsed[right]))
+    nfft = max(2048, 1 << (n_grid - 1).bit_length())
+    result = replace(
+        result,
+        n_filled=int(np.count_nonzero(nearest > max(6e-8, cadence * 1e-6))),
+        unused_tail_s=max(0.0, float(elapsed[-1] - grid[-1])),
+        support_duration_s=float(grid[-1]),
+        nfft=nfft,
+    )
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        frequencies, density = periodogram(
+            _detrended(resampled, detrend),
+            fs=1 / cadence,
+            window="hann",
+            detrend=False,
+            nfft=nfft,
+            return_onesided=True,
+            scaling="density",
+        )
+    if not np.isfinite(density).all() or not np.isfinite(frequencies).all():
+        return replace(result, status="numerical_overflow")
+    return replace(
+        result,
+        status="ok",
+        _frequency=frequencies.tobytes(),
+        _density=density.tobytes(),
+    )

@@ -684,6 +684,12 @@ cadence-spectrum comparison uses the same samples.
 
 ### 6.2 Step functions
 
+The standalone Hann step is available as
+`estimate_spectrum(observation, settings, *, detrend="constant", segment=None)`.
+It uses the same trend and stretch selection as peak analysis. It runs
+without the detector, a saved project or a cohort. The [spectrum guide](../../docs/spectrum.md)
+gives its units, measured support and a known example.
+
 Steps live in `oscarkit.compute`, take model and result objects, and return
 results **without** identity (rule 2 in [section 3](#3-package-layout-and-dependencies)).
 

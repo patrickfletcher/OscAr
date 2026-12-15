@@ -1,0 +1,132 @@
+"""Independent frequency, power and support controls for the headless spectrum."""
+
+import numpy as np
+import pytest
+
+from oscarkit import analyze, estimate_spectrum
+from oscarkit.model import Observation
+from oscarkit.settings import (
+    AnalysisSettings,
+    BaselineSettings,
+    DetectorInputSettings,
+    PolynomialTrend,
+    SupportSettings,
+)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-24])
+def test_harmonic_and_hann_normalization(scale: float) -> None:
+    # Integer cycles, with the two lobes well separated even under a Hann window.
+    t = np.arange(256.0) * 0.5
+    signal = scale * (2 * np.sin(2 * np.pi * t / 16) + 3 * np.cos(2 * np.pi * t / 8))
+    obs = Observation.from_arrays(t, signal, cadence_s=0.5, unit="ratio")
+    settings = AnalysisSettings(detector_input=DetectorInputSettings(minimum_range=100))
+    assert analyze(obs, settings).peak.n_cycles == 0
+    out = estimate_spectrum(obs, settings, detrend="none")
+    assert out.status == "ok"
+    assert (out.n_native, out.n_grid, out.nfft, out.n_filled) == (256, 256, 2048, 0)
+    assert out.frequency_hz[np.argmax(out.psd)] == 1 / 8
+    assert out.total_power == pytest.approx(6.5 * scale**2, rel=1e-12, abs=0)
+    assert out.psd_unit == "ratio^2/Hz"
+    assert out.bin_spacing_hz == 1 / 1024
+    assert out.resolution_hz == pytest.approx(1 / 127.5)
+    with pytest.raises(ValueError, match="WRITEABLE"):
+        out.psd.setflags(write=True)
+
+
+def test_power_at_dc_and_nyquist_and_parseval_for_a_short_nonperiodic_signal() -> None:
+    t = np.arange(73.0)
+    window = 0.5 - 0.5 * np.cos(2 * np.pi * t / len(t))
+    for y in (np.ones_like(t) * 0.1, (-1.0) ** t, (t / 12) ** 2 + np.cos(t)):
+        obs = Observation.from_arrays(t, y, cadence_s=1)
+        out = estimate_spectrum(obs, detrend="none")
+        expected = np.sum(window**2 * y**2) / np.sum(window**2)
+        assert out.total_power == pytest.approx(expected, rel=2e-14)
+        assert out.frequency_hz[0] == 0
+        assert out.frequency_hz[-1] == 0.5
+    const = Observation.from_arrays(t, np.full_like(t, 0.1), cadence_s=1)
+    assert estimate_spectrum(const).total_power == 0.0
+    line = Observation.from_arrays(t, 1e8 + t / 4, cadence_s=1)
+    assert estimate_spectrum(line, detrend="linear").total_power == pytest.approx(
+        0.0, abs=1e-26
+    )
+    long = Observation.from_arrays(np.arange(2200.0), np.ones(2200), cadence_s=1)
+    assert estimate_spectrum(long).nfft == 4096
+
+
+def test_no_join_across_gaps_and_no_spurious_observations_in_a_bridge() -> None:
+    t = np.arange(32.0)
+    y = 30 + t + np.sin(t)
+    mask = t == 14
+    obs = Observation.from_arrays(t, y, excluded=mask, cadence_s=1, sample_offset=40)
+    settings = AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    ref = estimate_spectrum(obs, settings)
+    assert ref.segment == analyze(obs, settings).peak.reference_segment == 1
+    assert ref.sample_slice == (55, 72)
+    assert estimate_spectrum(obs, settings, segment=0).sample_slice == (40, 54)
+    bridged = estimate_spectrum(obs, AnalysisSettings(bridge_max_s=2))
+    assert bridged.observed_slices == ((40, 54), (55, 72))
+    assert (bridged.n_filled, bridged.n_native, bridged.n_grid) == (1, 31, 32)
+    y[14] = np.nan
+    missing = Observation.from_arrays(t, y, cadence_s=1, sample_offset=40)
+    assert estimate_spectrum(
+        missing, AnalysisSettings(bridge_max_s=2)
+    ).sample_slice == (55, 72)
+    broken = Observation.from_arrays(np.r_[t, 60 + t], np.r_[y * 0, y * 0], cadence_s=1)
+    assert estimate_spectrum(broken).sample_slice == (15, 32)
+
+
+def test_irregular_clock_and_partial_tail_are_measured_in_seconds() -> None:
+    t = np.r_[np.arange(12.0), 12.2, 13.3, 14.5]
+    obs = Observation.from_arrays(t, 5 + 2 * t, cadence_s=1)
+    out = estimate_spectrum(obs, detrend="none")
+    assert (out.n_native, out.n_grid, out.n_filled) == (15, 15, 3)
+    assert out.unused_tail_s == 0.5
+    assert out.support_duration_s == 14
+    np.testing.assert_allclose(
+        out.psd,
+        estimate_spectrum(
+            Observation.from_arrays(
+                np.arange(15.0), 5 + 2 * np.arange(15.0), cadence_s=1
+            ),
+            detrend="none",
+        ).psd,
+        rtol=1e-12,
+        atol=1e-15,
+    )
+
+
+def test_unavailable_spectrum_and_fractional_units() -> None:
+    t = np.arange(20.0)
+
+    def status(obs: Observation) -> str:
+        out = estimate_spectrum(obs)
+        assert out.total_power is None
+        assert out.psd.size == 0
+        return out.status
+
+    assert (
+        status(Observation.from_arrays(t, t, cadence_s=None))
+        == "unknown_sampling_interval"
+    )
+    assert (
+        status(Observation.from_arrays(t[:9], t[:9], cadence_s=1)) == "too_few_samples"
+    )
+    assert (
+        status(Observation.from_arrays(t / 8, t, cadence_s=1)) == "too_few_grid_samples"
+    )
+    assert (
+        status(Observation.from_arrays(t, t, cadence_s=1, exclusion_reason="movement"))
+        == "excluded"
+    )
+    settings = AnalysisSettings(
+        baseline=BaselineSettings(trend=PolynomialTrend(), correction="fractional")
+    )
+    zero = Observation.from_arrays(t, t * 0, cadence_s=1)
+    assert estimate_spectrum(zero, settings).status == "upstream_unavailable"
+    obs = Observation.from_arrays(t, 2 + (t % 2), cadence_s=1)
+    out = estimate_spectrum(obs, settings)
+    assert out.psd_unit == "1/Hz"
+    assert out.total_power == pytest.approx(0.04)
+    with pytest.raises(ValueError, match="segment"):
+        estimate_spectrum(obs, segment=1)

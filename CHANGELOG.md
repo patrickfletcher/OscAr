@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- A headless Hann power spectrum with native support, internal interpolation
+  counts, frequency in hertz and calibrated power density. [Spectrum guide](docs/spectrum.md)
+
 - Polynomial baseline fits with subtraction in signal units or fractional
   change relative to baseline. Exports include the fit, units and unavailable
   sample counts. [Baseline guide](docs/baseline.md)

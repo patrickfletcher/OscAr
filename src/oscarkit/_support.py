@@ -6,6 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit.model import Observation
+from oscarkit.settings import SupportSettings
 
 type Indices = NDArray[np.intp]
 
@@ -26,6 +27,18 @@ def contiguous_runs(indices: Indices) -> list[Indices]:
     if not indices.size:
         return []
     return np.split(indices, np.flatnonzero(np.diff(indices) > 1) + 1)
+
+
+def measured_blocks(
+    time: NDArray[np.float64], blocks: list[Indices], support: SupportSettings
+) -> tuple[list[Indices], int]:
+    """Select measured blocks and the reference index in the returned list."""
+    reference = max(
+        range(len(blocks)), key=lambda i: time[blocks[i][-1]] - time[blocks[i][0]]
+    )
+    if support.policy == "longest_segment":
+        return [blocks[reference]], 0
+    return blocks, reference
 
 
 def observed_blocks(
