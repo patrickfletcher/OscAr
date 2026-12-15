@@ -1,57 +1,80 @@
 # Open a recording
 
-Install the local package with its Excel readers. From an OscAr source checkout,
-run `uv sync --extra excel`. A headless script can read both Excel formats
-without Microsoft Excel installed.
+Choose **Open recording…** in the inspector and select your Excel file or
+CSV. If several sheets match, choose the one with the recording times and
+signal values. OscarKit reads the source file. An export goes into a new
+folder you choose.
+
+## Choose the region and signal
+
+| What you see in the file | What to do in the inspector |
+| --- | --- |
+| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Under **Region and channel**, choose the region and the signal you want. For a heading such as `R2 R1`, the first label identifies region 2 and the second is the instrument's ratio channel. Choose **R2 · R1** to see that ratio. |
+| Edited `.xlsx` with a time heading and surviving region headings | Open it directly. The reader uses the saved ratio values. If the only signal heading is `Ratio`, the inspector gives it the local region name `R1`. Use your recording notes to identify the original region. |
+| Edited `.xlsx` starting with numbers, or a CSV | In **Map recording columns**, enter the time column, its recorded unit and the column for each region's ratio. Tick **First row contains column labels** only if the first row holds headings. |
+
+For example, suppose column A holds times in minutes and column B holds the
+ratio for region 4. Choose time column **1**, unit **min**, and enter
+`R4=2` for the ratio. If row 1 starts with a time and a ratio, leave the
+heading box clear. That row is your first sample. Use the unit from the
+acquisition settings or recording notes. The inspector displays time in seconds.
+
+## Keep the time marks you made during acquisition
+
+A time mark records something you annotated during acquisition, such as a
+solution change. A row with a time and an empty signal cell can also mean
+a missed measurement. In an original export, a lone number may be a mark
+label or the only measured value in that row.
+
+If **Resolve source rows** opens, compare **Source row**, **Source time (s)**
+and **Source cells** with your worksheet and recording notes. Choose the
+convention for the listed rows. Use **Row exception** for any row that differs.
+
+- Choose **Mark** for an annotation. It appears as a dashed line at the
+  source time. A separate measurement at the same time keeps its own row.
+- Choose **Sample** for a measurement. A blank value stays missing for
+  that channel. Any measured value on the same row is retained.
+
+After opening, check **Region and channel**, the number of **Source marks**
+in the status bar, and the positions of the dashed lines. The horizontal
+axis uses the recording clock. Its first sample can be later than zero.
+If a colleague reordered an unlabeled sheet, check the column assignments
+again. Column 2 always means the second column in the file you opened.
+
+## Optional Python import
+
+With the `excel` or `gui` extra installed, inspect the signals and protocol
+marks from an original recording. Each source row number refers to the
+worksheet you opened.
 
 ```python
 from oscarkit import read_workbook
 
-result = read_workbook("example.xls", recording_id="trial")
-rec = result.recording
-print([(c.channel, c.roi_id, c.label) for c in rec.columns])
+rec = read_workbook("example.xls", recording_id="trial").recording
+print([(c.roi_id, c.channel, c.label) for c in rec.columns])
 print([(m.source_row, m.time_s, m.label) for m in rec.marks])
 ```
 
-OscarKit recognizes original MetaFluor exports and edited sheets with a
-time heading and named region columns. Use `sheet="Data"` to select among
-matching sheets. A solitary column labeled `Ratio` gets a local region
-label of `R1`. The result retains the original column address and label.
-
-For a headerless sheet, specify the time unit and one-based column positions.
-This example has a saved ratio in column 2. The researcher who edited the
-sheet used a time with a blank ratio to mark a protocol change.
+Pass `sheet="Data"` if several sheets match. This mapping reads the two
+columns in the headerless example above.
 
 ```python
 from oscarkit.io import ColumnMapping
 
-mapping = ColumnMapping(header=False, time_column=1, time_unit="min",
-                        channels={"ratio": {"R1": 2}}, units={"ratio": "ratio"},
-                        time_only="mark")
+mapping = ColumnMapping(
+    header=False, time_column=1, time_unit="min",
+    channels={"ratio": {"R4": 2}}, units={"ratio": "ratio"},
+    time_only="mark",
+)
 rec = read_workbook("edited.xlsx", mapping, recording_id="trial").recording
-time_s = rec.timebase.time_s
-values = rec.channel_values("ratio", "R1")
-elapsed_s = time_s - rec.timebase.elapsed_zero_s
+values = rec.channel_values("ratio", "R4")
+elapsed_s = rec.timebase.time_s - rec.timebase.elapsed_zero_s
 ```
 
-Sample times and mark times share the source clock in seconds. Subtract
-`elapsed_zero_s` from either to show time since reset or the first sample.
-Missing values retain their sample time. A mark at the time of a sample
-keeps its own row. Inspect `result.issues` for unmapped columns and irregularities.
-
-When a blank row could also be a missing measurement, the reader raises
-`AmbiguousRowsError`. Its `candidates` give the original row numbers, times
-and cells. Set `time_only="sample"` to keep time-only rows as missing samples.
-In an acquisition sheet a lone number in the first signal column can also be
-a mark label. Use `MetaFluorOptions(numeric_marker="mark", row_roles={18: "sample"})`
-when that sheet uses numeric labels and row 18 is a measurement. Individual
-row choices take precedence. The recording retains the selected conventions.
-
-For a CSV export, pass the same mapping to `read_csv(path, mapping, recording_id="trial")`.
-Set `delimiter`, `decimal` and `encoding` for the file's format.
-
-The export manifest records how you selected each column and where the
-reader found it. A mapping that names `R2 R1` will find that header if a
-colleague moves the column. A mapping that specifies column 3 will read
-whatever occupies column 3. Check the mapping when a headerless file changes.
-The reader assigns the local name `R1` to a sole ratio with no region label.
+Use `time_only="mark"` when you know that time-only rows are annotations.
+For an original file with numeric mark labels, import `MetaFluorOptions`
+from `oscarkit.io` and pass `MetaFluorOptions(numeric_marker="mark", row_roles={18: "sample"})`
+if row 18 is an exception. `AmbiguousRowsError.candidates` gives the
+unresolved source rows and cells. For CSV, import `read_csv` from `oscarkit`
+and pass the same column mapping. It also accepts `delimiter`, `decimal`
+and `encoding`.

@@ -15,6 +15,8 @@ All notable changes are recorded here. The format follows
 - Unsmoothed peak detection with original event indices, cycle heights and supported edge timing.
 - Writable Excel and CSV starter, read-only peak inspector and feature and event
   exports with the settings used for each observation.
+- Desktop-first recording walkthrough, illustrated peak example and guidance
+  for opening original and edited Excel files.
 
 ### Changed
 

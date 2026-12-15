@@ -1,54 +1,32 @@
 # OscarKit
 
-Measure and inspect recurring activity in imaging time series, from a script or
-a desktop application.
+OscarKit lets you open a fluorescence recording, pick a region of interest
+(ROI) and inspect the peaks in its trace. You can see a mark you made during
+acquisition, select a detected peak and find that same point in a table you
+can open in Excel. The desktop and Python use the same calculation.
 
-OscarKit is the Python successor to OscAr, a MATLAB toolbox for oscillation
-analysis. It is in early development. There is no release yet, and the
-programming interface will change.
+- **First time?** Follow a practice recording from a peak on screen to its
+  row in Excel. [Inspect your first recording](docs/getting-started.md)
+- **Have your own file?** Open an original MetaFluor `.xls`, an edited
+  ratio-only `.xlsx`, or a CSV. [Open a recording](docs/import.md)
+- **Interpreting a result?** Find out how a peak is confirmed, what the
+  reported period measures and why a cell can be blank. [Understand the peak measurements](docs/peaks.md)
 
-Open the manufactured example in the desktop inspector or measure it from
-Python. Select a peak on the trace and find its original sample, time and
-value in the exported table. [Get started](docs/getting-started.md)
-
-Open an original MetaFluor Excel file, an edited ratio-only sheet or a CSV.
-The reader keeps the original samples and protocol marks. [Open a recording](docs/import.md)
-
-Scripts can measure unsmoothed peaks on a source channel and inspect the
-sample and confirmation time for each event. [Measure peaks](docs/peaks.md)
-
-The library can infer the nominal sampling interval and select the
-original samples in a time window. Both calls take seconds.
-
-```python
-from oscarkit import infer_cadence
-from oscarkit.model import window_slice
-
-times = [0.0, 15.0, 30.0, 45.0]
-infer_cadence(times)             # 15.0 seconds between samples
-window_slice(times, 15.0, 45.0)  # slice(1, 4) includes the sample at 45 s
-```
-
-## Planned scope
-
-The library will add slow-trend correction, power spectra and plateau
-detection for each region of interest (ROI). Researchers will be
-able to save window edits and exclusions, reopen a project and reproduce
-its edited measurements. [Glossary](docs/glossary.md)
+OscarKit is the Python successor to the MATLAB OscAr toolbox. The Python
+version is available as a local development build. [Install and open the inspector](docs/install.md)
 
 ## Develop
 
-Install [uv](https://docs.astral.sh/uv/). Then, from the repository root:
+With `uv` installed, run these commands from the repository root.
 
 ```console
-uv sync
+uv sync --all-extras
 uv run pytest
 uv run pre-commit install
 ```
 
-`uv sync` creates `.venv` with the Python version in `.python-version` and
-installs the package with its development tools. [CONTRIBUTING.md](CONTRIBUTING.md)
-describes the checks and conventions.
+The [contributor guide](CONTRIBUTING.md) describes the development
+environment and checks.
 
 ## MATLAB version
 

@@ -42,6 +42,9 @@ checks the built distributions.
 - Describe changes to the programming interface in the tracked project context.
   Use `docs/` for public guides and reference. Use the ignored `.scratch/`
   directory for temporary plans.
+- When a control or export field changes, follow the [practice recording](docs/getting-started.md)
+  with the installed package. Check its button labels, picture and example
+  spreadsheet row. Keep the Python example runnable from the same recording.
 - Write commit messages as
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for
   example `feat: detect plateau cycles` or `docs: describe window bounds`.

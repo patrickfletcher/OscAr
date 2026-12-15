@@ -1,59 +1,68 @@
 # Inspect your first recording
 
-Open a manufactured recording, select a peak and find that same sample in an
-export. The example contains two regions, a periodic ratio and a control.
-The desktop and the script use the same settings. You can do the exercise
-with a writable folder on Windows, macOS or Linux. Excel is optional.
+In the practice recording, one region produces a pulse every two minutes.
+A second region drifts without a repeating pulse. Use the inspector to
+find one peak, then check its time against the exported Excel-readable table.
 
-## Open the example
+## Find the peak on the trace
 
-From a local OscAr checkout with `uv` installed, run these commands.
+1. Open the inspector. If you have the local package file, follow the
+   [installation guide](install.md).
+2. Choose **Open example…** and select a folder where you can save files.
+   OscarKit creates a new `oscarkit-example` folder there and opens
+   `recording.xlsx`. Keep the example folder for this exercise.
+3. Under **Region and channel**, choose **R1 · ratio**. Leave **Baseline**
+   at **None** so the vertical axis shows the recorded ratio. Turn on
+   **Show crossings**.
+4. In **Event**, select **Maximum · 195 s**. The circle moves to the
+   second peak. At 195 seconds (3 min 15 s), the ratio reached 7. By
+   225 seconds it had fallen far enough for the detector to confirm the peak.
 
-```console
-uv sync --extra gui
-uv run oscarkit-inspect
-```
+![The circled R1 peak reaches a ratio of 7 at 195 seconds. The event line below the plot identifies sample 12 and confirmation at 225 seconds.](images/inspector-peak.png)
 
-If you received a local wheel, install it into a Python 3.13 or later
-environment. In the directory containing the wheel, use its filename in
-place of the one below. Then run `oscarkit-inspect` in that environment.
+The dashed line labeled **Mark** comes from a time mark in the recording.
+In this example it happens to coincide with the peak. The triangles come
+from the detector. The circles and squares on the slopes mark half-height
+crossings. The summary below the plot shows three complete cycles and a
+mean crossing interval of 120 seconds.
 
-```console
-python -m pip install "./oscarkit-0.2.0.dev0-py3-none-any.whl[gui]"
-```
+Select **R2 · ratio**. You can still see the recorded drift. With the
+example settings its range is too small to count a cycle. The summary
+shows zero complete cycles and unavailable timing.
 
-1. Choose **Open example…** and select a writable folder. OscarKit creates
-   an `oscarkit-example` subfolder and opens its `recording.xlsx`.
-2. Select **R1 · ratio**. In **Event**, select **Maximum · 195 s**.
-   The circle identifies sample 12. Its ratio is 7. The detector confirmed
-   the maximum at 225 s. A dashed line marks a source annotation at 195 s.
-3. Turn on **Show crossings**. The periodic region has three complete cycles
-   and a mean interval of 120 s between successive same-direction crossings.
-4. Select **R2 · ratio**. Its variation falls below the example's minimum
-   range. Its event count is zero and its crossing period is unavailable.
-5. Select **R1 · ratio** again. Choose **Export result…** and a destination.
-   The inspector writes the selected observation to a new run folder.
+## Find the same peak in Excel
 
-## Reproduce the result from Python
+1. Select **R1 · ratio** again. Choose **Export result…** and select a
+   destination folder. The status bar shows the new `run-…` folder.
+2. Open `events.csv` from that folder in Excel or another spreadsheet
+   program. Find the row with `kind` equal to `maximum` and `time_s`
+   equal to 195.
+3. Compare `value` (7) and `confirmed_s` (225) with the screen.
+   `source_row` is 15 in the example worksheet. `sample_index` is 12
+   because sample numbering starts at zero and skips the heading and time mark.
+4. Open `features.csv`. This export summarizes the selected region and
+   channel. The row gives `n_cycles` as 3 and `timing_period_mean_s` as
+   120. Keep `manifest.json` with the tables. It records the input file,
+   column choices, units and measurement settings.
 
-In the example folder, run the following command with the environment that
-contains OscarKit. From a checkout, you can also run
-`uv run python path/to/oscarkit-example/measure.py`. The script finds its
-settings and input beside itself.
+To repeat the exercise on a file you collected, follow [Open a recording](import.md).
+For help with a blank period or the two time columns, see [Understand the peak measurements](peaks.md).
 
-```console
-python measure.py
-```
+## Optional Python comparison
 
-The script prints the path to a new folder under `exports/`. Open
-`events.csv` and find the `R1` maximum at `time_s = 195`. Its
-`sample_index` is 12, its worksheet `source_row` is 15 and its
-`confirmed_s` is 225. In `features.csv`, the control has its own row even
-though it has no events. The manifest records the source file digest, column
-mapping, units and settings for each observation.
+The example includes a script that measures **both** regions with the same
+settings. If you installed from the package file, return to its folder.
+Use the command for your computer. Replace `oscarkit-example` with the
+path to your copy if you chose a different location.
 
-Run `python measure.py recording.csv` to measure the same samples from CSV.
-For a script-only installation choose the wheel's `excel` extra and create
-the example from Python with `oscarkit.create_example("oscarkit-example")`.
-To use a lab recording, see the [import guide](import.md). For the meaning of
-each landmark and its timing, see [measure peaks](peaks.md).
+| Computer | Command |
+| --- | --- |
+| Windows | `.\.venv\Scripts\python.exe .\oscarkit-example\measure.py` |
+| macOS or Linux | `.venv/bin/python oscarkit-example/measure.py` |
+| From an OscAr checkout | `uv run python path/to/oscarkit-example/measure.py` |
+
+The script prints the path to its new run folder under `exports/`. Its
+`features.csv` includes the control region with zero events and a blank
+crossing period. Add `recording.csv` to the end of the command to use the CSV copy.
+For a script-only installation, the wheel's `excel` extra supplies the
+readers. Call `oscarkit.create_example("oscarkit-example")` to make a fresh copy.

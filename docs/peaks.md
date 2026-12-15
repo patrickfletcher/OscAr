@@ -1,43 +1,72 @@
-# Measure peaks in one window
+# Understand the peak measurements
 
-Open a recording and choose a channel and region from its column list.
-This example uses the ratio that MetaFluor stored under the heading `R1 R1`.
-The first `R1` identifies the region. The second names the source ratio.
-[Open a recording](import.md)
+A peak time tells you when the measured signal reached a local maximum.
+The detector needs to see the signal fall before it can confirm that
+maximum. In the [practice recording](getting-started.md), the maximum
+is at 195 s and the confirming sample is at 225 s. Use the first time
+to locate the peak on the trace.
+
+## Read a pulse on screen
+
+The small dots are recorded samples. The line connects samples in the
+longest uninterrupted stretch used for detection. A missing measurement
+or a long gap can split the trace. The inspector starts with **Baseline**
+set to **None** when you open a file without settings. **Subtract constant**
+subtracts the mean of the usable samples in the selected observation.
+
+Triangles mark maxima and minima. The detector confirms each turning point
+when the signal reverses by more than the chosen threshold. A hollow triangle
+marks a turning point cut off by a boundary. For example, a high point near
+the end can remain unconfirmed when the recording stops. The table retains it
+and marks it as censored.
+
+A complete cycle runs from one confirmed trough to the next, with a confirmed
+peak in between. Height is the peak value minus the average of those two
+troughs. With **Show crossings** selected, the extra points show where the
+signal crosses a chosen fraction of that height. The default is halfway up
+the pulse. A crossing time can fall between two recorded samples.
+
+## Read the tables
+
+| Question | Where to look |
+| --- | --- |
+| When did the maximum occur? | In `events.csv`, find `kind = maximum`. Read `time_s` for the peak and `confirmed_s` for the sample that confirmed it. Both use seconds on the source clock. |
+| How many pulses were complete? | In `features.csv`, read `n_cycles`. The separate `n_events` counts individual landmarks, including troughs, peaks and crossings. |
+| How large were the pulses? | `height_mean` gives the mean height of the complete cycles in the signal units. The `unit` column identifies those units. |
+| How long between pulses? | `timing_period_mean_s` averages intervals between matching crossings in adjacent complete cycles. The detector uses the direction with the steeper median slope. `cycle_period_mean_s` reports the mean trough-to-trough cycle duration. |
+
+One complete pulse can have a measurable height. It takes a second adjacent
+cycle to get one interval between matching crossings. At the default setting,
+two adjacent intervals are needed for `timing_cadence_supported` to be true.
+A blank period means the detector could not measure that interval. On the
+practice control, the range falls below the chosen minimum, the count is
+zero, and `timing_status` is `no_crossings`. These results describe the
+selected trace under its settings. They cannot establish the biological
+cause of a pulse or its absence.
+
+## Optional Python measurement
+
+This example uses the files created by **Open example…**. Run it in the
+example folder with OscarKit installed. The mapping gives the instrument's
+ratio channel the name `ratio` and supplies the region labels.
 
 ```python
-from oscarkit import analyze, build_observation
+from oscarkit import analyze, build_observation, load_settings, read_workbook
+from oscarkit.io import load_column_mapping
 from oscarkit.model import FromChannel, ReadoutSpec, Window
-from oscarkit.settings import AnalysisSettings
 
-time = rec.timebase.time_s
-window = Window(window_id="full", start_s=float(time[0]), end_s=float(time[-1]))
-readout = ReadoutSpec(key="ratio", label="Ratio", expr=FromChannel("R1"), unit="ratio")
-obs = build_observation(rec, window, "R1", readout)
-result = analyze(obs, AnalysisSettings())
-print(result.peak.status, result.peak.n_cycles, result.peak.height_mean)
-print(result.peak.timing.period_mean_s, result.peak.timing.cadence_supported)
+mapping = load_column_mapping("mapping.toml")
+rec = read_workbook("recording.xlsx", mapping, recording_id="recording").recording
+ratio = ReadoutSpec(key="ratio", label="Ratio", expr=FromChannel("ratio"), unit="ratio")
+window = Window(window_id="example", start_s=15.0, end_s=555.0)
+obs = build_observation(rec, window, "R1", ratio)
+result = analyze(obs, load_settings("settings.toml"))
+print(result.peak.n_cycles, result.peak.timing.period_mean_s)  # 3, 120.0 seconds
 ```
 
-The default uses the original, unsmoothed signal. To subtract a constant
-fitted on the observed window samples, pass `AnalysisSettings(baseline="constant_subtract")`.
-Both routes measure events on the longest continuous segment. A missing
-measurement, an excluded sample or a long acquisition gap separates segments.
+Pass `None` in place of the window to use the whole recording. For a shorter
+window, give both bounds in seconds. A sample exactly on either boundary is
+included. The reversal rule builds on the peak detector in the original
+MATLAB toolbox. [Original OscAr peak detector](https://github.com/patrickfletcher/OscAr/blob/v0.1.0/peak_detector.m)
 
-A peak is confirmed when the signal reverses by more than its threshold.
-The event retains the extremum's original sample index and the time of the
-confirming sample. A final candidate is censored when the recording ends
-before confirmation. Each completed cycle has a maximum between two
-confirmed minima. Its height is the maximum above the mean of those minima.
-
-At the default active level, the rising and falling crossings delimit the
-local half-height span. For timing, the detector chooses the direction with
-the steeper median crossing slope. Consecutive cycles supply intervals
-between crossings in that direction. Two adjacent intervals support cadence
-at the default setting. One complete pulse can supply height while its
-timing interval remains unavailable. Inspect `result.peak.timing.intervals`
-for the actual pairs of crossings.
-
-The count can be zero on an analyzed trace. A missing estimate is `None`.
-Use `cycle_status`, `span_status` and `timing.status` on the peak result
-to determine which measurements the samples support.
+The [glossary](glossary.md) defines the other terms used in the tables.
