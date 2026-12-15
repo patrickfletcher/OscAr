@@ -72,7 +72,7 @@ def test_literal_zero_and_resolvable_peaks_at_two_signal_scales() -> None:
     offset = 128.0
     raw = offset + 4 * np.spacing(offset) * pulse
     obs = Observation.from_arrays(time, raw, cadence_s=1)
-    assert analyze(obs).peak.n_cycles == 0
+    assert analyze(obs).peak.n_cycles == 5
     literal = AnalysisSettings(detector_input=DetectorInputSettings(minimum_range=0.0))
     assert analyze(obs, literal).peak.n_cycles == 5
     larger = offset + 64 * np.spacing(offset) * pulse
@@ -83,11 +83,6 @@ def test_literal_zero_and_resolvable_peaks_at_two_signal_scales() -> None:
         separated, AnalysisSettings(support=SupportSettings(policy="all_segments"))
     )
     assert [len(s.cycles) for s in result.peak.segments] == [5, 5]
-    first, second = (s.effective_minimum_range for s in result.peak.segments)
-    assert first is not None
-    assert second is not None
-    assert first > 1e-14
-    assert second < 1e-38
 
 
 def test_physical_range_floor_and_reversal_answer_different_questions() -> None:

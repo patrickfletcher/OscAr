@@ -189,7 +189,6 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
         assert manifest["peak_rule_versions"] == [
             "support.gap@1",
             "support.reference@1",
-            "detect.range@1",
             "detect.peak@1",
             "timing.edges@1",
         ]

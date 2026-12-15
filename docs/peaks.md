@@ -26,24 +26,24 @@ and marks it as censored.
 ### Choose a minimum amplitude
 
 Two settings answer different questions. `minimum_range` decides whether
-a whole stretch varies enough to examine. By default (`"auto"`), differences
-at the precision of the calculation give zero detected peaks and a blank
-period. The original and corrected samples are still available. A small
-signal near zero can pass because the tolerance scales with the signal.
+a whole stretch varies enough to examine. Its default is **zero**. Any
+positive difference between the chosen range limits passes that check.
+A truly flat stretch gives zero peaks and a blank period. The original
+and corrected samples remain available.
 
 If a quiet control spans 0.02 ratio units, for example, setting
 `minimum_range = 0.02` skips stretches whose selected range is that small
 or smaller. A noisy stretch that contains one large pulse can still pass.
 Use `minimum_reversal` to require a minimum rise or fall for **each**
 turning point. Both numbers use the detector signal's units. Start from a
-control recorded and processed in the same way as the signal of interest.
+quiet interval recorded and processed in the same way as the signal of interest.
+Regions of interest (ROIs) of different sizes can have different noise
+levels. Check a proposed threshold across representative ROIs before
+applying it across recordings.
 
-An explicit `minimum_range = 0` admits any positive range. This can be
-useful for simulations involving changes only a few representable values
-apart. It also admits fit roundoff. The automatic tolerance uses OscarKit's
-64-bit arithmetic. A solver's integration error and an instrument's noise
-can both be much larger. The export manifest gives the effective floor for
-each stretch under `support_segments`.
+At zero, a fit to an exactly simulated trend can leave enough roundoff to
+count apparent cycles. A positive range in the detector signal's units
+can suppress these. The export manifest records both thresholds.
 
 ### Complete cycles
 

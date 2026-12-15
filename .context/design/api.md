@@ -445,7 +445,7 @@ display options or file names.
 | | `minimum_samples_per_cycle` (float >= 2 = 5) | Upper edge of the adaptive peak search only |
 | `detector_input` | `smoothing` (`off`; `fixed(cutoff_hz, order=2)`; `spectrum_guided(multiplier=4, nyquist_fraction=0.8, order=2)`) | Detector-only low-pass; never feeds spectra |
 | | `range_percentiles` ((float, float) = (0, 100)) | Range anchors for both detectors |
-| | `minimum_range` (`"auto"` or float >= 0, default `"auto"`) | A measured segment at or below its effective floor contributes zero events. A number overrides the automatic floor, including literal zero. |
+| | `minimum_range` (float >= 0, default 0) | A measured segment at or below this literal floor contributes zero events. The floor uses the detector signal's units. |
 | | `interpolate_crossings` (bool = True) | Crossing times interpolated inside the adjacent sample pair |
 | `peak` | `reversal_fraction` (0 < x < 1 = 0.35), `minimum_reversal` (>= 0 = 0), `active_level` (0 < x < 1 = 0.5) | Reversal threshold and half-height-type active span |
 | `plateau` | `threshold_method` (= `relative_range`), `up` (= 0.5), `down` (= 0.4) | Mode-specific rules in [5.2](#52-detector-thresholds-by-mode) |
@@ -501,15 +501,7 @@ threshold.
   and `x[k] > up`, or `x[k] == up` and `x[k-1] < up`; a downward crossing is
   symmetric; upward is tested first. Repeated values at a threshold do not
   alternate state. A crossing out of the unknown state is censored.
-- **Range floor** (`detect.range@1`). In automatic mode let $M$ be the
-  largest absolute retained native value on this stretch. Include the fitted
-  trend values in $M$ when applying a correction. The range allowance is
-  $8\max(\epsilon_{64} M, s)$, where $s$ is the smallest positive
-  binary64 subnormal. For fractional change divide the allowance by the
-  smallest retained absolute fitted baseline. This accounts for cancellation
-  and small divisors. Eight is a working rounding margin. It is not a bound
-  on fit error or solver accuracy. Export the effective floor in detector units.
-  A segment whose range is at most its effective floor reports
+- **Range floor.** A segment whose range is at most `minimum_range` reports
   `BELOW_MINIMUM_RANGE`, with zero events. The exception is `absolute` mode
   with `minimum_range = 0`, which analyzes flat segments, so a constant level
   can be fully high or fully low with censored states.
@@ -1828,7 +1820,6 @@ hashes the rules that the requested steps use.
 | Units | Minutes, cycles per minute | Seconds, hertz (normalized in comparisons) |
 | Unavailable scalars | `NaN`, sometimes `False` for agreement | `None`; empty table cells unchanged |
 | Near-zero fractional trend | Exception for the observation | `NaN` samples, `ZERO_DENOMINATOR`, a count |
-| Roundoff after baseline correction | A literal zero range floor can admit spurious events | New default resolves a scale-aware floor. Below it, event and cycle counts are zero and period is unavailable. Numeric settings retain their literal meaning. |
 | Trend fit cannot run (gap or support) | Exception | `FIT_FAILED` or `GAP_EXCEEDS_LIMIT`; later steps `UPSTREAM_UNAVAILABLE` |
 | Fixed detector cutoff at or above Nyquist | Exception | `FILTER_UNSUPPORTED` on the detector branch only |
 | Cycles crossing a footprint | Dropped, counted | Kept with `CROSSES_EXCLUSION`, excluded from summaries (summaries identical) |

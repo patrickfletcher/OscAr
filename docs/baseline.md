@@ -41,8 +41,8 @@ no fitted trend. The other pieces can still give measurements.
 
 The threshold for detecting a pulse uses the corrected signal's units.
 For fractional change, a minimum range of 0.05 means 5% of baseline.
-The default minimum range accounts for rounding during correction. Use
-a quiet control to choose a larger threshold when measurement noise matters.
+The default minimum range is zero. Use a quiet interval to choose a
+positive threshold when fit roundoff or measurement noise matters.
 [Choose a minimum amplitude](peaks.md#choose-a-minimum-amplitude)
 At a fitted magnitude of $10^{-12}$ or less in source units, fractional
 change is unavailable for that sample. Check whether your baseline is

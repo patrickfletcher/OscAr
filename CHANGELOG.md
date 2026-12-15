@@ -37,10 +37,6 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
-- Peak detection now uses a scale-aware minimum range by default. Each
-  segment records its effective floor. A numeric setting keeps its literal
-  meaning, including zero. [Amplitude guide](docs/peaks.md#choose-a-minimum-amplitude)
-
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
   marks its last commit at the repository root.
 
