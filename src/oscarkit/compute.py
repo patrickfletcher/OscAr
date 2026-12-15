@@ -1,8 +1,8 @@
-"""Measure unsmoothed peak reversals on original recording samples."""
+"""Measure peak reversals and edge timing on the original recording clock."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Literal
 
@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from oscarkit._baseline import BaselineResult
 from oscarkit._baseline import fit_trend as fit_trend
+from oscarkit._filters import FilterGrid, fixed_lowpass
 from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
 from oscarkit._support import (
     Footprint,
@@ -26,6 +27,12 @@ type Floats = NDArray[np.float64]
 type Kind = Literal["minimum", "maximum", "up", "down"]
 
 _DEFAULT_SETTINGS = AnalysisSettings()
+_PEAK_RULES = (
+    "support.gap@1",
+    "support.reference@1",
+    "detect.peak@1",
+    "timing.edges@1",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +116,7 @@ class PeakSegment:
     timing: EdgeTiming
     observed_slices: tuple[tuple[int, int], ...]
     rejected_cycles: tuple[PeakCycle, ...] = ()
+    filter_grid: FilterGrid | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,12 +131,7 @@ class PeakResult:
     timing: EdgeTiming
     segments: tuple[PeakSegment, ...] = ()
     reference_segment: int | None = None
-    rule_versions: tuple[str, ...] = (
-        "support.gap@1",
-        "support.reference@1",
-        "detect.peak@1",
-        "timing.edges@1",
-    )
+    rule_versions: tuple[str, ...] = _PEAK_RULES
     footprints: tuple[Footprint, ...] = ()
 
     @property
@@ -182,6 +185,7 @@ class ObservationResult:
     settings: AnalysisSettings
     baseline: BaselineResult
     peak: PeakResult
+    _filtered: bytes | None = field(default=None, repr=False)
 
     @property
     def baseline_level(self) -> float | None:
@@ -193,8 +197,10 @@ class ObservationResult:
 
     @property
     def detector_values(self) -> Floats:
-        """Return corrected window values. Peak segments identify measured samples."""
-        return self.baseline.corrected.copy()
+        """Return the signal supplied to the detector, in the correction's units."""
+        if self._filtered is None:
+            return self.baseline.corrected.copy()
+        return np.frombuffer(self._filtered, dtype=np.float64).copy()
 
 
 def _extrema(
@@ -354,13 +360,16 @@ def _measure_segment(
     segment: int,
     settings: AnalysisSettings,
     footprints: tuple[Footprint, ...],
+    filter_grid: FilterGrid | None,
 ) -> PeakSegment:
     bounds = (int(native[0]), int(native[-1]) + 1)
     observed = tuple((int(run[0]), int(run[-1]) + 1) for run in contiguous_runs(native))
-    if len(t) < 2:
-        status = "too_few_samples"
+    if len(t) < 2 or (filter_grid is not None and filter_grid.status != "ok"):
+        status = "too_few_samples" if len(t) < 2 else "filter_unsupported"
         timing = EdgeTiming(None, None, None, None, status, None)
-        return PeakSegment(bounds, None, status, (), (), timing, observed)
+        return PeakSegment(
+            bounds, None, status, (), (), timing, observed, filter_grid=filter_grid
+        )
     low, high = np.percentile(x, settings.detector_input.range_percentiles)
     scale = float(high - low)
     events: list[PeakEvent] = []
@@ -393,6 +402,7 @@ def _measure_segment(
         _timing(t, x, cycles, settings.minimum_intervals),
         observed,
         rejected,
+        filter_grid,
     )
 
 
@@ -417,6 +427,9 @@ def analyze(
         observation, values, settings.max_gap_intervals, settings.bridge_max_s
     )
     cadence = observation.cadence_s
+    cutoff = settings.detector_input.lowpass_cutoff_hz
+    rules = _PEAK_RULES if cutoff is None else (*_PEAK_RULES, "detect.fixed_lowpass@1")
+    detector = values if cutoff is None else np.full_like(values, np.nan)
     if not blocks or cadence is None:
         if not blocks:
             status = (
@@ -437,21 +450,37 @@ def analyze(
             (),
             (),
             EdgeTiming(None, None, None, None, status, None),
+            rule_versions=rules,
             footprints=footprints,
         )
-        return ObservationResult(observation, settings, baseline, unavailable)
-    blocks, reference = measured_blocks(time, blocks, settings.support)
-    segments = tuple(
-        _measure_segment(
-            time[block],
-            values[block],
-            observation.sample_offset + block,
-            i,
+        return ObservationResult(
+            observation,
             settings,
-            footprints,
+            baseline,
+            unavailable,
+            detector.tobytes() if cutoff is not None else None,
         )
-        for i, block in enumerate(blocks)
-    )
+    blocks, reference = measured_blocks(time, blocks, settings.support)
+    measured = []
+    for i, block in enumerate(blocks):
+        t = time[block]
+        detail = None
+        if cutoff is not None:
+            detail, filtered = fixed_lowpass(t, values[block], cadence, cutoff)
+            if filtered is not None:
+                detector[block] = filtered
+        measured.append(
+            _measure_segment(
+                t,
+                detector[block],
+                observation.sample_offset + block,
+                i,
+                settings,
+                footprints,
+                detail,
+            )
+        )
+    segments = tuple(measured)
     ref = segments[reference]
     events = tuple(event for seg in segments for event in seg.events)
     cycles = tuple(cycle for seg in segments for cycle in seg.cycles)
@@ -461,7 +490,11 @@ def analyze(
         if seg.analyzed_duration_s is not None
     ]
     if not durations:
-        status = "too_few_samples"
+        status = (
+            "filter_unsupported"
+            if any(s.status == "filter_unsupported" for s in segments)
+            else "too_few_samples"
+        )
     elif len(durations) < len(segments):
         status = "partial"
     elif cycles:
@@ -472,7 +505,7 @@ def analyze(
         status = "below_minimum_range"
     timing = ref.timing
     if len(segments) > 1 and durations:
-        timing = _timing(time, values, cycles, settings.minimum_intervals)
+        timing = _timing(time, detector, cycles, settings.minimum_intervals)
     peak = PeakResult(
         status,
         ref.sample_slice,
@@ -482,6 +515,13 @@ def analyze(
         timing,
         segments,
         reference,
+        rule_versions=rules,
         footprints=footprints,
     )
-    return ObservationResult(observation, settings, baseline, peak)
+    return ObservationResult(
+        observation,
+        settings,
+        baseline,
+        peak,
+        detector.tobytes() if cutoff is not None else None,
+    )

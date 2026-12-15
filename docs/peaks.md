@@ -45,6 +45,30 @@ At zero, a fit to an exactly simulated trend can leave enough roundoff to
 count apparent cycles. A positive range in the detector signal's units
 can suppress these. The export manifest records both thresholds.
 
+### Smooth only the detector input
+
+Smoothing is off by default. If fast fluctuations obscure a pulse, you
+can specify a fixed low-pass cutoff in a settings file. For example, use
+the following section for a cutoff of 0.02 Hz.
+
+```toml
+[detector_input]
+lowpass_cutoff_hz = 0.02
+```
+
+This is a second-order Butterworth filter applied forward and backward.
+A steady sine wave at the cutoff retains half its amplitude away from
+the ends. Inspect whether the filter also reduces pulses you care about.
+In the inspector the dots show the original or baseline-corrected samples.
+The line and the peak markers use the detector input. The summary shows
+the cutoff. The [power spectrum](spectrum.md) uses the signal before detector smoothing.
+
+Each measured stretch has its own filter grid. A long gap ends a stretch.
+A window too short for the filter, or sampled too slowly for the cutoff,
+gives unavailable counts. The export manifest records the reason for that
+stretch under `filter_grid`. Other supported stretches can still contribute.
+[SciPy forward-backward filter](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.sosfiltfilt.html)
+
 ### Complete cycles
 
 A complete cycle runs from one confirmed trough to the next, with a confirmed

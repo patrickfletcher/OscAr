@@ -12,6 +12,8 @@ All notable changes are recorded here. The format follows
   counts, frequency in hertz and calibrated power density. [Spectrum guide](docs/spectrum.md)
 - Fixed-band power with partial frequency bins and explicit reasons for a
   band outside the duration or sampling limits.
+- Optional fixed low-pass smoothing for peak detection. Events refer to
+  native times. The inspector and export report the selected filter.
 
 - Polynomial baseline fits with subtraction in signal units or fractional
   change relative to baseline. Exports include the fit, units and unavailable

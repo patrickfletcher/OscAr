@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from oscarkit import analyze
+from oscarkit import analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
     AnalysisSettings,
@@ -108,6 +108,76 @@ def test_physical_range_floor_and_reversal_answer_different_questions() -> None:
     assert qualified.peak.n_cycles is not None
     assert qualified.peak.n_cycles > 2
     assert quieter.peak.n_cycles == 0
+
+
+def test_fixed_lowpass_at_its_cutoff_has_half_amplitude_and_no_phase_shift() -> None:
+    t = np.arange(1024.0)
+    pulse = 4 * np.cos(2 * np.pi * t / 32)
+    obs = Observation.from_arrays(t, 100 + pulse, cadence_s=1, sample_offset=10)
+    settings = AnalysisSettings(
+        detector_input=DetectorInputSettings(lowpass_cutoff_hz=1 / 32)
+    )
+    out = analyze(obs, settings)
+    # Compare steady-state gain after the finite-record edge transient decays.
+    interior = slice(256, 768)
+    np.testing.assert_allclose(
+        out.detector_values[interior], 100 + pulse[interior] / 2, atol=1e-10, rtol=0
+    )
+    maxima = [
+        e for e in out.peak.events if e.kind == "maximum" and 256 <= e.time_s < 768
+    ]
+    assert len(maxima) == 16
+    assert all(
+        e.sample_index == int(e.time_s) + 10 and e.time_s % 32 == 0 for e in maxima
+    )
+    np.testing.assert_allclose([e.value for e in maxima], 102, atol=1e-10, rtol=0)
+    assert estimate_spectrum(obs, settings) == estimate_spectrum(obs)
+    np.testing.assert_array_equal(out.baseline.corrected, obs.values)
+
+
+def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
+    t = np.r_[np.arange(32.0), np.arange(50.0, 57.0)]
+    y = 5 + np.sin(t)
+    mask = t == 15
+    obs = Observation.from_arrays(t, y, excluded=mask, cadence_s=1)
+    settings = AnalysisSettings(
+        bridge_max_s=2,
+        support=SupportSettings(policy="all_segments"),
+        detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1),
+    )
+    out = analyze(obs, settings)
+    first, short = out.peak.segments
+    assert first.observed_slices == ((0, 15), (16, 32))
+    assert first.filter_grid is not None
+    assert (first.filter_grid.n_grid, first.filter_grid.interval_s) == (32, 1)
+    assert np.isnan(out.detector_values[15])
+    assert np.isfinite(out.detector_values[16:32]).all()
+    assert short.filter_grid is not None
+    assert short.filter_grid.status == "insufficient_filter_support"
+    assert np.isnan(out.detector_values[32:]).all()
+    assert out.peak.status == "partial"
+
+
+def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
+    t = np.arange(22.0) * 1.02
+    obs = Observation.from_arrays(t, np.cos(t), cadence_s=1)
+    for cutoff in (0.495, 0.5):
+        settings = AnalysisSettings(
+            detector_input=DetectorInputSettings(lowpass_cutoff_hz=cutoff)
+        )
+        out = analyze(obs, settings)
+        assert out.peak.status == "filter_unsupported"
+        assert out.peak.n_cycles is None
+        assert out.peak.timing.period_mean_s is None
+        assert np.isnan(out.detector_values).all()
+        grid = out.peak.segments[0].filter_grid
+        assert grid is not None
+        assert grid.status == "cutoff_at_or_above_nyquist"
+        assert grid.interval_s == pytest.approx(1.02)
+    unknown = Observation.from_arrays(t, np.cos(t), cadence_s=None)
+    assert np.isnan(analyze(unknown, settings).detector_values).all()
+    with pytest.raises(ValueError, match="cutoff"):
+        DetectorInputSettings(lowpass_cutoff_hz=0)
 
 
 def test_falling_edge_timing_and_sampled_crossings() -> None:

@@ -480,6 +480,12 @@ trend fit, not segment support.
 
 ### 5.2 Detector thresholds by mode
 
+The working fixed filter uses `[detector_input].lowpass_cutoff_hz` and
+has order two per pass (`detect.fixed_lowpass@1`). Omitting the cutoff
+keeps smoothing off. Spectra always use the unsmoothed corrected signal.
+The settings table above also describes proposed methods. Automatic cutoff
+selection is deferred. [Detector filter guide](../../docs/peaks.md#smooth-only-the-detector-input)
+
 Plateau thresholds are resolved per segment from the detector input, where
 `lower` and `upper` are the `range_percentiles` and `range = upper - lower`
 (rule `detect.plateau@1`):

@@ -225,7 +225,13 @@ def test_settings_save_and_stale_editor(
     project = Project.create(tmp_path / "saved", draft)
     stale = Project.open(project.path)
     changed = project.draft.set_settings(
-        replace(project.draft.settings, baseline=baseline)
+        replace(
+            project.draft.settings,
+            baseline=baseline,
+            detector_input=replace(
+                project.draft.settings.detector_input, lowpass_cutoff_hz=0.01
+            ),
+        )
     )
     saved = project.save(changed)
     assert saved.base_revision != changed.base_revision
@@ -235,6 +241,9 @@ def test_settings_save_and_stale_editor(
     after = analyze(reopened.observation("Second", "R2", "ratio"), reopened.settings)
     assert before == after
     assert after.baseline.status == "ok"
+    grid = after.peak.segments[0].filter_grid
+    assert grid is not None
+    assert grid.status == "ok"
     with pytest.raises(ProjectConflictError, match="revision"):
         stale.save(_trim(stale.draft))
     assert project.save(saved.undo()).settings.baseline == "none"

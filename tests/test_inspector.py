@@ -13,12 +13,54 @@ import pytest
 from oscarkit import (
     Draft,
     Project,
+    analyze,
     create_example,
     export_results,
     load_settings,
     read_csv,
 )
 from oscarkit.io import ColumnMapping, load_column_mapping
+
+
+def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    pg = pytest.importorskip("pyqtgraph")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+
+    folder = create_example(tmp_path / "starter")
+    recipe = tmp_path / "fixed.toml"
+    recipe.write_text("[detector_input]\nlowpass_cutoff_hz = 0.01\n", encoding="utf-8")
+    settings = load_settings(recipe)
+    app = QApplication.instance() or QApplication([])
+    view = Inspector()
+    try:
+        assert view.open_path(
+            folder / "recording.xlsx",
+            load_column_mapping(folder / "mapping.toml"),
+            settings,
+        )
+        app.processEvents()
+        assert "0.01 Hz" in view.summary.text()
+        assert view.result is not None
+        direct = analyze(view.result.observation, settings)
+        assert direct == view.result
+        lines = [
+            item.getData()[1]
+            for item in view.plot.listDataItems()
+            if isinstance(item, pg.PlotDataItem)
+        ]
+        np.testing.assert_array_equal(lines[0], direct.baseline.corrected)
+        np.testing.assert_allclose(lines[1], direct.detector_values)
+        assert not np.allclose(lines[0], lines[1])
+        output = export_results(direct, tmp_path / "export")
+        row = json.loads((output / "manifest.json").read_bytes())["observations"][0]
+        assert row["support_segments"][0]["filter_grid"]["status"] == "ok"
+        assert "detect.fixed_lowpass@1" in row["peak_rule_versions"]
+    finally:
+        view.close()
 
 
 @pytest.mark.parametrize("filename", ["recording.xlsx", "original.xls"])

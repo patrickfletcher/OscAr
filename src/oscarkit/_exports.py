@@ -130,6 +130,9 @@ def export_results(
                             asdict(cycle) for cycle in segment.rejected_cycles
                         ],
                         "analyzed_duration_s": segment.analyzed_duration_s,
+                        "filter_grid": asdict(segment.filter_grid)
+                        if segment.filter_grid is not None
+                        else None,
                         "status": segment.status,
                     }
                     for i, segment in enumerate(peak.segments)

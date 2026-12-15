@@ -628,7 +628,7 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
 
 
 def load_settings(path: Path | str) -> AnalysisSettings:
-    """Load settings for the supported unsmoothed peak calculation."""
+    """Load settings for the headless peak calculation."""
     return _parse_settings(Path(path).read_text(encoding="utf-8"))
 
 

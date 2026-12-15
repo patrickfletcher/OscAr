@@ -115,6 +115,7 @@ class DetectorInputSettings:
     range_percentiles: tuple[float, float] = (0.0, 100.0)
     minimum_range: float = 0.0
     interpolate_crossings: bool = True
+    lowpass_cutoff_hz: float | None = None
 
     def __post_init__(self) -> None:
         """Check the range anchors, floor and crossing convention."""
@@ -134,6 +135,13 @@ class DetectorInputSettings:
             )
         if type(self.interpolate_crossings) is not bool:
             raise ValueError("Interpolate crossings must be boolean.")
+        cutoff = self.lowpass_cutoff_hz
+        if cutoff is not None and (
+            isinstance(cutoff, (bool, str)) or not isfinite(cutoff) or cutoff <= 0
+        ):
+            raise ValueError(
+                "The detector cutoff must be positive and finite in hertz."
+            )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -150,7 +158,7 @@ class SupportSettings:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AnalysisSettings:
-    """Settings for unsmoothed peaks on the selected observed stretches."""
+    """Settings for native peak measurements on the selected observed stretches."""
 
     baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
     max_gap_intervals: float = 1.5

@@ -45,10 +45,11 @@ on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Next numerical task**: Check one explicit fixed detector cutoff on a known
-signal, then test plateau occupancy on known state transitions. A researcher
-can inspect spectral power independently. Automatic cutoff selection is
-deferred until a specific use warrants it.
+**Next numerical task**: Port plateau occupancy on hand-counted high and low
+states. Include a constant high trace with zero transitions, a censored
+first state and a gap. Use the established detector input and preserve the
+observed duration in each known state. Automatic cutoff selection and
+ROI-specific noise estimates are deferred until a specific use warrants them.
 
 **Lab trial**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
 on a clean Windows lab machine. Observe where the researcher needs help to
@@ -84,7 +85,7 @@ Comparisons on experimental recordings stay with the project that collected them
 | S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
 | S4. Native samples and peak support | Implemented both support policies. The [two-pulse case](design/api.md#two-pulses-separated-by-a-gap) checks the default, the opt-in result, the reference and the missing crossing interval. |
 | S4. Baselines, corrections and exclusions | Polynomial and quadratic-anchored filtered trends support both corrections and split fits. Checks cover gain at the transition, gaps, native membership, missing divisors and cycles that cross a repair. [Baseline guide](../docs/baseline.md) and [repair rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
-| S4. Spectra and detectors | The [Hann spectrum and fixed bands](../docs/spectrum.md) preserve frequency, total power, bin-edge overlap and availability. Plateau detection and fixed smoothing can use the verified segments. Establish the evidence for using a spectral maximum as a smoothing guide on its own stretch. |
+| S4. Spectra and detectors | The [Hann spectrum and fixed bands](../docs/spectrum.md) preserve frequency, total power, bin-edge overlap and availability. A [fixed detector cutoff](../docs/peaks.md#smooth-only-the-detector-input) acts on each selected stretch and preserves native event locations. Plateau detection comes next. |
 | After the numerical methods | Add readout recipes and project or cohort handling once the required quantities and units are established. Keep a single-recording first look available directly. Compare serial batch with repeated single calls before adding a pipeline or CLI. Profile representative workloads before optimization. |
 | Desktop alongside the library | Follow one ROI across exposures when scheduling the [next desktop task](design/desktop.md#implementation-priorities). Check one script, export and inspector view together when a result they share changes. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |

@@ -734,9 +734,12 @@ class Inspector(W.QMainWindow):
             else f"Timing unavailable · {peak.timing.status.replace('_', ' ')}"
         )
         samples = f"{obs.time_s.size} samples  ·  " if self._window_id() else ""
-        self.summary.setText(
-            f"{samples}{counts}  ·  {peak.status.replace('_', ' ')}  ·  {timing}"
+        cutoff = result.settings.detector_input.lowpass_cutoff_hz
+        smoothing = (
+            f"  ·  Detector low-pass {cutoff:g} Hz" if cutoff is not None else ""
         )
+        status = peak.status.replace("_", " ")
+        self.summary.setText(f"{samples}{counts}  ·  {status}  ·  {timing}{smoothing}")
 
     def _select_marker(self, _item: object, points: list[Any], _event: object) -> None:
         if len(points):

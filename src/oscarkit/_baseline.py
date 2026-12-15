@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 from numpy.typing import NDArray
 
+from oscarkit._filters import usable_lowpass
 from oscarkit._support import observed_blocks
 from oscarkit.model import Observation
 from oscarkit.settings import (
@@ -104,19 +105,14 @@ def _fit_polynomial(
 def _lowpass_residual(
     residual: Floats, order: int, cycles_per_sample: float
 ) -> Floats | None:
-    from scipy.signal import butter, filtfilt, freqz  # type: ignore[import-untyped]
+    from scipy.signal import butter, filtfilt  # type: ignore[import-untyped]
 
     # Gustafsson uses direct-form coefficients. A low cutoff or high order
     # can make those coefficients inaccurate even when SciPy returns numbers.
     try:
         with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
             b, a = butter(order, cycles_per_sample, fs=1.0)
-            if not np.all(np.abs(np.roots(a)) < 1):
-                return None
-            _, response = freqz(b, a, worN=[0.0, cycles_per_sample], fs=1.0)
-            if not np.allclose(
-                np.abs(response), [1.0, np.sqrt(0.5)], rtol=1e-6, atol=0
-            ):
+            if not usable_lowpass(b, a, cycles_per_sample):
                 return None
             return np.asarray(filtfilt(b, a, residual, method="gust"), dtype=np.float64)
     except (ValueError, OverflowError, np.linalg.LinAlgError):
