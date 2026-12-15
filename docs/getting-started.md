@@ -48,6 +48,40 @@ shows zero complete cycles and unavailable timing.
 To repeat the exercise on a file you collected, follow [Open a recording](import.md).
 For help with a blank period or the two time columns, see [Understand the peak measurements](peaks.md).
 
+## Save and reopen your edits
+
+Keep the practice recording open. The **Window** list starts at
+**Full recording**, which lets you inspect the whole trace.
+
+1. Choose **Add window…**. Name it **First**, enter **15** in **Start (s)**,
+   and enter **180** in **End (s)**. Choose **OK**.
+2. Add **Second** from **195** to **555** seconds. The sample at
+   195 seconds belongs to **Second**.
+3. Select **First**. Choose **Edit bounds…** and enter **30** and **165**
+   seconds. Enter a **Boundary note**, such as “Trim the window edges.”
+   Choose **OK**. The summary shows 10 samples.
+4. Select **R2 · ratio** and choose **Exclude region…**. Enter a practice
+   reason, such as “Movement in the first window.” Choose **OK**.
+5. Choose **Edit → Undo** to include **R2** again. Choose **Edit → Redo**
+   to reapply the exclusion. The summary shows **Excluded** and your reason.
+6. Choose **Save project**. Enter a new folder name, such as
+   `practice-project`. Close the inspector after the status bar confirms the save.
+7. Start the inspector again. Choose **Open project…** and select the
+   `practice-project` folder.
+
+| Select | Check |
+| --- | --- |
+| **First**, **R1 · ratio** | The window shows 30 to 165 seconds. Select **Maximum · 75 s** to see sample 4, a ratio of 7, and confirmation at 105 seconds. |
+| **First**, **R2 · ratio** | The summary shows **Excluded** and your reason. The region has no events or measured features in this window. |
+| **Second**, **R2 · ratio** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
+
+Keep the entire project folder together. It contains the samples and your edits.
+You can reopen it even if you move the original workbook.
+
+If Excel changes a project table, **Save project** identifies the changed file.
+Your edits stay open. Use **File → Save as project…** to keep a copy in a new
+folder while you check the Excel edits.
+
 ## Optional Python comparison
 
 The example includes a script that measures **both** regions with the same

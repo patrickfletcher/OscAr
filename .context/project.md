@@ -28,20 +28,24 @@ or CSV, inspect source marks, infer the sampling interval and select the origina
 samples in a window. The shared headless calculation measures unsmoothed
 peaks on that recording. The installed inspector and script can reproduce the
 same event and export its source sample, units, settings and confirmation time.
+The inspector and Python can save and reopen one recording with its named
+windows, trim notes, settings and region exclusions.
 [Starter walkthrough](../docs/getting-started.md), [import guide](../docs/import.md) and [peak guide](../docs/peaks.md)
 
 **How a result or behavior is checked**: The [reference tests](../tests/test_peak_reference.py)
 check the numerical values. The [inspector tests](../tests/test_inspector.py)
-match the plotted landmarks to a script export. Both paths have run from a
-local wheel on Windows. Installation on a colleague's computer, macOS and
-Linux remain to be tried.
+match the plotted landmarks to a script export. The [session tests](../tests/test_project.py)
+check fresh-process reproduction, interruption, external changes and region
+matches. The session and desktop checks pass from an isolated Windows wheel
+installation. A separate Microsoft Excel save to `windows.csv` confirmed the
+conflict path preserves the Excel edit and a copy of the draft. Installation
+on a colleague's computer, macOS and Linux remains to be tried.
 
 ## Current Work
 
-**Current focus**: Connect the verified Python saved session to the inspector.
-The [saved-session exercise](design/workflow.md#saving-decisions) runs on the
-manufactured starter. The [session tests](../tests/test_project.py) check
-fresh-process reproduction, interruption, external changes and region matches.
+**Current focus**: Try the [saved-session walkthrough](../docs/getting-started.md#save-and-reopen-your-edits)
+with a researcher on a clean Windows lab machine. Exercise the same workflow
+on macOS and Linux. Measure where installation or the edit sequence needs help.
 
 ## Product decisions
 
@@ -65,7 +69,7 @@ stay with the project that collected them.
 | --- | --- |
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
-| S3. First lab session | Python trim, scoped exclusion, undo, save and reopen pass on the manufactured starter. Connect the same operations to the inspector. Try the walkthrough on a clean Windows lab machine and exercise it on macOS and Linux. |
+| S3. First lab session | Python and the inspector reproduce the manufactured edit. The remaining checks are the lab walkthrough and the other supported platforms. |
 | S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
 

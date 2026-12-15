@@ -12,8 +12,12 @@ The [desktop design](desktop.md) gives the goal and the build order. The
 
 The installed inspector shows one selected channel for one region. The
 [public walkthrough](../../docs/getting-started.md) follows that view from a
-source mark to an exported peak. The design below extends it to saved windows
-and multiple readouts. A later project or cohort view can open the same inspector.
+source mark to an exported peak. The **Window** list selects full recording
+or a named interval. **Add window…** and **Edit bounds…** accept source
+seconds directly so the bounds keep their entered precision. The selected
+window is shaded on the full trace. **Exclude region…** acts on all channels
+of the selected region in that window and shows the reason below the trace.
+The design below extends this view to multiple readouts.
 
 A recording with two readouts could open as shown below. The mock-up uses a manufactured family of regions of interest (ROIs): parent `B` and its children. Its bounds and processing settings are illustrative.
 

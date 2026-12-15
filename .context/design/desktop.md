@@ -30,15 +30,17 @@ The prototype is a desktop application built with the Qt toolkit for one researc
 
 ## Implementation priorities
 
-1. **Open and measure.** The installed read-only inspector opens both Excel
+1. **Open and measure.** The installed inspector opens both Excel
    layouts and CSV. The script and inspector export the same samples, landmarks
    and stored settings for a selection. A failed recalculation clears the
    earlier markers, leaves the raw trace visible and disables export for that
    selection. [Inspector checks](../../tests/test_inspector.py)
-2. **Save and resume.** Trim a window, exclude a region in that window with
-   a reason, and undo the edit. Save a change, close the application, reopen
-   the project and compare its result to a new Python process. Restore the
-   last valid selection and zoom locally.
+2. **Save and resume.** The inspector uses the Python draft to add and trim
+   windows, exclude a region with a reason, and undo or redo an edit. Reopen
+   the project with its last valid selection of window, region and channel,
+   and its zoom, on the
+   current computer. The [inspector test](../../tests/test_inspector.py)
+   compares results before and after reopen and checks a reordered source.
 3. **Expand the measurements.** Add the other detector and spectral display
    as the matching library methods land. Give each common detector setting
    one stored value and keep draft previews visible until saved.

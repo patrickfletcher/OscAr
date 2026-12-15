@@ -657,3 +657,12 @@ def _named_regions(recording: Recording) -> set[str]:
         else:
             uncertain.add(column.roi_id)
     return named - uncertain
+
+
+def _reimport_channels(recording: Recording) -> dict[str, str]:
+    """Keep unambiguous channel names when rereading named acquisition columns."""
+    aliases: dict[str, set[str]] = {}
+    for column in recording.columns:
+        if match := _SIGNAL.fullmatch(column.label):
+            aliases.setdefault(match[2], set()).add(column.channel)
+    return {name: next(iter(keys)) for name, keys in aliases.items() if len(keys) == 1}

@@ -12,9 +12,9 @@ channel, the source marks and the peak result. **Baseline** starts at
 **None** unless settings were supplied. Scripts and the desktop use the
 same reader. [Import guide](../../docs/import.md)
 
-The saved-session design adds **Save as project** and **Open project**.
-Store the source mapping, normalized samples, settings and accepted bounds
-in a folder chosen by the researcher. When marks divide a recording, an
+**Save project** and **Open project** store and reopen the source mapping,
+normalized samples, settings and accepted bounds in a folder chosen by the
+researcher. When marks divide a recording, an
 exposure suggested for editing must remain distinguishable from a saved
 window. A researcher can start with one recording and add cohort metadata
 when a comparison needs it. [Save and resume](api.md#85-resuming-a-session)
@@ -32,9 +32,10 @@ a genuine binary MetaFluor-style `.xls` with the starter's ratios and mark.
 The inspector tests also exercise positional mapping with the column labels
 removed. [Reader rules](api.md#9-io)
 
-The next exercise adds trim, exclusion, undo and save. After reopening a
-saved project in a fresh process, the script must recover the edited bounds,
-original sample indices and the same feature value or reason for its absence.
+The [saved-session walkthrough](../../docs/getting-started.md#save-and-reopen-your-edits)
+adds trim, exclusion, undo and save. Reopening in a fresh Python process
+recovers the edited bounds, original sample indices and the peak result or
+reason for exclusion. [Session tests](../../tests/test_project.py)
 Try the walkthrough on a clean Windows lab machine first. Exercise the same
 wheel on macOS and Linux. A bundled launcher depends on what prevents a
 colleague from installing the wheel.
