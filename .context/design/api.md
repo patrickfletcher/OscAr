@@ -1,8 +1,12 @@
-# OscAr Python package: public API design (draft 2)
+# OscAr Python API design
 
-Status: revised proposal after an independent review. The import name is not
-decided; `pkg` is a placeholder in every sketch. Items marked **Open** are
-listed in [section 15](#15-open-decisions).
+Purpose: specify the data model, numerical behavior and interfaces for the port.
+Read when: implementing a package feature or checking its result against a reference.
+Update when: a supported workflow, calculation rule or interface changes.
+
+This is a design for local development. The short [product decisions](../project.md#product-decisions)
+and [delivery order](../project.md#delivery-order) identify the first usable subset.
+The remaining calculations below specify later ports.
 
 The package replaces the retired MATLAB application. Scripts, batch jobs and
 an optional desktop application call one API. The design draws on a working
@@ -13,10 +17,10 @@ data only: readouts `signal_a` and `signal_b`, ROIs `R1` to `R3`, windows
 
 ## Central choices at a glance
 
-1. **One computation path in a fixed order.** `pkg.analyze(observation,
-   settings)` selects window samples, fits the trend, corrects, then finalizes
-   measurement support on the corrected signal. Spectra and both detectors use
-   that same support ([section 6.1](#61-pipeline-order)).
+1. **One computation path in a fixed order.** Build the observation from the
+   selected window samples. `oscarkit.analyze(observation, settings)` fits the
+   trend, corrects the signal and determines measurement support. Spectra and
+   both detectors use that support. [Pipeline order](#61-pipeline-order)
 2. **Explicit, immutable inputs.** No import-time I/O and no module-level
    configuration. Data, settings, curation and results are frozen; arrays are
    read-only copies; mappings are frozen copies.
@@ -40,19 +44,18 @@ data only: readouts `signal_a` and `signal_b`, ROIs `R1` to `R3`, windows
    use seconds and hertz. Human-edited files declare an entry unit; conversion
    is exact, and the settings identity does not depend on the entry unit.
 8. **Curation is data.** Bounds, exclusions with reasons, sample-exclusion
-   rules, concerns and reviews are curation records. A snapshot exports a
+   rules, concerns and notes are curation records. A snapshot exports a
    frozen observation plan and requires complete, identity-matched results.
-9. **A small 1.0.** Observations, settings, `analyze`, serial batch, feature
-   and event export, essential curation, a converter from the prototype, and a
-   single-recording inspector. Sweeps, recurrence, parallel batch, plug-in
-   registries and project-wide desktop views come later.
+9. **A small first delivery.** Open a workbook, measure one trace, display its
+   events and export the same result. Add saved sessions before the remaining
+   numerical methods. [Delivery order](../project.md#delivery-order)
 
 ## Terms
 
 | Term | Meaning in this API |
 | --- | --- |
 | Recording | One acquisition: one time axis, one or more channels, many ROIs |
-| Channel | An acquired series per ROI as exported by the acquisition software |
+| Channel | A source column per ROI, such as an acquired intensity or a ratio already calculated by the instrument |
 | Readout | A signal analyzed per ROI, defined pointwise from channels |
 | ROI | Region of interest; ROIs form a tree of parents and children |
 | Window | A curated closed time interval of one recording with a condition label |
@@ -65,7 +68,6 @@ data only: readouts `signal_a` and `signal_b`, ROIs `R1` to `R3`, windows
 | Footprint | The time span an excluded run removes from measurement, bounded by its native neighbors ([4.7](#47-exclusions-sample-exclusions-and-the-repair-footprint)) |
 | Bridge | Bounded linear interpolation across a short excluded run, used only inside regular-grid steps |
 | Concern | A recorded problem at a scope; it does not exclude data |
-| Review | A signed record that a person inspected the evidence for a scope |
 | Draft | Unsaved curation edits for one recording, with undo history |
 | Plan | A frozen list of every observation to export, with inclusion, reasons and computation identities |
 | Snapshot | A named, immutable export of a plan, its results, saved curation and settings |
@@ -79,29 +81,20 @@ per-observation feature tables with provenance.
 
 | User | Typical task | Entry points |
 | --- | --- | --- |
-| Script author | Analyze a few traces, compare settings | `pkg.analyze`, `pkg.compute` steps, `pkg.io.read_csv` |
-| Batch user | Measure every saved observation of a project and export | `pkg.open_project`, `pkg.plan_observations`, `pkg.analyze_many`, `pkg.export_snapshot` |
-| Desktop user | Inspect one recording, trim, exclude, review, preview settings | The `gui` extra, built on the Qt-free `pkg.app` layer |
-| Downstream project | Convert saved prototype data, then use the stable API | `pkg.migrate.convert_legacy_project` |
+| Script author | Open a workbook or CSV, measure a trace and export | `read_workbook` or `read_csv`, `analyze`, `export_results` |
+| Desktop user | Open a recording, inspect the same result, trim, save and resume | The optional desktop calls the headless functions |
+| Batch user | Measure saved observations and export them with their settings | `open_project`, `plan_observations`, `analyze_many`, `export_snapshot` |
 
-**Version 1.0**
+**Version 1.0** includes Excel and CSV import, explicit settings, spectra,
+both event detectors, cycle measurements and serial batch. One researcher
+can inspect a recording, edit a saved project and export results with their
+sample membership, units, settings and exclusion reasons. The starter
+project is part of the installation. [Starter design](workflow.md#the-starter-project)
 
-- Data model, readers for generic CSV and MetaFluor-style XLS exports.
-- Settings schema, TOML files, exact identity.
-- `analyze` with trend correction, spectra (with an optional sensitivity
-  spectrum), both detectors, cycle summaries, edge timing and descriptive
-  cadence-spectrum agreement.
-- Serial batch, feature and event tables, export bundles.
-- Essential curation: windows, exclusions, sample exclusions and rules,
-  concerns, notes, reviews, drafts with undo, atomic saves, snapshots.
-- A one-way converter from the prototype's saved project layout.
-- A single-recording desktop inspector with editing and saving.
-
-**Later (1.x), each for a named need:** settings sweeps, waveform
-recurrence, parallel batch, a disk cache, public plug-in registries and
-entry-point discovery, a read-only legacy project interface, project-wide
-desktop views (recording list, review queue, cohort view), noise references,
-periodic waveform methods and spatial comparisons.
+**Later, for a named need** are waveform recurrence, settings sweeps,
+parallel workers, project-wide desktop views, plug-in discovery, and a
+one-way converter for an existing project. Scientific and technical records
+from an older application remain readable at their original revision.
 
 **Out of scope:** image processing and ROI segmentation, acquisition control,
 group statistics and mixed-effects models, automatic rhythm or detection
@@ -114,77 +107,46 @@ reports.
 | --- | --- |
 | One computation path | `analyze` is the only composition of steps. Batch, export and the desktop consume its results. |
 | Explicit inputs | Every computing function receives its settings as an argument; the cadence travels in the observation. No defaults read files or environment variables. |
-| No import-time effects | `import pkg` opens no file and imports neither Qt, matplotlib nor pandas. |
+| No import-time effects | `import oscarkit` reads no project data or settings and loads no optional library. |
 | Immutable values | Frozen dataclasses, read-only arrays, `FrozenMap` mappings. Edits return new values. |
 | Native samples are the record | Steps never sort, drop or move observed samples. Regular-grid steps may interpolate within bounded limits and report how many values they filled. |
 | Identity covers every numerical input | Data identity includes the cadence and the exclusion mask; settings identity covers every scientific choice; algorithm identity covers every versioned rule. |
-| Labels are not inputs | Condition, ROI role, metadata, inclusion and review state travel in separate records joined by key, so they cannot change numbers. |
+| Labels are not inputs | Condition, ROI role, metadata and inclusion travel in separate records joined by key, so they cannot change numbers. |
 | Unavailable is not zero | Every value has an availability status. Unavailable scalars are `None`. |
 | Qualification is not availability | Support tiers and "supported cadence" describe how well a measured value is supported; they never remove it. |
-| Curation is data | Exclusions, rules and reviews carry scope, reason and author. Settings contain no recording identities. |
+| Curation is data | Exclusions and rules carry their scope and reason. Settings contain no recording identities. |
 | Methods stay separate | Spectra and detectors are separate measurements; their agreement is descriptive. |
 | Seeds are not decisions | Generated candidates (window bounds, ROI parents, sample anomalies) are suggestions until accepted. |
 | Errors for misuse, statuses for data | Invalid settings or malformed files raise. A value the data cannot support returns a status. |
 
 ## 3. Package layout and dependencies
 
-```text
-src/pkg/
-    __init__.py   facade re-exports; no I/O        py.typed
-    rules.py      versioned algorithm rules and their identity
-    errors.py     exceptions and warnings
-    status.py     Status, StatusCategory, SupportTier
-    units.py      TimeUnit, unit strings
-    model/        FrozenMap, TimeBase, channels, readouts, ROIs, Recording,
-                  Window, exclusions, footprints, Observation, identities, labels
-    settings/     schema, per-readout resolution, TOML text codec, canonical
-                  form, settings identity, presets (package data)
-    results.py    result and record types
-    compute/      support, filters, trend, spectrum, detect/, cycles, timing,
-                  agreement, pipeline (analyze)
-    features/     catalog and numerical tables (no I/O)
-    curation/     curation state, edits, drafts, reviews, inventory rows
-    batch.py      analyze_many, cache protocol, progress, cancellation
-    io/           readers (CSV, MetaFluor), settings files, curation tables,
-                  result-table writers, NPZ arrays
-    project/      Project, transactions, plans, snapshots, importing
-    migrate/      prototype settings and layout converter
-    testing/      manufactured recordings with ground truth
-    plotting/     style.py (PlotStyle, no plotting import); mpl.py (extra)
-    app/          Qt-free inspector state and compute service
-    gui/          PySide6 and pyqtgraph desktop (extra "gui")
-```
+Start with six responsibilities under `src/oscarkit`. Add a module when its
+first caller exists. Private files within a responsibility can separate a
+large numerical method or file reader as the port grows.
 
-| Layer | Owns | May import |
+| Component | Responsibility | Dependencies inside the package |
 | --- | --- | --- |
-| `rules`, `errors`, `status`, `units` | Rule versions, exceptions, statuses, units | standard library |
-| `model` | Data types, `FrozenMap`, `ObservationKey`, `ComputationIdentity`, labels, footprints | `rules`, `errors`, `status`, `units`, numpy |
-| `settings` | Settings types, text codec, canonical form, settings identity | `errors`, `units`, `decimal`, `fractions`, `tomllib`, `tomlkit` |
-| `results` | Step results, records, measurement groups | `model`, `settings`, `status`, `units`, numpy |
-| `compute` | Step functions and `analyze` | `model`, `settings`, `results`, `rules`, `status`, `units`, numpy, scipy |
-| `features` | Feature catalog, numerical tables | `model`, `results`, `status`, `units` |
-| `curation` | Curation state, edits, drafts, reviews, `InventoryRow` | `model`, `settings`, `rules`, `status` |
-| `batch` | Serial orchestration, cache protocol | `compute`, `features`, `model`, `settings`, `results` |
-| `io` | Every file read and write except project transactions | all layers above; optional `xlrd`, `pyarrow` inside functions |
-| `project` | Project store, transactions, plans, snapshots | all layers above |
-| `migrate` | Converter from the prototype | `project`, `io`, `settings`, `curation`, `model` |
-| `plotting.style` | `PlotStyle` | standard library |
-| `app` | Inspector state, compute service | `project`, `batch`, `curation`, `compute`, `plotting.style` |
-| `gui` | Widgets | `app`, `plotting.style`, PySide6, pyqtgraph |
+| `model` | Recording, window, region, observation, result, units and availability types | None |
+| `settings` | Validated method choices, TOML text and settings identity | Value types in `model` |
+| `compute` | One `analyze` pipeline and serial `analyze_many`. Port trend, spectrum and event routines as each is needed. | `model` and `settings` |
+| `io` | Decode Excel and CSV, apply the same recording mapping, and serialize settings and existing numerical results. | `model` and `settings` |
+| `project` | Saved decisions, drafts, resume, atomic saves, observation plans and named exports. | The headless components above |
+| `desktop` | Selection, background requests, plots and editing. Keep state that can be tested without widgets in a Qt-free file here. | The headless API. Only the widget and launcher code imports Qt. |
 
-Rules:
+`oscarkit.__init__` exposes the documented calls. A script can analyze arrays or
+open one recording without creating a project. The inspector calls the same
+reader and calculation, then draws their returned arrays. A writer consumes
+the result and its recorded settings. Compare one exported event with its
+plotted coordinates to exercise these boundaries.
 
-1. Only `io`, `project` and `migrate` touch the file system. `settings`
-   converts between text and objects; `io.settings_files` reads and writes
-   files. Tables are written by `io.tables`, not by table objects.
-2. Step functions return results without identity. `analyze` attaches one
-   `ComputationIdentity` to the `ObservationResult` it assembles.
-3. Only `gui` imports Qt. Nothing imports `app` or `gui` except `gui`.
-4. No module performs I/O, reads environment variables or builds a mutable
-   registry at import time. Optional dependencies load inside functions and
-   raise `MissingDependencyError` naming the extra.
-5. Import-linter contracts encode this table and run in continuous
-   integration (CI).
+Core installation covers NumPy, SciPy and the settings codec. The proposed
+`excel` extra supplies the workbook engines. Installing `gui` should also
+install those engines so opening the starter takes one installation.
+Load optional engines at the point of use. Test the installed headless
+package with Qt absent. Keep caches, rule tables, synthetic generators and
+plot styles with their first consumer. Public extensions and additional
+packages can follow a demonstrated second use.
 
 ## 4. Data model
 
@@ -193,8 +155,10 @@ Rules:
 - Value classes are `@dataclass(frozen=True, slots=True, kw_only=True)`.
   Classes that hold arrays set `eq=False` and compare by identity; their
   keys and identities carry equality.
-- `freeze(values)` copies into an owned buffer and clears `writeable`.
-  Unpickling re-freezes, so worker processes cannot return writable arrays.
+- `freeze(values)` copies caller data into immutable backing storage, such
+  as a bytes buffer, and exposes a read-only NumPy view. An owning array
+  with its write flag cleared can enable writes again. Unpickling restores
+  immutable backing so a cached identity still describes the exposed values.
 - Every mapping field is a `FrozenMap[K, V]`: an immutable, hashable,
   order-preserving copy. Constructors copy any mapping they receive.
 - **Missing values:** an unavailable scalar is `None` in every Python object;
@@ -284,8 +248,8 @@ Parent links are curated data. Geometry overlap only suggests parents
 | Type | Fields (type) | Notes |
 | --- | --- | --- |
 | `ChannelData` | `spec` (`ChannelSpec`), `roi_ids` (tuple), `values` (FloatArray, samples x ROIs) | `NaN` = missing value |
-| `ProtocolMark` | `time_s`, `label`, `source` (`reader` or `user`) | Marks are not samples |
-| `SourceInfo` | `path` (project-relative), `sha256`, `reader`, `reader_version`, `options` (`FrozenMap`), `notes` (tuple) | Import provenance |
+| `ProtocolMark` | `time_s`, `label`, `source` (`reader` or `user`), optional `source_row` and `source_time_s` | An imported mark retains its source row, source timestamp and label when present. `time_s` uses the recording's analysis origin. |
+| `SourceInfo` | `source_name`, `path` (project-relative when saved), `sha256`, `reader`, `reader_version`, `options` (`FrozenMap`), `notes` (tuple) | An unsaved recording carries its source name, digest and import options in memory. |
 | `Recording` | `recording_id`, `timebase`, `channels` (`FrozenMap` of `ChannelData`), `rois`, `marks`, `metadata` (`FrozenMap`), `source` | `channel_values(channel, roi_id)`, `readout(spec, roi_id) -> Trace` |
 | `Trace` | `key` (`TraceKey`: recording, ROI, readout), `timebase`, `values`, `unit`, `n_invalid` | `n_invalid` counts values the readout expression set to `NaN` |
 
@@ -320,14 +284,19 @@ Validation: `start_s < end_s`; both inside the recording span; at least one
 sample; no sample in two windows of one recording; no window across a
 protocol mark unless the edit records `allow_mark_crossing=True` with a note.
 
+For adjacent exposures, show which window contains the sample at the mark.
+On a 30 s grid, if 60 s starts the second exposure, the first can end at
+30 s and the second start at 60 s. Entering 60 s for both bounds would count
+the sample twice. Show the conflict and let the researcher step either bound.
+
 ### 4.7 Exclusions, sample exclusions and the repair footprint
 
 | Type | Fields (type) | Rules |
 | --- | --- | --- |
 | `Scope` | `recording_id`, `window_id`, `roi_id`, `readout` (each str or None) | Kind follows the fields: recording, window, ROI, ROI in window, observation |
-| `Exclusion` | `exclusion_id`, `scope`, `reason`, `author`, `created_utc` | Scope is recording, window, ROI or ROI in window; never readout-specific |
-| `SampleExclusion` | `exclusion_id`, `recording_id`, `start_s`, `end_s` (closed), `readouts`, `rois` (frozensets or None = all), `reason`, `author`, `created_utc`, `rule_id` | Time-based, so it can start before a window and end inside it |
-| `AfterGapRule` | `rule_id`, `recording_id`, `samples` (int), `gap_intervals` (float = 1.5), `readouts`, `rois`, `reason`, `author`, `created_utc` | Expands on the full recording: offsets 0 to `samples - 1` after every step above `gap_intervals` x cadence |
+| `Exclusion` | `exclusion_id`, `scope`, `reason` | Scope is recording, window, ROI or ROI in window; never readout-specific |
+| `SampleExclusion` | `exclusion_id`, `recording_id`, `start_s`, `end_s` (closed), `readouts`, `rois` (frozensets or None = all), `reason`, `rule_id` | Time-based, so it can start before a window and end inside it |
+| `AfterGapRule` | `rule_id`, `recording_id`, `samples` (int), `gap_intervals` (float = 1.5), `readouts`, `rois`, `reason` | Expands on the full recording: offsets 0 to `samples - 1` after every step above `gap_intervals` x cadence |
 
 - Effective inclusion of (recording, window, ROI) is true when no
   `Exclusion` covers it. It is the same for every readout. A narrower scope
@@ -335,6 +304,8 @@ protocol mark unless the edit records `allow_mark_crossing=True` with a note.
 - Every exclusion and rule needs a specific nonblank reason.
 - A readout-specific problem is a sample exclusion for that readout. If it
   covers a whole window, the observation reports `ALL_EXCLUDED`.
+  Its saved times stay fixed when a window moves. Extending the window can
+  therefore admit new samples of that readout. [Product decisions](../project.md#product-decisions)
 
 **Repair footprint.** For one observation with native samples `t[0..n-1]`,
 take each maximal run of excluded samples at native indices `i..j` (rule
@@ -365,8 +336,6 @@ class Footprint:
     end_s: float
     first_excluded: int                  # native index i
     last_excluded: int                   # native index j
-    bridgeable: bool
-    exclusion_ids: tuple[str, ...]       # joins to reasons; not a numerical input
 ```
 
 ### 4.8 Observation, identity and labels
@@ -385,7 +354,6 @@ class Observation:                       # numerical inputs only
     time_s: FloatArray                   # window samples (exact closed bounds)
     values: FloatArray                   # uncorrected readout; NaN = missing or invalid
     excluded: BoolArray
-    footprints: tuple[Footprint, ...]
     cadence_s: float | None              # the recording's cadence
     unit: Unit
     data_id: str                         # "d1:" + SHA-256, see below
@@ -583,7 +551,7 @@ warnings so the editor can show them early; it never blocks computation.
 ### 5.6 TOML format
 
 ```toml
-schema = "pkg.settings"
+schema = "oscarkit.settings"
 schema_version = 1
 time_unit = "min"             # time values in minutes; frequencies in cycles per minute
 based_on = "demo@1"
@@ -651,13 +619,13 @@ current version.
 
 ### 6.1 Pipeline order
 
-`analyze` runs these steps in this order. The order matches the prototype,
-which fits the trend on the window and prepares measurement support only after
-correction.
+Build the observation in step 1. `analyze` performs the remaining steps in
+order. The prototype fits the trend on the window and determines measurement
+support after correction.
 
-1. **Window samples.** `window_slice` selects samples with exact closed
-   bounds. Sample exclusions and expanded rules give the mask; footprints
-   follow from it ([4.7](#47-exclusions-sample-exclusions-and-the-repair-footprint)).
+1. **Window samples.** Build the observation once with `window_slice` and
+   the exclusion mask. Derive footprint bounds from native indices in that
+   mask. Keep the links to exclusion reasons with curation.
 2. **Trend-fit support.** Retained samples (finite and not excluded). With
    `baseline.split = "never"`, one fit spans the whole window, so it can span
    measurement breaks: a step longer than `max_gap_intervals` that the trend
@@ -668,9 +636,12 @@ correction.
    with fewer samples than its method needs gets no trend.
 3. **Correction.** Corrected values are `NaN` at missing, excluded, untrended
    and zero-denominator samples.
-4. **Measurement support**, finalized on the corrected values: segments from
-   the gap and bridge rules; the policy selects measured segments; the
-   reference segment is the longest by native duration, the earlier on a tie.
+4. **Measurement support.** Resolve each footprint's bridgeability on the
+   corrected values with the current gap and bridge settings. Record that
+   decision in `SupportResult`. Changing the bridge limit reuses the
+   observation and recomputes support. The policy selects measured segments.
+   The longest native duration determines the reference segment, with the
+   earlier segment winning a tie.
 5. **Reference spectrum** on the reference segment's regular grid, with the
    primary and optional sensitivity estimators, fixed bands and peaks.
 6. **Smoothing guides.** For spectrum-guided smoothing, each measured
@@ -694,7 +665,7 @@ cadence-spectrum comparison uses the same samples.
 
 ### 6.2 Step functions
 
-Steps live in `pkg.compute`, take model and result objects, and return
+Steps live in `oscarkit.compute`, take model and result objects, and return
 results **without** identity (rule 2 in [section 3](#3-package-layout-and-dependencies)).
 
 ```python
@@ -755,55 +726,57 @@ can match results cheaply. `analyze` raises only for invalid settings
 ### 6.4 Facade and an end-to-end script
 
 ```python
-# re-exported from pkg/__init__.py
+# re-exported from oscarkit/__init__.py
 analyze, analyze_many, computation_identity, build_observation, observation_labels,
-open_project, create_project, plan_observations, export_results, export_snapshot,
+read_workbook, read_csv, create_example, open_project, create_project,
+plan_observations, export_results, export_snapshot,
 load_settings, save_settings, infer_cadence, Status
 ```
 
 ```python
 from pathlib import Path
-import pkg
-from pkg.io import CsvMapping, read_csv
-from pkg.model import FromChannel, Ratio, ReadoutSpec, Window
+import oscarkit
+from oscarkit.io import ColumnMapping
+from oscarkit.model import FromChannel, ReadoutSpec, Window
 
-imported = read_csv(Path("rec01.csv"),                       # 1. load; the time unit is declared
-                    CsvMapping(time_column="Time", time_unit="min",
-                               channels={"w1": "{roi} W1", "w2": "{roi} W2"}),
-                    recording_id="rec01")
+# This headerless sheet uses minutes. Column 2 holds one region's saved ratio.
+mapping = ColumnMapping(header=False, time_column=1, time_unit="min",
+                        channels={"ratio": {"R1": 2}})
+imported = oscarkit.read_workbook(Path("rec01.xlsx"), mapping, recording_id="rec01")
 recording = imported.recording
-readouts = (ReadoutSpec(key="signal_a", label="W1/W2", expr=Ratio("w1", "w2"), unit="ratio"),
-            ReadoutSpec(key="signal_b", label="W2", expr=FromChannel("w2"), unit="a.u."))
+readouts = (ReadoutSpec(key="ratio", label="Calcium ratio",
+                        expr=FromChannel("ratio"), unit="ratio"),)
 windows = (Window(window_id="w01", start_s=60.0, end_s=1500.0, condition="A"),
            Window(window_id="w02", start_s=1740.0, end_s=1830.0, condition="B"))
-settings = pkg.load_settings(Path("settings.toml"))          # 2. explicit settings file
+settings = oscarkit.load_settings(Path("settings.toml"))          # 2. explicit settings file
 
-observations = [pkg.build_observation(recording, w, roi.roi_id, r)   # 3. every top-level ROI
+observations = [oscarkit.build_observation(recording, w, roi.roi_id, r)   # 3. every top-level ROI
                 for w in windows for roi in recording.rois.roots() for r in readouts]
-results = pkg.analyze_many(observations, settings)           # 4. serial batch
+results = oscarkit.analyze_many(observations, settings)           # 4. serial batch
 
 first = results.get(observations[0].key)                     # 5. statuses, not zeros
 cadence = first.timing["peak"].aggregate.selected.level
 print(cadence.status, cadence.mean_s, first.timing["peak"].cadence_supported)
 
-labels = [pkg.observation_labels(recording, w, roi.roi_id, r)
+labels = [oscarkit.observation_labels(recording, w, roi.roi_id, r)
           for w in windows for roi in recording.rois.roots() for r in readouts]
-pkg.export_results(results, Path("out"), labels=labels)      # 6. tables, settings, manifest
+oscarkit.export_results(results, Path("out"), labels=labels)      # 6. tables, settings, manifest
 ```
 
 The project route plans, analyzes and exports one frozen plan:
 
 ```python
-project = pkg.open_project(Path("my-project"))
-plan = pkg.plan_observations(project, population="roots")
-results = pkg.analyze_many(plan, project.settings, cache=project.memory_cache())
-pkg.export_snapshot(project, "first-look", plan=plan, results=results, actor="A. Researcher")
+project = oscarkit.open_project(Path("my-project"))
+plan = oscarkit.plan_observations(project, population="roots")
+results = oscarkit.analyze_many(plan.observations.values(), project.settings,
+                           steps=plan.steps, cache=project.memory_cache())
+oscarkit.export_snapshot(project, "first-look", plan=plan, results=results)
 ```
 
 ### 6.5 Batch, caching, progress and cancellation
 
 ```python
-def analyze_many(items: ObservationPlan | Iterable[Observation], settings: AnalysisSettings, *,
+def analyze_many(items: Iterable[Observation], settings: AnalysisSettings, *,
                  steps: Collection[Step] = DEFAULT_STEPS, cache: ResultCache | None = None,
                  progress: Callable[[Progress], None] | None = None,
                  cancel: CancelToken | None = None,
@@ -812,19 +785,24 @@ def analyze_many(items: ObservationPlan | Iterable[Observation], settings: Analy
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class ResultSet:
     results: FrozenMap[ObservationKey, ObservationResult]   # key order
+    settings: AnalysisSettings           # frozen settings used for this batch and its export
     complete: bool                     # False after cancellation
     def get(self, key: ObservationKey) -> ObservationResult: ...
     def features(self, catalog: FeatureCatalog = DEFAULT_CATALOG) -> FeatureTable: ...
     def events(self) -> EventTable: ...
 ```
 
-- **Serial in 1.0.** A plan's excluded entries are not computed. With
+- **Serial in 1.0.** Batch accepts observations from a script or the
+  included observations of a saved plan. The project supplies the plan's
+  requested steps. With
   `on_error="record"`, an unexpected exception becomes status `ERROR` with
   its text; other observations continue.
 - **Caching.** `ResultCache.get(key, identity)` and `put(key, identity,
   result)` use `(ObservationKey, ComputationIdentity)`. `MemoryCache` is a
   least-recently-used (LRU) cache. A disk cache is later work and never
   authoritative.
+- **Duplicate keys.** Reject a repeated observation key before assembling
+  the result set. Otherwise a later value could overwrite its neighbor.
 - **Progress.** `Progress(done, total, key, status)` after each observation.
 - **Cancellation.** `CancelToken` wraps a `threading.Event`; `analyze` checks
   it between steps. A cancelled set has `complete=False` and cannot be
@@ -902,7 +880,7 @@ each instance.
 | `ObservationResult` | `key`, `identity` (`ComputationIdentity`), `status` (execution or input outcome), `detail`, `observation` (dropped by `compact()`), `signal`, `baseline`, `support`, `spectrum`, `sensitivity_spectrum`, `detector_input`, `peak`, `plateau`, `timing` and `agreement` (`FrozenMap` by detector) |
 | `SignalSummary` | Counts `n_samples`, `n_missing`, `n_excluded`; groups `raw_level` (mean and median of retained native samples), `window_spread` (P95-P5 of corrected retained samples in the window), `reference_spread` (P95-P5 and centered RMS of the reference segment) |
 | `BaselineResult` | `status`, `trend` and `corrected` (arrays), `correction`, `unit`, `pieces` (fitted time spans), `fit` (`n_support`, `rmse`, `parameters`), `n_untrended`, `n_zero_denominator` |
-| `SupportResult` | `status`, `policy`, `segments` (index range, times, `n_retained`, bridged spans), `measured`, `reference`, `retained` (array), `observed_duration_s` |
+| `SupportResult` | `status`, `policy`, footprints with their resolved bridgeability, `segments` (index range, times, `n_retained`, bridged spans), `measured`, `reference`, `retained` (array), `observed_duration_s` |
 | `SpectrumResult` | `status`, `role`, `estimator`, `segment`, `frequency_hz`, `psd`, `psd_unit` (`<unit>^2/Hz`), `resolution_hz`, `support_duration_s`, `n_filled`, `bands`, `band_peaks`, `adaptive_peak`, `relative_primary_power` ([7.5](#75-spectral-availability-per-band-and-branch)) |
 | `DetectorInput` | `settings` (shared detector fields), `time_s`, `values`, `detection`, `segments`; per segment `smoothing_applied` (`off`, `fixed`, `guided`, `unfiltered_no_guide`), `cutoff_hz`, `status` |
 | `DetectorResult` | `detector`, `segments`, `events`, `points` (events plus supplementary cycle extrema), `cycles` (including rejected ones), `states` (plateau), `summary` ([7.4](#74-measurement-groups)) |
@@ -1032,7 +1010,7 @@ class FeatureDef:
 | `features_wide` (derived) | Observation | key, identity, one column per feature, one `<group>_status` column per group |
 | `events` | Segment, event, point, cycle, interval or state | key, identity, `detector`, `record_type`, record fields |
 | `spectra` (optional) | Frequency | key, identity, `role`, `frequency_hz`, `psd`, `psd_unit` |
-| `inventory` | Planned observation, including exclusions | key, labels, `included`, `exclusion_ids`, `exclusion_reasons`, `review_status`, expected identity |
+| `inventory` | Planned observation, including exclusions | key, labels, `included`, `exclusion_ids`, `exclusion_reasons`, expected identity |
 | `data_dictionary` | Feature x readout | wide column, resolved unit, dtype, group, description, catalog version |
 
 Numerical tables carry no labels or curation fields; `inventory` carries no
@@ -1056,10 +1034,10 @@ results are not a storage format.
 | Tier | Examples | Rules |
 | --- | --- | --- |
 | Source | Acquisition exports; normalized samples written once at import | Read-only; never renamed or cleaned. Re-import is an explicit operation with a reconciliation report. |
-| Curated decisions | Windows, ROI parents, exclusions, sample exclusions, rules, concerns, notes, reviews, settings | Changed only through drafts and atomic saves with an explicit author. Seeds become decisions only when accepted. |
+| Curated decisions | Windows, ROI parents, exclusions, sample exclusions, rules, concerns, notes, settings | A save commits changes atomically. Seeds become decisions only when accepted. |
 | Generated outputs | Snapshots, tables, caches, figures | Reproducible from the tiers above; never read back as inputs, except a snapshot opened read-only. |
 
-### 8.2 On-disk layout (recommendation; Open, decision 15.4)
+### 8.2 On-disk layout
 
 ```text
 <project>/
@@ -1072,9 +1050,9 @@ results are not a storage format.
         samples.csv               normalized samples: time_s, one column per channel|ROI
         rois.csv  marks.csv  windows.csv
         exclusions.csv  sample_exclusions.csv  rules.toml
-        concerns.csv  notes.csv  reviews.csv
+        concerns.csv  notes.csv
     outputs/snapshots/<name>/     generated exports
-    .pkg/                         lock, revision.json, history.jsonl, transactions/, cache/
+    .oscarkit/                    lock, revision.json, temporary save journal
 ```
 
 Text files diff in version control and open in spreadsheets and R. Curation
@@ -1082,18 +1060,21 @@ files live beside their recording, so one recording's save touches few files.
 Display preferences live outside the project ([10.5](#105-display-preferences)).
 Nothing overwrites curation by default: `create_project` refuses an existing
 folder, `import_recording` refuses an existing recording ID, and
-`reimport_recording` keeps every decision and returns a reconciliation report
-that must be accepted before saving.
+`reimport_recording` previews changes by stable ROI and channel identifiers.
+Reordering columns preserves their decisions. Added, missing or ambiguous
+identifiers appear in the report. Conflicting or unmapped decisions remain
+available with their original identities until the researcher resolves them.
+Save the new recording only after the researcher accepts the reconciliation.
 
 ### 8.3 Curation model
 
 | Type | Fields | Rules |
 | --- | --- | --- |
-| `RecordingCuration` | `recording_id`, `windows`, `rois` (parent links), `marks`, `metadata`, `exclusions`, `sample_exclusions`, `rules`, `concerns`, `notes`, `reviews` | Pure value; `inclusion(window_id, roi_id) -> Inclusion`; `exclusion_mask(timebase, roi_id, readout)` |
+| `RecordingCuration` | `recording_id`, `windows`, `rois` (parent links), `marks`, `metadata`, `exclusions`, `sample_exclusions`, `rules`, `concerns`, `notes` | Pure value; `inclusion(window_id, roi_id) -> Inclusion`; `exclusion_mask(timebase, roi_id, readout)` |
 | `Inclusion` | `included`, `exclusions` (every covering exclusion, broadest first) | Inclusion is readout-independent |
-| `Concern` | `concern_id`, `scope` (any kind, including observation), `category` (`gap`, `edge_transient`, `channel_artifact`, `baseline`, `roi_hierarchy`, `metadata`, `other`), `text`, `author`, `at_utc`, `disposition` (`open`, `resolved`, `retained`), `disposition_reason` | A non-open disposition needs a reason; open concerns block completed review |
-| `Note` | `note_id`, `scope`, `text`, `author`, `at_utc` | Free text |
-| `InventoryRow` | `key`, `labels` (`ObservationLabels`), `included`, `exclusion_ids`, `exclusion_reasons`, `review_status` | Curation metadata for one planned observation; joins numerical results by key |
+| `Concern` | `concern_id`, `scope`, `category`, `text` | An optional observation about the data. It can coexist with inclusion and export. |
+| `Note` | `note_id`, `scope`, `text` | Free text |
+| `InventoryRow` | `key`, `labels` (`ObservationLabels`), `included`, `exclusion_ids`, `exclusion_reasons` | Curation metadata for one planned observation; joins numerical results by key |
 
 ### 8.4 Drafts and undoable edits
 
@@ -1110,7 +1091,7 @@ class Draft:
     base_revision: str
     saved: RecordingCuration
     current: RecordingCuration
-    undo_stack: tuple[AppliedEdit, ...] = ()           # AppliedEdit(edit, before, at_utc)
+    undo_stack: tuple[AppliedEdit, ...] = ()           # AppliedEdit(edit, before)
     redo_stack: tuple[AppliedEdit, ...] = ()
     def apply(self, edit: Edit, context: EditContext) -> Draft: ...
     def undo(self) -> Draft: ...
@@ -1128,53 +1109,50 @@ class Draft:
 | `Exclude(scope, reason)`, `Reinclude(exclusion_id, reason)` | recording, window, ROI, ROI in window | Specific reason |
 | `ExcludeSamples(start_s, end_s, reason, readouts, rois)`, `RemoveSampleExclusion` | recording span | Specific reason; inside the recording |
 | `AddRule(AfterGapRule)`, `RemoveRule` | recording | Specific reason |
-| `AddConcern`, `DisposeConcern`, `AddNote` | any | Category, text, author; reason for a non-open disposition |
+| `AddConcern`, `AddNote` | any | Scope and text |
 | `SetRoiParent(roi_id, parent_id, reason)` | ROI | No cycles |
-| `RecordReview(review)` | review scope | Built by `make_review`; no open applicable concern |
 
-`EditContext` supplies the time base, readouts, author, an injectable clock
-and identifier source. Drafts are immutable values; `apply` pushes the prior
+`EditContext` supplies the time base, readouts and identifier source. Drafts are immutable values; `apply` pushes the prior
 state and clears redo. Navigation, zoom and recomputation never create edits.
 After a save the draft rebases and keeps its history; undo after a save is a
 new pending change. `affected()` names the observations to recompute.
 
-### 8.5 Reviews and their applicability
+### 8.5 Resuming a session
 
-| Aspect | The signature covers | It does not cover |
-| --- | --- | --- |
-| `measurement` | Scope identity, window bounds, effective inclusion and reasons, the raw samples of every configured readout in the window, the exclusion mask | Settings, package release, method versions, note text |
-| `processing` (one readout) | The measurement items, the readout's settings identity, and the versions of the algorithm rules that its configured methods use | Rules for methods it does not use, the package release, note text |
+Opening a workbook starts an in-memory session. **Save as project** writes
+the source identity, mapping, normalized samples, settings and current
+curation into a writable folder. Opening that folder reconstructs the
+recording and windows even when the original workbook has moved.
+Opening an existing project reads its saved state. A dirty session offers
+Save, Discard and Cancel on close. A failed save keeps the draft available.
 
-`Review` has `review_id`, `scope`, `aspect`, `reviewer`, `at_utc`,
-`signature` (`r1:<sha256>`, or `legacy:<original>` when imported) and
-`revision`. `review_status` returns `unreviewed`, `in_progress` (open
-concern, or not yet saved), `reviewed`, `needs_revisit` (evidence changed)
-or `legacy` (imported evidence that cannot be compared). A release that
-changes a peak-detector rule therefore asks for a new processing review of
-readouts that use it, while measurement reviews stay valid. Reviews need an
-explicit reviewer name; the package never fills in an operating-system user
-name. Loading or plotting never creates a review.
+Restore the last region, window, readout and zoom from local display
+preferences when they still exist. A project opened on another machine
+starts with its saved decisions and fits the trace to the screen.
+The current single-user product decision is recorded in
+[project context](../project.md#product-decisions).
 
-### 8.6 Saving: atomic transactions and conflict detection
+### 8.6 Saving a project
 
-`Project.save(drafts, *, actor, message="") -> Project` writes every draft in
-one transaction:
+`Project.save(drafts)` commits one coherent revision. In the first lab
+session a researcher can trim a window, save it, close the application and
+open it from Python. Both entry points must select the same native samples.
 
-1. Take the project lock (an operating-system file lock); refuse while a
-   staged transaction is pending.
-2. Compare the SHA-256 digest of every file each draft read with its digest
-   at `base_revision`; any difference raises `ConflictError(paths)` and
-   writes nothing.
-3. Serialize and validate the new files.
-4. Write a staged transaction with before and after bytes, digests, actor,
-   time and message; flush it.
-5. Replace each target atomically (temporary file, flush, `os.replace`).
-6. Append to `history.jsonl`, write `revision.json`, delete the staged file.
+1. Take a short project lock. Compare the input file digests with the
+   revision the editor opened. If someone changed a CSV in Excel, identify
+   the file and keep the pending edit for reconciliation.
+2. Validate all changes before writing. Stage the new files on the same
+   filesystem and flush them. Use atomic replacement for an individual CSV.
+3. When a save touches several files, keep a temporary journal of their
+   before and after digests and replacement data. Include the revision in
+   the transaction. OscAr readers use the same lock and open a complete revision.
+4. On reopen, finish an interrupted save when the files match its before or
+   after versions. If a file differs from both, preserve it and report the
+   conflict. Remove the journal after a successful commit.
 
-`open_project(recover=True)` completes an interrupted transaction when every
-target matches its recorded before or after digest; otherwise it raises
-`RecoveryConflictError`. Readers refuse to read during a pending transaction.
-Settings saves use the same path and are refused while a draft is dirty.
+Settings and curation use the same save path. Keep undo in the editing
+session. Checksums identify file contents and detect an interrupted or
+conflicting save.
 
 ### 8.7 Plans, snapshots and provenance
 
@@ -1197,10 +1175,8 @@ def plan_observations(project: Project, *, population: str = "roots",
                       steps: Collection[Step] = DEFAULT_STEPS,
                       drafts: Sequence[Draft] = ()) -> ObservationPlan: ...
 def export_snapshot(project: Project, name: str, *, plan: ObservationPlan,
-                    results: ResultSet | None = None,
-                    mode: Literal["exploratory", "reviewed"] = "exploratory",
-                    actor: str, include_samples: bool = True,
-                    include_history: bool = True) -> ExportInfo: ...
+                    results: ResultSet,
+                    include_samples: bool = True) -> ExportInfo: ...
 ```
 
 The plan is the preview that the desktop shows before export. Export binds to
@@ -1211,26 +1187,24 @@ it:
    built with drafts cannot be exported.
 2. **Complete, matching results.** Every included row needs exactly one
    result whose identity equals `plan.expected[key]`; no other keys; a
-   complete result set. Otherwise `ResultMismatchError` lists the keys. With
-   `results=None`, export computes the plan's observations serially and
-   checks them the same way.
+   complete result set. Otherwise `ResultMismatchError` lists the keys.
+   Calculate missing results through `analyze_many` before calling export.
+   Writing a snapshot consumes the supplied results and their recorded settings.
 3. **Separate metadata.** `inventory.csv` comes from the plan's rows
-   (labels, inclusion, reasons, review status). Numerical tables come from
+   (labels, inclusion and reasons). Numerical tables come from
    the results. Neither is derived from the other.
-4. **Blocking conditions.** Plan issues block export. `mode="reviewed"`
-   requires `reviewed` status for every required review, including excluded
-   observations through their reasons.
+4. **Input issues.** Report unresolved input mappings before writing the
+   snapshot. Keep excluded observations and unavailable measurements visible.
 5. **Atomic output.** Files go to `<name>.partial/`, renamed to `<name>/`
    after the manifest is written. Names are never reused.
 
 | File | Content |
 | --- | --- |
-| `manifest.json` | Schema and version, name, mode, UTC time, actor, `plan_id`, project ID and revision, settings identity per readout, algorithm identity and rule versions, package and dependency versions, Python version, platform, source-control revision when available, row grain and count of every table, counts by status, window membership rule, time unit, the statement "every planned observation appears in inventory.csv with its exclusion reasons", SHA-256 of every file |
+| `manifest.json` | Schema and version, name, UTC export time, `plan_id`, project ID and revision, settings identity per readout, algorithm identity and rule versions, package and dependency versions, Python version, platform, source-control revision when available, row grain and count of every table, counts by status, window membership rule, time unit, the statement "every planned observation appears in inventory.csv with its exclusion reasons", SHA-256 of every file |
 | `inventory.csv` | One row per planned observation ([7.7](#77-feature-tables)) |
 | `features.csv`, `features_wide.csv`, `data_dictionary.csv`, `events.csv.gz` | Numerical tables with identity columns |
 | `settings.toml`, `settings_resolved.json` | Saved settings and the canonical form per readout |
 | `project/` | `project.toml`, curation files, and `samples.csv` when `include_samples` |
-| `history.jsonl` | Save history when `include_history`; it contains author names |
 
 `open_snapshot(path)` reopens a snapshot read-only after verifying digests.
 `export_results(results, directory, labels=...)` writes the same numerical
@@ -1238,22 +1212,22 @@ tables and manifest for scripts without projects.
 
 ### 8.8 Migration from the prototype's saved layout
 
-The package converts the prototype's layout once into the new format
-(recommendation; Open, decision 15.6). A read-only legacy project interface
-is deferred.
+An adopter can convert a copy of an older project once its required
+features exist. Start with a mapping in the adopting project. A shared
+converter can follow when another project needs the same operation.
+The following checks apply at that point.
 
 ```python
 def convert_prototype_settings(document: Mapping[str, object]) -> SettingsConversion: ...
 def convert_legacy_project(source: Path, destination: Path, layout: LegacyLayout, *,
-                           actor: str, rule_reasons: Mapping[str, str],
+                           rule_reasons: Mapping[str, str],
                            dry_run: bool = False) -> MigrationReport: ...
 ```
 
 - `LegacyLayout` is a small TOML mapping of file names, column names,
   boolean spellings, the top-level ROI flag column (checked against parent
   links, then dropped), metadata fields to keep, and the source time unit.
-  The package ships the mechanism and a neutral example; a downstream project
-  keeps its own layout file, so no study vocabulary enters the package.
+  Keep the source-specific layout and historical records with the adopter.
 - The converter never modifies the source, refuses an existing destination,
   and gives identical output on repeated runs.
 - **Exact membership check.** For each window the converter computes the
@@ -1261,14 +1235,17 @@ def convert_legacy_project(source: Path, destination: Path, layout: LegacyLayout
   bounds then convert exactly from their decimal text (x 60, rounded once).
   The converted range must be identical. If rounding makes a boundary sample
   enter or leave, the converter moves that bound to the adjacent float
-  (`math.nextafter`) that restores the original membership and records it.
+  (`math.nextafter`) only if the resulting window passes validation and
+  preserves every sample index. Report an unresolved window in the dry run
+  and stop conversion if exact membership cannot be represented.
 - **Cadence.** The converter computes each recording's cadence with the
   prototype's rule on the minute values, converts it exactly and stores it in
   `recording.toml`, so observations keep the prototype's cadence.
 - Recording, window, ROI and local exclusions become `Exclusion` records
-  with their reasons; local "include" rows with text become notes. Concerns,
-  notes and reviews keep their identifiers; old review signatures import as
-  `legacy`. Generated protocol marks become `ProtocolMark` records.
+  with their reasons. Local "include" rows with text become notes. Concerns
+  and notes keep their identifiers. Preserve any historical inspection records
+  in the source archive with their original meaning. Generated protocol marks
+  become `ProtocolMark` records.
 - Settings conversion maps every prototype key or reports it dropped with a
   reason. Duplicated detector fields must agree. Display-only filters move
   to display preferences. Exclusion counts held in prototype settings become
@@ -1281,7 +1258,7 @@ def convert_legacy_project(source: Path, destination: Path, layout: LegacyLayout
 
 ## 9. I/O
 
-All file access lives in `pkg.io` (and `project` for transactions). In 1.0,
+All file access lives in `oscarkit.io` (and `project` for transactions). In 1.0,
 readers are plain functions; a public reader registry is later work.
 
 ```python
@@ -1291,8 +1268,9 @@ class ImportResult:
     issues: tuple[ImportIssue, ...]        # kind, message, row (one-based), column
     suggestions: tuple[Suggestion, ...]    # seeds: windows, ROI parents, sample exclusions
 
-def read_csv(path: Path, mapping: CsvMapping, *, recording_id: str) -> ImportResult: ...
-def read_metafluor_xls(path: Path, options: MetaFluorOptions, *, recording_id: str) -> ImportResult: ...
+def read_workbook(path: Path, mapping: ColumnMapping | MetaFluorOptions | None = None, *,
+                  sheet: str | None = None, recording_id: str) -> ImportResult: ...
+def read_csv(path: Path, mapping: ColumnMapping, *, recording_id: str) -> ImportResult: ...
 def load_settings(path: Path) -> AnalysisSettings: ...
 def save_settings(path: Path, settings: AnalysisSettings) -> None: ...
 def write_samples_csv(recording: Recording, path: Path) -> None: ...
@@ -1309,15 +1287,48 @@ version, options and the file's SHA-256. Readers create channels, ROIs,
 marks and metadata; windows, exclusions and parent links arrive only as
 suggestions.
 
-**Generic CSV.** `CsvMapping` has `time_column`, `time_unit` (required),
-`channels` (channel key to a pattern such as `"{roi} W1"`, or to explicit
-columns per ROI), `roi_ids` (or discovery from the patterns), `channel_units`,
-`delimiter`, `decimal`, `encoding`, `missing_values`, `time_origin` and
-`extra_columns` (`error` or `ignore`). Decimal time text converts to seconds
-exactly. The project's normalized `samples.csv` uses `time_s` and
-`<channel>|<roi>` columns and reads back without a mapping.
+**Excel files.** `read_workbook` opens both first-trial inputs without an
+Excel installation. Use `xlrd` for binary Excel (`.xls`) and `openpyxl`
+for Office Open XML (`.xlsx`). Choose the decoder by file format and
+the recording mapping by sheet contents. Use the sole matching sheet or
+let the researcher select one. A recognizable MetaFluor header supplies
+its mapping. A sheet beginning with `Time (min)` and named ROI ratio
+columns also supplies its mapping without any acquisition preamble.
 
-**MetaFluor-style XLS** (extra `xls`). The reader finds the header block and
+**Edited sheets.** A colleague may keep only time, one ratio per remaining
+ROI and the protocol marks. Use surviving labels. If the first row contains
+numbers, include it as data and apply a positional mapping. Support two columns.
+`ColumnMapping` accepts header names or one-based column positions, a
+header-present flag, time units and the ROI associated with each signal
+column. The mapping can also declare signal units and missing-value text.
+Treat an already calculated ratio as one input signal. A researcher can
+give a remaining column a local ROI label when its original name is gone.
+Preserve its source column. No original wavelengths or ROI geometry are required.
+
+A time and one numeric ratio are an ordinary sample in the two-column layout.
+Edited exports can represent a mark with a time and every signal cell blank,
+even at a unique time. A missing measurement can have the same shape. Use
+the saved sheet convention to recognize time-only marks. When the convention
+is unknown, show the candidate rows together and allow a per-row exception.
+A script supplies the same convention or row roles. Other missing samples
+keep their timestamps and missing values. Save sheet, column and row mappings,
+the declared time unit and source digest for reopening.
+
+Keep source mark times on the same clock as source samples. Use that clock
+by default on an edited sheet and store the offset for an elapsed-time view.
+Preserve a mark coincident with a measurement and preserve distinct nearby
+marks. A grouped boundary suggestion can refer back to its source rows. A
+blank label leaves the condition unspecified. A separately supplied protocol
+command retains its own time and source.
+
+**CSV fallback.** `read_csv` uses the same column mapping and result type,
+with options for delimiter, decimal separator and encoding. For the starter,
+use exactly representable or consistently rounded sample values. Check that
+its Excel file and CSV select the same samples and produce matching results.
+A saved project's normalized `samples.csv` uses `time_s` and `<channel>|<roi>`
+columns and reads back without a mapping.
+
+**MetaFluor acquisition layout.** The reader finds the header block and
 the table header line; parses region lines into ellipse geometry; records
 wavelength names as channel provenance; maps intensity and source-computed
 ratio columns to channels through `MetaFluorOptions.channel_keys`; turns
@@ -1325,6 +1336,11 @@ marker rows (a time with a label and blank signals, or a duplicated time with
 every signal blank) into protocol marks, including marks at time zero; sets
 the time origin at a clock-reset marker; and converts the source minutes to
 seconds. Unmapped columns are issues, not silent channels.
+Classify a marker using the source layout before selecting readouts. One
+populated numeric cell can be a measurement with missing neighbors. When it
+could also be a marker label, preserve the source row and report the ambiguity.
+Resolve its role before accepting the import. A recognized marker at the
+same time as a sample keeps its own identity.
 `suggest_roi_parents(rois, *, min_child_coverage=0.75, min_parent_overlap=0.01)`
 computes ellipse overlap with numpy and returns suggestions.
 
@@ -1334,20 +1350,18 @@ with verified channel mappings and example files.
 
 ## 10. GUI architecture over the same API
 
-### 10.1 Layers and 1.0 scope
+### 10.1 Desktop and headless responsibilities
 
-| Layer | Contents | Qt |
-| --- | --- | --- |
-| `pkg.app` | Selection, navigation, drafts, settings preview, compute requests, result acceptance, display preferences | No |
-| `pkg.gui` | Main window, pyqtgraph trace and spectrum panels, dialogs, shortcuts, a bridge that delivers results on the Qt main thread | Yes |
+A Qt-free inspector model inside `desktop` owns selection, drafts, display
+preferences and current calculation requests. Widgets draw the returned
+arrays and deliver background results on the Qt main thread. Scripts import
+the readers, calculations and project store directly.
 
-Behavior that a test can state without pixels lives in `pkg.app`. Version
-1.0 ships the single-recording inspector: open a project recording or a CSV
-file; raw, corrected and detector traces; spectrum; event markers; trim,
-step-to-sample, exclude, add concerns and reviews; undo and redo; save;
-preview and save settings. Recording lists, review queues, cohort views and
-snapshot export dialogs come later. `pkg-gui` is a `[project.gui-scripts]`
-entry point of the `gui` extra.
+The first inspector opens the manufactured workbook or a user's file without
+project setup. It shows raw samples, the measurement settings and event
+coordinates. The next version saves and reopens a single-recording project.
+Cohort queues and export dialogs can follow a demonstrated need.
+`oscarkit-gui` is the proposed desktop entry point.
 
 ### 10.2 Inspector view model
 
@@ -1379,6 +1393,10 @@ class InspectorModel:
   identity equal a pair in `wanted()`. A late result for an old trim, ROI or
   setting is cached but not drawn. Returning to an earlier state reuses its
   cached result at once.
+- **Failed rerun.** Clear derived curves, markers and values for the
+  superseded request as soon as the active input changes. If the new
+  calculation fails, show its reason beside the raw samples. Returning to
+  the previous settings can display their matching result again.
 - **Priorities.** The selected observation, then other ROIs in the window,
   then other windows of the ROI.
 - **Cancellation.** A selection change keeps only wanted requests; queued
@@ -1392,8 +1410,8 @@ class InspectorModel:
 ### 10.4 Settings preview
 
 The editor edits an `AnalysisSettings` value and calls `preview_settings`.
-Results computed under a preview are labeled **Preview** and cannot be
-exported or reviewed. **Save settings** writes through the project
+Label results computed under temporary settings **Preview**. Build project
+snapshots from saved settings. **Save settings** writes through the project
 transaction and names the readouts that change. Field metadata on the
 settings dataclasses (label, unit, range, help, advanced flag) generates the
 editor, so the editor, the loader and the documentation share one definition.
@@ -1404,7 +1422,7 @@ stored.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `time_unit` | project entry unit | Axes, fields and tooltips only |
+| `time_unit` | project entry unit or the unsaved recording's declared source unit | Axes, fields and tooltips only |
 | `fit_y_on_selection`, `lock_overlay_y` | true, false | Axis behavior |
 | `show_context_rois`, `show_trend`, `show_detector_input`, `show_censored` | true | Layers |
 | `event_layers` | peak maxima and minima | Which detector points to draw |
@@ -1413,11 +1431,12 @@ stored.
 | `per_recording` | empty | Time range, follow-window flag, last window and ROI |
 
 Preferences live in the user's configuration folder, keyed by project ID.
-They never enter settings, identities, curation, reviews or exports.
+An unsaved recording keeps its selection and zoom in memory. Preferences
+stay outside scientific settings, identities, curation and exports.
 
 ### 10.6 Shared plot style
 
-`pkg.plotting.style.PlotStyle` holds named line roles (raw, trend, corrected,
+`PlotStyle` in the desktop holds named line roles (raw, trend, corrected,
 detector input, context ROI, parent ROI, excluded, bridge, window, focus),
 marker styles per event layer (hollow for censored points), detector colors,
 explicit readout and condition colors from project display settings, and a
@@ -1440,13 +1459,11 @@ are plain functions returning `ImportResult`. Later, for a named need:
 
 ## 12. Public API surface and stability
 
-**Public modules:** `pkg`, `pkg.model`, `pkg.settings`, `pkg.compute`,
-`pkg.results`, `pkg.features`, `pkg.batch`, `pkg.curation`, `pkg.project`,
-`pkg.io`, `pkg.migrate`, `pkg.status`, `pkg.units`, `pkg.errors`,
-`pkg.rules`, `pkg.testing`. Provisional until 1.0: `pkg.app`,
-`pkg.plotting`. `pkg.gui` exposes only its entry point. A name is public when
-it is in its module's `__all__` and the reference documentation; modules and
-names starting with `_` are private.
+The first public interface consists of the documented recording, settings,
+analysis, save/open and export calls. Re-export them from `oscarkit` as they
+land. Keep numerical helpers, cache details, the desktop model and workbook
+engines internal unless a script needs to call them directly. Include a name
+in both `__all__` and the public reference when it is supported.
 
 | Convention | Examples |
 | --- | --- |
@@ -1466,8 +1483,8 @@ schema (settings, project, curation tables, feature catalog, snapshot
 manifest) has its own integer version; readers accept older versions and
 writers write the current one. Each algorithm rule has its own version
 ([14.2](#142-versioned-algorithm-rules)); a change that alters numbers bumps
-that rule, which changes `algorithm_id`, invalidates caches and asks for new
-processing reviews where the rule applies.
+that rule. The new `algorithm_id` identifies results and cache entries for
+the changed calculation.
 
 **Deprecation.** `warnings.deprecated` (Python 3.13) marks deprecated names,
 which keep working for two minor releases or six months, whichever is longer.
@@ -1479,10 +1496,10 @@ which keep working for two minor releases or six months, whichever is longer.
 | Optional dependency missing | `MissingDependencyError` naming the extra |
 | Cancellation | `Cancelled` from `analyze`; status `CANCELLED` in batch |
 | A value the data cannot support | `Status` on the group, never an exception or warning |
-| Deprecated API or migrated file | `PkgDeprecationWarning`, `SettingsMigrationWarning` |
+| Deprecated API or migrated file | `OscarKitDeprecationWarning`, `SettingsMigrationWarning` |
 | Import anomalies | `ImportIssue` records |
 
-All exceptions derive from `PkgError` and all warnings from `PkgWarning`.
+All exceptions derive from `OscarKitError` and all warnings from `OscarKitWarning`.
 
 ## 13. Testing strategy
 
@@ -1493,8 +1510,9 @@ correction near zero, regularization limits, Parseval's identity for the Hann
 density, partial band cells, every band status, adaptive search limits, each
 plateau mode with its equality rules, the absolute-mode flat exception, peak
 ties and censored candidates, the unfiltered fallback without a guide,
-per-segment and reference timing, reader edge cases (marker rows, clock
-reset, blank cells, marks at time zero), curation edits, review applicability
+per-segment and reference timing, reader edge cases (clock resets, labeled
+and time-only marks, missing samples, distinct nearby marks, marks at zero,
+and source versus elapsed times), curation edits, session reopening
 and transaction recovery. The prototype's core tests and the MATLAB
 refactor's scenarios port as behavior tests with neutral names.
 
@@ -1502,10 +1520,14 @@ refactor's scenarios port as behavior tests with neutral names.
 
 1. `window_slice` equals the exact rule `start_s <= t <= end_s`; no sample
    belongs to two validated windows.
-2. Segments partition the retained samples. No cycle, timing interval or
-   unclipped state spans a footprint. Bridge width is measured between
+2. Segments partition the retained samples. Cycles crossing a footprint
+   carry `CROSSES_EXCLUSION` and contribute to no summary. Timing intervals
+   and clipped states stay on their own side. Measure bridge width between
    retained neighbors.
 3. Changing the values of excluded samples changes no measurement.
+   With the same observation, raising the bridge limit across a hole's
+   width changes its bridgeability and settings identity. Its data identity
+   stays the same.
 4. Affine invariance holds only in the cases listed in
    [5.2](#52-detector-thresholds-by-mode), with exactly representable
    transforms (power-of-two scales, integer offsets on integer-valued signals).
@@ -1527,9 +1549,9 @@ refactor's scenarios port as behavior tests with neutral names.
     a result with another identity raises `ResultMismatchError`; every
     planned row appears once in `inventory`; long to wide to long round trips.
 
-**Golden-reference comparisons.** Reference outputs are captured first
-([16](#16-proposed-implementation-sequence)) from the prototype at a pinned
-commit on manufactured traces only: sine, trapezoid with missing samples,
+**Golden-reference comparisons.** Capture each method’s references from the
+pinned prototype as the method moves. Build up the manufactured suite through
+the [delivery stages](../project.md#delivery-order). Cases include sine, trapezoid with missing samples,
 flat, short window, drift, alternating pulses, spike artifact, damped
 transient, square wave, irregular timing, a long gap, excluded runs with and
 without a bridge, and each plateau mode. Inputs and references are public-safe
@@ -1538,24 +1560,40 @@ tolerances in [14.4](#144-golden-comparisons-normalization-and-tolerances).
 Each intended difference ([14.3](#143-intended-differences)) has an
 expected-difference test.
 
-**Synthetic fixtures.** `pkg.testing.synthetic` generates deterministic
+**Synthetic fixtures.** The starter and numerical tests share deterministic
 recordings from a seed with component ground truth (oscillation, drift,
 decay, offsets, noise, transients, gaps, marker rows, ROI families). Generated
 files state that they are test fixtures, not biological validation.
+Pair a known periodic trace with a drift-and-noise control that has no
+periodic component. Run both with the same saved settings, including the
+detector floor. Record missed and extra events alongside recovered periods.
 
-**Contract tests.** Importing `pkg` opens no file (checked with
-`sys.addaudithook`) and loads none of PySide6, pyqtgraph, matplotlib or
-pandas; import-linter enforces [section 3](#3-package-layout-and-dependencies);
-arrays stay read-only after pickling; `FrozenMap` fields reject mutation;
-the rule table and preset identities match pinned values.
+Generate a genuine MetaFluor-style binary `.xls` in the test workspace and
+an edited `.xlsx` starting with time and ratio column labels. Exercise the
+shipping decoders on both. From the same manufactured recording, test a
+one-region file with both column labels removed. Match retained sample
+times, ratio values, source marks and event coordinates. Include a nonzero
+first sample and check the reported offset. Use a development-only writer
+for the binary test file. The installed starter creates its `.xlsx` and CSV
+from packaged values in the researcher's chosen folder.
+
+**Contract tests.** Importing `oscarkit` reads no project data or settings and
+loads none of PySide6, pyqtgraph, matplotlib or pandas. A focused import test checks the [package boundaries](#3-package-layout-and-dependencies). Mutating a caller's
+array leaves an observation intact. Re-enabling writes on an exposed array
+fails before and after pickling. `FrozenMap` fields reject mutation. Rule
+versions and preset identities match their pinned values.
 
 **GUI tests** (pytest-qt, offscreen): stale results never draw; A to B to A
 redraws from cache; trim and undo restore samples and markers;
 step-to-sample snaps exactly; display toggles cause no computation; a save
 conflict changes no file.
+Exercise a successful run followed by a failed settings preview. The raw
+trace remains visible while the old markers disappear. Exporting the saved
+run writes its own settings and coordinates without invoking a detector.
 
-**Performance budgets** (current four-core laptop; nightly pytest-benchmark;
-a regression above 25 % fails):
+**Proposed performance targets.** Check on a named lab machine after the first
+installed example works. Use the measurements to decide whether a cache or a
+faster reader would improve the lab session.
 
 | Operation | Budget |
 | --- | --- |
@@ -1570,35 +1608,29 @@ a regression above 25 % fails):
 
 ### 14.1 Module map
 
-| Prototype modules | New modules | Main changes |
-| --- | --- | --- |
-| `signal_processing` | `compute.trend`, `compute.filters`, `model` (cadence) | One settings variant per trend method; trend grid defaults to the cadence; fractional zero denominators become statuses |
-| `spectral_analysis` | `compute.spectrum` | Compact settings; per-band statuses; one peak search; benchmark estimators stay out |
-| `event_detection`, `event_measurements` | `compute.detect`, `compute.cycles`, `compute.timing` | Shared detector-input fields; measurement groups; per-segment and reference timing |
-| `observation_support` | `compute.support`, `model.footprints` | Support finalized after correction; explicit footprints |
-| `oscillation_workflow`, `window_calculation` | `compute.pipeline` (`analyze`), `compute.agreement` | Typed results instead of dictionaries; explicit identity; noise, cycle-model, sweep and recurrence hooks removed |
-| `waveform_recurrence` | Later (1.x) | Its peak picker merges into `compute.spectrum` |
-| `recovery_policy` | `model` (`AfterGapRule`), `curation` | Counts leave settings and become curation rules with reasons |
-| `config` | `settings`, `project` | No import-time loading; channels and readouts move to `project.toml`; display filter moves to preferences |
-| `recording`, `windows`, `roi`, `recording_identity` | `model`, `project` | Immutable; any ROI identifier; exact membership in one function |
-| `raw_xls`, `data_import` | `io.metafluor`, `project.importing` | No plotting or geometry imports; never drops samples; explicit project root |
-| `feature_table`, `feature_contract`, `feature_traces`, `provenance`, `artifact_freshness` | `features`, `io.tables`, `project.snapshot` | Long canonical tables; identity columns; inventory separate; atomic folder rename |
-| `curation_session`, `curation_decisions`, `curation_review`, `curation_store`, `curation_settings`, `curation_export` | `curation`, `project` | Immutable drafts with scoped edits; review applicability with rule versions; plan-bound export |
-| `curation_desktop`, `curation_plots`, `curation_dialogs`, `oscillation_view`, `plotting` | `app`, `gui`, `plotting.style` | Rebuilt on the first-pass inspector; requests keyed by computation identity; report-specific style fields stay out |
-| `measurement_noise`, `cycle_model`, `subregion_review`, `periodic_waveform`, `repetition_period`, `periodic_frequency`, `gaussian_components` | Later, for a named need | Explicit settings and seeds |
+| Prototype responsibility | Destination and first use |
+| --- | --- |
+| Recording, windows, regions and observation identity | `model` defines stable keys, units and exact sample selection. |
+| Configuration | `settings` accepts explicit choices and serializes the resolved settings. |
+| Trend, filtering, spectra, detectors, support, timing and agreement | `compute` ports one method at a time. Use the rule table below to compare each result. |
+| Workbook import, scalar tables, event records and provenance | `io` reads recordings and writes existing results. Preserve row grain, units and missing-value reasons. |
+| Bounds, inclusion, drafts, saves and export membership | `project` persists current decisions and reconstructs the inputs for a measurement. |
+| Navigation, plotting and background requests | `desktop` owns display state and requests measurements from the headless API. |
+| Sweeps, recurrence, optional models and spatial comparisons | Defer each until an adopter needs it. |
 
 The first-pass rewrite contributes the inspector structure, request-based
-stale rejection, read-only owned arrays and scoped undo; its detectors serve
-only as a temporary test oracle. The research project keeps its data and
-curation, its layout mapping file, legacy feature-bundle readers, output
+stale rejection, read-only owned arrays and scoped undo. Its detectors
+provide test cases. Where numerical outputs differ, compare against the
+pinned Python prototype and the listed intended differences. The research
+project keeps its data and curation, its layout mapping file, legacy feature-bundle readers, output
 currency rules, the sample-exclusion count estimator, cohort summaries,
 statistical models, reports, benchmarks and report-specific plot styles.
 
 ### 14.2 Versioned algorithm rules
 
-Version 1 of each rule reproduces the prototype. `pkg.rules.RULES` maps rule
-names to versions; `algorithm_id` hashes the rules that the requested steps
-use, and processing reviews cover the rules their readout uses.
+Version 1 follows the prototype except for the [listed differences](#143-intended-differences).
+A table beside the calculations maps rules to versions. `algorithm_id`
+hashes the rules that the requested steps use.
 
 | Rule | Version 1 convention |
 | --- | --- |
@@ -1636,6 +1668,8 @@ use, and processing reviews cover the rules their readout uses.
 | Cycles crossing a footprint | Dropped, counted | Kept with `CROSSES_EXCLUSION`, excluded from summaries (summaries identical) |
 | Missing readout column for an included ROI | Export fails mid-way | Plan issue before computing; export still blocked |
 | Reader: odd trailing sample; mark at time zero | Sample removed; mark dropped | Both kept and reported |
+| Two nearby protocol marks | The prototype can group them into one saved time | Preserve both source rows and associate any suggested common boundary with those rows |
+| Ambiguous workbook row with only its first signal cell populated | A numeric value in the marker position can be consumed as a label | Preserve the row and resolve its role when both interpretations fit the source layout |
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two to agree |
 | Per-segment timing outside the reference segment | Not reported | Reported (new) |
 | Status names | Mixed vocabularies | `Status` enum ([7.1](#71-availability-qualification-and-missing-values)) |
@@ -1665,129 +1699,18 @@ it. The padded periodogram is part of the contract: for a 300-sample sine of
 0.2685546875 cycles/min, while an unpadded periodogram peaks at
 0.2666666667 cycles/min. Version 1.0 must report the padded value.
 
-## 15. Open decisions
+## 15. Working interface choices
 
-Each recommendation is a proposal for the maintainer.
+The [product decisions](../project.md#product-decisions) record what a lab
+user can rely on. The [delivery order](../project.md#delivery-order) gives
+the stopping point for the first workbook and saved-session trials.
 
-### 15.1 Time units
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| Minutes everywhere (the prototype) | No conversion of existing settings or outputs | Non-SI; SciPy expects hertz; the retired MATLAB application used seconds; `_min` collides with "minimum" |
-| **Seconds canonical, declared entry unit (recommended)** | SI; one canonical unit; entry and display can still use minutes | Conversion in migration and golden comparisons ([14.4](#144-golden-comparisons-normalization-and-tolerances)) |
-| Unit-aware quantities (for example pint) | Conversion errors impossible inside the package | Dependency, slower numerics, friction with `mypy --strict` |
-| Unit-agnostic numbers with a unit tag | No conversion | Silent mixing of units across objects |
-
-Concretely: arrays, results and tables use seconds and hertz (`_s`, `_hz`);
-TOML files declare `time_unit` and convert exactly
-([5.7](#57-exact-numbers-and-settings-identity)); the settings identity uses
-the SI floats, so the entry unit cannot change it; readers require the
-source unit; the display unit is a preference; canonical exports exist only
-in seconds, with no converted tables; minute-based prototype constants stay
-as version-1 rules (15.9).
-
-### 15.2 Array container
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| **numpy arrays in frozen dataclasses, `FrozenMap` mappings (recommended)** | Minimal dependencies, precise types, read-only arrays | Small table code; pandas only as an optional output |
-| xarray | Labeled dimensions and attributes | Pulls in pandas; ragged windows fit poorly; weak static typing |
-| pandas | Familiar tables | Mutable, weakly typed, heavy import |
-
-### 15.3 Window bounds
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| **Closed bounds, exact comparison, explicit snapping (recommended)** | Identical membership to the prototype; no hidden tolerance | A rule against shared samples; a typed bound can miss a displayed sample by rounding unless snapped |
-| Closed bounds with a tolerance | Forgiving entry | Not prototype-equivalent: it adds boundary samples |
-| Half-open with the final stop included (MATLAB refactor) | Partitions compose | A special case; converted bounds on a sample lose it |
-| Half-open | Simplest arithmetic | Cannot end at the last sample |
-
-The converter's membership check and one-float bound adjustment
-([8.8](#88-migration-from-the-prototypes-saved-layout)) keep exact
-comparisons safe across the unit change.
-
-### 15.4 Project file format
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| **Directory of TOML, CSV and JSON files with a save journal (recommended)** | Diffable, readable in spreadsheets and R, recoverable by hand, proven in the prototype | Many small files; CSV samples load slower than binary |
-| SQLite | Real transactions | Opaque to version control and spreadsheet users |
-| HDF5 or NetCDF | Efficient arrays | Heavy dependency; awkward for small edits |
-| Zip container | One file | Rewritten on every save |
-
-If CSV loading becomes slow, add a disposable `samples.npz` cache keyed by
-digest.
-
-### 15.5 Settings format and identity
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| **TOML, integer schema version, exact decimal reading, `float.hex` canonical form, `tomlkit` writes (recommended)** | Comments, readable, lossless identity, comment-preserving edits | One extra pure-Python dependency |
-| Exact rationals stored in settings objects | Lossless for any entry unit | Awkward public types (`Fraction` fields) |
-| JSON | Universal | No comments |
-| YAML | Expressive | Implicit typing pitfalls, extra dependency |
-
-### 15.6 Prototype saved projects
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| **Convert once, with a dry run and an exact membership check (recommended)** | One writable format; prototype quirks isolated in one module; verifiable | Two copies during the transition; rerun after any prototype edit |
-| Also a read-only legacy interface | Side-by-side inspection | More surface; deferred to 1.x |
-| Read the prototype layout as a supported format | No conversion | Ties the package to prototype files and vocabulary |
-
-### 15.7 Facade naming
-
-| Option | Benefits | Costs |
-| --- | --- | --- |
-| **`analyze`, `analyze_many` (recommended)** | Stateless, picklable, mirrors the steps | Generic verb |
-| `measure`, `measure_many` | Domain word | Less common |
-| `Analyzer(settings)` class | Groups state | A second home for settings |
-| `calculate_readout` | Familiar to prototype users | Names a readout, not an observation |
-
-### 15.8 Dependencies
-
-Core: numpy, scipy, `tomlkit`. Extras: `gui` (PySide6, pyqtgraph), `xls`
-(xlrd), `plot` (matplotlib), `tables` (pandas for `to_pandas`). Parquet
-output and its `pyarrow` extra come later.
-
-### 15.9 Minute-based prototype constants
-
-The prototype rounds steps to four decimal minutes when inferring the cadence
-and uses absolute tolerances of 1e-9 min. **Recommendation:** keep them as
-version-1 rules for equivalence, then replace them with relative rules in a
-later rule version once the research project has adopted 1.0. Alternative:
-change them now and accept golden differences.
-
-### 15.10 Intended differences
-
-**Recommendation:** approve the list in [14.3](#143-intended-differences).
-The consequential items are statuses instead of exceptions for near-zero
-fractional trends, trend-fit failures and a fixed cutoff above Nyquist, and
-keeping rejected cycles visible.
-
-### 15.11 Smaller decisions
-
-| Decision | Recommendation | Alternative |
-| --- | --- | --- |
-| Default trend method | `none`, recorded explicitly; new-project setup asks per readout | No default (the prototype required one) |
-| Display preferences location | User configuration folder keyed by project ID | Ignored folder inside the project |
-| Readout-specific exclusion | A sample exclusion over the window (inclusion stays readout-independent) | Readout-scoped `Exclusion` |
-| Author names | Explicit actor for saves and reviews; `include_history=False` for exports leaving the lab | Store operating-system user names |
-| First-pass detectors | Temporary test oracle, deleted once golden tests cover their cases | Delete now |
-
-## 16. Proposed implementation sequence
-
-The sequence builds an early vertical slice and starts private equivalence
-checks as soon as it works.
-
-| Stage | Deliverables | Stop rule |
-| --- | --- | --- |
-| S0. Capture references (in the research project) | Manufactured trace suite; prototype outputs at a pinned commit for every case; normalization script; inputs and references copied to this repository | Every case has inputs, settings and references, and a rerun reproduces them |
-| S1. Skeleton | `pyproject.toml` (Python 3.13+, MIT, src layout, extras), `py.typed`, ruff, `mypy --strict`, pytest, import-linter, contract tests, CI on Windows and Linux | CI passes; `import pkg` opens no file and loads no optional dependency |
-| S2. Vertical slice | `model` (time base, cadence, readouts, windows, exclusions, footprints, observation, identities, labels); `settings` (schema, TOML, identity); `compute` (trend, support, spectra, detectors, summaries, timing, agreement); serial `analyze_many`; `export_results`; a minimal view-only inspector for one CSV recording | Every golden case matches within [14.4](#144-golden-comparisons-normalization-and-tolerances) or has an expected-difference test; exported tables reload; rule and identity tests pass |
-| S3. Private equivalence (in the research project) | A thin adapter runs the slice on the project's saved observations and compares with its current outputs | Every difference is fixed or documented as intended; the comparison reruns on each slice change |
-| S4. Curation and projects | Curation model, edits, drafts, reviews, project layout, transactions, plans, snapshots, importing, MetaFluor reader, converter | Crash-injection tests recover every interrupted save; conflicts are detected; a manufactured prototype-format project converts with identical membership; plan binding tests pass |
-| S5. Inspector editing | Trim, step-to-sample, exclude, concerns, reviews, undo and redo, save, settings preview | pytest-qt scenarios pass; a new user completes the trim-exclude-save task on the synthetic project |
-| S6. Release 1.0 | User guide, method notes, examples, changelog | Every 1.0 item in [section 1](#1-purpose-users-and-scope) is done, budgets are met, and the research project's private comparison passes |
-| Later | Parallel batch, sweeps, recurrence, disk cache, plug-in registries, project-wide desktop views | Each starts with a named need |
+| Choice | Rationale and check |
+| --- | --- |
+| Seconds and hertz internally, declared units for entry and display | Check that minute and second inputs select the same indices. Scale spectral density with frequency and preserve integrated band power. [Comparison rules](#144-golden-comparisons-normalization-and-tolerances) |
+| Exact closed windows and explicit snapping | Show the conflicting sample when two windows claim it. [Window editing](#46-windows-and-bounds) |
+| NumPy arrays, immutable results and resolved TOML settings | A calculation retains its inputs after the researcher changes a preview. Hash the canonical scientific settings. [Settings identity](#57-exact-numbers-and-settings-identity) |
+| Local folder of TOML and CSV, single writer and recoverable replacement | A researcher can reopen the same sample selection and read the window table in a spreadsheet. [Saving](#86-saving-a-project) |
+| Fixed sample spans for a readout-specific artifact | The other readout remains usable. Extending the window can admit samples beyond the mask. [Exclusions](#47-exclusions-sample-exclusions-and-the-repair-footprint) |
+| Preserve original cadence rounding and tolerances in the first port | A change to the rounding rule can change native segment membership. [Versioned numerical rules](#142-versioned-algorithm-rules) |
+| Data-dependent limitations return a reason on the affected measurement | Other measurements of the observation can still be available. [Intended differences](#143-intended-differences) |

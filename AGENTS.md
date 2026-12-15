@@ -31,7 +31,7 @@ Change a protected input only when the request clearly means to. If a change wou
 - **Environment**: From the repository root, `uv sync --all-extras` creates `.venv` with Python from `.python-version`, the `gui` extra, and the `dev` and `context` dependency groups. Run every tool through `uv run`. Do not use system Python or another project's environment.
 - **Run and test**: From the repository root: `uv run pytest`, `uv run mypy`, `uv run pre-commit run --all-files` and `uv build`. Set `QT_QPA_PLATFORM=offscreen` for desktop tests without a display.
 - **Protected inputs**: This repository is public. Never commit recordings, acquisition files or exports from experiments, absolute paths from a computer, or material from private research projects; test with manufactured data. `matlab/` is frozen.
-- **Conventions**: [CONTRIBUTING.md](CONTRIBUTING.md) holds the code, test and commit conventions. Propose interface changes in `docs/design/` before implementing them. Use the terms in [docs/glossary.md](docs/glossary.md). The numerical library never imports Qt.
+- **Conventions**: [CONTRIBUTING.md](CONTRIBUTING.md) holds the code, test and commit conventions. Keep durable interface decisions in `.context/` and disposable plans in the ignored `.scratch/` directory. Reserve `docs/` for public guides and reference. The tracked context is visible in the public repository and must be suitable for sharing. Use the terms in [docs/glossary.md](docs/glossary.md). The numerical library never imports Qt.
 - **Context tools**: `spctx` is in this project's `context` dependency group; run it as `uv run spctx`. To upgrade it, change its tag in `pyproject.toml`, then run `uv lock --upgrade-package scientific-project-context` and `uv sync --all-extras`. `spctx check .` reports what this project has set up; it passes no judgment. `spctx upgrade . --dry-run` shows what a newer `spctx` would change in packaged text. `spctx sync-index .` regenerates the context index.
 
 ## Writing
@@ -59,7 +59,7 @@ Keep each durable fact in one place, and link to it from every other place.
 - **`README.md` and other public docs**: what the project is for and how to run it, for any reader.
 - **`.context/project.md` and other context documents**: where the science stands, what it rests on, and what is undecided.
 - **`.context/index.md`**: the index, the one place that lists context documents. `spctx sync-index` generates it. Keep no other list.
-- **Reference material, tool manuals, and test protocols**: beside what they describe, or under `docs/`. Internal reference stays out of a published `docs/`. Context links to them.
+- **Reference material, tool manuals, and test protocols**: Keep public guides in `docs/`, durable internal design in `.context/`, and implementation checks beside the code.
 
 If a fact is operational and scientifically material, put its one-line rule here and its reasons in context.
 

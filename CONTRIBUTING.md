@@ -39,8 +39,9 @@ checks the built distributions.
   [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html) docstrings.
 - Test with manufactured data. Never commit recordings, acquisition files or
   exports from experiments, or absolute paths from your computer.
-- Propose changes to the programming interface in `docs/design/` before
-  implementing them.
+- Describe changes to the programming interface in the tracked project context.
+  Use `docs/` for public guides and reference. Use the ignored `.scratch/`
+  directory for temporary plans.
 - Write commit messages as
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for
   example `feat: detect plateau cycles` or `docs: describe window bounds`.

@@ -9,19 +9,16 @@ programming interface will change.
 
 ## Planned scope
 
-The package will:
+Researchers will be able to open an original MetaFluor Excel file, an edited
+sheet containing only time and a saved ratio, or a CSV table. The planned
+starter project uses a manufactured recording that a researcher can open in
+the desktop application or measure from Python.
 
-- read recordings with many regions of interest (ROIs), and define readouts
-  from acquired channels, such as the ratio of two excitation channels;
-- correct slow trends, estimate power spectra, and detect peak and plateau
-  events, reporting why a measurement is unavailable instead of a zero;
-- curate time windows and ROI exclusions, each with a recorded reason;
-- export per-observation features with their units, settings and provenance;
-- offer an optional desktop application built on the same programming
-  interface.
-
-The [design documents](docs/design/) describe the proposed interface and the
-desktop workflow.
+The library will correct slow trends, estimate power spectra and detect peak
+and plateau events for each region of interest (ROI). Researchers will be
+able to save window edits and exclusions, reopen a project and export each
+measurement with its units, settings and any reason it is unavailable. The
+desktop will use the same calculations as a script. [Glossary](docs/glossary.md)
 
 ## Develop
 

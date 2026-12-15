@@ -1,14 +1,13 @@
 # Glossary
 
-This glossary gives the one meaning of each term used in the package's code,
-documents and messages. Use these terms rather than synonyms.
+These terms describe the recordings, settings and measurements in OscarKit.
 
 ## Data and identity
 
 | Term | Meaning |
 | --- | --- |
 | Recording | One acquisition, with its time axis, sample gaps and protocol marks. |
-| Channel | A signal as acquired, such as the intensity at one excitation wavelength. |
+| Channel | A signal column in the source file, such as an acquired intensity or a ratio already calculated by the instrument. |
 | Readout | A signal analyzed for every region of interest. It is a channel or a signal derived from channels, such as the ratio of two excitation channels. |
 | Region of interest (ROI) | An image region measured as one trace for each readout. A child ROI has a named parent; a top-level ROI has none. A family is a parent and its children. |
 | Field | The ROIs imaged together in one recording. |
@@ -58,7 +57,7 @@ span is not the same quantity as time spent in a high state.
 | Concern | A recorded problem that keeps the data in the cohort. |
 | Recipe | The saved set of measurement settings. |
 | Membership | The recordings, windows and ROIs included in a cohort or an export. |
-| Snapshot | A named export of a saved membership and recipe, with features, events and inspection history. |
+| Snapshot | A named export of saved settings, included and excluded observations, features and events. |
 
 ## Evidence
 
@@ -70,11 +69,3 @@ span is not the same quantity as time spent in a high state.
 | Error rate | The fraction of known reference cases that a rule misclassifies. State the error type and the reference set. |
 | Reference positive rate | The fraction of reference cases that a rule calls positive. Use it when the true class of the cases is unknown. |
 | Nuisance | Variation from optics, perfusion, bleaching or reporter chemistry. |
-
-## Method status
-
-| Word | Meaning |
-| --- | --- |
-| Working | Used now for standard measurements. |
-| Optional | Available for a named question. |
-| Parked | Extended only for a named question that could change a decision. |

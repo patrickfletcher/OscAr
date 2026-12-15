@@ -16,6 +16,9 @@ dist/
 coverage.xml
 htmlcov/
 
+# Temporary local plans and working files
+/.scratch/
+
 # Editors and operating systems
 .vscode/
 .idea/

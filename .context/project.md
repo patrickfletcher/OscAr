@@ -22,23 +22,49 @@ for the port; it is not published.
 
 ## Current Reality
 
-**Main materials and entry points**: A package skeleton in `src/oscarkit/`
-without analysis code. The [desktop design](../docs/design/desktop.md),
-[trace inspector](../docs/design/trace-inspector.md),
-[workflow](../docs/design/workflow.md) and [glossary](../docs/glossary.md).
-The [API proposal](../docs/design/api.md) is under review.
+**Main materials and entry points**: The local Python package is an importable
+skeleton. The [API design](design/api.md) specifies the calculations to port.
+The [desktop design](design/desktop.md) describes the researcher’s first session.
 
 **How a result or behavior is checked**: Tests and pre-commit hooks run locally.
 The CI workflow has not run, because nothing is pushed yet.
 
 ## Current Work
 
-**Current focus**: Settle the programming interface and the package name.
+**Current focus**: Open both forms of Excel file used in the lab from an installed
+package. Follow the same recording from a script to the desktop, save a
+window edit, close the application and resume work.
 
-**Next meaningful step**: Decide the [open questions](../docs/design/api.md#15-open-decisions)
-of the API proposal. Then capture the prototype's reference outputs on
-manufactured traces and build the first vertical slice, stages S0 and S2 of
-its [implementation sequence](../docs/design/api.md#16-proposed-implementation-sequence).
+## Product decisions
+
+| Decision | Reason |
+| --- | --- |
+| Use `oscarkit` locally. Confirm the name before the first public push. | Development can proceed with one import name. |
+| Open original MetaFluor `.xls` and edited, ratio-only `.xlsx` files. Read surviving column labels and units. Offer positional mapping when labels are gone. Use the same mapping for CSV. | A colleague can open either file directly and see raw samples and protocol marks, with **Baseline** set to **None**. [Reader design](design/api.md#9-io) |
+| Scripts and the desktop use the same recording, settings, calculation and results. | A plotted landmark must refer to the same samples and settings as an exported value. [Package responsibilities](design/api.md#3-package-layout-and-dependencies) |
+| Preserve exact, inclusive window membership. Use seconds and hertz internally and accept declared display and entry units. | Migration can compare the original sample indices. Two included windows cannot share a sample. [Window rules](design/api.md#46-windows-and-bounds) |
+| Anchor a readout-specific sample exclusion to the recording. Apply a post-gap rule before selecting a window. | Trimming keeps the same affected samples and allows the other readout to remain usable. [Exclusion rules](design/api.md#47-exclusions-sample-exclusions-and-the-repair-footprint) |
+| Build for one person saving a local project. Persist bounds, settings, scoped exclusions with reasons and notes. Save atomically and resume the session. | These records let a researcher recover an edit and reproduce a measurement. Formal reviews, signatures, reviewer queues and person-by-person audit history are deferred until a concrete request identifies who relies on them. [Session and save design](design/api.md#85-resuming-a-session) |
+| Ship a writable, manufactured example through the installed package. | A lab member can use the same exercise on Windows, macOS or Linux, outside a source checkout. [Starter walkthrough design](design/workflow.md#the-starter-project) |
+
+## Delivery order
+
+The skeleton (S1) is in place locally. Reference capture (S0) begins with
+the first calculation and expands as each method moves. The public package
+must build and run with the reference fixtures alone.
+
+| Stage | Deliverable and check |
+| --- | --- |
+| S0. First reference | Run the peak detector on a periodic trace and a drift-and-noise control with identical settings. A peak gives the script and inspector a specific event to compare. Include a window endpoint on a sample. Save native indices, expected values or reasons for missing values, and units. |
+| S2. Standalone Excel file to result | Install a local wheel outside both checkouts. Open genuine files manufactured in both lab layouts. Match the retained ratio samples and source marks. Exercise an edited copy without column labels. For one region, match the script's exported event time, units and status to the read-only inspector. |
+| S3. First lab session | Add trim, exclude with a reason, undo, save and reopen. Reopen the starter in a new process and reproduce its edited result by script. Recover an interrupted save and detect an externally edited file. Try the walkthrough on Windows first and exercise the installed example on macOS and Linux. |
+| S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
+| Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
+
+Bring the first detector's definition, units, sample selection and support
+rule with its S0 reference. Add each later method's assumptions and failure
+cases when implementing it. Publish the measurement definition and limits
+with its first working example. [Numerical rules](design/api.md#142-versioned-algorithm-rules)
 
 ## Scientific Work, Evidence, and Outputs
 
@@ -63,8 +89,8 @@ checks only that importing the library never loads Qt.
 
 ## Unresolved Questions
 
-- The package and distribution name. `oscarkit` is provisional.
-- The open decisions in the API proposal.
+- Can colleagues install a Python wheel on their lab machines? Try one clean
+  Windows machine before deciding whether a bundled launcher is needed.
 
 ## Sharing and Reuse
 

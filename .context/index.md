@@ -9,5 +9,16 @@ Update when: never by hand; `spctx sync-index` regenerates this file when a docu
 To add a document, create it under `.context/` with `Purpose`, `Read when`, and `Update when` lines at the top, then run `spctx sync-index .`. Context describes the project as it is now: a file that is not current context belongs elsewhere in the repository, and history belongs in Git.
 
 <!-- BEGIN GENERATED CONTEXT INVENTORY -->
-*No other context documents yet.*
+- [design/api.md](design/api.md)
+  - Purpose: specify the data model, numerical behavior and interfaces for the port.
+  - Read when: implementing a package feature or checking its result against a reference.
+- [design/desktop.md](design/desktop.md)
+  - Purpose: define the single-recording desktop workflow and its acceptance checks.
+  - Read when: implementing file opening, navigation, editing or saved sessions.
+- [design/trace-inspector.md](design/trace-inspector.md)
+  - Purpose: describe navigation, traces, settings and editing in one recording.
+  - Read when: changing what the inspector shows or how a researcher selects and edits an observation.
+- [design/workflow.md](design/workflow.md)
+  - Purpose: define the first lab exercise, session persistence and the scope of project edits.
+  - Read when: designing the installed example, file mapping, reopening or cohort export.
 <!-- END GENERATED CONTEXT INVENTORY -->

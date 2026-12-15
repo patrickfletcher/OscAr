@@ -1,8 +1,12 @@
 # Trace inspector and settings
 
-This page describes the trace inspector, the main view of the desktop application. It covers the first view, navigation, drawing order, the grouping of settings and the plot style.
+Purpose: describe navigation, traces, settings and editing in one recording.
+Read when: changing what the inspector shows or how a researcher selects and edits an observation.
+Update when: a display, navigation or settings interaction changes.
 
-This page is a working design. Statements about the prototype describe that earlier application. All other statements are proposals. [Desktop application design](desktop.md) gives the design goal and the build order. The [glossary](../glossary.md) defines the terms used here. [Workflow and data scope](workflow.md) says where data and decisions belong.
+The [desktop design](desktop.md) gives the goal and the build order. The
+[workflow](workflow.md) describes the starter project. The
+[public glossary](../../docs/glossary.md) defines the measurements.
 
 ## First view
 
@@ -33,7 +37,7 @@ Keep units on each axis. On the full recording, show protocol marks, gaps, saved
 | Placement | Content |
 | --- | --- |
 | Offered from the trace | Spectrum, acquired intensities, overlay of the two readouts, and comparisons with the parent and siblings |
-| One action deeper | Inspection history, individual thresholds, spectral sensitivity checks, noise estimates and optional cycle models |
+| One action deeper | Scoped notes, individual thresholds, spectral sensitivity checks, noise estimates and optional cycle models |
 | Project recording list | Grouping filters |
 
 ## Navigation and drawing

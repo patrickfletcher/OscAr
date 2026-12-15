@@ -1,18 +1,59 @@
 # Workflow and data scope
 
-This page describes how a researcher moves from a quick look at one recording to a measured cohort. It also says where each kind of data and each decision belongs.
-
-This page is a working design. Statements about the prototype describe that earlier application. All other statements are proposals. [Desktop application design](desktop.md) gives the design goal and the build order. The [glossary](../glossary.md) defines the terms used here. [Trace inspector and settings](trace-inspector.md) describes the main view and its controls.
-
-The desktop application has one trace inspector with two ways in. **Open recording** is for a quick look. **Open project** adds shared analysis settings, curation, comparisons and export. A project may contain just one recording.
+Purpose: define the first lab exercise, session persistence and the scope of project edits.
+Read when: designing the installed example, file mapping, reopening or cohort export.
+Update when: the lab exercise, supported input layout or meaning of a saved edit changes.
 
 ## Opening one recording
 
-The prototype opens project folders in its own normalized layout. It can inspect an otherwise readable recording whose metadata are missing. Saving curation requires a suitable project. Opening a file directly and a graphical metadata editor are proposed additions.
+**Open recording** reads an Excel file or CSV into memory. **Open
+project** resumes a saved analysis. Use the same readers for both scripts
+and the desktop. An original MetaFluor export supplies its acquisition header.
+An edited sheet can start at the column labels, with time and just the saved
+calcium ratio for the remaining regions. Read its declared unit and use the
+ratio values directly. If the first row contains data, preview that row and
+map by position. Ask for the time unit when it is missing. Show source mark
+times and preserve their relationship to the sample clock.
+Display raw samples, marks and gaps. With no saved settings show **Baseline** set to **None**.
+For an unmarked recording preview its full span. When marks divide it,
+preview one candidate exposure while keeping the whole recording visible.
 
-Start direct opening with a file format that the importer already reads. Use the importer's known time and signal mappings. Ask for a time column, time units or signal identity only when the mapping is ambiguous. Show the original samples on a time axis fitted to the recording. For a file without saved windows or settings, preview the recorded span with a labeled measurement preset.
+**Save as project** persists the source mapping, normalized samples,
+settings and accepted bounds in a folder chosen by the researcher. Cohort
+metadata are optional. [Save and resume](api.md#85-resuming-a-session)
 
-Let the researcher zoom, select a region of interest (ROI), try a baseline and see event markers. Cohort metadata can wait. **Save as project** should carry the confirmed mappings. It should also offer to keep the chosen bounds and settings.
+## The starter project
+
+A lab member should be able to complete this exercise with an installed
+package, a writable folder and no source checkout or Excel installation.
+
+1. Choose **Open example** or call the proposed `oscarkit.create_example(destination)`
+   from Python. Both create the same writable example in a new folder. Generate
+   a genuine Excel file (`.xlsx`) starting with a time label in minutes
+   and a named ratio column for each of two regions. Include a time-only
+   protocol mark and declare that row convention. Include an equivalent CSV,
+   the column mapping, the settings and a short runnable script with relative paths.
+   Leave an existing example intact when the researcher requests a fresh copy.
+2. Open the Excel file, select the periodic region and locate one event.
+   Locate a protocol mark on the timeline. Inspect the drift-and-noise
+   control with the same settings. Compare the event time and status on
+   screen with the script's CSV export.
+3. Trim a window and save the project. Close and reopen it. Run the script
+   on that saved folder. It must recover the edited bounds, original sample
+   indices and the same feature value or reason for its absence.
+
+For the first lab trial, also supply a manufactured original-style
+MetaFluor `.xls` with the same retained ratios and marks. Open both files
+through the shipping reader. Repeat with just one region and its time
+column. Also remove the column labels and map the two columns by position.
+The first numeric row must remain a sample. [Reader rules](api.md#9-io)
+
+Use the same installed wheel and relative-path instructions on Windows,
+macOS and Linux. For the script, install the Excel extra in an environment
+without Qt. Exercise desktop opening with the GUI extra on all three systems.
+Try the interactive walkthrough on a clean Windows lab machine first. If
+installing Python is the obstacle, test a bundled launcher before extending
+the desktop. Publish the quickstart with the working example.
 
 ## Where things belong
 
@@ -39,22 +80,18 @@ These are the decisions in their usual order. A researcher can return to the tra
 
 [Which controls belong together](trace-inspector.md#which-controls-belong-together) describes the controls for steps 3 and 4.
 
-## How much review is useful
+## Saving decisions
 
-Match the interaction to the decision the researcher is making.
+Browsing, zooming and changing a preview need no project setup. Save bounds,
+settings, notes and exclusions when a researcher wants to resume or share
+the measurements. An exclusion needs one specific reason and one scope.
+Show which data the action affects before saving. The saved state supplies
+the export inventory.
 
-| Researcher's decision | Proposed interaction |
-| --- | --- |
-| “I looked at this trace” or “I want to try another setting” | Browse or preview freely. Keep the selected scope and any unsaved edit visible. Looking, navigating and recomputing do not record an inspection. |
-| “Keep it, but record what bothers me” | Add a concern at the relevant scope or readout. A weak signal or an unavailable period can stay in the cohort. |
-| “These data are unsuitable” | Choose **Exclude** and record one specific reason. Offer four scopes: **this ROI in this window**, **this ROI throughout the recording**, **this window** and **this recording**. Show the affected identities before saving. Show the reason inherited from a broader exclusion. |
-| “Someone will rely on knowing what I inspected” | At handoff, identify the observations, samples and settings that person needs documented. Try a compact inspection summary if a lab needs one. Let that use determine its fields and interaction. |
-
-The prototype exports a snapshot in one of two modes. Both modes cover every saved window of every top-level ROI, and both keep exclusions in an inventory. **Exploratory** export permits incomplete inspection. **Completed inspection** checks the applicable records, including the reasons for exclusions.
-
-A project can require more before a publication handoff. For example, it can require inspection of identities, bounds, artifacts and processed traces. A future export of child ROIs should name its population explicitly.
-
-Consider a movement artifact in ROI `B2` during the second exposure. It can justify **Exclude `B2` in this window**. Its parent `B` and its siblings keep their own decisions. To record an inspection of a child in the prototype, select that child and choose **Selected ROI in this window**. A future family action should list each member it will mark.
+For example, movement in region `B2` during the second exposure can justify
+excluding that region in that window. Its parent, siblings and earlier
+exposure retain their own decisions. A note can record uncertainty while
+keeping the observation included. [Product decisions](../project.md#product-decisions)
 
 ## What can be measured after an edit
 
