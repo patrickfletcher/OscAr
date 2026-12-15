@@ -80,6 +80,7 @@ def export_results(
         features.append(
             {
                 **label,
+                "exclusion_reason": obs.exclusion_reason,
                 **{k: getattr(peak, k) for k in _FEATURES},
                 **{"timing_" + k: getattr(peak.timing, k) for k in _TIMING},
             }
@@ -114,6 +115,7 @@ def export_results(
                     obs.sample_offset + obs.values.size,
                 ],
                 "support_slice": peak.sample_slice,
+                "exclusion_reason": obs.exclusion_reason,
                 "settings": asdict(result.settings),
                 "baseline_level": result.baseline_level,
             }
@@ -127,7 +129,7 @@ def export_results(
         timing_fields = tuple("timing_" + k for k in _TIMING)
         _table(
             stage / "features.csv",
-            (*_KEY, "unit", *_FEATURES, *timing_fields),
+            (*_KEY, "unit", *_FEATURES, *timing_fields, "exclusion_reason"),
             features,
         )
         _table(stage / "events.csv", (*_KEY, "unit", *_EVENT), events)

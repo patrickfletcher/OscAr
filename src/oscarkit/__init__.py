@@ -11,10 +11,15 @@ from oscarkit._exports import export_results
 from oscarkit.compute import analyze
 from oscarkit.io import load_settings, read_csv, read_workbook
 from oscarkit.model import build_observation, infer_cadence
+from oscarkit.project import Project, ProjectConflictError
+from oscarkit.session import Draft
 
 __version__ = version("oscarkit")
 
 __all__ = [
+    "Draft",
+    "Project",
+    "ProjectConflictError",
     "__version__",
     "analyze",
     "build_observation",

@@ -621,10 +621,39 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
 
 def load_settings(path: Path | str) -> AnalysisSettings:
     """Load settings for the supported unsmoothed peak calculation."""
-    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    return _parse_settings(Path(path).read_text(encoding="utf-8"))
+
+
+def _parse_settings(text: str) -> AnalysisSettings:
+    data = tomllib.loads(text)
     try:
         detector = DetectorInputSettings(**data.pop("detector_input", {}))
         peak = PeakSettings(**data.pop("peak", {}))
         return AnalysisSettings(detector_input=detector, peak=peak, **data)
     except TypeError as exc:
         raise ValueError(f"Unrecognized peak analysis settings: {exc}") from exc
+
+
+def _named_regions(recording: Recording) -> set[str]:
+    """Find regions whose source labels establish identity across imports."""
+    selection = json.loads(recording.source.options_json).get("column_selection", {})
+    named, uncertain = set(), set()
+    for column in recording.columns:
+        label = _SIGNAL.fullmatch(column.label)
+        ref = (
+            selection.get("channels", {}).get(column.channel, {}).get(column.roi_id)
+            if selection.get("mode") == "explicit"
+            else column.label
+            if selection.get("mode") == "metafluor"
+            else None
+        )
+        source_name = label[1] if label else column.label
+        if (
+            isinstance(ref, str)
+            and source_name.casefold() == column.roi_id.casefold()
+            and source_name.casefold() not in {"ratio", "calcium ratio"}
+        ):
+            named.add(column.roi_id)
+        else:
+            uncertain.add(column.roi_id)
+    return named - uncertain

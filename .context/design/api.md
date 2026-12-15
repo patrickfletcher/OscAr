@@ -1037,6 +1037,25 @@ results are not a storage format.
 
 ## 8. Projects and curation
 
+The first slice uses `Draft.start(recording, settings)`, `set_window(Window(...))`,
+`exclude(window_id, roi_id, reason)`, `set_settings`, `undo` and `redo`.
+`draft.observation(window_id, roi_id, channel)` builds the native observation
+for `analyze`. Exclusions at this scope return status `excluded` and carry the
+reason in the feature export. A window note records the reason for a trim.
+`Project.create(path, draft)` and `Project.open(path)` expose the saved `draft`.
+`project.save(draft)` returns the rebased draft. The first schema writes
+`project.toml`, `settings.toml`, and one fixed `recordings/recording/` folder
+with `recording.toml`, `samples.csv`, `marks.csv`, `windows.csv` and
+`exclusions.csv`. The fixed path keeps source file names out of project paths.
+Region and column metadata live in the recording file.
+
+`draft.preview_reimport(recording)` reports added, missing and ambiguous
+regions. `draft.reimport_recording` stages a replacement as an undoable edit.
+Supply an old-to-new match for uncertain regions. A region with an exclusion
+needs a replacement to carry that reason. Confirm any row overrides on the
+replacement when its digest differs. Existing row overrides are never copied
+into the replacement reader.
+
 ### 8.1 Three artifact tiers
 
 | Tier | Examples | Rules |
@@ -1063,6 +1082,7 @@ results are not a storage format.
     .oscarkit/                    lock, revision.json, temporary save journal
 ```
 
+This layout describes the developed design, including later project features.
 Text files diff in version control and open in spreadsheets and R. Curation
 files live beside their recording, so one recording's save touches few files.
 Display preferences live outside the project ([10.5](#105-display-preferences)).
@@ -1148,7 +1168,7 @@ The current single-user product decision is recorded in
 
 ### 8.6 Saving a project
 
-`Project.save(drafts)` commits one coherent revision. In the first lab
+`project.save(draft)` commits one coherent revision. In the first lab
 session a researcher can trim a window, save it, close the application and
 open it from Python. Both entry points must select the same native samples.
 
@@ -1166,7 +1186,11 @@ open it from Python. Both entry points must select the same native samples.
 
 Settings and curation use the same save path. Keep undo in the editing
 session. Checksums identify file contents and detect an interrupted or
-conflicting save.
+conflicting save. The [session tests](../../tests/test_project.py) terminate a
+writer after the first replacement and check that reopening completes the
+commit. A conflict keeps the external bytes and the pending draft. A conflict
+during recovery also keeps the journal. A researcher can save an open draft
+to a new folder for reconciliation.
 
 ### 8.7 Plans, snapshots and provenance
 
@@ -1277,7 +1301,7 @@ def convert_legacy_project(source: Path, destination: Path, layout: LegacyLayout
 
 The working readers and TOML loaders live in `oscarkit.io`. The
 [results writer](../../src/oscarkit/_exports.py) consumes stored observations
-and settings. Project transactions will own saved edits. The signatures below
+and settings. Project transactions own saved edits. The signatures below
 include the planned project-file operations.
 
 ```python

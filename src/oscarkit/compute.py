@@ -304,7 +304,9 @@ def analyze(observation: Observation, settings: AnalysisSettings) -> Observation
         values -= baseline
     cadence = observation.cadence_s
     if not finite.size or cadence is None:
-        if not finite.size:
+        if observation.exclusion_reason is not None:
+            status = "excluded"
+        elif not finite.size:
             status = (
                 "all_excluded"
                 if values.size and observation.excluded.all()

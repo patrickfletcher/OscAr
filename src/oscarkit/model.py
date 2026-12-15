@@ -158,6 +158,8 @@ class Window:
     window_id: str
     start_s: float
     end_s: float
+    note: str = ""
+    allow_mark_crossing: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +201,7 @@ class Observation:
     _values: bytes = field(repr=False)
     _excluded: bytes = field(repr=False)
     source: SourceInfo | None = field(default=None, repr=False)
+    exclusion_reason: str | None = None
 
     @classmethod
     def from_arrays(
@@ -212,6 +215,7 @@ class Observation:
         excluded: ArrayLike | None = None,
         sample_offset: int = 0,
         source: SourceInfo | None = None,
+        exclusion_reason: str | None = None,
     ) -> Observation:
         """Copy one window with the cadence determined for the full recording."""
         times = _time_axis(time_s)
@@ -231,6 +235,10 @@ class Observation:
         )
         if mask.shape != times.shape or mask.dtype != np.bool_:
             raise ValueError("Supply a boolean exclusion per sample.")
+        if exclusion_reason is not None:
+            if not exclusion_reason.strip():
+                raise ValueError("An excluded observation needs a reason.")
+            mask = np.ones(times.size, dtype=bool)
         identity = key or ObservationKey(
             recording_id="adhoc", window_id="all", roi_id="trace", readout="signal"
         )
@@ -243,6 +251,7 @@ class Observation:
             _values=signal.tobytes(),
             _excluded=mask.tobytes(),
             source=source,
+            exclusion_reason=exclusion_reason,
         )
 
     @property
@@ -262,7 +271,12 @@ class Observation:
 
 
 def build_observation(
-    recording: Recording, window: Window | None, roi_id: str, readout: ReadoutSpec
+    recording: Recording,
+    window: Window | None,
+    roi_id: str,
+    readout: ReadoutSpec,
+    *,
+    exclusion_reason: str | None = None,
 ) -> Observation:
     """Select a closed window, or the full recording when the window is None."""
     indices = (
@@ -285,4 +299,5 @@ def build_observation(
         cadence_s=recording.timebase.cadence_s,
         sample_offset=indices.start,
         source=recording.source,
+        exclusion_reason=exclusion_reason,
     )

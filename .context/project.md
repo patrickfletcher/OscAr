@@ -38,11 +38,10 @@ Linux remain to be tried.
 
 ## Current Work
 
-**Current focus**: Implement the first local save using the manufactured
-starter in this checkout. Start with the [saved-session exercise](design/workflow.md#saving-decisions)
-and the [transaction design](design/api.md#86-saving-a-project). The
-exercise can run entirely from this repository. A new numerical method brings
-its own reference case when that port begins.
+**Current focus**: Connect the verified Python saved session to the inspector.
+The [saved-session exercise](design/workflow.md#saving-decisions) runs on the
+manufactured starter. The [session tests](../tests/test_project.py) check
+fresh-process reproduction, interruption, external changes and region matches.
 
 ## Product decisions
 
@@ -66,7 +65,7 @@ stay with the project that collected them.
 | --- | --- |
 | S0. First reference | Captured the full periodic trace, a short window from it and a drift-and-noise control. The [reference cases](design/api.md#first-peak-reference) use the same settings and preserve original sample indices. |
 | S2. Standalone Excel file to result | Verified on Windows with separate installed script and desktop environments. Both Excel layouts and CSV preserve the example's source marks and plotted landmarks. The inspector exports the same tables and manifest as the script for the same selection. [Working example](../docs/getting-started.md) |
-| S3. First lab session | Start with a headless trim, scoped exclusion, undo and atomic save. Reopen the starter in another process and reproduce the edited result. Check interruption, external edits and reordered or missing regions. Then wire the same operations into the inspector. Try the walkthrough on a clean Windows lab machine and exercise it on macOS and Linux. |
+| S3. First lab session | Python trim, scoped exclusion, undo, save and reopen pass on the manufactured starter. Connect the same operations to the inspector. Try the walkthrough on a clean Windows lab machine and exercise it on macOS and Linux. |
 | S4. Extend numerical coverage | Add the remaining trend methods, spectra, detectors, serial cohort export and saved snapshots against their reference cases. Compare each implemented measurement downstream as soon as it exists. |
 | Release and adoption | Publish guides for working features. Test installed distributions on the supported platforms at release. A downstream project can adopt a pinned version when it covers that project’s measurements. Legacy conversion follows the adopter’s needs. |
 

@@ -17,6 +17,8 @@ All notable changes are recorded here. The format follows
   exports with the settings used for each observation.
 - Desktop-first recording walkthrough, illustrated peak example and guidance
   for opening original and edited Excel files.
+- Python saved sessions with named windows, undoable region exclusions,
+  recoverable saves, and explicit region reconciliation on source re-import.
 
 ### Changed
 
