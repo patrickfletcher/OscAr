@@ -1,88 +1,264 @@
-# Desktop application design
+# Desktop design
 
-Purpose: define the single-recording desktop workflow and its acceptance checks.
-Read when: implementing file opening, navigation, editing or saved sessions.
-Update when: a desktop task or its relationship to the headless API changes.
+Purpose: define what the desktop shows, how a researcher navigates and edits, and how the desktop uses the library.
+Read when: changing the inspector's views, controls, navigation, drawing or background computation.
+Update when: a desktop view, interaction or its use of the library changes.
 
-The desktop displays the results returned by the library. The [delivery order](../project.md#delivery-order)
-places each task. The [trace inspector](trace-inspector.md) specifies controls
-and drawing behavior. [Researcher workflow](workflow.md) covers the starter
-project and the scope of edits.
+The desktop displays results returned by the library and edits the project
+through the same draft as a script. It never computes a measurement or
+interprets a setting itself. The
+[architecture](architecture.md#what-the-desktop-needs-from-the-library) lists
+what the library provides for it. The [roadmap](../roadmap.md#desktop) orders
+the slices, and the [researcher workflow](workflow.md) describes the tasks
+they serve.
 
-## Design goal
+## Goal
 
-A researcher who opens one recording should be able to answer “what happened here?” on the first screen. A researcher who measures a cohort should use that same screen to explain any row of the exported feature table.
+A researcher who opens one recording should be able to answer "what happened
+here?" on the first screen. A researcher who measures many recordings should
+use the same screen to explain any row of the exported feature table. The
+interface should suit recordings with different readouts, conditions and
+biological units. A convention from the prototype needs a reason to carry
+forward.
 
-The package is for measuring oscillations in fluorescence imaging time series. The interface should work for recordings with different readouts, condition names and biological units. Choose the controls, project files and analysis API for the researcher's task.
+## Working now
 
-A prototype convention needs a reason to carry forward. For example, keep event coordinates tied to observed samples, and give each shared detector setting a single field.
+`oscarkit-inspect` opens one Excel file, CSV or saved project. It shows one
+channel of one ROI with its source marks, windows, peak events and optional
+crossings, and exports the displayed result. It adds and trims windows,
+excludes an ROI in a window with a reason, undoes and redoes, saves and
+reopens, and re-imports a changed source. It calculates synchronously inside
+one widget class. The [inspector tests](../../tests/test_inspector.py) force a
+failed recalculation after a successful one, and match plotted landmarks to
+the script export. D1 replaces this structure.
 
 ## Lessons from the prototype
 
-The prototype is a desktop application built with the Qt toolkit for one research project. That project was its only user. The prototype detects events with two time-domain detectors, one for peaks and one for plateaus. Each row below pairs what the prototype does with the consequence for this design.
+The prototype's desktop served one research project with two readouts and
+ROI families.
 
-| What the prototype does | Design consequence |
+| What the prototype does | Consequence here |
 | --- | --- |
-| The prototype opens an imported project with one or two readouts. | Open a supported workbook directly. Use the full trace width for one readout and aligned time axes for two. |
-| Its opening view gives space to reviewer fields and progress counts. | Give that space to native samples, the selected region, window bounds and active settings. Offer **Open example** next to **Open recording**. |
-| Its event markers identify their window, including windows outside the current selection. | Let a researcher follow a region across exposures and check each event against its native time. |
-| Its desktop and batch calculation produce the same numerical records. | Use the returned coordinates in the inspector and the saved-result writer. A failed preview clears its superseded overlays. |
+| It opens an imported project with one or two readouts | Open a workbook directly. Use the full width for one readout and aligned time axes for two. |
+| Its opening view gives space to review fields and progress counts | Give that space to native samples, the selected ROI, window bounds and the active settings. Offer **Open example…** beside **Open recording…**. |
+| Its event markers identify their window, including windows outside the selection | Let a researcher follow an ROI across exposures and check each event against its native time |
+| Its desktop and batch calculations produce the same records | Draw the returned coordinates and export the same stored result. A failed preview clears its superseded overlays. |
+| A save first lists the exact scopes and the values before and after | **Save project** shows the pending changes before writing |
+| Its settings form stores the detectors' shared controls twice for each readout | Give each shared setting one field ([controls](#which-controls-belong-together)) |
+| Previewed settings are visibly temporary and never exported | Label results under temporary settings **Preview**; export only saved settings |
 
-## Implementation priorities
+## Architecture
 
-1. **Open and measure.** The installed inspector opens both Excel
-   layouts and CSV. The script and inspector export the same samples, landmarks
-   and stored settings for a selection. A failed recalculation clears the
-   earlier markers, leaves the raw trace visible and disables export for that
-   selection. [Inspector checks](../../tests/test_inspector.py)
-2. **Save and resume.** The inspector uses the Python draft to add and trim
-   windows, exclude a region with a reason, and undo or redo an edit. Reopen
-   the project with its last valid selection of window, region and channel,
-   and its zoom, on the
-   current computer. The [inspector test](../../tests/test_inspector.py)
-   compares results before and after reopen and checks a reordered source.
+### A view model without Qt
 
-The following steps order desktop work. The library has its own
-[numerical delivery order](../project.md#delivery-order). When a result changes,
-check that the plot and export identify the same samples, events and settings.
-The project API continues to handle drafts, undo and atomic saves.
+All state that can be tested without widgets lives in one model. The widgets
+render it and forward input.
 
-3. **Follow one ROI across exposures.** Keep the ratio-only example full width.
-   Add a paired example with two named readouts, two ROIs and two saved windows.
-   If the file contains extra acquisition channels, choose the readouts once.
-   Select one ROI for both plots. Link their time axes and label each with
-   its own signal units. Keep the time zoom when browsing. Show marks and
-   bounds on the same clock. Check both windows' plotted samples against a
-   script. A missing signal should say which readout is unavailable.
-4. **Trim while looking at the recording.** Add draggable bounds and a
-   one-sample nudge alongside exact numeric entry. Show the selected ROI's
-   events across calculated windows. Selecting a window chooses what to edit.
-   Trim one edge, undo, redo, save and reopen. The edited window's sample indices
-   must match Python. The other window must keep its events. Clear affected
-   markers as soon as their inputs change. [Navigation and drawing](trace-inspector.md#navigation-and-drawing)
-5. **Explain what processing did to a peak.** When the library supplies a
-   fitted baseline, show the raw samples with their
-   fitted trend, the corrected trace and the resulting events. Preview and
-   revert a change on the same axes. Save settings with their readout and units.
-   Give a setting shared by two detectors one editable value per readout.
-   Compare the saved result and its settings with the script export.
-   [Processing controls](trace-inspector.md#which-controls-belong-together)
-6. **Compare measurements, then recordings.** Draw the stretches and cycles
-   returned by the library. Show an allowed processing bridge distinctly
-   from observed samples. Explain why an interval is unavailable. Show
-   plateau events and spectra as those results become available. A first
-   cohort task is to open a measured or unavailable row
-   from a saved snapshot at its exact recording, window, ROI and readout.
-   [Porting examples](api.md#how-to-use-the-earlier-implementations) and
-   [cohort workflow](workflow.md#cohort-results-and-models)
+```python
+class InspectorModel:
+    """Qt-free state for an open project or an unsaved recording."""
+    def __init__(self, workspace: Project | UnsavedRecording, compute: ComputeService,
+                 preferences: DisplayPreferences) -> None: ...
+    selection: Selection                 # recording, window, ROI, readouts
+    def select(self, **changes: str | None) -> None: ...
+    def navigate(self, step: Navigation) -> None: ...      # next or previous window, ROI, recording
+    def apply(self, edit: DraftEdit) -> None: ...          # updates the draft, requests affected results
+    def undo(self) -> None: ...
+    def redo(self) -> None: ...
+    def preview_settings(self, settings: ProjectSettings | None) -> None: ...
+    def wanted(self) -> tuple[tuple[ObservationKey, ComputationIdentity], ...]: ...
+    def accept(self, key: ObservationKey, identity: ComputationIdentity,
+               result: ObservationResult) -> bool: ...
+    def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]: ...
+```
 
-The [starter walkthrough](workflow.md#the-starter-project) tests installation
-and saving. For the next inspector trial, ask a researcher to follow the same
-ROI through two exposures and explain one event from the trace. Observe where
-they lose the ROI, the time scale or the event's window.
+### Background computation and stale results
+
+- **Request key.** Each request is an observation key with its computation
+  identity, computed before any work. A trim changes the data identity, and a
+  settings preview changes the settings identity.
+- **Stale results are never drawn.** `accept` draws a result only when its key
+  and identity match a pair in `wanted()`. A late result for an earlier trim,
+  ROI or setting goes into the cache. Returning to that state reuses it at
+  once.
+- **Failed recalculation.** Clear the derived curves, markers and values as
+  soon as their input changes. If the new calculation fails, show its reason
+  beside the raw samples. Returning to the previous settings shows their
+  cached result again.
+- **Priorities.** First the selected observation, then the other ROIs in the
+  window, then the other windows of the ROI.
+- **Cancellation.** A selection change keeps only wanted requests. Queued work
+  is dropped, and running work finishes into the cache.
+- **Distinct empty states.** Pending, failed, excluded, unavailable with its
+  reason, and measured with zero events each look different.
+- A small thread pool computes observations. Results reach Qt through a queued
+  signal. Measure latency before adding processes.
+
+### Settings preview
+
+The settings editor is generated from the settings field metadata, so the
+editor, the loader and the guides share one definition. Values typed in a
+display unit convert to seconds and hertz before they are stored. The editor
+edits a candidate value and calls `preview_settings`. Results under a
+candidate are labelled **Preview**. **Save settings** writes through the
+project draft and names the readouts that change. Exports always use saved
+settings.
+
+### Display preferences
+
+| Preference | Default | Meaning |
+| --- | --- | --- |
+| Time unit | The source file's time unit | Axes, fields and tooltips only ([decision](decisions.md#inspector-time-unit)) |
+| Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
+| Context ROIs, baseline, detector input, censored points | Shown | Layers |
+| Event layers | Peak-detector maxima and minima | Which detector points to draw |
+| Display smoothing | None | Drawing only; never measured |
+| Theme | Light | Colors |
+| Per recording | Empty | Time range, whether the view follows the window, last window and ROI |
+
+Preferences live in the user's configuration folder, keyed by project. An
+unsaved recording keeps its selection and zoom in memory. Preferences stay out
+of settings, identities, curation and exports. A project opened on another
+computer starts from its saved decisions and fits the trace to the screen.
+
+### Plot style
+
+One style object holds named line roles: raw, baseline, corrected, detector
+input, context ROI, parent ROI, excluded, bridge, window and focus. It also
+holds marker styles for each event layer, with hollow markers for censored
+points, detector colors, and readout and condition colors from the project.
+A fallback color map covers categories without an entry. Qt views and any
+static panels read the same style. Every color has a second cue, such as a
+line pattern or marker shape. Scientific choices never live in the style.
+
+## Layout
+
+The first view shows the selected ROI's readouts on a shared time axis, the
+source marks, the windows and the peak events. A recording with two readouts
+could open as below. The mock-up uses a manufactured family of ROIs: parent
+`B` and its children. Its bounds and settings are illustrative.
+
+> **Recording `demo` · Window 2 of 2 · ROI `B2`, child of `B`**
+>
+> | View | Readout A: ratio of two excitation channels | Readout B: single-channel reporter |
+> | --- | --- | --- |
+> | Full recording | Ratio and fitted baseline | Fluorescence and fitted baseline |
+> | Selected ROI across windows | Corrected ratio, detector input and events | Fractional change, detector input and events |
+> | Saved settings | Polynomial baseline, subtracted | Quadratic-anchored Butterworth baseline, fractional change |
+>
+> **Draft window** 18 min usable · Target 1–10 min · Two 10-min periods need 20 min
+>
+> **Detector smoothing** Spectrum-guided · **Change settings…**
+>
+> **Included** · **Exclude…** · **Add note** · **Undo trim** · **Save project**
+
+The **Draft window** line shows the consequence of the current edit. Here, 18
+usable minutes cannot support two 10-min periods. Spectrum-guided smoothing is
+a low-pass filter whose cutoff comes from the segment's spectrum.
+
+Keep units on each axis. On the full recording, show protocol marks, gaps,
+saved bounds and draggable draft edges. Use the full width for a single
+readout. Start with the peak detector's maxima and minima, and offer the other
+event kinds in the event selector.
+
+| Placement | Content |
+| --- | --- |
+| Offered from the trace | Spectrum, acquired channels, an overlay of the two readouts, and comparison with the parent and siblings |
+| One action deeper | Scoped notes, individual thresholds, sensitivity checks, noise estimates |
+| Project recording list | Metadata and grouping filters |
+
+## Navigation and drawing
+
+| Keys | Moves to |
+| --- | --- |
+| Ctrl+Left, Ctrl+Right | Previous or next window in time |
+| Ctrl+Up, Ctrl+Down | Previous or next ROI in the ROI list, including children |
+| Alt+Left, Alt+Right | Previous or next recording |
+
+Text and numeric fields keep their own editing keys. Try this arrangement with
+a new user who follows one ROI across repeated exposures.
+
+The corrected panel draws its layers in this order, so later layers sit on
+top:
+
+1. Window shading, gaps and muted comparison ROIs.
+2. The selected ROI's corrected samples.
+3. The detector input, when a filter was applied. It is the signal the
+   detectors received.
+4. The enabled event markers. Keep a hovered or selected point legible where
+   lines cross.
+
+Every calculated window shows the selected ROI's enabled markers and detector
+input, also when a child ROI is selected. Each marker identifies its window.
+Crossing times and plateau events are available under **Event points**. After
+an edit, clear the affected layers and restore them from calculations that
+match the edit. Explain an empty window where it appears: pending, failed, or
+measured with zero events.
+
+Show samples excluded from one readout on that readout's raw trace, with
+their count and reason. Draw a bridge distinctly from observed samples.
+Measure cycles only on observed segments. Offer matched vertical scales across
+exposures, and label a magnified view with its units and range.
+
+## Which controls belong together
+
+Offer one control when the meaning, units and usual scope are the same. The
+selected ROI can preview a setting. Saving it applies it to every recording
+that uses that readout.
+
+| Scope | Normal controls | Detail when needed |
+| --- | --- | --- |
+| Question and spectrum | Target period range, in the display unit. Label the band used for each displayed peak. | The equivalent frequency range, named bands, the estimator and the minimum number of cycles. Sampling and gap limits. A 1–10 min target corresponds to 0.1–1 cycles/min. |
+| Baseline for one readout | The method, fit scope, correction and output units together. The fitted baseline over the raw samples. Corrected traces at matched scale. | Only the parameters of the chosen method, such as degree, transition frequency, and gap and edge treatment |
+| Detector input for one readout | One **Detector input** section holding the smoothing mode (off, fixed or spectrum-guided) and the settings both detectors share | The minimum range, range percentiles and crossing interpolation. The filter parameters of the chosen mode. For guided smoothing, the cutoff applied in the selected segment. |
+| Individual detector | Peak reversal under the peak detector. Up and down thresholds under the plateau detector. The active values when someone inspects an event. | The minimum reversal and the span level with the peak detector. The span level sets the crossing level as a fraction of each cycle's amplitude. The threshold method with the plateau detector. |
+| Display | Scale lock, magnification, which points to draw, plot style | Local display preferences. They change how a trace looks, never a value. |
+
+**Shared controls.** The minimum range applies to a segment's percentile
+range, in the corrected signal's units. A segment at or below it is not
+analyzed. Crossing interpolation places a crossing between its two samples.
+The gap limit decides which samples can be used together. These controls
+apply even when the low-pass filter is off. Keep separate settings for each
+readout, because readouts can have different units. To test the design,
+change one shared value and compare both detector inputs with the exported
+settings.
+
+**Baseline choices.** Show the full active processing for each readout. Give
+each offered method its own controls, and keep specialist choices under
+**Advanced**. Choose a recommended method only by comparing performance on the
+target signals.
+
+**Comparing settings.** Preview the saved and candidate settings on the same
+samples and axes. Include a short or interrupted window beside clearer
+examples. Show slow waves absorbed by the baseline, edge excursions, shifts in
+event timing and lost measurements. Distinguish display smoothing, detector
+smoothing and the baseline fit. When comparing spectra, state which input each
+used. One explicit **Save for this project** action names the affected
+readouts and recordings.
+
+## Color and figure panels
+
+Keep readout and condition colors stable across subsets of the data, and give
+each color a second cue. On a laptop screen, try a dense two-readout trace, a
+nearly flat trace and a child ROI against its parent. Check them in grayscale
+and under simulated color-vision deficiencies. Ask a reader to identify the two
+readouts, the detector input, the event type and a censored edge without
+relying on hue. Let that task guide the palette.
+
+Figure-panel export is a later option. A first candidate is one ROI across two
+exposures at matched scales. Export the plotted values with window identities,
+units, axes and the applied style. A panel of a magnified interval carries
+that range.
 
 ## Ideas to keep open
 
-- **Case links and paired family views.** Let a report open a specific recording, window and ROI. Show a parent and selected children across both readouts on linked time axes. Both ideas help a report demonstrate specific cases, and both are general enough to belong in the package.
-- **Mixed-effects models.** These regression models account for repeated measurements within groups, such as biological units. Start with cohort feature inspection. A later model view could show an existing fit beside the observations, groups and missing values behind it. See [Cohort results and models](workflow.md#cohort-results-and-models).
-- **Figure panels.** First try the shared visual style on dense traces, weak signals and child ROIs. Choose a panel format when someone names a figure they want to reuse. See [Plot style and panel export](trace-inspector.md#plot-style-and-panel-export).
+- **Case links and paired family views.** A report could open a specific
+  recording, window and ROI. A view could show a parent and selected children
+  across both readouts on linked time axes.
+- **ROI comparisons.** The prototype compares simultaneous samples of ROIs in
+  one window with a correlation matrix and scatter plots. These are
+  descriptive, and correlation from shared drift is not synchrony.
+- **Cohort and model views.** Start with one feature across observations, with
+  its units, grouping and missing values. A later view could show an existing
+  mixed-effects fit beside the observations and groups behind it
+  ([workflow](workflow.md#cohort-results-and-models)).

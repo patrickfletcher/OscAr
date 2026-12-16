@@ -1,0 +1,378 @@
+# Method contract
+
+Purpose: state the numerical rules, availability conditions, statuses, intended differences and comparison tolerances that each calculation follows.
+Read when: implementing, porting or checking a calculation, or judging whether a change alters a reproduced value.
+Update when: a rule, threshold, status or tolerance changes; bump the rule's version when a value changes.
+
+Version 1 follows the prototype except for the
+[intended differences](#intended-differences-from-the-prototype). Each rule
+has a version. A change that alters a number bumps it, and results and exports
+record the versions they used. A rule marked *planned* describes a method not
+yet ported. Read the prototype before implementing it
+([reproduction target](reproduction.md)). This contract uses the vocabulary
+that R1 applies ([decision register](decisions.md#vocabulary-for-r1)).
+
+## Rules
+
+| Rule | Version 1 convention | Status |
+| --- | --- | --- |
+| `window.membership` | `start_s <= t <= end_s`, compared exactly | Working |
+| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. | Working as `cadence.modal` |
+| `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. | Working |
+| `support.reference` | The longest segment by native duration; the earlier wins a tie | Working |
+| `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. | Working as `footprint` |
+| `baseline.polynomial` | Least squares on centered, scaled time, degree 0 to 2. Degree 0 is the mean of the retained samples. | Working |
+| `baseline.anchored_butterworth` | A quadratic anchor. Its residual goes on a regular grid with bounded linear interpolation and through a zero-phase Butterworth filter with Gustafsson edges. The order applies per pass. | Working |
+| `baseline.fractional` | `(F - B) / B` with unit `1`. A divisor with `abs(B) <= 1e-12` leaves that sample unavailable. | Working |
+| `spectrum.grid` | Starts at the segment's first retained sample. Uses `floor(span / interval + 1e-9) + 1` points at the sampling interval with linear interpolation, and at least 10 points. The unused tail is reported. | Working |
+| `spectrum.detrend` | None, the mean, or a least-squares line on the centered, scaled sample index | Working |
+| `spectrum.periodogram` | Periodic Hann taper; `scipy.signal.periodogram` with `detrend=False`, one-sided, density scaling; `nfft = max(2048, 2**ceil(log2(n)))` | Working |
+| `spectrum.support` | Support duration `(n - 1) × interval`; resolution is its reciprocal | Working |
+| `spectrum.bands` | Integrate the piecewise-constant density over the cell around each bin centre, by exact overlap with the band. End cells are extrapolated. | Working |
+| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Planned (R5) |
+| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Planned (R5) |
+| `spectrum.dpss` | `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` | After the core |
+| `detect.prepare` | [Detector input](#detector-input) | Working for a fixed cutoff of order 2 |
+| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Planned (R6) |
+| `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
+| `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Peak working; plateau planned (R3) |
+| `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossings are interpolated inside their sample pair. | Partly working |
+| `timing.edges` | Slope at the sample pair `searchsorted(t, crossing, "left")`, over cycles with both crossings and nonzero slopes. Medians per direction; rising wins a tie. | Working |
+| `agreement` | [Timing and agreement](#timing-and-agreement) | Planned (R6) |
+
+## Sampling interval, windows and segments
+
+- The sampling interval is inferred on the full recording, never on a window.
+  A declared value overrides it. An unknown interval makes each step that
+  needs it report `UNKNOWN_SAMPLING_INTERVAL`.
+- Window membership is exact and closed. Two windows of one recording cannot
+  share a sample.
+- A segment ends at a missing sample, at a step above the gap limit, or at an
+  excluded run that cannot be bridged. Segments never extend past a window.
+
+| Situation | Representation | Effect |
+| --- | --- | --- |
+| Missing value at a recorded time | `NaN` | Ends a segment. Never filled outside regular-grid steps. |
+| Step above the gap limit | No samples | Ends a segment |
+| Shorter delay | Samples at their recorded times | Same segment. Regular-grid steps interpolate across it and count the filled values. |
+| Excluded sample | Value kept and masked | Not an observation. Bridged or segment-ending, as below. |
+| Mark row in a source file | Protocol mark | None |
+| Invalid readout value | `NaN` | Same as a missing value |
+
+## Excluded spans and bridges
+
+For one observation with native samples `t[0..n-1]`, take each maximal run of
+excluded samples at native indices `i..j`.
+
+- **Excluded span:** the closed span `[t[max(i-1, 0)], t[min(j+1, n-1)]]`,
+  from the sample before the run to the sample after it.
+- **Bridgeable** when `0 < i` and `j < n-1`, samples `i-1` and `j+1` are
+  retained, every step from `i-1` to `j+1` passes the gap rule, and
+  `t[j+1] - t[i-1]` is at most the bridge limit.
+- A missing sample that is not excluded never joins a run. It ends a segment.
+
+| Use | Rule |
+| --- | --- |
+| Segments | A bridgeable run joins the segments on both sides. Any other run ends the segment. |
+| Regular-grid steps | Interpolate linearly across a bridged run between its retained neighbours. Count the filled values and never report them as samples. |
+| Cycles | A cycle with `start < span_end` and `end > span_start` gets status `CROSSES_EXCLUSION` and leaves the summaries |
+| Timing intervals | Never join cycles across an excluded span or a rejected cycle |
+| Plateau states | A state that overlaps a span is split. The earlier part ends at the span start and is right-censored. The later part starts at the span end and is left-censored. |
+| Durations | A segment's analyzed duration subtracts its overlap with excluded spans |
+
+## Baseline
+
+- The fit uses retained samples, which are finite and not excluded.
+- With `split = "never"`, one fit spans the window. It can cross a gap that the
+  method's own interpolation limit allows.
+- `"at_breaks"` fits separate pieces on the segments that the gap and bridge
+  rules define on the uncorrected signal.
+- `"when_excluded"` splits only when the observation has excluded samples, as
+  the prototype does.
+- A piece with too few samples for its method has no baseline. The other
+  pieces still give measurements.
+- The anchored Butterworth fit needs at least `max(5, 2 × order + 1)`
+  retained samples and as many grid points. Its filter must have stable
+  poles. Its single-pass gains at zero frequency and at the cutoff must match 1
+  and $1/\sqrt{2}$ within a relative error of $10^{-6}$. Otherwise the fit is
+  unavailable. The result reports the grid interval, the point count and the
+  unused tail.
+- Corrected values are `NaN` at missing, excluded, unfitted and zero-divisor
+  samples. The result counts the unfitted and zero-divisor samples.
+
+## Spectrum
+
+Spectra use the reference segment's corrected signal before any detector
+smoothing.
+
+### Spectrum availability
+
+| Branch | Available when | Unavailable statuses | Qualifications |
+| --- | --- | --- | --- |
+| Regular grid | At least 10 retained samples, a positive span, no gap above the limit and at least 10 grid points | `TOO_FEW_SAMPLES`, `GAP_EXCEEDS_LIMIT`, `UNKNOWN_SAMPLING_INTERVAL` | Filled count and unused tail |
+| Fixed band power, per band | The spectrum is available. The upper edge is at most the Nyquist frequency and at most the target's upper edge. The support duration times the lower edge reaches `minimum_cycles`. | `BAND_EXCEEDS_NYQUIST`, `INSUFFICIENT_DURATION` | Support tier: cycles at the lower edge. Samples per cycle at the upper edge are reported only. |
+| Fixed-band peak | The band power is available, the band holds bins, and its maximum is nonzero, not flat and unique | `NO_FREQUENCIES_IN_BAND`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | |
+| Adaptive peak | The search range `[max(target.low, minimum_cycles / D), min(target.high, 1 / (minimum_samples_per_cycle × interval))]` is not empty, and its maximum is unique | `EMPTY_SEARCH_RANGE`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | Near an edge |
+| Relative primary power | The primary band is available, and the denominator `[primary.low, target.high]` is supported and positive | `INSUFFICIENT_DURATION`, `BAND_EXCEEDS_NYQUIST`, `ZERO_DENOMINATOR`, `NOT_APPLICABLE` | |
+
+`D` is the smallest of the reference segment's native duration, the spectral
+support duration and the regularized duration. A missing target falls back to
+zero and the Nyquist frequency. The samples-per-cycle limit applies only to
+the adaptive search, never to fixed-band power.
+
+**Padding is part of the contract.** Take a 300-sample sine at 0.26667
+cycles/min, sampled every 0.1 min. The padded estimate peaks at 0.2685546875
+cycles/min, and an unpadded periodogram peaks at 0.2666666667 cycles/min.
+Version 1 reports the padded value.
+
+**Named bands** (R5). The prototype derives its four fixed bands from a target
+range and a primary range, with `target.low < primary.low < primary.high <
+target.high`. The slow band is `[target.low, primary.low]` and the fast band
+is `[primary.high, target.high]`. OscarKit settings hold a target range and a
+list of named fixed bands, so another project can name its own. A preset can
+express the prototype's four bands exactly.
+
+## Detector input
+
+- Smoothing acts only on the detector input. Spectra always use the
+  unsmoothed corrected signal.
+- **Fixed** (`detect.prepare`). Each measured segment gets a grid
+  `linspace(t0, tN, round((tN - t0) / interval) + 1)`. The filter is
+  `butter(order, cutoff, fs=1/step, output="sos")`. It runs through
+  `sosfiltfilt` on `x - x[0]` with SciPy's default pad length, and `x[0]` is
+  added back. Linear interpolation maps the result to native times. The
+  segment has no detector input, and its counts are unavailable, if any of
+  these holds:
+  - its grid has at most pad length + 1 points;
+  - the cutoff is at or above the grid's Nyquist frequency;
+  - the output is not finite.
+
+  Other segments still give measurements.
+- **Spectrum-guided** (R6) is an explicit option and never a default. Each
+  measured segment's own adaptive spectral peak sets its cutoff
+  (`detect.guide`). Under `longest_segment`, that segment is the reference
+  segment. A segment without a supported peak is detected unfiltered and
+  flagged.
+- Range percentiles, the minimum range and crossing interpolation are one
+  setting read by both detectors. The prototype stored them for each
+  detector. Converting its settings requires the two copies to agree.
+
+## Detectors
+
+**Range.** For each segment, `lower` and `upper` are the range percentiles of
+the detector input, and `range = upper - lower`. A segment whose range is at
+most `minimum_range` reports `BELOW_MINIMUM_RANGE` with zero events, and its
+counts stay available. The exception is plateau `absolute` mode with
+`minimum_range = 0`. It analyzes flat segments, so a constant level can be
+fully high or fully low, with censored states.
+
+**Peak detector** (`detect.peak`). The reversal threshold is
+`max(minimum_reversal, reversal_fraction × range)`. An extremum is confirmed
+when the signal moves strictly beyond that threshold from it. Equal extrema
+keep the first sample. Terminal candidates are censored. A cycle runs between
+consecutive confirmed minima with exactly one confirmed maximum between them.
+Its amplitude is the maximum minus the mean of the two minima, which is the
+trough level. The span runs between the first and last samples at or above
+`trough level + span_level × amplitude`. It is unavailable when it reaches
+either end of the cycle.
+
+**Plateau detector** (`detect.plateau`, R3). Thresholds are resolved for each
+segment.
+
+| Mode | Up threshold | Down threshold | Valid settings | Port |
+| --- | --- | --- | --- | --- |
+| `relative_range` | `lower + up × range` | `lower + down × range` | `0 <= down <= up <= 1` | R3 |
+| `absolute` | `up` | `down` | finite, `up >= down` | R3 |
+| `mean_offset` | `mean + up × range` | `mean - down × range` | `up >= 0`, `down >= 0` | On request |
+| `median_offset` | `median + up × range` | `median - down × range` | as `mean_offset` | On request |
+| `median_absolute` | `median + up` | `median - down` | as `mean_offset` | On request |
+
+- The initial state is high when the first value is at or above the up
+  threshold, low when it is at or below the down threshold, and otherwise
+  unknown.
+- An upward crossing occurs at sample `k` when the state is not high and
+  `x[k] > up`, or `x[k] == up` and `x[k-1] < up`. A downward crossing is
+  symmetric. The upward test comes first.
+- Repeated values at a threshold do not alternate the state. A crossing out of
+  the unknown state is censored.
+- A cycle runs between consecutive uncensored upward crossings with exactly
+  one uncensored downward crossing between them.
+
+**Invariance is limited.** A map `x -> a x + b` with `a > 0` leaves events,
+cycles and statuses unchanged, up to rounding at exact ties, in these cases:
+
+- the peak detector, when `minimum_reversal = 0` and `minimum_range = 0`;
+- the `relative_range`, `mean_offset` and `median_offset` plateau modes, when
+  `minimum_range = 0`.
+
+`median_absolute` is invariant to offsets only, and `absolute` to neither.
+Positive floors break scale invariance.
+
+## Timing and agreement
+
+- Each segment chooses its timing direction from the median absolute slope at
+  the crossing sample pairs of cycles with both crossings. Rising wins a tie
+  (`timing.edges`).
+- An interval joins the same crossing in two adjacent complete cycles of one
+  segment. Intervals never join segments, excluded spans or rejected cycles.
+- Pooled timing combines slopes and intervals over the measured segments, as
+  the prototype's primary timing does. Under `longest_segment`, the pooled
+  result, the only segment and the reference segment coincide. Timing for
+  segments other than the reference is new in OscarKit.
+- Period support holds when the longest run of adjacent intervals reaches
+  `minimum_intervals`. A frequency flag (R5) says whether the reciprocal of the
+  mean interval lies inside the adaptive search range.
+- **Agreement** (R6) is descriptive and never a gate. It compares the
+  reference segment's own timing, with its own direction, with the reference
+  spectrum's adaptive peak. For each harmonic `h`, the error in resolution
+  cells is `|h / period - peak| × duration`, using the reference segment's
+  native duration. The smallest error within `half_cells` gives the matched
+  harmonic. Guided smoothing uses the same spectrum, so agreement under guided
+  smoothing is dependent evidence.
+
+Which timing quantity is reported as a detector's period is
+[still open](decisions.md#timing).
+
+## Availability and statuses
+
+Detector groups pool the measured segments. Cycles never span segments.
+
+| Group | Values | Available when | Otherwise |
+| --- | --- | --- | --- |
+| Counts | Analyzed and unanalyzed segments, events of each kind, cycles, rejected cycles, analyzed duration | At least one segment analyzed. `BELOW_MINIMUM_RANGE` segments contribute zeros. | The failure's status |
+| Cycle duration | Mean | 1 complete cycle | `NO_COMPLETE_CYCLES` |
+| Cycle-duration spread | Standard deviation (SD), coefficient of variation (CV) | 2 complete cycles | `TOO_FEW_CYCLES` |
+| Amplitude | Mean, median | 1 complete cycle | `NO_COMPLETE_CYCLES` |
+| Span fraction (peak) | Mean, count | 1 cycle with both crossings | `NO_CROSSINGS` |
+| Cycle high fraction (plateau) | Mean, count | 1 complete cycle | `NO_COMPLETE_CYCLES` |
+| Weighted fraction | Sum of span or high durations over the sum of cycle durations | 1 cycle with that duration | `NO_CROSSINGS` |
+| Slopes | Means of the maximum and minimum slopes | 1 complete cycle | `NO_COMPLETE_CYCLES` |
+| Occupancy (plateau) | High-state occupancy, known duration | Known high plus low time above zero | `NO_STATE_SUPPORT` |
+| Occupancy bounds (plateau) | Lower, upper, unknown duration | Analyzed duration above zero | `NO_SAMPLES` |
+| High and low widths (plateau) | Mean and count, each separately | 1 complete state of that kind | `NO_COMPLETE_STATES` |
+| Timing | Interval count, longest run, mean interval | 1 interval | `NO_CROSSINGS`, `TOO_FEW_INTERVALS` |
+| Timing spread | SD, CV | 2 intervals | `TOO_FEW_INTERVALS` |
+
+Peak results report the plateau-only groups as `NOT_APPLICABLE`. The SD is
+the sample standard deviation.
+
+| Status | Category | Meaning |
+| --- | --- | --- |
+| `OK` | ok | Value available |
+| `NO_SAMPLES`, `TOO_FEW_SAMPLES`, `MISSING_INPUT`, `ALL_EXCLUDED` | input | Too few usable samples, or a channel absent for the ROI |
+| `UNKNOWN_SAMPLING_INTERVAL`, `GAP_EXCEEDS_LIMIT` | input | No sampling interval, or a gap that a regular grid may not fill |
+| `INSUFFICIENT_DURATION`, `BAND_EXCEEDS_NYQUIST`, `EMPTY_SEARCH_RANGE`, `NO_FREQUENCIES_IN_BAND` | support | Duration or sampling cannot support this band or search |
+| `FLAT_SPECTRUM`, `ZERO_POWER`, `TIED_MAXIMUM` | signal | No unique spectral maximum |
+| `BELOW_MINIMUM_RANGE` | signal | Segment range at or below the minimum range. Counts stay available. |
+| `NO_COMPLETE_CYCLES`, `TOO_FEW_CYCLES`, `NO_CROSSINGS`, `TOO_FEW_INTERVALS` | signal | Too few cycles, crossings or intervals for this group |
+| `NO_STATE_SUPPORT`, `NO_COMPLETE_STATES` | signal | No known high or low time, or no complete state of a kind |
+| `ZERO_DENOMINATOR` | signal | A zero relative-power denominator, or a near-zero divisor in fractional change |
+| `CROSSES_EXCLUSION` | signal | A cycle record that overlaps an excluded span (record status only) |
+| `FILTER_UNSUPPORTED`, `FIT_FAILED`, `NUMERICAL_LIMIT` | method | The filter or baseline cannot run on this observation, or a grid or result exceeds what the method can represent |
+| `NOT_APPLICABLE`, `NOT_REQUESTED`, `UPSTREAM_UNAVAILABLE` | method | Not meaningful here, not requested, or an earlier step unavailable |
+| `EXCLUDED` | curation | Excluded by a curated decision; the inventory holds the reasons |
+| `ERROR` | execution | Unexpected exception during a batch |
+
+Statuses are stable snake_case strings with a free-text detail per instance.
+R1 maps the current free strings as follows. Prototype and MATLAB statuses map
+the same way when their results are compared.
+
+| Earlier status | New status |
+| --- | --- |
+| Prototype `no_finite_samples`, `no_finite_segment`; MATLAB `emptySegment`; OscarKit `no_samples` | `NO_SAMPLES` |
+| `insufficient_samples`, `insufficient_finite_points`, `insufficient_regularized_points`; MATLAB `tooFewSamples`; OscarKit `too_few_samples`, `too_few_grid_samples` | `TOO_FEW_SAMPLES` |
+| `unknown_sampling_interval`, `invalid_or_nonunique_recording_modal_interval` | `UNKNOWN_SAMPLING_INTERVAL` |
+| `observed_gap_exceeds_interpolation_limit`; OscarKit `gap_exceeds_limit` | `GAP_EXCEEDS_LIMIT` |
+| `fewer_than_exploratory_minimum_cycles_at_fixed_lower_edge`, `insufficient_finite_duration`; OscarKit `insufficient_duration` | `INSUFFICIENT_DURATION` |
+| `band_exceeds_quantitative_or_nyquist_limit`; OscarKit `band_exceeds_nyquist` | `BAND_EXCEEDS_NYQUIST` |
+| `unsupported_band` (adaptive search) | `EMPTY_SEARCH_RANGE` |
+| `no_bin_centers_in_fixed_search_band`; MATLAB `noFrequenciesInBand` | `NO_FREQUENCIES_IN_BAND` |
+| `flat_search_band_spectrum`, `flat_spectrum`; MATLAB `flatSignal` | `FLAT_SPECTRUM` |
+| `zero_or_near_zero_search_band_power`, `zero_or_unavailable_power` | `ZERO_POWER` |
+| `tied_search_band_maximum`, `tied_peak` | `TIED_MAXIMUM` |
+| `below_minimum_amplitude`; MATLAB `lowAmplitude`; OscarKit `below_minimum_range` | `BELOW_MINIMUM_RANGE` |
+| `no_complete_cycles`; MATLAB `tooFewPeriods`, `thresholdNotCrossed` | `NO_COMPLETE_CYCLES` |
+| `insufficient_landmark_intervals`, `no_supported_crossing_slopes`; OscarKit `too_few_intervals`, `no_crossings` | `TOO_FEW_INTERVALS`, `NO_CROSSINGS` |
+| `active_duration_unavailable` | `NO_CROSSINGS` |
+| `no_state_support` | `NO_STATE_SUPPORT` |
+| `zero_relative_power_denominator`; OscarKit `zero_denominator` | `ZERO_DENOMINATOR` |
+| `filter_cutoff_above_nyquist`, `insufficient_filter_support`, `nonfinite_filter_output`; OscarKit `cutoff_at_or_above_nyquist`, `filter_unsupported` | `FILTER_UNSUPPORTED` |
+| OscarKit `fit_failed` | `FIT_FAILED` |
+| OscarKit `grid_unsupported`, `numerical_overflow` | `NUMERICAL_LIMIT` |
+| OscarKit `excluded`, `all_excluded` | `EXCLUDED` for a curated decision; `ALL_EXCLUDED` when sample exclusions cover the window |
+| OscarKit `upstream_unavailable` | `UPSTREAM_UNAVAILABLE` |
+| `no_spectral_guide` | Detector-input flag: unfiltered, no guide |
+| `partial` | Qualification: a count of unanalyzed segments or unfitted samples |
+| `ok`, `success`, `eligible_*`, `measured_*`, `unique_peak` | `OK` |
+
+## Intended differences from the prototype
+
+| Behavior | Prototype | Version 1 |
+| --- | --- | --- |
+| Units | Minutes and cycles per minute | Seconds and hertz, normalized in comparisons |
+| Unavailable scalars | `NaN`, sometimes `False` for agreement | `None`; empty table cells as before |
+| Near-zero fractional divisor | An exception for the observation | `NaN` samples, `ZERO_DENOMINATOR` and a count |
+| Baseline fit cannot run because of a gap or too little support | An exception | `FIT_FAILED` or `GAP_EXCEEDS_LIMIT`; later steps report `UPSTREAM_UNAVAILABLE` |
+| Fixed detector cutoff at or above the Nyquist frequency | An exception | `FILTER_UNSUPPORTED` on the detector branch only |
+| Cycles crossing an excluded span | Dropped and counted | Kept with `CROSSES_EXCLUSION` and left out of summaries, which stay identical |
+| Missing readout column for an included ROI | Export fails part-way | Reported before computing; export still blocked |
+| Odd trailing sample; mark at time zero | Sample removed; mark dropped | Both kept and reported |
+| Two nearby protocol marks | Can be grouped into one saved time | Both source rows kept; a suggested common boundary refers to those rows |
+| Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
+| Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
+| Timing for segments other than the reference | Not reported | Reported |
+| Status names | Mixed vocabularies | The `Status` enum above |
+
+## Comparison normalization and tolerances
+
+| Prototype quantity | Normalization to version 1 units |
+| --- | --- |
+| Times, durations, periods and widths in minutes | × 60 |
+| Frequencies, resolutions and cutoffs in cycles per minute | ÷ 60 |
+| Power density per cycle per minute | × 60 for density per hertz |
+| Slopes per minute | ÷ 60 |
+| Integrated band power, amplitudes, levels, spreads, fractions, CV, counts | Unchanged |
+
+| Field type | Tolerance, absolute + relative |
+| --- | --- |
+| Statuses, counts, sample indices, segment and cycle membership, landmarks, booleans, matched harmonics | Exact |
+| Times, durations and periods in seconds | 1e-9 s + 1e-12 × value |
+| Frequencies in hertz | 1e-15 Hz + 1e-12 × value |
+| Power density and band power | 1e-12 × the case's largest value + 1e-9 × value |
+| Amplitudes, levels, spreads, slopes | 1e-12 × the signal's range + 1e-9 × value |
+| Fractions, CV, error cells | 1e-12 + 1e-9 × value |
+
+A mismatch in an exact field fails unless an expected-difference test
+documents it.
+
+## Invariants for property tests
+
+Add Hypothesis to the test group and start with these properties. They verify
+the implementation against its definitions and complement the prototype
+comparisons.
+
+1. Window membership equals `start_s <= t <= end_s`, and no sample belongs to
+   two validated windows.
+2. Segments partition the retained samples. A cycle that crosses an excluded
+   span carries `CROSSES_EXCLUSION` and contributes to no summary. Timing
+   intervals and clipped states stay on their own side. Bridge width is
+   measured between retained neighbours.
+3. Changing the values of excluded samples changes no measurement.
+4. Affine invariance holds exactly in the [listed cases](#detectors), with
+   exactly representable maps: power-of-two scales and integer offsets on
+   integer-valued signals.
+5. Shifting sample times and window bounds together by a whole number of
+   steps on an integer time grid shifts landmark and confirmation times by the
+   same amount. Sample indices, amplitudes, durations and intervals within a
+   segment keep their values.
+6. Each group's availability follows its own rule. A count can be zero under
+   `BELOW_MINIMUM_RANGE`. An observation that cannot be analyzed has
+   unavailable counts.
+7. Loading the written settings gives the same settings identity, and the
+   identities of shipped presets match pinned values on every platform.
+8. Undoing an edit returns an equal state. Saving and reopening returns an
+   equal state. Adding an exclusion never adds an included observation.
+9. A band above the Nyquist frequency is unavailable, and the other bands are
+   unchanged.
+10. Spectrum-guided smoothing without a guide gives the same detector results
+    as smoothing turned off on that segment.

@@ -1,122 +1,163 @@
-# Workflow and data scope
+# Researcher workflow and data scope
 
-Purpose: define the first lab exercise, session persistence and the scope of project edits.
-Read when: designing the installed example, file mapping, reopening or cohort export.
-Update when: the lab exercise, supported input layout or meaning of a saved edit changes.
+Purpose: describe the researcher's path from one recording to an export of many, what each saved decision means and at which scope it acts.
+Read when: designing the starter, file mapping, adding recordings, saving, the measurability preview or the cohort view.
+Update when: the starter, a supported input layout, the meaning or scope of a saved decision, or the order of the researcher's steps changes.
 
-## Opening one recording
+## Opening a recording
 
-**Open recording…** reads one Excel file or CSV into memory. The installed
-inspector opens on the full recording. It shows the selected region and
-channel, the source marks and the peak result. **Baseline** starts at
-**None** unless settings were supplied. Scripts and the desktop use the
-same reader. [Import guide](../../docs/import.md)
+**Open recording…** reads one Excel file or CSV into memory. The inspector
+opens on the full recording and shows the selected ROI and channel, the source
+marks and the peak result. **Baseline** starts at **None** unless settings
+were supplied. Scripts and the desktop use the same reader.
+[Import guide](../../docs/import.md)
 
-**Save project** and **Open project** store and reopen the source mapping,
-normalized samples, settings and accepted bounds in a folder chosen by the
-researcher. When marks divide a recording, an
-exposure suggested for editing must remain distinguishable from a saved
-window. A researcher can start with one recording and add cohort metadata
-when a comparison needs it. [Save and resume](api.md#85-resuming-a-session)
+**Save project** writes the source mapping, normalized samples, settings and
+decisions into a folder the researcher chooses. **Open project** reopens it,
+even after the source file has moved. A project can start with one recording.
+More recordings, and the metadata a comparison needs, can be added later
+(R2b). A window proposed from protocol marks stays distinguishable from a
+saved window until the researcher accepts it.
 
 ## The starter project
 
 The [public walkthrough](../../docs/getting-started.md) takes a lab member
 from **Open example…** to the peak in the exported event table. Both the
-desktop and `create_example(destination)` make a new writable copy. A
-script can measure it from any working directory using the Excel extra.
+desktop and `create_example(destination)` make a new writable copy. A script
+can measure it from any working folder with the `excel` extra.
 
 For the original-style file used in development, run
-`uv run python tests/make_original_example.py <example-folder>`. It writes
-a genuine binary MetaFluor-style `.xls` with the starter's ratios and mark.
-The inspector tests also exercise positional mapping with the column labels
-removed. [Reader rules](api.md#9-io)
+`uv run python tests/make_original_example.py <example-folder>`. It writes a
+genuine binary MetaFluor-style `.xls` with the starter's ratios and mark. The
+inspector tests also exercise positional mapping with the column labels
+removed.
 
 The [saved-session walkthrough](../../docs/getting-started.md#save-and-reopen-your-edits)
-adds trim, exclusion, undo and save. Reopening in a fresh Python process
-recovers the edited bounds, original sample indices and the peak result or
-reason for exclusion. [Session tests](../../tests/test_project.py)
-Try the walkthrough on a clean Windows lab machine first. Exercise the same
-wheel on macOS and Linux. A bundled launcher depends on what prevents a
-colleague from installing the wheel.
+adds a trim, an exclusion, undo and a save. Reopening in a fresh Python
+process recovers the edited bounds, the native sample indices, and the peak
+result or the reason for an exclusion
+([session tests](../../tests/test_project.py)). The walkthrough waits for a
+clean Windows lab machine, and the same wheel for macOS and Linux. A bundled
+installer depends on what stops a colleague from installing the wheel.
 
 ## Where things belong
 
 | Scope | What it describes | Where to act on it |
 | --- | --- | --- |
-| Project | Source-channel mappings, one or two analysis readouts, display names, units, target periods, shared settings and metadata fields. | **Project setup** defines these once. An acquired intensity and a derived readout can have different sources and units. For example, show a ratio of two excitation channels and a single-channel reporter with their recorded source identities. |
-| Biological unit and recording | A recording holds one acquisition, with its time axis, sample gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | In the project's recording table, edit common metadata in bulk and show missing values. Select a recording to inspect its actual exposure order and raw channels. |
-| Window | One interval in a recording, with its condition, inclusive bounds and boundary note. | Edit the bounds once on the recording timeline. All ROIs share those bounds. Show the commanded exposure and the trimmed interval together. |
-| ROI and family | A recording can contain several ROIs. A child ROI can have a named parent. The same ROI can occur in several windows. | Use one ROI tree throughout the inspector. Show a child's parent and, optionally, its siblings. Keep counts of top-level ROIs and child ROIs distinct. |
-| Observation | A recording, window, ROI and readout identify one measurement. A local inclusion decision covers the ROI and window across all configured readouts. | Show the selected readout's trace, events, support and reasons for unavailable values. Keep readout-specific sample exclusions and concerns visible at their own scope. |
-| Cohort and export | A cohort view combines observations from the project. A named snapshot records one saved membership and recipe. | Filter and compare measurements here. Carry each observation's identity back to its trace. Show the export population even when the browser is filtered. |
+| Project | Readout declarations with source channels, labels and units; settings for each readout; declared metadata fields | **Project setup** defines these once. An acquired intensity and a derived readout can have different sources and units. For example, show a ratio of two excitation channels and a single-channel reporter with their recorded source identities. |
+| Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The project's recording table edits common metadata in bulk and shows missing values. Selecting a recording shows its actual exposure order and raw channels. |
+| Window | One interval of a recording, with its condition, inclusive bounds and boundary note | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
+| ROI and family | A recording contains several ROIs. A child ROI can have a named parent (deferred). The same ROI occurs in several windows. | One ROI list throughout the inspector. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
+| Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show the selected readout's trace, events, segments and the reasons for unavailable values. Keep a readout's sample exclusions visible at their own scope. |
+| Export | A table of observations from the saved project, with the inclusion and reasons of every planned observation | Filter and compare in the cohort view. Carry each observation's identity back to its trace. Show the export population even when the view is filtered. |
 
-The commanded exposure is the interval in which the protocol applied the window's condition. Window and ROI are two ways to select data within a recording. Moving a window edge affects every ROI in that window. Excluding one ROI in that window can leave its other windows and its siblings usable.
+The commanded exposure is the interval in which the protocol applied the
+window's condition. Windows and ROIs are two ways to select data within a
+recording. Moving a window edge affects every ROI in that window. Excluding one
+ROI in that window can leave its other windows and its siblings usable.
 
-## Measuring a cohort
+## Measuring many recordings
 
-These are the decisions in their usual order. A researcher can return to the trace at any step.
+These are the decisions in their usual order. A researcher can return to the
+trace at any step.
 
-1. **Define the question and inputs.** Enter the target period range in minutes, for example 1–10 min. Map each readout to its source columns, and set its label, units and order. Preview the mapping on one recording. Add the recording, condition and biological-unit metadata that the intended comparison needs.
-2. **Inspect and trim.** See the full recording, acquisition gaps and protocol marks while adjusting window edges. When you trim a transient, save a short scientific reason at the window. Record a local or broader exclusion where the acquisition warrants it.
-3. **Choose a baseline for each readout.** Compare the saved treatment with a temporary alternative on typical, weak, drifting and interrupted traces. Use matched scales to see whether the trend follows a slow wave or introduces edge excursions.
-4. **Tune the measurement if needed.** Start from the saved detector and spectral settings. Inspect the detector input, event landmarks and measured intervals beside the corrected signal. Preview the same settings on other windows before saving them for the project.
-5. **Inspect the features and export.** Check values, units, reasons for unavailable values and biological-unit counts. Export a named snapshot from the saved bounds, decisions and settings. Include feature and event tables, provenance and the exclusion inventory.
+1. **Define the question and inputs.** Enter the target period range in the
+   display unit, for example 1–10 min. Map each readout to its source columns,
+   and set its label, units and order. Preview the mapping on one recording.
+   Add the recording, condition and biological-unit metadata that the intended
+   comparison needs.
+2. **Inspect and trim.** See the full recording, acquisition gaps and protocol
+   marks while adjusting window edges. When a trim removes a transient, save a
+   short scientific reason as the window's note. Record an exclusion at the
+   scope the acquisition warrants.
+3. **Choose a baseline for each readout.** Compare the saved settings with a
+   temporary alternative on typical, weak, drifting and interrupted traces. Use
+   matched scales to see whether the baseline follows a slow wave or introduces
+   edge excursions.
+4. **Adjust the measurement if needed.** Start from the saved detector and
+   spectrum settings. Inspect the detector input, the event landmarks and the
+   measured intervals beside the corrected signal. Preview the same settings on
+   other windows before saving them for the project.
+5. **Inspect the features and export.** Check values, units, reasons for
+   unavailable values and counts of biological units. Export from the saved
+   bounds, decisions and settings. The export includes the feature, event and
+   cycle tables, the provenance and the inventory of exclusions.
 
-[Which controls belong together](trace-inspector.md#which-controls-belong-together) describes the controls for steps 3 and 4.
+The [desktop's control groups](desktop.md#which-controls-belong-together)
+describe the controls for steps 3 and 4.
 
 ## Saving decisions
 
-Browsing, zooming and changing a preview need no project setup. Save bounds,
-settings, notes and exclusions when a researcher wants to resume or share
-the measurements. An exclusion needs one specific reason and one scope.
-Show which data the action affects before saving. The saved state supplies
-the export inventory.
+Browsing, zooming and previewing need no project. Save bounds, settings,
+notes and exclusions when a researcher wants to resume or share the
+measurements. An exclusion needs one specific reason and one scope. Show which
+data an action affects before saving. The saved state supplies the export's
+inventory.
 
-For example, movement in region `B2` during the second exposure can justify
-excluding that region in that window. Its parent, siblings and earlier
-exposure retain their own decisions. A note can record uncertainty while
-keeping the observation included. [Product decisions](../project.md#product-decisions)
+For example, movement in ROI `B2` during the second exposure can justify
+excluding that ROI in that window. Its parent, its siblings and its earlier
+exposure keep their own decisions. A note can record uncertainty while the
+observation stays included.
 
-For the first saved-session check, create two windows with disjoint sample
-sets in the starter. Trim the first and exclude `R2` there with a reason.
-Undo the exclusion, verify its scope, then reapply it and save. In a fresh
-Python process, reproduce the original sample indices and peak result for
-`R1` in the trimmed window. Recover the reason for `R2` and the measurements
-in the other window.
-Interrupt a save between two file replacements and recover the complete
-revision. An external edit in Excel must be preserved alongside the pending draft.
+The first saved-session check works now on the starter:
 
-Re-import the two named regions with their columns exchanged. The saved
-reason belongs to `R2` after it moves. A removed, renamed or ambiguous region
-needs reconciliation. If the changed sheet has only positions or a locally
-assigned region name, ask the researcher to map the affected region. Keep
-row-number overrides tied to the version of the source that supplied those
-rows. The [reader tests](../../tests/test_readers.py) exercise the identities
-and changed-file cases that the saved-session tests will use.
+1. Create two windows with disjoint samples. Trim the first, and exclude `R2`
+   there with a reason.
+2. Undo the exclusion, verify its scope, then reapply it and save.
+3. In a fresh Python process, reproduce the native sample indices and the peak
+   result for `R1` in the trimmed window. Recover the reason for `R2`, and the
+   measurements in the other window.
+4. Interrupt a save between two file replacements and recover the complete
+   revision. An external edit made in Excel is kept beside the pending draft.
+
+Re-import the two named ROIs with their columns exchanged. The saved reason
+belongs to `R2` after it moves. A removed, renamed or ambiguous ROI needs
+reconciliation. If the changed sheet has only positions, or a locally assigned
+ROI name, ask the researcher to map the affected ROI. Row overrides stay tied
+to the version of the source that supplied those rows. The
+[reader tests](../../tests/test_readers.py) exercise these identities and
+changed files.
 
 ## What can be measured after an edit
 
-A window edit changes which periods the data can measure. Show duration support beside the boundary grips. Duration support says whether the usable data last long enough for a measurement.
+A window edit changes which periods the data can measure. Show duration
+support beside the boundary grips. Duration support says whether the usable
+data last long enough for a measurement.
 
-Take a 1–10 min target and a recipe that requires two periods. The slow end then needs 20 usable minutes. In the prototype, a window's reference segment is its longest continuous stretch of usable samples. That segment supplies the window's spectrum. Trimming it from 22 to 18 min lowers its longest measurable period from 11 to 9 min.
+Take a 1–10 min target and settings that require two cycles at the lower edge.
+The slow end then needs 20 usable minutes. A window's reference segment is its
+longest segment, and it supplies the window's spectrum. Trimming it from 22 to
+18 min lowers its longest measurable period from 11 to 9 min.
 
-The fast end of the target, 1 min, has its own sampling requirement. Let a researcher keep the scientifically appropriate trim even when it costs slow-period coverage. State what each count tests. For example, a count of reference segments lasting at least 20 min tests duration alone. Detector and sampling rules can still leave a value unavailable.
+The fast end of the target, 1 min, has its own sampling requirement. Let a
+researcher keep the scientifically appropriate trim even when it costs
+slow-period coverage. State what each count tests. A count of reference
+segments lasting at least 20 min tests duration alone. Detector and sampling
+rules can still leave a value unavailable.
 
 | When | What to show |
 | --- | --- |
-| While dragging | Show tentative bounds, the number of original samples, interruptions and the span of usable data for each readout. Label estimates as previews. A long gap can divide one long window into two short stretches. |
-| On release | Update the draft totals for full, partial and unavailable period coverage. Recalculate the affected observations in the background. Use the same reference-segment, gap, sampling and sample-exclusion rules as the calculation. Show the difference from the saved cohort. |
-| After calculation | Show which features have values. Distinguish complete-cycle height, crossing intervals and supported cadence. A trace can supply a height but too few intervals for cadence. Keep excluded, pending, failed and measured-but-unsupported cases distinguishable. |
+| While dragging | Tentative bounds, the number of native samples, interruptions and the span of usable data for each readout. Label estimates as previews. A long gap can split one long window into two short segments. |
+| On release | Updated totals for full, partial and unavailable period coverage. Recalculate the affected observations in the background with the same segment, gap, sampling and exclusion rules as the calculation. Show the difference from the saved project. |
+| After calculation | Which features have values. Distinguish cycle amplitude, crossing intervals and period support: a trace can supply an amplitude but too few intervals for a period. Keep excluded, pending, failed and measured-but-unsupported cases distinguishable. |
 
-Cadence is the interval between matching landmarks in adjacent cycles. A supported cadence meets the recipe's support rules.
-
-At cohort scale, show the denominator and readout with each count. Offer condition and biological-unit breakdowns when metadata exist. Selecting a count should open its contributing windows, including those missing a measurement.
+At project scale, show the denominator and the readout with each count. Offer
+condition and biological-unit breakdowns when metadata exist. Selecting a
+count opens its contributing windows, including those missing a measurement.
 
 ## Cohort results and models
 
-Make **Cohort** a project view. Start with one chosen feature and readout, with units, individual values, grouping and missing values. Keep repeated windows connected to their ROI, recording and biological unit. Selecting a point or an unavailable row should open the matching trace, window and settings. Use the same observation identifiers in the inspector, the cohort view and the package's application programming interface ([API](api.md)).
+Make **Cohort** a project view. Start with one chosen feature and readout,
+with units, individual values, grouping and missing values. Keep repeated
+windows connected to their ROI, recording and biological unit. Selecting a
+point or an unavailable row opens the matching trace, window and settings. Use
+the same observation identifiers in the inspector, the cohort view and the
+Python API.
 
-Treat **Models** as an optional later view within **Cohort**. A first version could open an existing mixed-effects fit for a named snapshot. A mixed-effects model is a regression that accounts for repeated measurements within groups. Show the formula, contrast, estimate, confidence interval and fitting warnings. Display the observations and distinct biological units used for that outcome.
-
-Link unavailable outcomes to their reasons. A reusable interface can take grouping variables from project metadata. Each project supplies its own contrasts and model-fitting code.
+**Models** can be a later view inside **Cohort**. A first version could open
+an existing mixed-effects fit for a saved export. A mixed-effects model is a
+regression that accounts for repeated measurements within groups. Show the
+formula, contrast, estimate, confidence interval and fitting warnings, and the
+observations and distinct biological units used for that outcome. Link
+unavailable outcomes to their reasons. Grouping variables come from project
+metadata. Each project supplies its own contrasts and fitting code.
