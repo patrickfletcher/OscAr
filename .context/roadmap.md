@@ -2,7 +2,7 @@
 
 Purpose: order the remaining work into slices, each with a deliverable, a check and a stopping point, and say how a slice is run and when it is done.
 Read when: choosing the next task, starting or finishing a slice, or writing a prompt for an implementation agent.
-Update when: a slice lands (delete its row and update the statuses in the architecture and the coverage table), or the scope, order or way of working changes.
+Update when: a slice, a step of one or a work-stream item lands (delete it, and update the statuses in the architecture and the coverage table), or the scope, order or way of working changes.
 
 The prototype already computes, saves and displays almost everything 1.0
 needs. Port its calculation first by adapting its source. Then define the saved
@@ -53,6 +53,9 @@ feel.
 7. The report names the columns the harness should now cover. The user, or a
    session in the prototype, runs the harness and the capture check. The slice
    is complete when no unexplained difference remains.
+8. The finished step, slice row or work-stream item is deleted from this
+   roadmap in the same commit. The first remaining item of each stream is then
+   the next task.
 
 ### Prompt for an implementation agent
 
@@ -66,24 +69,30 @@ feel.
 
 ### Work streams
 
-| Stream | Where | Now | Then |
-| --- | --- | --- | --- |
-| Prototype tools | A session in the prototype, under its rules | Extend the capture to every record, plateaus included, on the manufactured cases | The comparison harness, starting with the coverage of the existing comparisons, ready before core records is merged |
-| OscarKit slices | A session here, one slice at a time | Core records, step 1 | The slices below, in order |
-| Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. | A layout recognizer only when files from that program arrive |
+Each stream lists its remaining items in order. Whoever finishes an item
+deletes it. A prototype session records its own work in the prototype's
+transition plan, and the OscarKit session that adopts its result deletes the
+item here. The prompts for prototype sessions are in that plan's "Next
+study-side work" section, which `.local/reference.md` locates.
+
+| Stream | Where | Remaining items, in order |
+| --- | --- | --- |
+| Prototype tools | A session started in the prototype, under its rules | 1. The capture of every record, plateaus included, on manufactured cases. 2. The comparison harness, starting with the coverage of the existing comparisons, ready before core records is merged. |
+| OscarKit slices | A session here, one slice or step at a time | The slices below, in order |
+| Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 
 ## Core calculation
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Core records | Step 1: move the tests into their layers; add `Status` with a description for each value, mapped from today's strings, and `_rules` with rule versions and named tolerances. No value changes. Step 2: adapt the prototype's detectors into `_detect`: records shared by both detectors that store their resolved thresholds, with the [provisional field names](design/architecture.md#results); the peak detector; the plateau detector in its relative-range and absolute modes; preparation separate from detection. It replaces the peak kernel. Step 3: a `SupportResult`, and `analyze` as the only composition of the baseline, support, reference spectrum, detector input and both detectors, with `estimate_spectrum` as a step. | Every existing test keeps its values. Analytical plateau tests: hand-counted states, a constant high trace with no transitions, a censored first state and a gap. The captured plateau fixtures match. The harness shows no unexplained difference. |
+| Core records | Step 1: move the tests into their layers; add `Status` with a description for each value, mapped from today's strings, and `_rules` with rule versions and named tolerances. No value changes. Step 2: adapt the prototype's detectors into `_detect`: records shared by both detectors that store their resolved thresholds, with the [field names](design/architecture.md#results); the peak detector; the plateau detector in its relative-range and absolute modes; preparation separate from detection. It replaces the peak kernel, and adopts the captured fixtures from `.scratch/reference-capture/` into `tests/reference/`. Step 3: a `SupportResult`, and `analyze` as the only composition of the baseline, support, reference spectrum, detector input and both detectors, with `estimate_spectrum` as a step. | Every existing test keeps its values. Analytical plateau tests: hand-counted states, a constant high trace with no transitions, a censored first state and a gap. The captured plateau fixtures match. The harness shows no unexplained difference. |
 | Core summaries | Adapt the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option; event–spectrum agreement | The harness covers every core column with no unexplained difference. The noise-only control and the known pulses behave as the method contract says. |
 
 ## Saved formats
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Saved formats | Settings with project and readout sections, a schema version, an identity, notes and field metadata. A multi-recording project with ROI parents, inclusion at four scopes, notes, sample exclusions and the after-gap rule, saved with one **Save project**. Generic reader names, with MetaFluor as one recognized layout. Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. The prototype's manufactured project, ported as a test fixture. Settle the [landmark names](design/decisions.md#timing-and-landmark-names). | Settings and project round trips. An interrupted save recovers, also inside a synced folder such as OneDrive on Windows. Two readouts with different corrections reopen identically. Script and inspector exports agree byte for byte. Every column has a dictionary entry. |
+| Saved formats | Settings with project and readout sections, a schema version, an identity, notes and field metadata. A multi-recording project with ROI parents, inclusion at four scopes, notes, sample exclusions and the after-gap rule, saved with one **Save project**. Generic reader names, with MetaFluor as one recognized layout. Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. The prototype's manufactured project, ported as a test fixture. Export columns use the [landmark measures](design/decisions.md#landmark-measures). | Settings and project round trips. An interrupted save recovers, also inside a synced folder such as OneDrive on Windows. Two readouts with different corrections reopen identically. Script and inspector exports agree byte for byte. Every column has a dictionary entry. |
 
 ## Desktop
 

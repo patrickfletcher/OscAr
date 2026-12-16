@@ -75,7 +75,7 @@ slice is in progress.
 | Tool | What it does | What it reports |
 | --- | --- | --- |
 | Comparison harness | Runs the prototype's calculation and the installed OscarKit build on the same samples and settings for every saved observation, converts units, and compares every mapped column and record | Every difference, with its size, for each column, and the columns not yet covered. Differences already explained carry their reason. An unexplained difference in a covered column stops the slice until it is settled. |
-| Capture script | Runs the prototype on OscarKit's manufactured cases with explicit settings | One fixture per case under `tests/reference/`, holding every record and feature in the prototype's field names, converted to seconds and hertz. The OscarKit test maps the names. A check mode compares existing fixtures. |
+| Capture script | Defines manufactured cases from formulas, each with a structure that can be counted by hand, and runs the prototype on them with explicit settings | One fixture per case, holding its inputs, its settings and every record and feature, in the prototype's field names converted to seconds and hertz. Fixtures land in OscarKit's ignored `.scratch/reference-capture/`. The slice that uses them moves them into `tests/reference/` after the private-pattern check, and its tests map the names. A check mode compares existing fixtures. |
 
 The harness replaces the earlier comparisons of peaks, baselines and spectra.
 The window, workbook and inspector comparisons keep their own checks.

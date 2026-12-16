@@ -231,8 +231,8 @@ Positive floors break scale invariance.
   smoothing is dependent evidence.
 
 Every landmark measure is reported under its own name, with no single
-headline period. The [landmark-name proposal](decisions.md#timing-and-landmark-names)
-gives the names.
+headline period. The [landmark measures](decisions.md#landmark-measures)
+give the names.
 
 ## Availability and statuses
 

@@ -239,9 +239,10 @@ shape the core.
 ## Results
 
 - **Records shared by both detectors** (core records). The prototype's records
-  are the model. The field names below are provisional: they follow the
-  [landmark-name proposal](decisions.md#timing-and-landmark-names), and the
-  saved-formats slice fixes the public names. Unavailable fields are `None`.
+  are the model. The field names follow the
+  [landmark measures](decisions.md#landmark-measures). They can still change
+  until the saved-formats slice fixes the public names. Unavailable fields are
+  `None`.
 
   | Record | Fields |
   | --- | --- |

@@ -69,18 +69,12 @@ user's and the resolved vocabulary.
 
 ## Current Work
 
-**Next task**: Step 1 of the core-records slice in the [roadmap](roadmap.md):
-the tests move into their layers, and `Status` and the rule table arrive with
-no value change. Steps 2 and 3 adapt the prototype's detectors, add the plateau
-detector and make `analyze` the only composition.
+**Next task**: the first remaining item of each
+[work stream](roadmap.md#work-streams) in the roadmap.
 
-**In parallel, in the prototype**: extend the capture script to every record,
-then build the comparison harness before core records is merged
-([work streams](roadmap.md#work-streams)).
-
-**Open decisions**: installation, and the names of the timing and landmark
-measures ([decision register](design/decisions.md#open-decisions)). Neither
-blocks the next slice.
+**Open decision**: installation
+([decision register](design/decisions.md#open-decisions)). It does not block
+the next task.
 
 **Milestone**: the study's [collaborator handoff](roadmap.md#after-the-desktop).
 

@@ -4,17 +4,15 @@ Purpose: list the choices still open, with options, a recommendation and a due p
 Read when: before a slice that a listed decision affects, when naming anything, or when resolving a decision.
 Update when: the user resolves, reverses or defers a decision; move the result into the architecture, the method contract, the roadmap or the glossary, and delete the entry.
 
-Two choices remain open: installation, and the names of the timing and
-landmark measures. Neither blocks the next slice. Feature inspection,
-sensitivity evidence and readers for other software are scoped later, at the
-points named below.
+One choice remains open: installation. It does not block the next slice.
+Feature inspection, sensitivity evidence and readers for other software are
+scoped later, at the points named below.
 
 ## Open decisions
 
 | Decision | Options | Recommendation | Due |
 | --- | --- | --- | --- |
 | [Installation](#installation) | (a) Wheels on PyPI, installed with `uv tool install`. (b) conda-forge. (c) A bundled installer for each platform. | (a); add (c) if the lab session shows a need | Before the lab session |
-| [Timing and landmark names](#timing-and-landmark-names) | Name each measure by the two landmarks it joins, with common terms as documented synonyms; or keep the current mixed names | The landmark names below | At saved formats |
 
 ### Installation
 
@@ -30,31 +28,6 @@ untrusted-developer warning
 ([pyBOAT installation](https://github.com/tensionhead/pyBOAT/blob/master/README.md)).
 A bundle costs a build for each platform, signing and notarization on macOS,
 and a larger download. conda-forge suits labs that already use conda.
-
-### Timing and landmark names
-
-Each landmark marks a different part of a waveform, and so a different part of
-the biology. A crossing sits on a steep edge and locates time precisely. A
-trough is wide and flat. Comparing measures from different landmarks is
-useful, so OscarKit reports every one under its own name, with no single
-headline period. The proposal names each measure by the two landmarks it
-joins. Common terms become documented synonyms. The documentation pass adds
-idealized diagrams that show each measure on a peak cycle and a plateau cycle.
-
-| Measure | Proposed name | Synonyms to document |
-| --- | --- | --- |
-| Time from one bounding trough of a peak cycle to the other | `trough_to_trough_s` | cycle duration; period in MATLAB OscAr |
-| Time between upward crossings in adjacent complete cycles | `up_to_up_s` | period from rising crossings; for plateaus, the cycle duration |
-| Time between downward crossings in adjacent complete cycles | `down_to_down_s` | period from falling crossings |
-| The same, on the steeper crossing, chosen for each segment | `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | the prototype's primary period |
-| Time from a cycle's first upward crossing to its last downward crossing | `up_to_down_s`, and `up_to_down_fraction` of the cycle | span duration and span fraction (peak); high duration and cycle high fraction (plateau); active duration and active fraction; plateau fraction |
-| Time from a downward crossing to the next upward crossing | `down_to_up_s` | silent duration; low duration |
-| Reciprocal of the spectral peak frequency | `spectral_period_s` | dominant period |
-
-Statistics follow the name: `up_to_up_mean_s`, `up_to_up_sd_s`,
-`up_to_up_cv` and `n_up_to_up`, prefixed by the detector in export columns.
-The core-records slice uses these names provisionally. If the user accepts
-them, the vocabulary rows for span and high durations become synonyms.
 
 ## Questions with a later trigger
 
@@ -95,8 +68,7 @@ them, the vocabulary rows for span and high durations become synonyms.
 ## Vocabulary
 
 The user resolved these names. The [roadmap's working rules](../roadmap.md#working-rules)
-say when code, the inspector and the guides adopt them. Timing and landmark
-measures follow the [proposal above](#timing-and-landmark-names). The
+say when code, the inspector and the guides adopt them. The
 [glossary](../../docs/glossary.md) will list each synonym, so readers of
 earlier work can translate.
 
@@ -111,8 +83,8 @@ earlier work can translate.
 | A cycle's maximum minus the mean of its two bounding minima | amplitude (peak-to-trough). A sine of amplitude A, in the signal-processing sense, gives 2A. | "height" retired | `height`, `height_mean` |
 | The mean of a cycle's two bounding minima | trough level | MATLAB's "baseline" in this sense retired | `low` inside `_cycles` |
 | Percentile range of the corrected signal | spread, always with its percentiles (`spread_p95_p5`); range for maximum minus minimum; root-mean-square (RMS) variation for the centered RMS | never "amplitude" | not built |
-| Peak cycle: the time from the first rising to the last falling crossing of the span level, over the cycle duration | span fraction; span level; span duration | "active fraction" and "active duration": synonyms from earlier OscAr work and the prototype | `active_level`, `span_fraction`, `half_height_span_fraction` |
-| Plateau: high time over known high-plus-low time | high-state occupancy; cycle high fraction for complete cycles; high and low durations | "plateau fraction": synonym from earlier OscAr work. "Duty cycle" retired, because it implies a square wave. | not built |
+| Crossing level of a peak cycle | span level: the trough level plus a fraction of the amplitude | | `active_level` |
+| Plateau: high time over known high-plus-low time, over a window | high-state occupancy | "plateau fraction": synonym from earlier OscAr work. "Duty cycle" retired, because it implies a square wave. | not built |
 | Any point a detector reports | event, of kind maximum, minimum, up or down | | `PeakEvent` |
 | The event kind that times cycles | landmark | | `landmark` |
 | A cycle's maximum and its bounding minima | peak, trough | | |
@@ -125,6 +97,30 @@ earlier work can translate.
 | Saved scientific choices | settings; a shipped, named settings file is a preset | "recipe" retired | |
 | Why a value is or is not available | status; a qualification that keeps the value is a support flag | | free strings |
 | A folder written from results | export | "snapshot" until named, membership-checked exports exist; "run folder" retired | `run-…` folders |
+
+### Landmark measures
+
+Each landmark marks a different part of a waveform, and so a different part of
+the biology. A crossing sits on a steep edge and locates time precisely. A
+trough is wide and flat. OscarKit reports every landmark measure under its own
+name, with no single headline period, so measures from different landmarks
+can be compared. Each name joins the two landmarks it measures between. The
+documentation pass adds idealized diagrams that show each measure on a peak
+cycle and a plateau cycle.
+
+| Measure | Name | Synonyms to document | Name in code now |
+| --- | --- | --- | --- |
+| Time from one bounding trough of a peak cycle to the other | `trough_to_trough_s` | cycle duration; period in MATLAB OscAr | `period_s`, `cycle_period_mean_s` |
+| Time between upward crossings in adjacent complete cycles | `up_to_up_s` | period from rising crossings; for plateaus, the cycle duration | |
+| Time between downward crossings in adjacent complete cycles | `down_to_down_s` | period from falling crossings | |
+| The same, on the steeper crossing, chosen for each segment | `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | the prototype's primary period | `timing_period_mean_s`, `landmark` |
+| Time from a cycle's first upward crossing to its last downward crossing, and its share of the cycle | `up_to_down_s`, `up_to_down_fraction` | span duration and span fraction (peak); high duration and cycle high fraction (plateau); active duration and active fraction; plateau fraction | `span_fraction`, `half_height_span_fraction` |
+| Time from a downward crossing to the next upward crossing | `down_to_up_s` | silent duration; low duration | |
+| Reciprocal of the spectral peak frequency | `spectral_period_s` | dominant period | |
+
+Statistics follow the name: `up_to_up_mean_s`, `up_to_up_sd_s`,
+`up_to_up_cv` and `n_up_to_up`, prefixed by the detector in export columns,
+as in `peak_up_to_up_mean_s`. "Period" alone names none of these.
 
 ## Lab session
 
