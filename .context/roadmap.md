@@ -79,7 +79,6 @@ study-side work" section, which `.local/reference.md` locates.
 
 | Stream | Where | Remaining items, in order |
 | --- | --- | --- |
-| Prototype comparisons | A session started in the prototype, under its rules | Run the harness on the core-records step 2 commit before merge. Compare both detectors' segment bounds, resolved thresholds, events, accepted cycles, plateau states and supplementary extrema, along with the previously covered columns. |
 | OscarKit slices | A session here, one slice or step at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 

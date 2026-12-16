@@ -50,13 +50,10 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 
 [Getting started](../docs/getting-started.md)
 
-**How it is checked**: The test suite, strict mypy and pre-commit pass
-locally. Known-answer tests check each method against its definition. The
-manufactured references check both detectors. Earlier private comparisons
-on the prototype's recordings matched these parts:
-
-- workbook import and window membership;
-- peaks, baselines, spectra and detector smoothing.
+**How it is checked**: Known-answer tests check each method against its
+definition. The manufactured references check both detectors. Comparisons
+with the prototype matched workbook import, window membership, baselines,
+spectra, detector smoothing and the [peak and plateau records](design/reproduction.md#coverage).
 
 The prototype keeps its findings. CI has not run, because nothing is pushed.
 Installation on a colleague's computer, macOS and Linux remain untried.
