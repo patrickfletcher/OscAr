@@ -28,9 +28,29 @@ The CI workflow runs the tests on Linux, Windows and macOS with each supported
 Python version. It also tests the oldest supported dependency versions and
 checks the built distributions.
 
+## Tests
+
+The tests prove the code. Keep the suite small, and organize it in these
+folders under `tests/`.
+
+| Folder | What it holds |
+| --- | --- |
+| `numerics/` | Each method's rules, checked against answers known from analysis, an identity or a hand calculation, and a few property tests |
+| `contracts/` | The data model, readers, settings, project files and the export schema |
+| `integration/` | `analyze` and exports end to end on manufactured recordings, and agreement between a script and the desktop |
+| `desktop/` | The desktop's view model without widgets, and a few offscreen widget tests |
+| `reference/` | Temporary: outputs captured from the earlier research implementation, removed method by method |
+
+- State where each expected value comes from: an analytical result, an
+  identity, a hand calculation or an independent implementation.
+- Prefer one decisive case for each rule. Add an edge case only when plausible
+  implementations would disagree on it, or when a bug showed that it matters.
+- Use manufactured data only. Keep the numerics layer fast enough to run on
+  every change, for example with `uv run pytest tests/numerics`.
+
 ## Conventions
 
-- Keep the package in `src/oscarkit/` and tests in `tests/`.
+- Keep the package in `src/oscarkit/` and tests in the [layers](#tests) under `tests/`.
 - The numerical library never imports Qt. Desktop code needs the `gui` extra.
 - Pass settings explicitly. Nothing reads configuration at import time.
 - Keep units and observation identity with every result. Report an

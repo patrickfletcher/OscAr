@@ -13,7 +13,7 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
   - Purpose: describe the design OscarKit is built to: layers, data model, settings, computation, results, readers, projects, exports and what the desktop needs from the library.
   - Read when: implementing or restructuring a package feature, or judging whether a change fits the design.
 - [design/decisions.md](design/decisions.md)
-  - Purpose: list the choices that are the user's to make, with options, a recommendation and a due point; the working directions changed to remove work; the settled defaults; the vocabulary; and the questions for a lab session.
+  - Purpose: list the choices still open, with options, a recommendation and a due point; the questions scoped for later; pointers to settled choices; the vocabulary; and the questions for a lab session.
   - Read when: before a slice that a listed decision affects, when naming anything, or when resolving a decision.
 - [design/desktop.md](design/desktop.md)
   - Purpose: define what the desktop shows, how a researcher navigates and edits, and how the desktop uses the library.
@@ -28,6 +28,6 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
   - Purpose: describe the researcher's path from one recording to an export of many, what each saved decision means and at which scope it acts.
   - Read when: designing the starter, file mapping, adding recordings, saving, the measurability preview or the cohort view.
 - [roadmap.md](roadmap.md)
-  - Purpose: order the remaining work into slices, each with a deliverable, a check and a stopping point.
-  - Read when: choosing the next task, or checking what a slice must deliver.
+  - Purpose: order the remaining work into slices, each with a deliverable, a check and a stopping point, and say how a slice is run and when it is done.
+  - Read when: choosing the next task, starting or finishing a slice, or writing a prompt for an implementation agent.
 <!-- END GENERATED CONTEXT INVENTORY -->

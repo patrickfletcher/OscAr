@@ -27,7 +27,7 @@ Change a protected input only when the request clearly means to. If a change wou
 
 ## Project Essentials
 
-For a numerical port, follow the [method checks](.context/design/reproduction.md#checking-a-numerical-port) and the [method contract](.context/design/methods.md).
+For a numerical port, follow the [method checks](.context/design/reproduction.md#checking-a-numerical-port) and the [method contract](.context/design/methods.md). For a roadmap slice, meet its [definition of done](.context/roadmap.md#definition-of-done).
 Use an independently expected result. Compare with the prototype where it measures the same quantity.
 
 - **Reproduction first**: Version 1.0 must reproduce the prototype's measurements under its settings. Before porting or restructuring a method, read [the reproduction target](.context/design/reproduction.md) and the untracked `.local/reference.md`. That file locates the private prototype on this workstation and maps each of its modules to a [port mode](.context/design/reproduction.md#how-a-port-is-done). Keep OscarKit's verified code. Adapt the prototype's source for the rest, and redesign only where OscarKit's design differs. A restructuring change leaves every reproduced value unchanged.

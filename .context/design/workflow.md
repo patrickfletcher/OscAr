@@ -147,6 +147,9 @@ count opens its contributing windows, including those missing a measurement.
 
 ## Cohort results and models
 
+These ideas are [scoped later](decisions.md#questions-with-a-later-trigger).
+The MATLAB toolbox also plotted features against each other.
+
 Make **Cohort** a project view. Start with one chosen feature and readout,
 with units, individual values, grouping and missing values. Keep repeated
 windows connected to their ROI, recording and biological unit. Selecting a

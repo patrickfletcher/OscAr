@@ -31,7 +31,7 @@ yet ported. Read the prototype before implementing it
 | `spectrum.bands` | Integrate the piecewise-constant density over the cell around each bin centre, by exact overlap with the band. End cells are extrapolated. | Working |
 | `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Planned (core summaries) |
 | `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Planned (core summaries) |
-| `spectrum.dpss` | `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` | After the core |
+| `spectrum.dpss` | `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` | Deferred |
 | `detect.prepare` | [Detector input](#detector-input) | Working for a fixed cutoff of order 2 |
 | `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Planned (core summaries) |
 | `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
@@ -230,8 +230,9 @@ Positive floors break scale invariance.
   harmonic. Guided smoothing uses the same spectrum, so agreement under guided
   smoothing is dependent evidence.
 
-The [timing headline decision](decisions.md#timing-headline) fixes which of
-these the export calls a detector's period. Both are computed either way.
+Every landmark measure is reported under its own name, with no single
+headline period. The [landmark-name proposal](decisions.md#timing-and-landmark-names)
+gives the names.
 
 ## Availability and statuses
 
@@ -307,6 +308,10 @@ the same way when their results are compared.
 
 ## Intended differences from the prototype
 
+Each row has a manufactured case that shows the reason. A row can also
+correct an error found in the prototype; the study is then told, because its
+results may change.
+
 | Behavior | Prototype | Version 1 |
 | --- | --- | --- |
 | Units | Minutes and cycles per minute | Seconds and hertz, normalized in comparisons |
@@ -347,9 +352,10 @@ documents it.
 
 ## Invariants for property tests
 
-Add Hypothesis to the test group and start with these properties. They verify
-the implementation against its definitions and complement the prototype
-comparisons.
+These properties verify the implementation against its definitions,
+independently of the prototype. Start with the first four, in the numerics
+layer. Add another only when a bug shows that it is needed. Add Hypothesis to
+the test group with the first one.
 
 1. Window membership equals `start_s <= t <= end_s`, and no sample belongs to
    two validated windows.

@@ -7,9 +7,10 @@ Update when: a port mode, check or tool changes, a measurement group's status ch
 ## The requirement
 
 Version 1.0 reproduces every per-observation measurement in the prototype's
-feature table under the prototype's own settings, except groups the user
-defers. It also reproduces the event, cycle, state and spectrum records behind
-them. Reproduction comes first. The redesign judges its structure, names and
+feature table under the prototype's own settings, except the groups the user
+deferred: the sensitivity spectrum, settings sweeps and waveform recurrence.
+It also reproduces the event, cycle, state and spectrum records behind them.
+Reproduction comes first. The redesign judges its structure, names and
 defaults against that reproduction.
 
 - A redesign may change structure, names, units and defaults.
@@ -37,19 +38,26 @@ the prototype's source, and redesign only where OscarKit's design differs.
 | Mode | When | What it means |
 | --- | --- | --- |
 | Keep | OscarKit's code already matches the prototype on its private comparison set | Readers, window membership, the sampling interval, baselines, the Hann spectrum and band power, segments and bridges, the fixed detector filter, the project save engine |
-| Adapt | The prototype has working code that OscarKit needs | Copy the prototype's module into OscarKit's module. In the same reviewed commit, convert to seconds and hertz, `None` with a `Status`, keyword-only records and OscarKit's names. Remove the study's vocabulary, identities, paths, values and import-time configuration. Port its behavior tests, which use manufactured data. |
+| Adapt | The prototype has working code that OscarKit needs | Copy the prototype's module into OscarKit's module. In the same reviewed commit, convert to seconds and hertz, `None` with a `Status`, keyword-only records and OscarKit's names. Remove the study's vocabulary, identities, paths, values and import-time configuration. Port only the tests that check correctness against an analytical or hand-derived answer. |
 | Rewrite | OscarKit's design deliberately differs | Settings and project files, the glue that builds observations, the desktop frame and the settings editor |
 | Leave | The feature serves the study only | Review records and concerns, spatial surveys, noise references, cycle models, recovery estimation, freshness enforcement, cohort reports |
 
+The prototype is the reference, not an oracle, and it can contain errors. A
+difference is a finding. Reduce it to a manufactured case and settle it
+against the definition in the [method contract](methods.md). If the prototype
+is wrong, OscarKit keeps the correct value as an intended difference with that
+case, and the study is told, because its results may change.
+
 Each slice of the [roadmap](../roadmap.md) follows three steps:
 
-1. Port the code with its tests. Update the [method contract](methods.md)
-   and the [coverage](#coverage) rows in the same commit.
+1. Port the code, with tests in the [layer that fits](../../CONTRIBUTING.md#tests).
+   Update the [method contract](methods.md) and the [coverage](#coverage)
+   rows in the same commit.
 2. Run the full test suite. OscarKit's known-answer and reference tests must
-   keep their values.
+   keep their values, unless a change is an intended difference.
 3. In the prototype, run the comparison harness against an installed wheel,
-   and the capture script in check mode. Bring back a pass, or a manufactured
-   counterexample that reproduces a difference.
+   and the capture script in check mode. Bring back the per-column summary, or
+   a manufactured counterexample that reproduces a difference.
 
 Exact fields must match exactly: statuses, counts, sample indices, segment
 and cycle membership, landmarks and flags. Floating-point fields use the
@@ -60,15 +68,31 @@ A public guide is written in the documentation pass, not with each slice.
 
 Both are written once, in the prototype, because they read its recordings or
 run its code. The prototype's handoff plan specifies them, and
-`.local/reference.md` points to it.
+`.local/reference.md` points to it. Write the capture first: it gives the
+core-records slice its plateau references. Then write the harness, while that
+slice is in progress.
 
 | Tool | What it does | What it reports |
 | --- | --- | --- |
-| Comparison harness | Runs the prototype's calculation and the installed OscarKit build on the same samples and settings for every saved observation, converts units, and compares every mapped column and record | For each column: matched, mismatched or not yet covered. A mismatch in a covered column fails the run. |
-| Capture script | Runs the prototype on OscarKit's manufactured cases with explicit settings | One fixture per case in `tests/fixtures/`, holding every record and feature. A check mode compares existing fixtures. |
+| Comparison harness | Runs the prototype's calculation and the installed OscarKit build on the same samples and settings for every saved observation, converts units, and compares every mapped column and record | Every difference, with its size, for each column, and the columns not yet covered. Differences already explained carry their reason. An unexplained difference in a covered column stops the slice until it is settled. |
+| Capture script | Runs the prototype on OscarKit's manufactured cases with explicit settings | One fixture per case under `tests/reference/`, holding every record and feature in the prototype's field names, converted to seconds and hertz. The OscarKit test maps the names. A check mode compares existing fixtures. |
 
 The harness replaces the earlier comparisons of peaks, baselines and spectra.
 The window, workbook and inspector comparisons keep their own checks.
+
+### Leaving the cross-checks
+
+The harness and the captured fixtures get the port started. OscarKit's own
+tests must prove the code in the end.
+
+1. A method's captured fixtures are deleted once two things hold: its
+   analytical tests cover each rule of that method in the method contract, and
+   the harness reports no unexplained difference for its columns.
+2. After the [reproduction check](#done-when), the harness no longer runs with
+   each slice. It stays in the prototype for the study's adoption.
+3. At most one end-to-end fixture of the starter project remains, generated by
+   OscarKit itself. It guards against unintended changes, and is regenerated
+   on purpose when a rule version changes.
 
 ## Checking a numerical port
 
@@ -160,11 +184,10 @@ fitted rhythm classification or generic biological presets.
 
 ## Coverage
 
-Status words: **Done**, **Partial**, **Missing**, **After the core** (decided
-when the core lands), **Deferred** (the user accepted a reason) and
-**Adopter** (project metadata that an adopter joins by observation key). A
-partial or missing status names the [roadmap](../roadmap.md) slice that closes
-the gap.
+Status words: **Done**, **Partial**, **Missing**, **Deferred** (the user
+accepted a reason) and **Adopter** (project metadata that an adopter joins by
+observation key). A partial or missing status names the
+[roadmap](../roadmap.md) slice that closes the gap.
 
 | Measurement group | What the prototype reports for each observation | Status |
 | --- | --- | --- |
@@ -175,14 +198,14 @@ the gap.
 | Size of the corrected signal | Spreads P99–P1, P95–P5 and interquartile; range (maximum − minimum); centered RMS variation on the reference segment | Missing; core summaries |
 | Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Partial: one support record in core records |
 | Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Partial: grid, total power, resolution and single-band power. The rest in core summaries. |
-| Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | After the core |
+| Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
 | Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Partial: guided cutoff, as an explicit option, in core summaries |
 | Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Partial: the rest in core summaries |
 | Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Missing: records in core records, summary in core summaries |
 | Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Partial: the rest in core summaries |
 | Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Missing; core summaries |
-| Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | After the core |
-| Waveform recurrence | Recurrence score and pair count | After the core |
+| Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
+| Waveform recurrence | Recurrence score and pair count | Deferred, as above |
 | Records | Segment, event, cycle, plateau state and supplementary point records; long spectrum table | Partial: events only. Shared records in core records; the spectrum table in saved formats. |
 | Curation | Window bounds and notes; inclusion at each scope with reasons; readout-specific sample exclusions; after-gap rules | Partial: ROI-in-window exclusions. The rest in saved formats. |
 | Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Adopter, except the window condition and declared recording metadata (saved formats) |

@@ -18,10 +18,11 @@ until the code is replaced.
 
 | Kind | Content |
 | --- | --- |
-| Users | The biologist who recorded the data, working in the desktop. A colleague who scripts the same measurement in Python. A lab that exports a set of recordings for analysis. |
-| Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, and a manufactured starter. It reproduces the prototype's measurements ([reproduction target](reproduction.md)). |
-| After the core | Sensitivity evidence: a discrete prolate spheroidal sequence (DPSS) spectrum, threshold sweeps and waveform recurrence ([decision](decisions.md#sensitivity-evidence)) |
-| Later, for a named need | A cohort view with grouping and model views, ROI roles, ratios computed from two channels, other acquisition formats, more baseline methods and plateau modes, parallel batch, figure panels |
+| Users | The biologist who recorded the data, working in the desktop. A colleague who scripts the same measurement in Python. A lab that exports a set of recordings for analysis. A typical project holds about 20 recordings gathered over months. |
+| Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, with live settings preview, and a manufactured starter. It reproduces the prototype's core measurements ([reproduction target](reproduction.md)). |
+| After the desktop | Feature inspection: a feature table, feature plots and mixed-effects model results ([scoped later](decisions.md#questions-with-a-later-trigger)) |
+| Deferred | Sensitivity evidence: threshold sweeps, waveform recurrence and a discrete prolate spheroidal sequence (DPSS) spectrum. Detector preparation separate from detection keeps them cheap to add. |
+| Later, for a named need | ROI roles, ratios computed from two channels, layout recognizers for other acquisition programs, more baseline methods and plateau modes, parallel batch, figure panels |
 | Out of scope | Image processing and ROI segmentation. Acquisition control. Group statistics and mixed-effects fitting. Automatic rhythm calls. Recommended biological presets. Multi-user editing. Study-specific reports. |
 
 ## Principles
@@ -238,12 +239,17 @@ shape the core.
 ## Results
 
 - **Records shared by both detectors** (core records). The prototype's records
-  are the model.
-  - A segment record holds its native index range, runs and status. It also stores the resolved thresholds: range limits, reversal threshold, up and down thresholds and initial state.
-  - An event record holds the detector, kind, segment, native sample index, time and value. It also holds the threshold, confirmation time, censoring and cycle.
-  - A cycle record holds the bounds, peak time and value, trough level, amplitude, crossing times, durations, slopes and status. Cycles rejected at an excluded span are included.
-  - Plateau state records and timing interval records complete the set.
-  - Unavailable fields are `None`.
+  are the model. The field names below are provisional: they follow the
+  [landmark-name proposal](decisions.md#timing-and-landmark-names), and the
+  saved-formats slice fixes the public names. Unavailable fields are `None`.
+
+  | Record | Fields |
+  | --- | --- |
+  | Segment | `segment`; `start`, `stop` (half-open native indices); `start_s`, `end_s`; `runs`; `status`; `lower`, `upper` (range limits); `reversal_threshold` (peak); `up_threshold`, `down_threshold`, `initial_state` (plateau) |
+  | Event | `detector` (`peak` or `plateau`); `kind` (`maximum`, `minimum`, `up`, `down`); `segment`; `sample` (native index); `time_s`; `value`; `threshold`; `confirmed_s`; `censored`; `cycle` |
+  | Cycle | `detector`; `segment`; `cycle`; `start_s`, `end_s`; `peak_s`, `peak_value`; `trough_level`; `amplitude`; `up_s`, `down_s`; `trough_to_trough_s` (peak) or the cycle duration; `up_to_down_s`, `down_to_up_s`, `up_to_down_fraction`; `max_slope`, `min_slope` (signal units per second); `status`, including cycles rejected at an excluded span |
+  | State (plateau) | `segment`; `state` (`high`, `low`, `unknown`); `start_s`, `end_s`; `left_censored`, `right_censored` |
+  | Timing interval | `detector`; `crossing` (`up` or `down`); `segment`; `first_cycle`, `second_cycle`; `start_s`, `end_s` |
 - **Measurement groups.** Values with one availability rule form a group with
   one `Status`. Counts form their own group, so zero events is a measurement.
   The [method contract](methods.md#availability-and-statuses) lists the groups
@@ -284,11 +290,14 @@ column mapping. The [import guide](../../docs/import.md) describes their use.
   re-import can then match ROIs by name. It asks for an explicit match when
   names are absent or the source changed.
 
-Next (saved formats): MetaFluor recognition moves to `_metafluor`, which
-returns the same mapping a user could type. The generic reader holds no
-acquisition vocabulary, and row classification becomes its own tested
-function. `Recording.from_arrays` serves Python users. A new acquisition
-format is listed as supported only with a verified mapping and manufactured
+Next (saved formats): the reader stays generic, and public names carry no
+acquisition program's name. A layout recognizer turns a known export, such as
+MetaFluor's, into the same `ColumnMapping` a user could type. MetaFluor
+recognition moves to `_metafluor`, and `MetaFluorOptions` becomes the generic
+row and layout options. The generic reader holds no acquisition vocabulary,
+and row classification becomes its own tested function.
+`Recording.from_arrays` serves Python users. A recognizer for another program
+is added when its files arrive, with a verified mapping and manufactured
 example files.
 
 ## Projects and curation
@@ -355,9 +364,12 @@ conflicts.
 replacement source is staged only with explicit matches for uncertain ROIs,
 and decisions move with their ROI. Working.
 
-**Single user.** One person edits a project at a time, and the lock prevents a
-second writer. Review records, signatures and history by person wait for the
-[inspection decision](decisions.md#inspection-tracking).
+**Single user, no review records.** One person edits a project at a time, and
+the lock prevents a second writer. Notes and reasons record what was done and
+why. The researcher freezes an analysis by exporting it: the export carries
+the results with a copy of the project's settings and curation. Review records,
+signatures and history by person wait until real use shows that notes and
+reasons are not enough.
 
 ## Exports
 
@@ -375,6 +387,7 @@ Next (saved formats), export schema version 1:
 | `spectra.csv` | Frequency bin, when requested | Key, estimator, frequency in hertz, density and its unit |
 | `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
+| `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
 | `manifest.json` | Export | Schema versions, package version and source-control revision, settings, identities and notes per readout, rule versions, source digests, sample ranges and excluded spans per observation, row counts |
 
 Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
@@ -437,7 +450,7 @@ A plug-in registry waits until a second package needs to add methods.
 | An edit protocol with descriptions | An edit-history view |
 | ROI roles, and parent suggestions from ROI geometry | A project needs roles, or geometry is imported |
 | Ratios computed from two channels | A project needs a ratio the instrument did not export |
-| Review records and concerns | The [inspection decision](decisions.md#inspection-tracking) |
+| Review records and concerns | Real use shows that notes and reasons are not enough |
 | Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |
 | A converter for the prototype's project | The reproduction check. It is written in the prototype. |
 | Parallel batch and a disk cache | A measured batch is too slow |
@@ -445,10 +458,13 @@ A plug-in registry waits until a second package needs to add methods.
 
 ## Performance budgets
 
-These targets are proposed for a named lab machine. Measure them with the
-desktop benchmark adapted from the prototype, on the manufactured project.
-Measure file reading, computation and drawing separately. Record the machine,
-library versions, workload and median wall time.
+These targets are proposed for a named lab machine. A typical project holds
+about 20 recordings, each with up to a few dozen ROIs, one or two readouts and
+a few windows. Measure the targets with the desktop benchmark adapted from the
+prototype, on the manufactured project. The desktop should also respond at
+least as quickly as the prototype's own benchmark on a project of similar
+size. Measure file reading, computation and drawing separately. Record the
+machine, library versions, workload and median wall time.
 
 | Operation | Budget |
 | --- | --- |

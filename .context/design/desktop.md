@@ -122,6 +122,13 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
 
 ### Settings preview
 
+Live preview is how a researcher judges the effect of a setting during an
+inspection session, until formal sensitivity evidence exists. A changed
+baseline, detector-input or detector setting recalculates the selected
+observation at once and redraws it on the same axes, within the
+[budgets](architecture.md#performance-budgets). The other windows of the ROI
+follow in the background. Reverting restores the cached saved result at once.
+
 The settings editor is generated from the settings field metadata, so the
 editor, the loader and the guides share one definition. Values typed in a
 display unit convert to seconds and hertz before they are stored. The editor
@@ -284,7 +291,7 @@ that range.
 - **ROI comparisons.** The prototype compares simultaneous samples of ROIs in
   one window with a correlation matrix and scatter plots. These are
   descriptive, and correlation from shared drift is not synchrony.
-- **Cohort and model views.** Start with one feature across observations, with
-  its units, grouping and missing values. A later view could show an existing
-  mixed-effects fit beside the observations and groups behind it
-  ([workflow](workflow.md#cohort-results-and-models)).
+- **Feature inspection.** A feature table, feature plots as in the MATLAB
+  toolbox, and mixed-effects model results
+  ([scoped later](decisions.md#questions-with-a-later-trigger),
+  [workflow](workflow.md#cohort-results-and-models)).

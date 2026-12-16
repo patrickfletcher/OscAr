@@ -18,7 +18,9 @@ recorded the data needs three things. They need to follow one region of
 interest (ROI) across exposures, trim and exclude with recorded reasons, and
 see how processing changes a measurement. A colleague using Python should
 recover the same samples, units, settings and result. Lab members and other
-labs should get the same numbers from the same project and settings.
+labs should get the same numbers from the same project and settings, from
+whichever acquisition program exported their files. A typical project holds
+about 20 recordings, gathered over months.
 
 **What this builds on**: The [frozen MATLAB toolbox](../matlab/README.md)
 supplies the detector lineage. A private Python research prototype supplies the
@@ -26,9 +28,9 @@ numerical reference and most method knowledge. An archived MATLAB redesign
 supplies import, curation and export failure cases.
 [Using the earlier implementations](design/reproduction.md#using-the-earlier-implementations)
 
-**What version 1.0 must reproduce**: every per-observation measurement and
-record of the prototype, under the prototype's own settings. The user may
-defer a group. [Reproduction target](design/reproduction.md)
+**What version 1.0 must reproduce**: every core per-observation measurement
+and record of the prototype, under the prototype's own settings. Sensitivity
+evidence is deferred. [Reproduction target](design/reproduction.md)
 
 ## Current Reality
 
@@ -67,17 +69,20 @@ user's and the resolved vocabulary.
 
 ## Current Work
 
-**Next task**: The core-records slice in the [roadmap](roadmap.md). It adapts
-the prototype's detectors, adds the plateau detector and shared records, and
-makes `analyze` the only composition. Every reproduced value stays unchanged.
+**Next task**: Step 1 of the core-records slice in the [roadmap](roadmap.md):
+the tests move into their layers, and `Status` and the rule table arrive with
+no value change. Steps 2 and 3 adapt the prototype's detectors, add the plateau
+detector and make `analyze` the only composition.
 
-**Decisions for the user**: five choices and three goal questions in the
-[decision register](design/decisions.md#decisions-for-you). None blocks the
-next slice.
+**In parallel, in the prototype**: extend the capture script to every record,
+then build the comparison harness before core records is merged
+([work streams](roadmap.md#work-streams)).
 
-**Prototype work**: The comparison harness and the capture script are written
-once in the prototype, before the core-records slice is checked
-([how a port is done](design/reproduction.md#the-harness-and-the-capture-script)).
+**Open decisions**: installation, and the names of the timing and landmark
+measures ([decision register](design/decisions.md#open-decisions)). Neither
+blocks the next slice.
+
+**Milestone**: the study's [collaborator handoff](roadmap.md#after-the-desktop).
 
 ## Scientific Work, Evidence, and Outputs
 
