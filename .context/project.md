@@ -42,6 +42,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Segments with bridged exclusions.
 - Peak detection on unsmoothed or fixed-low-pass input, with crossing timing.
 - A Hann spectrum with band power.
+- A status with a description for every unavailable value, and versioned rules.
 - Exports of features, events and settings.
 - A single-recording project with undo and recoverable saves.
 - The inspector over the same calls, and a manufactured starter.

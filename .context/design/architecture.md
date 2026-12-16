@@ -250,7 +250,7 @@ shape the core.
   | Event | `detector` (`peak` or `plateau`); `kind` (`maximum`, `minimum`, `up`, `down`); `segment`; `sample` (native index); `time_s`; `value`; `threshold`; `confirmed_s`; `censored`; `cycle` |
   | Cycle | `detector`; `segment`; `cycle`; `start_s`, `end_s`; `peak_s`, `peak_value`; `trough_level`; `amplitude`; `up_s`, `down_s`; `trough_to_trough_s` (peak) or the cycle duration; `up_to_down_s`, `down_to_up_s`, `up_to_down_fraction`; `max_slope`, `min_slope` (signal units per second); `status`, including cycles rejected at an excluded span |
   | State (plateau) | `segment`; `state` (`high`, `low`, `unknown`); `start_s`, `end_s`; `left_censored`, `right_censored` |
-  | Timing interval | `detector`; `crossing` (`up` or `down`); `segment`; `first_cycle`, `second_cycle`; `start_s`, `end_s` |
+  | Timing interval | `detector`; `crossing` (`up` or `down`); `segment` of the first cycle; `first_cycle`, `second_cycle`; `start_s`, `end_s`; `status`, which gives the reason when a break, an excluded span or a rejected cycle separates the two cycles |
 - **Measurement groups.** Values with one availability rule form a group with
   one `Status`. Counts form their own group, so zero events is a measurement.
   The [method contract](methods.md#availability-and-statuses) lists the groups

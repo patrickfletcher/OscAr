@@ -7,9 +7,12 @@ Update when: a rule, threshold, status or tolerance changes; bump the rule's ver
 Version 1 follows the prototype except for the
 [intended differences](#intended-differences-from-the-prototype). Each rule
 has a version. A change that alters a number bumps it. Results and exports
-record the versions they used. The [rule registry](../../src/oscarkit/_rules.py)
+record the versions they used. An identifier is the rule's name in the table
+below, `@` and the version, such as `support.gap@1`. The [rule registry](../../src/oscarkit/_rules.py)
 supplies the calculation tolerances and the identifiers used by peak results
-and exports. A rule marked *planned* describes a method not yet ported.
+and exports. It still spells three rules as the earlier code did; core-records
+step 2 aligns them, because no saved table depends on them yet.
+A rule marked *planned* describes a method not yet ported.
 Read the prototype before implementing it
 ([reproduction target](reproduction.md)). This contract uses the
 [resolved vocabulary](decisions.md#vocabulary).
@@ -217,6 +220,10 @@ Positive floors break scale invariance.
   (`timing.edges`).
 - An interval joins the same crossing in two adjacent complete cycles of one
   segment. Intervals never join segments, excluded spans or rejected cycles.
+  Consecutive cycles that a segment break, an excluded span or a rejected
+  cycle separates still get a timing record, with no duration and a status
+  that gives the reason, as in the prototype. The break then stays visible in
+  the timing table.
 - Pooled timing combines slopes and intervals over the measured segments, as
   the prototype's primary timing does. Under `longest_segment`, the pooled
   result, the only segment and the reference segment coincide. Timing for
@@ -306,6 +313,8 @@ with the prototype and MATLAB.
 | OscarKit `excluded`, `all_excluded` | `EXCLUDED` for a curated decision; `ALL_EXCLUDED` when sample exclusions cover the window |
 | OscarKit `upstream_unavailable` | `UPSTREAM_UNAVAILABLE` |
 | `no_spectral_guide` | Detector-input flag: unfiltered, no guide |
+| Prototype support labels `selected_longest_continuous`, `observed_segments_with_explicit_exclusions` | `OK` for the support, with the policy and the excluded-sample count in their own fields |
+| Prototype preparation labels `unfiltered`, `fixed_lowpass`, `spectrum_guided`, `per_segment_spectral_guides` | The smoothing applied to each segment: off, fixed or guided |
 | `partial` | The peak status describes the measured segments. `n_unanalyzed_segments` counts selected segments omitted when a measurement is available. A usable baseline reports `OK` with counts of unfitted and zero-divisor samples. |
 | `ok`, `success`, `eligible_*`, `measured_*`, `unique_peak` | `OK` |
 
@@ -330,6 +339,9 @@ results may change.
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
 | Timing for segments other than the reference | Not reported | Reported |
 | Status names and partial results | Mixed vocabularies | The `Status` enum above. A flat segment and an isolated sample give zero events and [one unanalyzed segment](../../tests/integration/test_starter.py). An [unrepresentable grid](../../tests/numerics/test_spectrum.py) reports `NUMERICAL_LIMIT`. |
+| Support label | `observed_segments_with_explicit_exclusions` for any support with several segments, even with no excluded sample | The support status, with the policy and the excluded-sample count as separate fields |
+| Preparation label | `per_segment_spectral_guides` for any preparation with several segments, even with smoothing off | The smoothing applied to each segment |
+| Relative primary power column | `primary_fraction_of_0p2_2_cpm`, named for 0.2–2 cycles/min whatever the configured bands | Relative primary power, with its denominator band in the data dictionary and the manifest. Values are unchanged. |
 
 ## Comparison normalization and tolerances
 

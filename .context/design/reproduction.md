@@ -142,25 +142,22 @@ crossing, so no interval within a segment exists.
 The [timing tests](../../tests/numerics/test_compute.py) also exercise segments whose
 timing directions differ from the pooled choice.
 
-**Next captures.** The capture script adds the plateau detector, summaries,
-spectra and agreement on the same manufactured inputs, and on these:
+**Prototype capture.** The capture script recorded nine manufactured cases,
+each with its inputs, settings, records, summaries and spectra:
 
-- a sine;
-- a trapezoid with missing samples;
-- a flat trace;
-- a short window;
-- drift;
-- alternating pulses;
-- a spike artifact;
-- a damped transient;
+- the three peak reference cases;
 - a square wave;
-- irregular timing;
-- a long gap;
-- excluded runs with and without a bridge.
+- a constant high trace;
+- a censored first state;
+- an acquisition gap;
+- an excluded run, with and without a bridge.
 
-Generated inputs state that they are test fixtures, not biological validation.
-Pair each periodic trace with a drift-and-noise control under the same
-settings, including the detector floor.
+They wait in `.scratch/reference-capture/` until core-records step 2 moves
+them into `tests/reference/`; a notes file there describes the adoption. Add a
+case only when a slice needs a reference these lack, such as alternating pulses
+for the timing summaries, and pair a new periodic case with a drift-and-noise
+control under the same settings. Generated cases are test fixtures, not
+biological validation.
 
 ## Using the earlier implementations
 

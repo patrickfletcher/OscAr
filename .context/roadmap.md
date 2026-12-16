@@ -50,9 +50,11 @@ feel.
 5. Adapted code passes the private-pattern check in `.local/reference.md`.
 6. The changelog records user-facing changes. Guides wait for the
    documentation pass.
-7. The report names the columns the harness should now cover. The user, or a
-   session in the prototype, runs the harness and the capture check. The slice
-   is complete when no unexplained difference remains.
+7. The prototype comparisons that exist for the methods the step touches show
+   no unexplained difference. Until the harness exists, these are the earlier
+   per-method comparisons; after that, the harness. The user, or a session in
+   the prototype, runs them, and the report names the columns they should now
+   cover. A step merges into `main` once this item holds with the others.
 8. The finished step, slice row or work-stream item is deleted from this
    roadmap in the same commit. The first remaining item of each stream is then
    the next task.
@@ -77,7 +79,7 @@ study-side work" section, which `.local/reference.md` locates.
 
 | Stream | Where | Remaining items, in order |
 | --- | --- | --- |
-| Prototype tools | A session started in the prototype, under its rules | 1. The capture of every record, plateaus included, on manufactured cases. 2. The comparison harness, starting with the coverage of the existing comparisons, ready before core records is merged. |
+| Prototype tools | A session started in the prototype, under its rules | The comparison harness, starting with the coverage of the earlier comparisons and the statuses. Core-records step 2 needs it before merging, because step 2 changes the result types that the earlier comparisons read. Its first run, on `main`, also checks step 1 on the prototype's recordings; fix any unexplained difference it finds on `main`. |
 | OscarKit slices | A session here, one slice or step at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 
@@ -85,8 +87,8 @@ study-side work" section, which `.local/reference.md` locates.
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Core records | Step 2: adapt the prototype's detectors into `_detect`: records shared by both detectors that store their resolved thresholds, with the [field names](design/architecture.md#results); the peak detector; the plateau detector in its relative-range and absolute modes; preparation separate from detection. It replaces the peak kernel, and adopts the captured fixtures from `.scratch/reference-capture/` into `tests/reference/`. Step 3: a `SupportResult`, and `analyze` as the only composition of the baseline, support, reference spectrum, detector input and both detectors, with `estimate_spectrum` as a step. | Every existing test keeps its values. Analytical plateau tests: hand-counted states, a constant high trace with no transitions, a censored first state and a gap. The captured plateau fixtures match. The harness shows no unexplained difference. |
-| Core summaries | Adapt the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option; event–spectrum agreement | The harness covers every core column with no unexplained difference. The noise-only control and the known pulses behave as the method contract says. |
+| Core records | Step 2: adapt the prototype's detectors into `_detect`: records shared by both detectors that store their resolved thresholds, with the [field names](design/architecture.md#results); the peak detector; the plateau detector in its relative-range and absolute modes; preparation separate from detection. It replaces the peak kernel, and adopts the captured fixtures from `.scratch/reference-capture/` into `tests/reference/` as its notes file describes. It respells the registry's three earlier rule identifiers to the rule names. Step 3: a `SupportResult`, and `analyze` as the only composition of the baseline, support, reference spectrum, detector input and both detectors, with `estimate_spectrum` as a step. | Every existing test keeps its values. Analytical plateau tests: hand-counted states, a constant high trace with no transitions, a censored first state and a gap. The captured fixtures match on events, cycles, states and extrema. The harness shows no unexplained difference. |
+| Core summaries | Adapt the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option; event–spectrum agreement | The captured fixtures match on timing intervals, summaries and spectra. The harness covers every core column with no unexplained difference. The noise-only control and the known pulses behave as the method contract says. |
 
 ## Saved formats
 
