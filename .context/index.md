@@ -13,7 +13,7 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
   - Purpose: describe the design OscarKit is built to: layers, data model, settings, computation, results, readers, projects, exports and what the desktop needs from the library.
   - Read when: implementing or restructuring a package feature, or judging whether a change fits the design.
 - [design/decisions.md](design/decisions.md)
-  - Purpose: list the open design, vocabulary and scope choices with their options and a working direction, the resolved vocabulary that R1 applies, and the lab feedback that could change the design.
+  - Purpose: list the choices that are the user's to make, with options, a recommendation and a due point; the working directions changed to remove work; the settled defaults; the vocabulary; and the questions for a lab session.
   - Read when: before a slice that a listed decision affects, when naming anything, or when resolving a decision.
 - [design/desktop.md](design/desktop.md)
   - Purpose: define what the desktop shows, how a researcher navigates and edits, and how the desktop uses the library.
@@ -22,7 +22,7 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
   - Purpose: state the numerical rules, availability conditions, statuses, intended differences and comparison tolerances that each calculation follows.
   - Read when: implementing, porting or checking a calculation, or judging whether a change alters a reproduced value.
 - [design/reproduction.md](design/reproduction.md)
-  - Purpose: state what version 1.0 must reproduce from the prototype, how a port is checked, what is captured and covered now, and how a prototype project is converted.
+  - Purpose: state what version 1.0 must reproduce from the prototype, how a port is done and checked, what is captured and covered now, and how a prototype project is converted.
   - Read when: choosing the next method, porting or checking one, or judging whether a redesign may change a value.
 - [design/workflow.md](design/workflow.md)
   - Purpose: describe the researcher's path from one recording to an export of many, what each saved decision means and at which scope it acts.

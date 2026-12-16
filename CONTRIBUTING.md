@@ -42,9 +42,11 @@ checks the built distributions.
 - Describe changes to the programming interface in the tracked project context.
   Use `docs/` for public guides and reference. Use the ignored `.scratch/`
   directory for temporary plans.
-- When a control or export field changes, follow the [practice recording](docs/getting-started.md)
-  with the installed package. Check its button labels, picture and example
-  spreadsheet row. Keep the Python example runnable from the same recording.
+- When a control or export field changes in a released version, follow the
+  [practice recording](docs/getting-started.md) with the installed package.
+  Check its button labels, picture and example spreadsheet row. Keep the
+  Python example runnable from the same recording. Before version 1.0, one
+  documentation pass updates the guides together.
 - For a lab trial, build the wheel into an empty folder and pair it with the
   guide from the same commit. Local builds can share a version number.
 - Write commit messages as

@@ -9,8 +9,8 @@ Version 1 follows the prototype except for the
 has a version. A change that alters a number bumps it, and results and exports
 record the versions they used. A rule marked *planned* describes a method not
 yet ported. Read the prototype before implementing it
-([reproduction target](reproduction.md)). This contract uses the vocabulary
-that R1 applies ([decision register](decisions.md#vocabulary-for-r1)).
+([reproduction target](reproduction.md)). This contract uses the
+[resolved vocabulary](decisions.md#vocabulary).
 
 ## Rules
 
@@ -29,16 +29,16 @@ that R1 applies ([decision register](decisions.md#vocabulary-for-r1)).
 | `spectrum.periodogram` | Periodic Hann taper; `scipy.signal.periodogram` with `detrend=False`, one-sided, density scaling; `nfft = max(2048, 2**ceil(log2(n)))` | Working |
 | `spectrum.support` | Support duration `(n - 1) × interval`; resolution is its reciprocal | Working |
 | `spectrum.bands` | Integrate the piecewise-constant density over the cell around each bin centre, by exact overlap with the band. End cells are extrapolated. | Working |
-| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Planned (R5) |
-| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Planned (R5) |
+| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Planned (core summaries) |
+| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Planned (core summaries) |
 | `spectrum.dpss` | `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` | After the core |
 | `detect.prepare` | [Detector input](#detector-input) | Working for a fixed cutoff of order 2 |
-| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Planned (R6) |
+| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Planned (core summaries) |
 | `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
-| `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Peak working; plateau planned (R3) |
+| `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Peak working; plateau planned (core records) |
 | `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossings are interpolated inside their sample pair. | Partly working |
 | `timing.edges` | Slope at the sample pair `searchsorted(t, crossing, "left")`, over cycles with both crossings and nonzero slopes. Medians per direction; rising wins a tie. | Working |
-| `agreement` | [Timing and agreement](#timing-and-agreement) | Planned (R6) |
+| `agreement` | [Timing and agreement](#timing-and-agreement) | Planned (core summaries) |
 
 ## Sampling interval, windows and segments
 
@@ -125,7 +125,7 @@ cycles/min, sampled every 0.1 min. The padded estimate peaks at 0.2685546875
 cycles/min, and an unpadded periodogram peaks at 0.2666666667 cycles/min.
 Version 1 reports the padded value.
 
-**Named bands** (R5). The prototype derives its four fixed bands from a target
+**Named bands** (core summaries). The prototype derives its four fixed bands from a target
 range and a primary range, with `target.low < primary.low < primary.high <
 target.high`. The slow band is `[target.low, primary.low]` and the fast band
 is `[primary.high, target.high]`. OscarKit settings hold a target range and a
@@ -148,7 +148,7 @@ express the prototype's four bands exactly.
   - the output is not finite.
 
   Other segments still give measurements.
-- **Spectrum-guided** (R6) is an explicit option and never a default. Each
+- **Spectrum-guided** (core summaries) is an explicit option and never a default. Each
   measured segment's own adaptive spectral peak sets its cutoff
   (`detect.guide`). Under `longest_segment`, that segment is the reference
   segment. A segment without a supported peak is detected unfiltered and
@@ -176,13 +176,13 @@ trough level. The span runs between the first and last samples at or above
 `trough level + span_level × amplitude`. It is unavailable when it reaches
 either end of the cycle.
 
-**Plateau detector** (`detect.plateau`, R3). Thresholds are resolved for each
+**Plateau detector** (`detect.plateau`, core records). Thresholds are resolved for each
 segment.
 
 | Mode | Up threshold | Down threshold | Valid settings | Port |
 | --- | --- | --- | --- | --- |
-| `relative_range` | `lower + up × range` | `lower + down × range` | `0 <= down <= up <= 1` | R3 |
-| `absolute` | `up` | `down` | finite, `up >= down` | R3 |
+| `relative_range` | `lower + up × range` | `lower + down × range` | `0 <= down <= up <= 1` | Core records |
+| `absolute` | `up` | `down` | finite, `up >= down` | Core records |
 | `mean_offset` | `mean + up × range` | `mean - down × range` | `up >= 0`, `down >= 0` | On request |
 | `median_offset` | `median + up × range` | `median - down × range` | as `mean_offset` | On request |
 | `median_absolute` | `median + up` | `median - down` | as `mean_offset` | On request |
@@ -220,9 +220,9 @@ Positive floors break scale invariance.
   result, the only segment and the reference segment coincide. Timing for
   segments other than the reference is new in OscarKit.
 - Period support holds when the longest run of adjacent intervals reaches
-  `minimum_intervals`. A frequency flag (R5) says whether the reciprocal of the
+  `minimum_intervals`. A frequency flag (core summaries) says whether the reciprocal of the
   mean interval lies inside the adaptive search range.
-- **Agreement** (R6) is descriptive and never a gate. It compares the
+- **Agreement** (core summaries) is descriptive and never a gate. It compares the
   reference segment's own timing, with its own direction, with the reference
   spectrum's adaptive peak. For each harmonic `h`, the error in resolution
   cells is `|h / period - peak| × duration`, using the reference segment's
@@ -230,8 +230,8 @@ Positive floors break scale invariance.
   harmonic. Guided smoothing uses the same spectrum, so agreement under guided
   smoothing is dependent evidence.
 
-Which timing quantity is reported as a detector's period is
-[still open](decisions.md#timing).
+The [timing headline decision](decisions.md#timing-headline) fixes which of
+these the export calls a detector's period. Both are computed either way.
 
 ## Availability and statuses
 
@@ -274,7 +274,7 @@ the sample standard deviation.
 | `ERROR` | execution | Unexpected exception during a batch |
 
 Statuses are stable snake_case strings with a free-text detail per instance.
-R1 maps the current free strings as follows. Prototype and MATLAB statuses map
+The core-records slice maps the current free strings as follows. Prototype and MATLAB statuses map
 the same way when their results are compared.
 
 | Earlier status | New status |

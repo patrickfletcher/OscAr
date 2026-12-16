@@ -58,23 +58,26 @@ The prototype keeps its findings. CI has not run, because nothing is pushed.
 Installation on a colleague's computer, macOS and Linux remain untried.
 
 **Where the design stands**: The [architecture](design/architecture.md) is
-the target design, with each part's status. The
+the target design, with each part's status. Most remaining parts are adapted
+from the prototype's working code
+([port modes](design/reproduction.md#how-a-port-is-done)). The
 [method contract](design/methods.md) holds the numerical rules. The
-[decision register](design/decisions.md) holds the open choices and the
-resolved vocabulary. The context uses that vocabulary already. Code and guides
-keep their current names until slice R1.
+[decision register](design/decisions.md) holds the choices that are the
+user's and the resolved vocabulary.
 
 ## Current Work
 
-**Next task**: Slice R1 in the [roadmap](roadmap.md). It builds one
-composition with shared records and a status enum, and applies the resolved
-vocabulary. Every reproduced value stays unchanged. Settle the
-[timing decision](design/decisions.md#timing) while generalizing the event
-detectors.
+**Next task**: The core-records slice in the [roadmap](roadmap.md). It adapts
+the prototype's detectors, adds the plateau detector and shared records, and
+makes `analyze` the only composition. Every reproduced value stays unchanged.
 
-**Before R2**: Ask lab members where they keep project folders and how they
-organize recordings ([lab feedback](design/decisions.md#lab-feedback-that-could-change-the-design)).
-R2 fixes the saved formats.
+**Decisions for the user**: five choices and three goal questions in the
+[decision register](design/decisions.md#decisions-for-you). None blocks the
+next slice.
+
+**Prototype work**: The comparison harness and the capture script are written
+once in the prototype, before the core-records slice is checked
+([how a port is done](design/reproduction.md#the-harness-and-the-capture-script)).
 
 ## Scientific Work, Evidence, and Outputs
 

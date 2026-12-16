@@ -30,7 +30,7 @@ excludes an ROI in a window with a reason, undoes and redoes, saves and
 reopens, and re-imports a changed source. It calculates synchronously inside
 one widget class. The [inspector tests](../../tests/test_inspector.py) force a
 failed recalculation after a successful one, and match plotted landmarks to
-the script export. D1 replaces this structure.
+the script export. The desktop-frame slice replaces this structure.
 
 ## Lessons from the prototype
 
@@ -46,6 +46,8 @@ ROI families.
 | A save first lists the exact scopes and the values before and after | **Save project** shows the pending changes before writing |
 | Its settings form stores the detectors' shared controls twice for each readout | Give each shared setting one field ([controls](#which-controls-belong-together)) |
 | Previewed settings are visibly temporary and never exported | Label results under temporary settings **Preview**; export only saved settings |
+| One main-window class of about 2,000 lines holds the selection, results, jobs and widgets | Keep that state in a Qt-free view model, so navigation and stale-result rules are tested without widgets |
+| Review notes, spatial correlations, an oscillation check, a noise reference and a cycle-model tab serve the study | Leave them in the prototype ([parts to leave](#parts-to-lift-and-parts-to-leave)) |
 
 ## Architecture
 
@@ -66,21 +68,23 @@ class InspectorModel:
     def undo(self) -> None: ...
     def redo(self) -> None: ...
     def preview_settings(self, settings: ProjectSettings | None) -> None: ...
-    def wanted(self) -> tuple[tuple[ObservationKey, ComputationIdentity], ...]: ...
-    def accept(self, key: ObservationKey, identity: ComputationIdentity,
-               result: ObservationResult) -> bool: ...
+    def wanted(self) -> tuple[RequestKey, ...]: ...
+    def accept(self, key: RequestKey, result: ObservationResult) -> bool: ...
     def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]: ...
 ```
 
 ### Background computation and stale results
 
-- **Request key.** Each request is an observation key with its computation
-  identity, computed before any work. A trim changes the data identity, and a
-  settings preview changes the settings identity.
-- **Stale results are never drawn.** `accept` draws a result only when its key
-  and identity match a pair in `wanted()`. A late result for an earlier trim,
-  ROI or setting goes into the cache. Returning to that state reuses it at
-  once.
+The prototype's mechanism works and is simple. Keep it, with a fuller key.
+
+- **Request key.** Each request is keyed by the recording, window bounds, ROI
+  and readout, the settings identity, and the recording's exclusion version.
+  A trim changes the bounds. A settings preview changes the settings identity.
+  A sample exclusion changes the exclusion version.
+- **Stale results are never drawn.** A finished result is stored under its key.
+  The view draws it only when its key equals the key of the current request. A
+  late result for an earlier trim, ROI or setting stays in the cache, so
+  returning to that state reuses it at once.
 - **Failed recalculation.** Clear the derived curves, markers and values as
   soon as their input changes. If the new calculation fails, show its reason
   beside the raw samples. Returning to the previous settings shows their
@@ -91,8 +95,30 @@ class InspectorModel:
   is dropped, and running work finishes into the cache.
 - **Distinct empty states.** Pending, failed, excluded, unavailable with its
   reason, and measured with zero events each look different.
-- A small thread pool computes observations. Results reach Qt through a queued
-  signal. Measure latency before adding processes.
+- **Debounced previews.** While a bound is dragged or a value typed, show the
+  cheap preview at once and request the full calculation after a short pause.
+- **Threads.** A Qt thread pool runs one calculation job at a time, as in the
+  prototype, and exports run in their own pool. Results reach Qt through a
+  queued signal. Measure latency before adding workers or processes.
+
+### Parts to lift and parts to leave
+
+`.local/reference.md` names the prototype's files and line ranges.
+
+| Lift from the prototype, with small changes | Leave in the prototype |
+| --- | --- |
+| A wide invisible hit area around each draggable boundary | The review queue and review notes |
+| Plot titles that wrap when the window narrows | Spatial time courses, correlation matrices and ROI scatter plots |
+| Trace display that breaks lines at gaps, and detector traces that never join segments | The oscillation check tab |
+| Event tooltips with window, ROI, time, units, threshold and cycle | The noise reference and the background-plus-cycle model |
+| A bundle of plot items for each readout, and the dual-axis overlay | Settings forms tied to the study's configuration |
+| The event-point dialog kept in step with the **View** menu | Matplotlib report renderers |
+| A compact numeric field that keeps full precision while editing | |
+| The background job and signal pattern for calculations and exports | |
+| Navigation, view-state capture and restore, axis fit and link commands, and keyboard shortcuts | |
+| The Qt line roles and palettes of the shared plot style | |
+| The latency benchmark for loading, navigation, saving and export | |
+| The generic desktop tests | |
 
 ### Settings preview
 
@@ -108,7 +134,7 @@ settings.
 
 | Preference | Default | Meaning |
 | --- | --- | --- |
-| Time unit | The source file's time unit | Axes, fields and tooltips only ([decision](decisions.md#inspector-time-unit)) |
+| Time unit | The source file's time unit | Axes, fields and tooltips only |
 | Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
 | Context ROIs, baseline, detector input, censored points | Shown | Layers |
 | Event layers | Peak-detector maxima and minima | Which detector points to draw |

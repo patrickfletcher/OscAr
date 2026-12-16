@@ -5,21 +5,23 @@ Read when: implementing or restructuring a package feature, or judging whether a
 Update when: a design decision is made or reversed, or a planned part lands and its status changes.
 
 The headless library computes every number. Scripts, project exports and the
-desktop consume its returned results. Each part below is marked **Working**,
-**Next** with its [roadmap](../roadmap.md) slice, or **Deferred** with the
-need that would justify it. The [method contract](methods.md) holds the
-numerical rules, and the [decision register](decisions.md) holds open choices
-and the vocabulary that slice R1 applies. This document uses that vocabulary.
-The code keeps its current names until R1.
+desktop consume its returned results. Most remaining parts are adapted from
+the prototype ([how a port is done](reproduction.md#how-a-port-is-done)).
+Each part below is marked **Working**, **Next** with its
+[roadmap](../roadmap.md) slice, or **Deferred** with the need that would
+justify it. The [method contract](methods.md) holds the numerical rules, and
+the [decision register](decisions.md) holds the open choices and the
+vocabulary. This document uses that vocabulary. Code keeps its earlier names
+until the code is replaced.
 
 ## Scope
 
 | Kind | Content |
 | --- | --- |
 | Users | The biologist who recorded the data, working in the desktop. A colleague who scripts the same measurement in Python. A lab that exports a set of recordings for analysis. |
-| Version 1.0 | Excel and CSV import. Projects of many recordings with windows, exclusions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, and a manufactured starter. It reproduces the prototype's measurements ([reproduction target](reproduction.md)). |
-| After the core | Sensitivity evidence: a discrete prolate spheroidal sequence (DPSS) spectrum, threshold sweeps and waveform recurrence. Their place in 1.0 is [decided when the core lands](decisions.md#sensitivity-evidence-after-the-core). |
-| Later, for a named need | Cohort and model views, ROI families, ratios computed from two channels, other acquisition formats, more baseline methods and plateau modes, parallel batch, figure panels. |
+| Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, and a manufactured starter. It reproduces the prototype's measurements ([reproduction target](reproduction.md)). |
+| After the core | Sensitivity evidence: a discrete prolate spheroidal sequence (DPSS) spectrum, threshold sweeps and waveform recurrence ([decision](decisions.md#sensitivity-evidence)) |
+| Later, for a named need | A cohort view with grouping and model views, ROI roles, ratios computed from two channels, other acquisition formats, more baseline methods and plateau modes, parallel batch, figure panels |
 | Out of scope | Image processing and ROI segmentation. Acquisition control. Group statistics and mixed-effects fitting. Automatic rhythm calls. Recommended biological presets. Multi-user editing. Study-specific reports. |
 
 ## Principles
@@ -32,7 +34,8 @@ The code keeps its current names until R1.
 | Immutable values | Frozen, keyword-only dataclasses. Arrays are stored as bytes and exposed as read-only views. Edits return new values. |
 | Unavailable is not zero | Each value belongs to a group with a `Status`. Unavailable scalars are `None`, array elements `NaN` and table cells empty. A count can be a measured zero. |
 | Qualification differs from availability | Support flags describe a value and never remove it. Examples are period support, band tiers, edge flags and censoring. |
-| Curation is data | Windows, exclusions, sample exclusions and notes are saved records with a scope and a reason. Settings hold no recording identities. |
+| Curation is data | Windows, inclusion decisions, sample exclusions and notes are saved records with a scope and a reason. Settings hold no recording identities. |
+| Record why | A window note, an exclusion reason and a settings note say why a choice was made. Exports carry them. |
 | Methods stay separate | Spectra and detectors are separate evidence. Their agreement is descriptive and never a gate. |
 | Suggestions are not decisions | A generated candidate, such as a window proposed from protocol marks, becomes a decision only when the researcher accepts it. |
 | Errors for misuse, statuses for data | Invalid settings or a malformed file raise an exception. A value the data cannot support returns a status with a reason. |
@@ -45,16 +48,16 @@ its first caller exists.
 
 | Module | Responsibility | Status |
 | --- | --- | --- |
-| `model` | Time base, recording, window, readout, observation key and observation | Working. R2 removes curation fields from `Observation`. |
-| `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. R2 adds the sections, schema version, identity and the writer, which now sits in `_project_files`. |
-| `results` | `Status`, shared records, measurement groups and result types | Next (R1). The records are in `compute` now. |
-| `compute` | `analyze` and the public step functions | Working for peaks. R1 makes it the only composition. |
-| `_rules` | Rule versions and named numerical tolerances | Next (R1). Tolerances are inline literals now. |
-| `_support`, `_baseline`, `_spectrum`, `_filters`, `_peaks`, `_plateaus`, `_timing`, `_summaries` | One method each | The first four work. R1 moves `_peaks` and `_timing` out of `compute`. The rest land with their slices. |
-| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. R2 moves MetaFluor recognition into `_metafluor`. |
-| `export` | Column catalog, feature, event and cycle tables, data dictionary and manifest | Working as `_exports`. R2 adds the catalog and the schema. |
-| `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for one recording. R2 makes it multi-recording. |
-| `desktop/` | Qt-free view model, Qt widgets, background computation, display preferences and plot style | Working as one widget class. D1 rebuilds it. |
+| `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
+| `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. Saved formats adds the sections, schema version, identity, notes and the writer, which now sits in `_project_files`. |
+| `results` | `Status`, shared records, measurement groups and result types | Next (core records). The records are in `compute` now. |
+| `compute` | `analyze` and the public step functions | Working for peaks. Core records makes it the only composition. |
+| `_rules` | Rule versions and named numerical tolerances | Next (core records). Tolerances are inline literals now. |
+| `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | The first four work. Core records adds `_detect`; core summaries adds the rest. |
+| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. Saved formats moves MetaFluor recognition into `_metafluor`. |
+| `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
+| `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for one recording. Saved formats makes it multi-recording. |
+| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working as one widget class. The desktop frame rebuilds it. |
 
 Dependencies point down this table. The desktop uses only the public API.
 The core installs NumPy and SciPy. The `excel` extra adds the workbook readers.
@@ -73,13 +76,14 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 
 | Type | Holds | Status |
 | --- | --- | --- |
-| `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working, with `cadence_s` until R1 |
+| `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working, with `cadence_s` until core records |
 | `Recording` | Recording ID, time base, one signal column per channel and ROI, protocol marks with source rows, and source provenance | Working |
-| `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. R2 replaces `options_json` with a typed selection and moves MetaFluor fields out. |
-| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, and permission to cross a protocol mark | Working without `condition`, which R2 adds |
+| `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. Saved formats replaces `options_json` with a typed selection and moves MetaFluor fields out. |
+| `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Next (saved formats) |
+| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, and permission to cross a protocol mark | Working without `condition`, which saved formats adds |
 | `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. | Working. Ratios computed from two channels are deferred. |
 | `ObservationKey` | Recording, window, ROI and readout | Working |
-| `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working with extra curation fields, which R2 removes |
+| `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working with extra curation fields, which saved formats removes |
 
 **Sampling interval.** The interval belongs to the recording. The library
 infers it once from the full time axis with the prototype's rule
@@ -97,6 +101,10 @@ For adjacent exposures, the editor shows which window holds the sample at the
 shared edge. On a 30 s grid where the second exposure starts at 60 s, the first
 window ends at 30 s.
 
+**ROIs.** ROIs come from the source columns. The project's ROI table can give
+an ROI a parent, so ROIs form a forest. A top-level ROI has no parent. Parent
+links are curated. Roles and parent suggestions from geometry are deferred.
+
 **Observation.** An observation is the numerical input of one measurement:
 one readout of one ROI in one window. `build_observation(recording, window,
 roi_id, readout, excluded=mask)` slices the recording and a full-recording
@@ -110,41 +118,48 @@ recording's provenance by native index.
 ## Settings
 
 Working now: one `AnalysisSettings` with nested baseline, detector-input,
-peak and support settings, loaded from TOML. Slice R2a turns it into the
-contract below.
+peak and support settings, loaded from TOML. The saved-formats slice turns it
+into the contract below.
 
-| Section | Holds | Default |
-| --- | --- | --- |
-| `sampling` | Gap limit in sampling intervals; widest bridge in seconds | 1.5 intervals; no bridges |
-| `support` | Which segments the detectors measure (`longest_segment` or `all_segments`); adjacent intervals needed for period support | longest segment; 2 |
-| `baseline` | Method and its parameters (`polynomial`, `anchored_butterworth`); correction (`none`, `subtract`, `fractional`); where fits split | no baseline; no correction; never split |
-| `spectrum` | Estimator; detrending; target range and named fixed bands; minimum cycles at a band's lower edge; minimum samples per cycle for the adaptive search | Hann periodogram; mean removed; no bands; 2; 5 |
-| `detector_input` | Smoothing (`off`, `fixed`, `spectrum_guided`); range percentiles; minimum range; crossing interpolation | off; 0–100; 0; on |
-| `peak` | Reversal fraction, minimum reversal, span level | 0.35; 0; 0.5 |
-| `plateau` | Threshold method, up and down thresholds (R3) | relative range; 0.5; 0.4 |
-| `agreement` | Harmonics compared; tolerance in resolution cells (R6) | 1, 2, 3; 0.5 |
+| Section | Scope | Holds | Default |
+| --- | --- | --- | --- |
+| `sampling` | Project | Gap limit in sampling intervals; widest bridge in seconds | 1.5 intervals; no bridges |
+| `support` | Project | Which segments the detectors measure (`longest_segment` or `all_segments`); adjacent intervals needed for period support | longest segment; 2 |
+| `spectrum` | Project | Estimator; detrending; target range and named fixed bands; minimum cycles at a band's lower edge; minimum samples per cycle for the adaptive search | Hann periodogram; mean removed; no bands; 2; 5 |
+| `agreement` | Project | Harmonics compared; tolerance in resolution cells | 1, 2, 3; 0.5 |
+| `baseline` | Readout | Method and its parameters (`polynomial`, `anchored_butterworth`); correction (`none`, `subtract`, `fractional`); where fits split | no baseline; no correction; never split |
+| `detector_input` | Readout | Smoothing (`off`, `fixed`, `spectrum_guided`); range percentiles; minimum range; crossing interpolation | off; 0–100; 0; on |
+| `peak` | Readout | Reversal fraction, minimum reversal, span level | 0.35; 0; 0.5 |
+| `plateau` | Readout | Threshold method, up and down thresholds | relative range; 0.5; 0.4 |
 
-- **Complete settings per readout.** `analyze` takes one `ReadoutSettings`
-  with every section resolved. A project file stores a complete block for each
-  declared readout, with no merged overrides. The settings editor shows one
-  control where all readouts share a value, and lets the researcher edit one
-  readout separately. Readouts can have different units. A ratio can subtract
-  its baseline while an intensity uses fractional change.
+- **Shared and per-readout sections.** The question, the sampling rules and
+  the support rule are the same for every readout of a project. Processing
+  differs by readout, because readouts can have different units. A ratio can
+  subtract its baseline while an intensity uses fractional change, and a
+  detector floor is in the detector signal's units. A settings file holds the
+  project sections once and one set of readout sections for each declared
+  readout. `analyze` takes one resolved `ReadoutSettings`, and resolution
+  merges nothing, because no field appears in both scopes. The prototype uses
+  the same split.
+- **Notes.** Each section can carry a short `note` that says why its values
+  were chosen. The settings editor shows it beside the section, and exports
+  copy it. A note replaces a comment in a hand-edited file, which the desktop
+  would not preserve.
 - **One canonical type per choice.** The TOML reader accepts the earlier
   shorthand names, such as `baseline = "constant_subtract"`, and normalizes
   them. Python code sees one type. Reading and writing live together in
   `settings`, with a round-trip test for every section.
 - **Seconds and hertz in files.** The desktop can display minutes and cycles
-  per minute. Entry units, exact decimal parsing and comment-preserving
-  rewriting wait until people edit settings files by hand in minutes.
+  per minute. Entry units and exact decimal parsing wait until people edit
+  settings files by hand in minutes.
 - **Schema and identity.** Each settings file declares
   `schema = "oscarkit.settings"` and an integer `schema_version`. A newer version
   is an error. An older one migrates in memory, and writing always uses the
-  current version. The settings identity is `s1:`
-  followed by the SHA-256 of canonical JSON. Canonical JSON sorts keys, tags
-  variants, writes floats with `float.hex()` and includes the schema version.
-  Exports record the identity for each readout, so a reader can group results
-  by settings.
+  current version. The settings identity is `s1:` followed by the SHA-256 of
+  canonical JSON for one readout's resolved settings. Canonical JSON sorts
+  keys, tags variants, writes floats with `float.hex()` and includes the
+  schema version, and leaves out notes. Exports record the identity for each
+  readout, so a reader can group results by settings.
 - **Field metadata.** Each field carries a label, unit, range, help text and
   an advanced flag. The settings editor, the loader's error messages and the
   settings reference in the guides use it.
@@ -190,7 +205,7 @@ order. The [method contract](methods.md) gives each rule.
 
 Working now: steps 1, 2 and 4 without guidance, step 5 for peaks and part of
 step 7 run inside `analyze`. `estimate_spectrum` repeats steps 1 and 2 on its
-own. R1 folds it into `analyze`.
+own. The core-records slice folds it into `analyze`.
 
 **Step functions** stay public for scripts and tests. Each takes the results
 of earlier steps instead of recomputing them. Examples are `fit_baseline`,
@@ -213,16 +228,17 @@ shape the core.
 
 | Need | Library provision | Lands |
 | --- | --- | --- |
-| Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | R1, R3, R5 |
-| Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | R1 |
-| Stay responsive | Pure functions on immutable inputs, safe in worker threads and processes. A request for baseline and support alone while a bound is dragged. The [budgets](#performance-budgets) below. | R1, D2 |
-| Reuse and discard results correctly | A computation identity: the observation key, a data identity, the settings identity and the rule versions. The data identity is a hash of the times, values, mask, sampling interval and unit. The desktop caches results by it and draws only results that match the current request. | D1 |
-| Recompute only what changed | Each draft edit identifies the affected observations | R2b |
-| Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | R2 |
+| Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Core records, core summaries |
+| Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Core records |
+| Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Core records, desktop frame |
+| Reuse and discard results correctly | A request key for each result: the observation key, the window bounds, the settings identity and the recording's exclusion version. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Saved formats, desktop frame |
+| Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Saved formats |
+| Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Saved formats |
 
 ## Results
 
-- **Records shared by both detectors** (R1):
+- **Records shared by both detectors** (core records). The prototype's records
+  are the model.
   - A segment record holds its native index range, runs and status. It also stores the resolved thresholds: range limits, reversal threshold, up and down thresholds and initial state.
   - An event record holds the detector, kind, segment, native sample index, time and value. It also holds the threshold, confirmation time, censoring and cycle.
   - A cycle record holds the bounds, peak time and value, trough level, amplitude, crossing times, durations, slopes and status. Cycles rejected at an excluded span are included.
@@ -268,47 +284,58 @@ column mapping. The [import guide](../../docs/import.md) describes their use.
   re-import can then match ROIs by name. It asks for an explicit match when
   names are absent or the source changed.
 
-Next (R2b): MetaFluor recognition moves to `_metafluor`, which returns the
-same mapping a user could type. The generic reader holds no acquisition
-vocabulary, and row classification becomes its own tested function.
-`Recording.from_arrays` serves Python users. A new acquisition format is
-listed as supported only with a verified mapping and manufactured example
-files.
+Next (saved formats): MetaFluor recognition moves to `_metafluor`, which
+returns the same mapping a user could type. The generic reader holds no
+acquisition vocabulary, and row classification becomes its own tested
+function. `Recording.from_arrays` serves Python users. A new acquisition
+format is listed as supported only with a verified mapping and manufactured
+example files.
 
 ## Projects and curation
 
 **Three kinds of file.** Source recordings are read-only, and re-import is an
 explicit operation with a reconciliation report. Curated decisions are saved
-atomically: windows, exclusions, sample exclusions, notes and settings.
-Generated outputs, such as exports and caches, are reproducible from the
-other two and are never read back as inputs.
+atomically: windows, inclusion decisions, sample exclusions, notes and
+settings. Generated outputs, such as exports, are reproducible from the other
+two and are never read back as inputs.
 
-**Layout** (R2b). The single fixed recording folder works now.
+**Layout** (saved formats). It follows the prototype's tables, which are in
+daily use, with seconds and OscarKit's names. A single fixed recording folder
+works now.
 
 ```text
 <project>/
-    project.toml          identity, schema version, readout declarations, metadata fields
-    settings.toml         complete settings per readout
-    recordings.csv        one row per recording: ID, source file, declared metadata
+    project.toml              identity, schema version, readout declarations, metadata fields
+    settings.toml             project sections, and one set of readout sections per readout
+    recordings.csv            one row per recording: ID, source file, include, notes, declared metadata
     recordings/<recording_id>/
-        recording.toml    source provenance, time origin, sampling interval, column mapping
-        samples.csv       normalized samples: time_s, then one <channel>|<roi> column per signal
-        marks.csv  windows.csv  exclusions.csv  sample_exclusions.csv  notes.csv
-    .oscarkit/            lock, revision and save journal
+        recording.toml        source provenance, time origin, sampling interval, column mapping
+        samples.csv           normalized samples: time_s, then one <channel>|<roi> column per signal
+        marks.csv             protocol marks with their source rows
+        windows.csv           window_id, condition, start_s, end_s, include, notes
+        rois.csv              roi_id, label, parent_id, include, notes
+        window_rois.csv       window_id, roi_id, include, reason
+        sample_exclusions.csv spans and after-gap rules for named readouts and ROIs, with reasons
+    .oscarkit/                lock, revision and save journal
 ```
 
-Text files open in a spreadsheet and diff in version control. Normalized
-samples stay in the project, so it reopens after the source file moves.
-Display preferences live in the user's configuration folder, keyed by
-project.
+Text files open in a spreadsheet and diff in version control. Each decision
+sits in the row of the thing it describes. Normalized samples stay in the
+project, so it reopens after the source file moves. Display preferences live
+in the user's configuration folder, keyed by project.
 
-| Curation record | Scope and rule | Status |
-| --- | --- | --- |
-| Window | One recording. Its bounds apply to all ROIs. | Working |
-| Exclusion | A recording, a window, an ROI throughout a recording, or an ROI in one window, with one specific reason. A recording, window and ROI are included when no exclusion covers them, for every readout. A narrower scope never re-includes what a broader one excludes. | Working for an ROI in one window; R2b adds the others |
-| Sample exclusion | A closed time span on one recording, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | R2b |
-| After-gap rule | Expands to sample exclusions after every acquisition gap on the full recording | R7 |
-| Note | Free text at any scope. A window's boundary note is one. Notes never change inclusion. | Boundary note working; R2b adds the rest |
+| Decision | Saved in | Rule | Status |
+| --- | --- | --- | --- |
+| Recording inclusion | `recordings.csv` | Excluding a recording needs a reason in its notes | Saved formats |
+| Window bounds, condition and inclusion | `windows.csv` | The bounds apply to all ROIs. The note says why the bounds are where they are. Excluding a window needs a reason. | Bounds and note working; the rest in saved formats |
+| ROI parent and inclusion | `rois.csv` | Excluding an ROI excludes it in every window of the recording, with a reason | Saved formats |
+| ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason | Working, as `exclusions.csv` |
+| Sample exclusion | `sample_exclusions.csv` | A closed time span, or a number of samples after every acquisition gap, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | Saved formats |
+
+An observation is included when its recording, window, ROI and ROI in that
+window are all included. Inclusion is the same for every readout. A narrower
+scope never re-includes what a broader one excludes. The desktop can still
+show excluded data for inspection, and exports keep it out with its reason.
 
 **Draft and save.** One project draft holds the settings and the curation of
 every recording, with undo and redo across them. Each edit validates its
@@ -329,9 +356,8 @@ replacement source is staged only with explicit matches for uncertain ROIs,
 and decisions move with their ROI. Working.
 
 **Single user.** One person edits a project at a time, and the lock prevents a
-second writer. Formal review records, signatures, reviewer queues and history
-by person are deferred until a named need
-([lab feedback](decisions.md#lab-feedback-that-could-change-the-design)).
+second writer. Review records, signatures and history by person wait for the
+[inspection decision](decisions.md#inspection-tracking).
 
 ## Exports
 
@@ -339,23 +365,24 @@ Working: `export_results` writes `features.csv`, `events.csv` and
 `manifest.json` for one or more observations into a new folder. The script and
 the inspector share it.
 
-Next (R2c), export schema version 1:
+Next (saved formats), export schema version 1:
 
 | File | One row per | Content |
 | --- | --- | --- |
 | `features.csv` | Observation | Key, units, settings identity, a status for each group, and the values. An excluded observation appears with its reason and no values. |
 | `events.csv` | Event | Key, detector, kind, segment, native index, source row, time, value, confirmation time, censoring, cycle |
 | `cycles.csv` | Cycle | Key, detector, segment, bounds, amplitude, crossings, durations and status. Rejected cycles are included. |
+| `spectra.csv` | Frequency bin, when requested | Key, estimator, frequency in hertz, density and its unit |
 | `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
-| `manifest.json` | Export | Schema versions, package version and source-control revision, settings and identity per readout, rule versions, source digests, sample ranges and excluded spans per observation, row counts |
+| `manifest.json` | Export | Schema versions, package version and source-control revision, settings, identities and notes per readout, rule versions, source digests, sample ranges and excluded spans per observation, row counts |
 
 Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
 for unavailable values and `true` or `false`. Large tables may be compressed
-as `.csv.gz`. An export rejects a repeated observation key. A folder is
-written under a temporary name and renamed when complete. Folder names are
-never reused. Exports are the storage format for results; in-memory result
-objects are not.
+as `.csv.gz`. An export rejects a repeated observation key. A project export
+refuses unsaved edits and previews. A folder is written under a temporary
+name and renamed when complete. Folder names are never reused. Exports are
+the storage format for results; in-memory result objects are not.
 
 ## Public API and conventions
 
@@ -369,19 +396,19 @@ the view model and workbook engines stay private until a script needs them.
 | `StrEnum` with upper-case members and snake_case values | `Status.TOO_FEW_INTERVALS == "too_few_intervals"` |
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
-| Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | R2b. Readers and projects raise `ValueError` subclasses now. |
+| Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Saved formats. Readers and projects raise `ValueError` subclasses now. |
 | Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Rule versions working for peaks |
 | Deprecated names keep working for two minor releases | |
 
 A script should read as directly as the desktop works. This is the target for
-R2.
+the saved-formats slice.
 
 ```python
 import oscarkit as ok
 
 rec = ok.read_workbook("recording.xlsx", recording_id="rec01")
 obs = rec.observation("R1", "ratio", window=(15.0, 555.0))
-result = ok.analyze(obs, ok.load_settings("settings.toml"))
+result = ok.analyze(obs, ok.load_settings("settings.toml").for_readout("ratio"))
 print(result.features())
 ```
 
@@ -402,25 +429,26 @@ A plug-in registry waits until a second package needs to add methods.
 
 | Feature | Need |
 | --- | --- |
-| Data identity, rule-set identity and a result cache | The desktop rebuild (D1) |
-| A `steps` argument for partial requests | The first support-only request while a bound is dragged (D2) |
-| Entry units, exact decimal parsing and comment-preserving TOML writes | People edit settings files by hand in minutes |
+| Hashes of samples and rules as result identity | A result cache shared between sessions or computers |
+| A `steps` argument for partial requests | The first support-only request while a bound is dragged (desktop curation) |
+| Entry units and exact decimal parsing | People edit settings files by hand in minutes |
 | Plan binding and named snapshots that verify a confirmed membership | A downstream analysis depends on a confirmed export population |
 | A long-format feature table with catalog versions | A downstream script needs one |
 | An edit protocol with descriptions | An edit-history view |
-| ROI families with parent links and roles | The family view, or an adopter's ROI roles |
+| ROI roles, and parent suggestions from ROI geometry | A project needs roles, or geometry is imported |
 | Ratios computed from two channels | A project needs a ratio the instrument did not export |
-| Concerns with categories and dispositions | Researchers need to track problems separately from notes |
+| Review records and concerns | The [inspection decision](decisions.md#inspection-tracking) |
 | Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |
-| A converter for the prototype's project layout | The prototype's adoption (V2). It is written first in the prototype. |
+| A converter for the prototype's project | The reproduction check. It is written in the prototype. |
 | Parallel batch and a disk cache | A measured batch is too slow |
 | A plug-in registry and entry points | A second package adds methods |
 
 ## Performance budgets
 
-These targets are proposed for a named lab machine. Measure file reading,
-computation and drawing separately. Record the machine, library versions,
-workload and median wall time.
+These targets are proposed for a named lab machine. Measure them with the
+desktop benchmark adapted from the prototype, on the manufactured project.
+Measure file reading, computation and drawing separately. Record the machine,
+library versions, workload and median wall time.
 
 | Operation | Budget |
 | --- | --- |
@@ -430,3 +458,24 @@ workload and median wall time.
 | Open a project of 50 recordings, with samples loaded on demand | 1 s |
 | Inspector selection to the first drawn trace, cached or with one new calculation | 100 ms or 500 ms |
 | Longest block of the inspector's main thread during background work | 50 ms |
+
+## Similar tools
+
+A research assistant read the documentation and source of nine tools in
+December 2026, and two published papers in full. The software was not run. The
+uv, pyBOAT installation and Mesmerize statements were rechecked directly on the
+linked pages. None of these sources sets a value that later work depends on.
+
+| Tool | What its documentation or source shows | What OscarKit takes |
+| --- | --- | --- |
+| [pyBOAT](https://github.com/tensionhead/pyBOAT/blob/master/README.md) | A Qt desktop and a Python API for oscillation analysis call the same spectrum code ([desktop](https://github.com/tensionhead/pyBOAT/blob/master/pyboat/ui/analyzer.py#L170-L176), [API](https://github.com/tensionhead/pyBOAT/blob/master/pyboat/api.py#L215-L227)). It ships a Windows installer and a macOS disk image, and macOS warns about an untrusted developer. | One computation path, with parity tests; the [installer option](decisions.md#installation) and its signing cost |
+| [Pynapple](https://pynapple.org/user_guide/01_introduction_to_pynapple.html) | Labelled, non-overlapping interval sets restrict time series | Windows as closed, non-overlapping intervals of one recording |
+| [Mesmerize](https://mesmerize.readthedocs.io/en/master/user_guides/flowchart/overview.html) | The archived desktop warns that some flowchart parameter values are lost on save. Its successor stores batches in a pandas pickle ([source](https://github.com/nel-lab/mesmerize-core/blob/master/mesmerize_core/batch_utils.py#L23-L33)). | Plain-text project files, atomic saves and a round-trip test for every decision |
+| [NeuroKit2](https://neuropsychology.github.io/NeuroKit/codebook.html) | Processing returns signals with metadata, and a codebook describes the variables | `ObservationResult.features()` and the data dictionary |
+| [PeakCaller](https://pmc.ncbi.nlm.nih.gov/articles/PMC5644055/) | Its script sets the interval and frequency fields to zero when fewer than two peaks exist ([download](https://hussmanautism.org/resources/software/)) | An unavailable value stays empty, with a reason |
+| [MetaCycle](https://cran.r-project.org/web/packages/MetaCycle/refman/MetaCycle.html), [CaSiAn](https://pmc.ncbi.nlm.nih.gov/articles/PMC6129310/) | A spectral period with a p-value, or a mean interspike interval with its standard deviation. Neither is a confidence interval for the period. | Report support and dispersion, and never call them a confidence interval |
+| [Suite2p](https://github.com/MouseLand/suite2p) | Its desktop runs the shared pipeline in a separate process ([source](https://github.com/MouseLand/suite2p/blob/main/suite2p/gui/rungui_utils.py#L118-L147)) | A pattern to adopt if worker threads block the interface |
+
+Among these tools, none was confirmed to keep curated decisions in plain-text
+project files that round-trip completely. The search covered nine tools and is
+not exhaustive.
