@@ -10,6 +10,21 @@ The [delivery order](../project.md#delivery-order) identifies the next task.
 The signatures, schemas and test cases below describe the intended design
 unless a section identifies a working implementation.
 
+## Status of this design
+
+Build only what the next slice needs. The sections below fall into three
+groups. A deferred feature needs its trigger, not just its description here.
+
+| Status | Sections |
+| --- | --- |
+| Implemented, in a first form | 4.2 sampling interval; 4.6 windows; 4.7 masks, footprints and bridges; 6.2 the spectrum step; 8 the single-recording project; 9 readers; 13 method checks; 14 rules, differences and tolerances |
+| Next, in slices R1 and R2 | 6.1 one composition with a shared support result; 6.2 detector preparation separate from detection; 7.1 statuses; 7.2–7.4 detector-neutral records and groups; 5.1 settings sections and schema version; a settings identity from 5.7; complete settings for each readout instead of the overrides in 5.3; a column dictionary from 7.7; sample exclusions from 8.3 |
+| Deferred until a trigger | Data and computation identity (4.8, 6.3) until background computation or caching; exact decimal settings, entry units and comment-preserving rewriting (5.6–5.7) until a user must edit settings in minutes; `ResultSet`, caching and cancellation (6.5) until batch or background work; the `Edit` protocol (8.4) until an edit history view; plans and snapshots (8.7) until project-wide export; the inspector view model (10.2–10.3) until the desktop rebuild; extension points (11); `FrozenMap` (4.1) until a hashed record needs a mapping; ROI trees (4.4) and computed ratios (4.3) until a project needs them |
+
+The [vocabulary proposal](vocabulary.md) may rename terms used below. The
+[reproduction target](reproduction.md) lists which prototype measurements
+are covered.
+
 The package replaces the retired MATLAB application. Scripts, batch jobs and
 an optional desktop application call one API. The design draws on a working
 Python prototype written inside a research project ("the prototype"), a small
@@ -483,8 +498,9 @@ trend fit, not segment support.
 The working fixed filter uses `[detector_input].lowpass_cutoff_hz` and
 has order two per pass (`detect.fixed_lowpass@1`). Omitting the cutoff
 keeps smoothing off. Spectra always use the unsmoothed corrected signal.
-The settings table above also describes proposed methods. Automatic cutoff
-selection is deferred. [Detector filter guide](../../docs/peaks.md#smooth-only-the-detector-input)
+The settings table above also describes proposed methods. The prototype's
+spectrum-guided cutoff comes in slice R6 as an explicit option, never a
+default. [Detector filter guide](../../docs/peaks.md#smooth-only-the-detector-input)
 
 Plateau thresholds are resolved per segment from the detector input, where
 `lower` and `upper` are the `range_percentiles` and `range = upper - lower`

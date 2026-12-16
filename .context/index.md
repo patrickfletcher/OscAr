@@ -15,9 +15,15 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
 - [design/desktop.md](design/desktop.md)
   - Purpose: define the single-recording desktop workflow and its acceptance checks.
   - Read when: implementing file opening, navigation, editing or saved sessions.
+- [design/reproduction.md](design/reproduction.md)
+  - Purpose: state what version 1.0 must reproduce from the prototype, how a port is checked, and what is covered now.
+  - Read when: choosing the next method, porting one, or judging whether a redesign may change a value.
 - [design/trace-inspector.md](design/trace-inspector.md)
   - Purpose: describe navigation, traces, settings and editing in one recording.
   - Read when: changing what the inspector shows or how a researcher selects and edits an observation.
+- [design/vocabulary.md](design/vocabulary.md)
+  - Purpose: propose one term for each concept in code, exports, settings and guides, with alternatives and a recommendation for the user to resolve.
+  - Read when: naming a type, field, export column, setting or control, or resolving one of its decisions.
 - [design/workflow.md](design/workflow.md)
   - Purpose: define the first lab exercise, session persistence and the scope of project edits.
   - Read when: designing the installed example, file mapping, reopening or cohort export.
