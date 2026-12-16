@@ -127,7 +127,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         assert first is not None
         assert first.observation.sample_offset == 1
         assert first.observation.time_s.tolist() == list(range(30, 166, 15))
-        assert any(e.sample_index == 4 and e.time_s == 75 for e in first.peak.events)
+        assert any(e.sample == 4 and e.time_s == 75 for e in first.peak.events)
 
         view.columns.setCurrentText("R2 · ratio")
         monkeypatch.setattr(

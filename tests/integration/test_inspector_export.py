@@ -58,7 +58,7 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
         output = export_results(direct, tmp_path / "export")
         row = json.loads((output / "manifest.json").read_bytes())["observations"][0]
         assert row["support_segments"][0]["filter_grid"]["status"] == "ok"
-        assert "detect.fixed_lowpass@1" in row["peak_rule_versions"]
+        assert "detect.prepare@1" in row["peak_rule_versions"]
     finally:
         view.close()
 
@@ -125,7 +125,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         np.testing.assert_allclose(
             ys, [float(row["value"]) for row in rows], atol=1e-12
         )
-        assert [(e.kind, e.sample_index) for e in view.visible_events] == [
+        assert [(e.kind, e.sample) for e in view.visible_events] == [
             (r["kind"], int(r["sample_index"])) for r in rows
         ]
         view.events.setCurrentIndex(3)
@@ -223,7 +223,7 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
             np.testing.assert_allclose(lines[0][1], np.tile(expected, 2))
             np.testing.assert_allclose(lines[1][1], expected)
         assert result.peak.n_cycles == 2
-        assert result.peak.timing.period_mean_s is None
+        assert result.peak.timing.crossing_to_crossing_mean_s is None
         output = export_results(result, tmp_path / "exports")
         manifest = json.loads((output / "manifest.json").read_text())["observations"][0]
         assert manifest["settings"]["support"]["policy"] == "all_segments"
@@ -231,8 +231,11 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
         assert manifest["peak_rule_versions"] == [
             "support.gap@1",
             "support.reference@1",
+            "detect.prepare@1",
+            "detect.percentiles@1",
             "detect.peak@1",
-            "timing.edges@1",
+            "cycles.values@1",
+            "timing.edges@2",
         ]
         assert manifest["support_slice"] == [0, 5]
         assert [s["sample_slice"] for s in manifest["support_segments"]] == [

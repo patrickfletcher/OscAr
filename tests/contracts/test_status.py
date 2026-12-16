@@ -30,6 +30,7 @@ def test_status_codes_and_descriptions() -> None:
         "no_complete_states",
         "zero_denominator",
         "crosses_exclusion",
+        "separate_cycle_runs",
         "filter_unsupported",
         "fit_failed",
         "numerical_limit",

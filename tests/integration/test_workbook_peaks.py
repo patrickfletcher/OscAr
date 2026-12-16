@@ -39,7 +39,7 @@ def test_peak_uses_the_same_recording_from_both_excel_layouts(tmp_path: Path) ->
             build_observation(rec, window, "R1", readout), AnalysisSettings()
         )
         assert result.peak.n_cycles == 3
-        assert result.peak.timing.period_mean_s == pytest.approx(120.0)
+        assert result.peak.timing.crossing_to_crossing_mean_s == pytest.approx(120.0)
         assert rec.marks[0].time_s == 195.0
         trimmed = Window(window_id="trim", start_s=180.0, end_s=240.0)
         mask = rec.timebase.time_s == 195.0

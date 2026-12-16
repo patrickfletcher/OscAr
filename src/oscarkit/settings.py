@@ -92,20 +92,47 @@ def validate_sampling(max_gap_intervals: float, bridge_max_s: float) -> None:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PeakSettings:
-    """Reversal threshold and the level used for a pulse's active span."""
+    """Reversal threshold and span level for peak cycles."""
 
     reversal_fraction: float = 0.35
     minimum_reversal: float = 0.0
-    active_level: float = 0.5
+    span_level: float = 0.5
 
     def __post_init__(self) -> None:
-        """Check the limits of the reversal rule and active level."""
-        if not (0 < self.reversal_fraction < 1 and 0 < self.active_level < 1):
+        """Check the limits of the reversal rule and span level."""
+        if not (0 < self.reversal_fraction < 1 and 0 < self.span_level < 1):
             raise ValueError(
-                "Reversal fraction and active level must lie strictly between 0 and 1."
+                "Reversal fraction and span level must lie strictly between 0 and 1."
             )
         if not isfinite(self.minimum_reversal) or self.minimum_reversal < 0:
             raise ValueError("Minimum reversal must be finite and nonnegative.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlateauSettings:
+    """Up and down thresholds in fractions of the range or detector signal units."""
+
+    threshold_method: Literal["relative_range", "absolute"] = "relative_range"
+    up_threshold: float = 0.5
+    down_threshold: float = 0.4
+
+    def __post_init__(self) -> None:
+        """Require ordered, finite thresholds and fractions in the unit interval."""
+        if self.threshold_method not in ("relative_range", "absolute"):
+            raise ValueError(
+                "Choose relative_range or absolute for plateau thresholds."
+            )
+        if any(
+            isinstance(v, bool) or not isfinite(v)
+            for v in (self.up_threshold, self.down_threshold)
+        ):
+            raise ValueError("Plateau thresholds must be finite numbers.")
+        if self.down_threshold > self.up_threshold:
+            raise ValueError("The down threshold must be at or below the up threshold.")
+        if self.threshold_method == "relative_range" and not (
+            0 <= self.down_threshold <= self.up_threshold <= 1
+        ):
+            raise ValueError("Relative plateau thresholds must lie between 0 and 1.")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -146,7 +173,7 @@ class DetectorInputSettings:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SupportSettings:
-    """Choose which uninterrupted stretches supply peak measurements."""
+    """Choose which segments supply detector measurements."""
 
     policy: Literal["longest_segment", "all_segments"] = "longest_segment"
 
@@ -158,7 +185,7 @@ class SupportSettings:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AnalysisSettings:
-    """Settings for native peak measurements on the selected observed stretches."""
+    """Settings for measurements on the selected segments of an observation."""
 
     baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
     max_gap_intervals: float = 1.5
@@ -166,10 +193,19 @@ class AnalysisSettings:
     minimum_intervals: int = 2
     detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
     peak: PeakSettings = field(default_factory=PeakSettings)
+    plateau: PlateauSettings = field(default_factory=PlateauSettings)
     support: SupportSettings = field(default_factory=SupportSettings)
 
     def __post_init__(self) -> None:
-        """Check the baseline and support settings."""
+        """Check the settings sections and the sampling and timing limits."""
+        for name, section, expected in (
+            ("peak", self.peak, PeakSettings),
+            ("plateau", self.plateau, PlateauSettings),
+            ("detector_input", self.detector_input, DetectorInputSettings),
+            ("support", self.support, SupportSettings),
+        ):
+            if not isinstance(section, expected):
+                raise ValueError(f"Supply {expected.__name__} for {name}.")
         if not isinstance(self.baseline, BaselineSettings) and self.baseline not in (
             "none",
             "constant_subtract",

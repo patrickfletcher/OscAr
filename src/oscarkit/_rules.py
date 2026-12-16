@@ -2,34 +2,31 @@
 
 from types import MappingProxyType
 
-# Keys follow the method contract. Identifiers already written to exports
-# retain their original spelling so older results identify the same rules.
 RULE_VERSIONS = MappingProxyType(
     {
-        "window.membership": "window.membership@1",
-        "sampling_interval.modal": "sampling_interval.modal@1",
-        "support.gap": "support.gap@1",
-        "support.reference": "support.reference@1",
-        "excluded_span": "footprint@1",
-        "baseline.polynomial": "trend.polynomial@1",
-        "baseline.anchored_butterworth": "trend.anchored_butterworth@1",
-        "baseline.fractional": "baseline.fractional@1",
-        "spectrum.grid": "spectrum.grid@1",
-        "spectrum.detrend": "spectrum.detrend@1",
-        "spectrum.periodogram": "spectrum.periodogram@1",
-        "spectrum.support": "spectrum.support@1",
-        "spectrum.bands": "spectrum.bands@1",
-        "detect.prepare": "detect.fixed_lowpass@1",
-        "detect.percentiles": "detect.percentiles@1",
-        "detect.peak": "detect.peak@1",
-        "cycles.values": "cycles.values@1",
-        "timing.edges": "timing.edges@1",
+        name: f"{name}@{version}"
+        for name, version in {
+            "window.membership": 1,
+            "sampling_interval.modal": 1,
+            "support.gap": 1,
+            "support.reference": 1,
+            "excluded_span": 1,
+            "baseline.polynomial": 1,
+            "baseline.anchored_butterworth": 1,
+            "baseline.fractional": 1,
+            "spectrum.grid": 1,
+            "spectrum.detrend": 1,
+            "spectrum.periodogram": 1,
+            "spectrum.support": 1,
+            "spectrum.bands": 1,
+            "detect.prepare": 1,
+            "detect.percentiles": 1,
+            "detect.peak": 1,
+            "detect.plateau": 1,
+            "cycles.values": 1,
+            "timing.edges": 2,
+        }.items()
     }
-)
-
-PEAK_RULES = tuple(
-    RULE_VERSIONS[name]
-    for name in ("support.gap", "support.reference", "detect.peak", "timing.edges")
 )
 
 GAP_ATOL_S = 6e-8  # Absolute allowance for gaps and bridge widths in seconds.

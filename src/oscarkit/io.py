@@ -25,6 +25,7 @@ from oscarkit.settings import (
     BaselineSettings,
     DetectorInputSettings,
     PeakSettings,
+    PlateauSettings,
     PolynomialTrend,
     SupportSettings,
 )
@@ -628,7 +629,7 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
 
 
 def load_settings(path: Path | str) -> AnalysisSettings:
-    """Load settings for the headless peak calculation."""
+    """Load settings for the headless calculation."""
     return _parse_settings(Path(path).read_text(encoding="utf-8"))
 
 
@@ -650,13 +651,19 @@ def _parse_settings(text: str) -> AnalysisSettings:
                     raise ValueError("Choose a supported trend method.")
             data["baseline"] = BaselineSettings(trend=trend, **section)
         detector = DetectorInputSettings(**data.pop("detector_input", {}))
-        peak = PeakSettings(**data.pop("peak", {}))
+        peak_fields = data.pop("peak", {})
+        if "active_level" in peak_fields:
+            if "span_level" in peak_fields:
+                raise ValueError("Specify the peak span level only once.")
+            peak_fields["span_level"] = peak_fields.pop("active_level")
+        peak = PeakSettings(**peak_fields)
+        plateau = PlateauSettings(**data.pop("plateau", {}))
         support = SupportSettings(**data.pop("support", {}))
         return AnalysisSettings(
-            detector_input=detector, peak=peak, support=support, **data
+            detector_input=detector, peak=peak, plateau=plateau, support=support, **data
         )
     except TypeError as exc:
-        raise ValueError(f"Unrecognized peak analysis settings: {exc}") from exc
+        raise ValueError(f"Unrecognized analysis settings: {exc}") from exc
 
 
 def _named_regions(recording: Recording) -> set[str]:

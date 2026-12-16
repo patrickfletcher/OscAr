@@ -21,8 +21,12 @@ from oscarkit.io import (
     read_csv,
     read_workbook,
 )
-from oscarkit.model import Observation, Window
-from oscarkit.settings import AnchoredButterworthTrend, BaselineSettings
+from oscarkit.model import Observation, ObservationKey, Window
+from oscarkit.settings import (
+    AnchoredButterworthTrend,
+    BaselineSettings,
+    PlateauSettings,
+)
 
 
 def _starter(tmp_path: Path) -> tuple[Path, Draft]:
@@ -79,6 +83,10 @@ def test_fresh_process_reproduces_trimmed_samples_and_scoped_exclusion(
             rec.channel_values("ratio", "R1")[indices],
             cadence_s=rec.timebase.cadence_s,
             sample_offset=int(indices[0]),
+            unit="ratio",
+            key=ObservationKey(
+                recording_id="starter", window_id="First", roi_id="R1", readout="ratio"
+            ),
         ),
         draft.settings,
     ).peak
@@ -125,7 +133,7 @@ print(json.dumps({
         )
     )
     peak = next(event for event in direct.events if event.kind == "maximum")
-    assert (peak.sample_index, peak.time_s, peak.value, peak.confirmed_s) == (
+    assert (peak.sample, peak.time_s, peak.value, peak.confirmed_s) == (
         4,
         75,
         7,
@@ -228,6 +236,9 @@ def test_settings_save_and_stale_editor(
         replace(
             project.draft.settings,
             baseline=baseline,
+            plateau=PlateauSettings(
+                threshold_method="absolute", up_threshold=0.2, down_threshold=-0.1
+            ),
             detector_input=replace(
                 project.draft.settings.detector_input, lowpass_cutoff_hz=0.01
             ),

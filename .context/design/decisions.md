@@ -75,24 +75,24 @@ earlier work can translate.
 | Concept | Term | Synonyms to document; words retired | Name in code now |
 | --- | --- | --- | --- |
 | Curated interval of one recording, shared by its ROIs | window | MATLAB OscAr called this a "segment" | `Window` |
-| Uninterrupted part of a window, ended by a missing sample, a gap or an unbridged exclusion | segment | "stretch" and "block" retired | `PeakSegment`, `observed_blocks` |
-| Contiguous native samples inside a bridged segment | run | | `observed_slices` |
+| Uninterrupted part of a window, ended by a missing sample, a gap or an unbridged exclusion | segment | "stretch" and "block" retired | `DetectorSegment`, `observed_blocks` |
+| Contiguous native samples inside a bridged segment | run | | `DetectorSegment.runs` |
 | Time between consecutive samples | sampling interval, `sampling_interval_s`; sampling frequency is its reciprocal | "cadence" retired in every sense | `cadence_s`, `infer_cadence` |
 | Fitted slow curve, and the step that uses it | baseline; baseline correction | "trend" retired. Never use "baseline" for a period of time; use the window's condition. | `fit_trend`, `PolynomialTrend`, `BaselineResult.trend` |
 | `(F − B) / B` | fractional change; setting value `fractional`; unit `1` | ΔF/F0, for intensities | `fractional` |
-| A cycle's maximum minus the mean of its two bounding minima | amplitude (peak-to-trough). A sine of amplitude A, in the signal-processing sense, gives 2A. | "height" retired | `height`, `height_mean` |
-| The mean of a cycle's two bounding minima | trough level | MATLAB's "baseline" in this sense retired | `low` inside `_cycles` |
+| A cycle's maximum minus the mean of its two bounding minima | amplitude (peak-to-trough). A sine of amplitude A, in the signal-processing sense, gives 2A. | "height" retired | `amplitude`, `amplitude_mean` |
+| The mean of a cycle's two bounding minima | trough level | MATLAB's "baseline" in this sense retired | `trough_level` |
 | Percentile range of the corrected signal | spread, always with its percentiles (`spread_p95_p5`); range for maximum minus minimum; root-mean-square (RMS) variation for the centered RMS | never "amplitude" | not built |
-| Crossing level of a peak cycle | span level: the trough level plus a fraction of the amplitude | | `active_level` |
+| Crossing level of a peak cycle | span level: the trough level plus a fraction of the amplitude | | `PeakSettings.span_level` |
 | Plateau: high time over known high-plus-low time, over a window | high-state occupancy | "plateau fraction": synonym from earlier OscAr work. "Duty cycle" retired, because it implies a square wave. | not built |
-| Any point a detector reports | event, of kind maximum, minimum, up or down | | `PeakEvent` |
-| The event kind that times cycles | landmark | | `landmark` |
+| Any point a detector reports | event, of kind maximum, minimum, up or down | | `DetectorEvent` |
+| The event kind that times cycles | landmark | | `EdgeTiming.crossing` |
 | A cycle's maximum and its bounding minima | peak, trough | | |
-| Detector output | segment, event, cycle, state and timing-interval records, shared by both detectors | | `Peak*` types |
+| Detector output | segment, event, cycle, state and timing-interval records, shared by both detectors | | [Shared records](architecture.md#results) |
 | Identity | recording, channel, readout, observation, trace, ROI | bare "region" retired in the inspector | "Region and channel" and "Exclude region…" labels |
 | Spectral weighting function | taper, such as the Hann taper or DPSS tapers | never "window" | |
-| The longest segment, which supplies the spectrum and agreement | reference segment | | `reference_segment`; `PeakResult.sample_slice` holds its range |
-| Time span from the retained sample before an excluded run to the one after it | excluded span | "footprint", "repair" and "recovery" retired | `Footprint` |
+| The longest segment, which supplies the spectrum and agreement | reference segment | | `reference_segment`; `DetectorResult.sample_slice` holds its range |
+| Time span from the retained sample before an excluded run to the one after it | excluded span | "footprint", "repair" and "recovery" retired | `ExcludedSpan` |
 | Interpolation across a short exclusion, inside regular-grid steps only | bridge | processing bridge | `bridge_max_s` |
 | Saved scientific choices | settings; a shipped, named settings file is a preset | "recipe" retired | |
 | Why a value is or is not available | status; a qualification that keeps the value is a support flag | | `Status` |
@@ -110,12 +110,12 @@ cycle and a plateau cycle.
 
 | Measure | Name | Synonyms to document | Name in code now |
 | --- | --- | --- | --- |
-| Time from one bounding trough of a peak cycle to the other | `trough_to_trough_s` | cycle duration; period in MATLAB OscAr | `period_s`, `cycle_period_mean_s` |
-| Time between upward crossings in adjacent complete cycles | `up_to_up_s` | period from rising crossings; for plateaus, the cycle duration | |
+| Time from one bounding trough of a peak cycle to the other | `trough_to_trough_s` | cycle duration; period in MATLAB OscAr | `trough_to_trough_s`, `trough_to_trough_mean_s` |
+| Time between upward crossings in adjacent complete cycles | `up_to_up_s` | period from rising crossings; for plateaus, the cycle duration | `DetectorCycle.up_to_up_s` (plateau) |
 | Time between downward crossings in adjacent complete cycles | `down_to_down_s` | period from falling crossings | |
-| The same, on the steeper crossing, chosen for each segment | `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | the prototype's primary period | `timing_period_mean_s`, `landmark` |
-| Time from a cycle's first upward crossing to its last downward crossing, and its share of the cycle | `up_to_down_s`, `up_to_down_fraction` | span duration and span fraction (peak); high duration and cycle high fraction (plateau); active duration and active fraction; plateau fraction | `span_fraction`, `half_height_span_fraction` |
-| Time from a downward crossing to the next upward crossing | `down_to_up_s` | silent duration; low duration | |
+| The same, on the steeper crossing, chosen for each segment | `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | the prototype's primary period | `crossing_to_crossing_mean_s`, `crossing` |
+| Time from a cycle's first upward crossing to its last downward crossing, and its share of the cycle | `up_to_down_s`, `up_to_down_fraction` | span duration and span fraction (peak); high duration and cycle high fraction (plateau); active duration and active fraction; plateau fraction | `up_to_down_s`, `up_to_down_fraction` |
+| Time from a downward crossing to the next upward crossing | `down_to_up_s` | low duration in a plateau cycle | `down_to_up_s` |
 | Reciprocal of the spectral peak frequency | `spectral_period_s` | dominant period | |
 
 Statistics follow the name: `up_to_up_mean_s`, `up_to_up_sd_s`,

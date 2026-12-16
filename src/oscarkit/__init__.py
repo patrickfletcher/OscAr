@@ -8,7 +8,14 @@ from importlib.metadata import version
 
 from oscarkit._example import create_example
 from oscarkit._exports import export_results
-from oscarkit.compute import analyze, estimate_spectrum, fit_trend
+from oscarkit.compute import (
+    analyze,
+    detect_peaks,
+    detect_plateaus,
+    estimate_spectrum,
+    fit_trend,
+    prepare_detector_input,
+)
 from oscarkit.io import load_settings, read_csv, read_workbook
 from oscarkit.model import build_observation, infer_cadence
 from oscarkit.project import Project, ProjectConflictError
@@ -26,11 +33,14 @@ __all__ = [
     "analyze",
     "build_observation",
     "create_example",
+    "detect_peaks",
+    "detect_plateaus",
     "estimate_spectrum",
     "export_results",
     "fit_trend",
     "infer_cadence",
     "load_settings",
+    "prepare_detector_input",
     "read_csv",
     "read_workbook",
 ]

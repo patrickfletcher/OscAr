@@ -8,6 +8,12 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Python scripts can measure plateau transitions with relative or absolute
+  thresholds. Results include high and low states, censored edges and the
+  native samples that confirm each crossing.
+- `prepare_detector_input` lets scripts try different peak and plateau
+  thresholds on the same filtered samples. Both detectors report each
+  segment's resolved thresholds and retain cycles rejected at an exclusion.
 - A headless Hann power spectrum with native support, internal interpolation
   counts, frequency in hertz and calibrated power density. [Spectrum guide](docs/spectrum.md)
 - Fixed-band power with partial frequency bins and explicit reasons for a
@@ -39,6 +45,12 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- Python detector records use native `sample` indices, cycle `amplitude`
+  and names that identify the landmarks timing each duration. Peak settings
+  use `span_level`. Existing TOML files can still use `active_level`.
+- At a bridge boundary, crossing timing requires two adjacent observed
+  samples to measure the slope. Rule identifiers in exports use the names
+  of the baseline, excluded-span and detector preparation rules.
 - Python results report availability with `oscarkit.Status`. Its
   `description` explains each code. CSV and JSON use the string value.
 - Peak results and feature exports report how many selected segments could

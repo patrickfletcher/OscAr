@@ -24,7 +24,7 @@ from oscarkit import (
     export_results,
 )
 from oscarkit._session_dialogs import dialog_buttons, edit_window, reconcile_source
-from oscarkit.compute import ObservationResult, PeakEvent
+from oscarkit.compute import ObservationResult
 from oscarkit.io import (
     AmbiguousRowsError,
     ColumnMapping,
@@ -39,6 +39,7 @@ from oscarkit.io import (
     read_workbook,
 )
 from oscarkit.model import Recording, SignalColumn, Window
+from oscarkit.results import DetectorEvent
 from oscarkit.settings import AnalysisSettings, BaselineSettings, PolynomialTrend
 
 type MappingOptions = ColumnMapping | MetaFluorOptions
@@ -157,7 +158,7 @@ class Inspector(W.QMainWindow):
         self.draft: Draft | None = None
         self.project: Project | None = None
         self.result: ObservationResult | None = None
-        self.visible_events: tuple[PeakEvent, ...] = ()
+        self.visible_events: tuple[DetectorEvent, ...] = ()
         toolbar = self.addToolBar("Recording")
         toolbar.setMovable(False)
         toolbar.addAction("Open recording…", self.choose_recording)
@@ -690,9 +691,9 @@ class Inspector(W.QMainWindow):
         if obs.exclusion_reason is not None:
             self.summary.setText(f"Excluded · {obs.exclusion_reason}")
             return
-        detector_values = result.detector_values
+        detector_values = result.prepared.values
         for segment in peak.segments:
-            for left, right in segment.observed_slices:
+            for left, right in segment.runs:
                 region = slice(left - obs.sample_offset, right - obs.sample_offset)
                 self.plot.plot(
                     obs.time_s[region],
@@ -721,7 +722,7 @@ class Inspector(W.QMainWindow):
         self.events.addItems(
             [f"{e.kind.capitalize()} · {e.time_s:g} s" for e in self.visible_events]
         )
-        period = peak.timing.period_mean_s
+        period = peak.timing.crossing_to_crossing_mean_s
         counts = (
             "Counts unavailable"
             if peak.n_cycles is None
@@ -729,7 +730,7 @@ class Inspector(W.QMainWindow):
         )
         timing = (
             f"{period:g} s crossing interval"
-            + ("" if peak.timing.cadence_supported else " · limited cadence support")
+            + ("" if peak.timing.period_supported else " · limited cadence support")
             if period is not None
             else f"Timing unavailable · {peak.timing.status.description}"
         )
@@ -759,7 +760,7 @@ class Inspector(W.QMainWindow):
             else f"confirmed at {e.confirmed_s:g} s"
         )
         self.detail.setText(
-            f"Sample {e.sample_index}  ·  value {e.value:.6g}  ·  {confirmation}"
+            f"Sample {e.sample}  ·  value {e.value:.6g}  ·  {confirmation}"
             + ("  ·  censored" if e.censored else "")
         )
 

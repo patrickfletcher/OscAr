@@ -1,7 +1,6 @@
 """Compare the headless detector and native sample selection with the reference."""
 
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -33,7 +32,11 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
     assert configured["support"] == "longest_continuous"
     settings = AnalysisSettings(
         baseline="constant_subtract",
-        peak=PeakSettings(**configured["peak"]),
+        peak=PeakSettings(
+            reversal_fraction=configured["peak"]["reversal_fraction"],
+            minimum_reversal=configured["peak"]["minimum_reversal"],
+            span_level=configured["peak"]["active_level"],
+        ),
         detector_input=DetectorInputSettings(**detector),
         max_gap_intervals=configured["maximum_gap_intervals"],
         minimum_intervals=configured["minimum_intervals"],
@@ -55,47 +58,45 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
         assert list(peak.sample_slice or ()) == expected["sample_slice"]
         for key in ("status", "n_events", "n_cycles", "cycle_status", "span_status"):
             assert getattr(peak, key) == expected[key]
-        for key in (
-            "analyzed_duration_s",
-            "cycle_period_mean_s",
-            "height_mean",
-            "half_height_span_fraction",
+        for key, actual in (
+            ("analyzed_duration_s", peak.analyzed_duration_s),
+            ("cycle_period_mean_s", peak.trough_to_trough_mean_s),
+            ("height_mean", peak.amplitude_mean),
+            ("half_height_span_fraction", peak.up_to_down_fraction_mean),
         ):
-            actual = getattr(peak, key)
             if expected[key] is None:
                 assert actual is None
             else:
                 assert actual == pytest.approx(expected[key], rel=1e-12, abs=1e-12)
         timing = expected["timing"]
-        for key in (
-            "landmark",
-            "n_intervals",
-            "longest_run",
-            "status",
-            "cadence_supported",
+        for key, timing_field in (
+            ("landmark", peak.timing.crossing),
+            ("n_intervals", peak.timing.n_intervals),
+            ("longest_run", peak.timing.longest_run),
+            ("status", peak.timing.status),
+            ("cadence_supported", peak.timing.period_supported),
         ):
-            assert getattr(peak.timing, key) == timing[key]
-        for key, atol in (("period_mean_s", 1e-9), ("frequency_hz", 1e-15)):
+            assert timing_field == timing[key]
+        for key, measured, atol in (
+            ("period_mean_s", peak.timing.crossing_to_crossing_mean_s, 1e-9),
+            ("frequency_hz", peak.timing.frequency_hz, 1e-15),
+        ):
             if timing[key] is None:
-                assert getattr(peak.timing, key) is None
+                assert measured is None
             else:
-                assert getattr(peak.timing, key) == pytest.approx(
-                    timing[key], rel=1e-12, abs=atol
-                )
+                assert measured == pytest.approx(timing[key], rel=1e-12, abs=atol)
         for event, wanted in zip(peak.events, expected["events"], strict=True):
-            fields = asdict(event)
             for key, value in wanted.items():
+                field = getattr(event, "sample" if key == "sample_index" else key)
                 if isinstance(value, float):
-                    assert fields[key] == pytest.approx(value, rel=1e-12, abs=1e-9)
+                    assert field == pytest.approx(value, rel=1e-12, abs=1e-9)
                 else:
-                    assert fields[key] == value
+                    assert field == value
         known = {
             i for i in signal["component_maxima"] if selected.start <= i < selected.stop
         }
         found = {
-            e.sample_index
-            for e in peak.events
-            if e.kind == "maximum" and not e.censored
+            e.sample for e in peak.events if e.kind == "maximum" and not e.censored
         }
         assert sorted(known - found) == expected["missed_maxima"]
         assert sorted(found - known) == expected["extra_maxima"]

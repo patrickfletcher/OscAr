@@ -40,7 +40,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Exact window membership.
 - Polynomial and quadratic-anchored Butterworth baselines, with subtraction or fractional change.
 - Segments with bridged exclusions.
-- Peak detection on unsmoothed or fixed-low-pass input, with crossing timing.
+- Peak and plateau detection on shared unsmoothed or fixed-low-pass input,
+  with resolved thresholds, crossing timing and censored plateau states.
 - A Hann spectrum with band power.
 - A status with a description for every unavailable value, and versioned rules.
 - Exports of features, events and settings.
@@ -51,7 +52,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 
 **How it is checked**: The test suite, strict mypy and pre-commit pass
 locally. Known-answer tests check each method against its definition. The
-manufactured peak reference holds the prototype's output. Private comparisons
+manufactured references check both detectors. Earlier private comparisons
 on the prototype's recordings matched these parts:
 
 - workbook import and window membership;
@@ -81,11 +82,12 @@ the next task.
 
 ## Scientific Work, Evidence, and Outputs
 
-**Protected inputs**: frozen MATLAB code, a captured reference, and the
+**Protected inputs**: frozen MATLAB code, the manufactured references, and the
 prototype's own material.
 
 - The frozen MATLAB code in `matlab/`, and the tag `matlab-final`.
 - The [manufactured peak reference](../tests/reference/peak_reference.json), captured from the prototype.
+- The nine [manufactured detector captures](design/reproduction.md#captured-references) in `tests/reference/`.
 - The prototype's recordings and settings, which stay in the prototype.
 
 **What could make the result wrong even if the workflow completes or looks
@@ -97,10 +99,9 @@ measured when it is not.
 - Features can look plausible from windows too short to support them.
 - An unavailable value can be replaced by a zero.
 
-**Smallest useful check**: Run `uv run pytest tests/reference/test_peak_reference.py`.
-It compares the detector with the captured landmarks, times, counts,
-measurements and reasons for unavailable values on the three manufactured
-cases.
+**Smallest useful check**: Run `uv run pytest tests/reference`.
+The [record comparison](../tests/reference/test_detector_records.py) checks
+thresholds, events, cycles, plateau states and supplementary extrema.
 
 **Current findings and limits**: the methods work as defined, and none is
 validated for a scientific use.
@@ -115,6 +116,8 @@ restructuring.
 
 - The reader, scripts and inspector select the same original samples.
 - The peak calculation reproduces the captured reference, including the final censored maximum.
+- Both detectors keep native sample indices and account for excluded spans
+  in their cycles, state intervals and measured durations.
 - The inspector and exports consume returned results and their recorded settings.
 - Each ported method reproduces the prototype under its settings, within the [comparison tolerances](design/methods.md#comparison-normalization-and-tolerances).
 - A restructuring slice leaves every reproduced value unchanged.

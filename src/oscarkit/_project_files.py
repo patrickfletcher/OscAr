@@ -67,6 +67,7 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
     settings = asdict(state.settings)
     detector = settings.pop("detector_input")
     peak = settings.pop("peak")
+    plateau = settings.pop("plateau")
     support = settings.pop("support")
     baseline_table = ""
     if isinstance(settings["baseline"], dict):
@@ -83,6 +84,8 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
             + _toml_fields(detector)
             + "\n[peak]\n"
             + _toml_fields(peak)
+            + "\n[plateau]\n"
+            + _toml_fields(plateau)
             + "\n[support]\n"
             + _toml_fields(support)
         ).encode("utf-8"),

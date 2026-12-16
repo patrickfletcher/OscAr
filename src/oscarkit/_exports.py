@@ -84,17 +84,43 @@ def export_results(
             {
                 **label,
                 "exclusion_reason": obs.exclusion_reason,
-                **{k: getattr(peak, k) for k in _FEATURES},
-                **{"timing_" + k: getattr(peak.timing, k) for k in _TIMING},
+                "status": peak.status,
+                "n_events": peak.n_events,
+                "n_cycles": peak.n_cycles,
+                "n_unanalyzed_segments": peak.n_unanalyzed_segments,
+                "height_mean": peak.amplitude_mean,
+                "cycle_period_mean_s": peak.trough_to_trough_mean_s,
+                "cycle_status": peak.cycle_status,
+                "half_height_span_fraction": peak.up_to_down_fraction_mean,
+                "span_status": peak.span_status,
+                "analyzed_duration_s": peak.analyzed_duration_s,
+                "timing_landmark": peak.timing.crossing,
+                "timing_n_intervals": peak.timing.n_intervals,
+                "timing_longest_run": peak.timing.longest_run,
+                "timing_period_mean_s": peak.timing.crossing_to_crossing_mean_s,
+                "timing_frequency_hz": peak.timing.frequency_hz,
+                "timing_cadence_supported": peak.timing.period_supported,
+                "timing_status": peak.timing.status,
             }
         )
         for event in peak.events:
             source_row = (
-                None
-                if obs.source is None
-                else obs.source.sample_rows[event.sample_index]
+                None if obs.source is None else obs.source.sample_rows[event.sample]
             )
-            events.append({**label, **asdict(event), "source_row": source_row})
+            events.append(
+                {
+                    **label,
+                    "kind": event.kind,
+                    "sample_index": event.sample,
+                    "source_row": source_row,
+                    "time_s": event.time_s,
+                    "value": event.value,
+                    "confirmed_s": event.confirmed_s,
+                    "censored": event.censored,
+                    "segment": event.segment,
+                    "cycle": event.cycle,
+                }
+            )
         source = None
         if obs.source is not None:
             source = {
@@ -122,14 +148,14 @@ def export_results(
                 "reference_segment": peak.reference_segment,
                 "peak_rule_versions": peak.rule_versions,
                 "footprint_rule": RULE_VERSIONS["excluded_span"]
-                if peak.footprints
+                if peak.excluded_spans
                 else None,
-                "footprints": [asdict(f) for f in peak.footprints],
+                "footprints": [asdict(f) for f in peak.excluded_spans],
                 "support_segments": [
                     {
                         "segment": i,
                         "sample_slice": segment.sample_slice,
-                        "observed_slices": segment.observed_slices,
+                        "observed_slices": segment.runs,
                         "cycles_crossing_exclusions": [
                             asdict(cycle) for cycle in segment.rejected_cycles
                         ],

@@ -51,10 +51,10 @@ its first caller exists.
 | --- | --- | --- |
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. Saved formats adds the sections, schema version, identity, notes and the writer, which now sits in `_project_files`. |
-| `results` | `Status`, shared records, measurement groups and result types | `Status` works across the calculation and exports. Core records adds the shared detector records. |
-| `compute` | `analyze` and the public step functions | Working for peaks. Core records makes it the only composition. |
-| `_rules` | Rule versions and named numerical tolerances | Working for the implemented rules. The peak result and export use its version identifiers. |
-| `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | The first four work. Core records adds `_detect`; core summaries adds the rest. |
+| `results` | `Status`, shared records, measurement groups and result types | Shared detector records and their statuses work. Core summaries adds the remaining measurement groups. |
+| `compute` | `analyze` and the public step functions | Working for peaks and plateaus. Core records step 3 integrates the reference spectrum. |
+| `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
+| `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | The first six work. Core summaries extends timing and adds summaries and agreement. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. Saved formats moves MetaFluor recognition into `_metafluor`. |
 | `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
 | `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for one recording. Saved formats makes it multi-recording. |
@@ -119,7 +119,7 @@ recording's provenance by native index.
 ## Settings
 
 Working now: one `AnalysisSettings` with nested baseline, detector-input,
-peak and support settings, loaded from TOML. The saved-formats slice turns it
+peak, plateau and support settings, loaded from TOML. The saved-formats slice turns it
 into the contract below.
 
 | Section | Scope | Holds | Default |
@@ -204,9 +204,12 @@ order. The [method contract](methods.md) gives each rule.
 8. **Agreement** between the reference segment's timing and the reference
    spectrum's adaptive peak.
 
-Working now: steps 1, 2 and 4 without guidance, step 5 for peaks and part of
-step 7 run inside `analyze`. `estimate_spectrum` repeats steps 1 and 2 on its
-own. The core-records slice folds it into `analyze`.
+Today `analyze` prepares the baseline, support and unsmoothed or fixed-filter
+input once, then calls `detect_peaks` and `detect_plateaus`. Both return
+records after exclusions and crossing timing. A script can call
+`prepare_detector_input` once and pass its result to either detector with
+new thresholds. The prepared values are read-only and span the original window.
+`estimate_spectrum` still computes its own baseline and support until step 3.
 
 **Step functions** stay public for scripts and tests. Each takes the results
 of earlier steps instead of recomputing them. Examples are `fit_baseline`,
@@ -238,7 +241,7 @@ shape the core.
 
 ## Results
 
-- **Records shared by both detectors** (core records). The prototype's records
+- **Records shared by both detectors** (working). The prototype's records
   are the model. The field names follow the
   [landmark measures](decisions.md#landmark-measures). They can still change
   until the saved-formats slice fixes the public names. Unavailable fields are
@@ -248,7 +251,7 @@ shape the core.
   | --- | --- |
   | Segment | `segment`; `start`, `stop` (half-open native indices); `start_s`, `end_s`; `runs`; `status`; `lower`, `upper` (range limits); `reversal_threshold` (peak); `up_threshold`, `down_threshold`, `initial_state` (plateau) |
   | Event | `detector` (`peak` or `plateau`); `kind` (`maximum`, `minimum`, `up`, `down`); `segment`; `sample` (native index); `time_s`; `value`; `threshold`; `confirmed_s`; `censored`; `cycle` |
-  | Cycle | `detector`; `segment`; `cycle`; `start_s`, `end_s`; `peak_s`, `peak_value`; `trough_level`; `amplitude`; `up_s`, `down_s`; `trough_to_trough_s` (peak) or the cycle duration; `up_to_down_s`, `down_to_up_s`, `up_to_down_fraction`; `max_slope`, `min_slope` (signal units per second); `status`, including cycles rejected at an excluded span |
+  | Cycle | `detector`, `segment`, `cycle`, `start_s`, `end_s`, `peak_s`, `peak_value`, `trough_level`, `amplitude`, `up_s`, `down_s`, `trough_to_trough_s` (peak), `up_to_up_s` (plateau), `up_to_down_s`, `down_to_up_s`, `down_to_up_status`, `outside_span_s` (peak), `up_to_down_fraction`, `max_slope`, `min_slope` (signal units per second), and `status`. Each segment keeps its rejected cycles separately. |
   | State (plateau) | `segment`; `state` (`high`, `low`, `unknown`); `start_s`, `end_s`; `left_censored`, `right_censored` |
   | Timing interval | `detector`; `crossing` (`up` or `down`); `segment` of the first cycle; `first_cycle`, `second_cycle`; `start_s`, `end_s`; `status`, which gives the reason when a break, an excluded span or a rejected cycle separates the two cycles |
 - **Measurement groups.** Values with one availability rule form a group with
@@ -411,7 +414,7 @@ the view model and workbook engines stay private until a script needs them.
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
 | Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Saved formats. Readers and projects raise `ValueError` subclasses now. |
-| Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Rule versions working for peaks |
+| Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Rule versions working for both detectors |
 | Deprecated names keep working for two minor releases | |
 
 A script should read as directly as the desktop works. This is the target for

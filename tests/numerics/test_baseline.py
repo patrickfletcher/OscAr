@@ -117,7 +117,7 @@ def test_exact_quadratic_counts_zero_with_an_explicit_positive_floor(
     assert np.ptp(result.detector_values) <= floor
     assert result.peak.n_cycles == result.peak.n_events == 0
     assert result.peak.status == "below_minimum_range"
-    assert result.peak.timing.period_mean_s is None
+    assert result.peak.timing.crossing_to_crossing_mean_s is None
 
 
 @pytest.mark.parametrize(

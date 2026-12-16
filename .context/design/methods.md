@@ -9,9 +9,8 @@ Version 1 follows the prototype except for the
 has a version. A change that alters a number bumps it. Results and exports
 record the versions they used. An identifier is the rule's name in the table
 below, `@` and the version, such as `support.gap@1`. The [rule registry](../../src/oscarkit/_rules.py)
-supplies the calculation tolerances and the identifiers used by peak results
-and exports. It still spells three rules as the earlier code did; core-records
-step 2 aligns them, because no saved table depends on them yet.
+supplies the calculation tolerances and the identifiers used by detector results
+and exports. Rules are at version 1 except where the table specifies a later version.
 A rule marked *planned* describes a method not yet ported.
 Read the prototype before implementing it
 ([reproduction target](reproduction.md)). This contract uses the
@@ -19,13 +18,13 @@ Read the prototype before implementing it
 
 ## Rules
 
-| Rule | Version 1 convention | Status |
+| Rule | Current convention | Status |
 | --- | --- | --- |
 | `window.membership` | `start_s <= t <= end_s`, compared exactly | Working |
 | `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. | Working |
 | `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. | Working |
 | `support.reference` | The longest segment by native duration; the earlier wins a tie | Working |
-| `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. | Working as `footprint` |
+| `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. | Working |
 | `baseline.polynomial` | Least squares on centered, scaled time, degree 0 to 2. Degree 0 is the mean of the retained samples. | Working |
 | `baseline.anchored_butterworth` | A quadratic anchor. Its residual goes on a regular grid with bounded linear interpolation and through a zero-phase Butterworth filter with Gustafsson edges. The order applies per pass. | Working |
 | `baseline.fractional` | `(F - B) / B` with unit `1`. A divisor with `abs(B) <= 1e-12` leaves that sample unavailable. | Working |
@@ -40,9 +39,9 @@ Read the prototype before implementing it
 | `detect.prepare` | [Detector input](#detector-input) | Working for a fixed cutoff of order 2 |
 | `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Planned (core summaries) |
 | `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
-| `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Peak working; plateau planned (core records) |
-| `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossings are interpolated inside their sample pair. | Partly working |
-| `timing.edges` | Slope at the sample pair `searchsorted(t, crossing, "left")`, over cycles with both crossings and nonzero slopes. Medians per direction; rising wins a tie. | Working |
+| `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Working for peaks and two plateau modes |
+| `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossing interpolation is optional. | Working |
+| `timing.edges` | Slope at the native sample pair ending at `searchsorted(t, crossing, "left")`. Both crossings need finite, nonzero slopes. The higher median slope magnitude selects the direction. Rising wins a tie. | Working, version 2. Version 1 could use the retained neighbour across a bridge for segment timing. |
 | `agreement` | [Timing and agreement](#timing-and-agreement) | Planned (core summaries) |
 
 ## Sampling interval, windows and segments
@@ -181,13 +180,13 @@ trough level. The span runs between the first and last samples at or above
 `trough level + span_level × amplitude`. It is unavailable when it reaches
 either end of the cycle.
 
-**Plateau detector** (`detect.plateau`, core records). Thresholds are resolved for each
+**Plateau detector** (`detect.plateau`). Thresholds are resolved for each
 segment.
 
 | Mode | Up threshold | Down threshold | Valid settings | Port |
 | --- | --- | --- | --- | --- |
-| `relative_range` | `lower + up × range` | `lower + down × range` | `0 <= down <= up <= 1` | Core records |
-| `absolute` | `up` | `down` | finite, `up >= down` | Core records |
+| `relative_range` | `lower + up × range` | `lower + down × range` | `0 <= down <= up <= 1` | Working |
+| `absolute` | `up` | `down` | finite, `up >= down` | Working |
 | `mean_offset` | `mean + up × range` | `mean - down × range` | `up >= 0`, `down >= 0` | On request |
 | `median_offset` | `median + up × range` | `median - down × range` | as `mean_offset` | On request |
 | `median_absolute` | `median + up` | `median - down` | as `mean_offset` | On request |
@@ -202,6 +201,13 @@ segment.
   the unknown state is censored.
 - A cycle runs between consecutive uncensored upward crossings with exactly
   one uncensored downward crossing between them.
+- Each accepted plateau cycle supplies its first maximum and minimum, including
+  the interpolated endpoints. These are supplementary points. Only transitions
+  contribute to the event count.
+
+For a plateau cycle, `down_to_up_s` ends at the cycle's closing rise. For
+a peak cycle it ends at the next adjacent accepted cycle's rise. Its own
+status explains a missing crossing, break, exclusion or final cycle.
 
 **Invariance is limited.** A map `x -> a x + b` with `a > 0` leaves events,
 cycles and statuses unchanged, up to rounding at exact ties, in these cases:
@@ -277,7 +283,7 @@ the sample standard deviation.
 | `NO_COMPLETE_CYCLES`, `TOO_FEW_CYCLES`, `NO_CROSSINGS`, `TOO_FEW_INTERVALS` | signal | Too few cycles, crossings or intervals for this group |
 | `NO_STATE_SUPPORT`, `NO_COMPLETE_STATES` | signal | No known high or low time, or no complete state of a kind |
 | `ZERO_DENOMINATOR` | signal | A zero relative-power denominator, or a near-zero divisor in fractional change |
-| `CROSSES_EXCLUSION` | signal | A cycle record that overlaps an excluded span (record status only) |
+| `CROSSES_EXCLUSION`, `SEPARATE_CYCLE_RUNS` | signal | A cycle or interval overlaps an excluded span, or a break separates its landmarks. |
 | `FILTER_UNSUPPORTED`, `FIT_FAILED`, `NUMERICAL_LIMIT` | method | The filter or baseline cannot run on this observation, or a grid or result exceeds what the method can represent |
 | `NOT_APPLICABLE`, `NOT_REQUESTED`, `UPSTREAM_UNAVAILABLE` | method | Not meaningful here, not requested, or an earlier step unavailable |
 | `EXCLUDED` | curation | Excluded by a curated decision; the inventory holds the reasons |
@@ -305,6 +311,8 @@ with the prototype and MATLAB.
 | `no_complete_cycles`; MATLAB `tooFewPeriods`, `thresholdNotCrossed` | `NO_COMPLETE_CYCLES` |
 | `insufficient_landmark_intervals`, `no_supported_crossing_slopes`; OscarKit `too_few_intervals`, `no_crossings` | `TOO_FEW_INTERVALS`, `NO_CROSSINGS` |
 | `active_duration_unavailable` | `NO_CROSSINGS` |
+| Timing row `available`, `separate_cycle_runs`, `unavailable_landmark` | `OK`, `SEPARATE_CYCLE_RUNS` (or `CROSSES_EXCLUSION` for an excluded span), `NO_CROSSINGS` |
+| Detector segment `ok` | `OK` with accepted cycles, otherwise `NO_COMPLETE_CYCLES`. Events, states and counts remain available. |
 | `no_state_support` | `NO_STATE_SUPPORT` |
 | `zero_relative_power_denominator`; OscarKit `zero_denominator` | `ZERO_DENOMINATOR` |
 | `filter_cutoff_above_nyquist`, `insufficient_filter_support`, `nonfinite_filter_output`; OscarKit `cutoff_at_or_above_nyquist`, `filter_unsupported` | `FILTER_UNSUPPORTED` |
@@ -328,6 +336,9 @@ results may change.
 | --- | --- | --- |
 | Units | Minutes and cycles per minute | Seconds and hertz, normalized in comparisons |
 | Unavailable scalars | `NaN`, sometimes `False` for agreement | `None`; empty table cells as before |
+| Degree-zero subtraction on a constant trace | The constant polynomial fit can leave roundoff. The captured 4-unit trace has a residual of one floating-point spacing at 4. | Subtracting the arithmetic mean gives exactly zero on this trace. Both absolute thresholds still give the same high state. [Constant capture](../../tests/reference/test_detector_records.py) |
+| Peak duration outside the span | The cycle duration minus its span is labelled silent duration. | `outside_span_s` reproduces that value. `down_to_up_s` measures to the next rise. [Unequal pulses](../../tests/numerics/test_detectors.py) give 1 s and 3 s respectively. |
+| Detector record coordinates and states | Sample indices within the window, active and silent states, and an initial unknown state on the peak segment | Native recording indices, high and low states, and an initial state only on plateau segments. [Record comparison](../../tests/reference/test_detector_records.py) |
 | Near-zero fractional divisor | An exception for the observation | `NaN` samples, `ZERO_DENOMINATOR` and a count |
 | Baseline fit cannot run because of a gap or too little support | An exception | `FIT_FAILED` or `GAP_EXCEEDS_LIMIT`; later steps report `UPSTREAM_UNAVAILABLE` |
 | Fixed detector cutoff at or above the Nyquist frequency | An exception | `FILTER_UNSUPPORTED` on the detector branch only |
@@ -338,8 +349,10 @@ results may change.
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
 | Timing for segments other than the reference | Not reported | Reported |
+| Tied crossing slopes on different time units | Rounding the second marks 1 through 8 to minutes gives the falling edges of an alternating 0-to-4 signal a slightly larger median slope magnitude. | The native second clock gives exactly 4 signal units/s in both directions. Both detectors choose rising and measure a 2 s interval. [Clock and slope test](../../tests/numerics/test_detectors.py) |
 | Status names and partial results | Mixed vocabularies | The `Status` enum above. A flat segment and an isolated sample give zero events and [one unanalyzed segment](../../tests/integration/test_starter.py). An [unrepresentable grid](../../tests/numerics/test_spectrum.py) reports `NUMERICAL_LIMIT`. |
 | Support label | `observed_segments_with_explicit_exclusions` for any support with several segments, even with no excluded sample | The support status, with the policy and the excluded-sample count as separate fields |
+| Unknown sampling interval under all-segments support | Comparing gaps with an unknown interval can split contiguous samples into singletons. | Known finite runs keep their bounds. On [0, 1 and 3 s](../../tests/numerics/test_detectors.py) both policies report one segment with `UNKNOWN_SAMPLING_INTERVAL` and unavailable counts. |
 | Preparation label | `per_segment_spectral_guides` for any preparation with several segments, even with smoothing off | The smoothing applied to each segment |
 | Relative primary power column | `primary_fraction_of_0p2_2_cpm`, named for 0.2–2 cycles/min whatever the configured bands | Relative primary power, with its denominator band in the data dictionary and the manifest. Values are unchanged. |
 

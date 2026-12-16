@@ -68,9 +68,8 @@ A public guide is written in the documentation pass, not with each slice.
 
 Both are written once, in the prototype, because they read its recordings or
 run its code. The prototype's handoff plan specifies them, and
-`.local/reference.md` points to it. Write the capture first: it gives the
-core-records slice its plateau references. Then write the harness, while that
-slice is in progress.
+`.local/reference.md` points to it. The capture supplies manufactured records.
+The harness compares installed revisions on the prototype's recordings.
 
 | Tool | What it does | What it reports |
 | --- | --- | --- |
@@ -152,9 +151,13 @@ each with its inputs, settings, records, summaries and spectra:
 - an acquisition gap;
 - an excluded run, with and without a bridge.
 
-They wait in `.scratch/reference-capture/` until core-records step 2 moves
-them into `tests/reference/`; a notes file there describes the adoption. Add a
-case only when a slice needs a reference these lack, such as alternating pulses
+On 2026-12-16 the [record comparison](../../tests/reference/test_detector_records.py)
+matched the nine captures in `tests/reference/` within the
+[contract tolerances and intended differences](methods.md#intended-differences-from-the-prototype).
+It checks native indices, resolved thresholds, events, cycles, states and
+supplementary extrema. Each detector uses its own captured floor on the same
+prepared samples. Core summaries will check timing rows, summaries and spectra.
+Add a case only when a slice needs a reference these lack, such as alternating pulses
 for the timing summaries, and pair a new periodic case with a drift-and-noise
 control under the same settings. Generated cases are test fixtures, not
 biological validation.
@@ -198,12 +201,12 @@ observation key). A partial or missing status names the
 | Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
 | Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Partial: guided cutoff, as an explicit option, in core summaries |
 | Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Partial: counts include unanalyzed segments alongside the status of the measured segments. Remaining summaries in core summaries. |
-| Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Missing: records in core records, summary in core summaries |
+| Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Partial. Transition and cycle counts, analyzed duration and cycle records work. Core summaries adds the state and remaining cycle summaries. |
 | Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Partial: the rest in core summaries |
 | Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Missing; core summaries |
 | Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
 | Waveform recurrence | Recurrence score and pair count | Deferred, as above |
-| Records | Segment, event, cycle, plateau state and supplementary point records; long spectrum table | Partial: peak segments, events, cycles and timing intervals in Python. The export writes events and segment details. Shared detector records and plateau states come in core records, the spectrum table in saved formats. |
+| Records | Segment, event, cycle, plateau state and supplementary point records, and a long spectrum table | Partial. Both detectors return shared records and timing intervals. The [nine manufactured captures](#captured-references) check segments, events, cycles, states and supplementary points. Saved formats adds the tables to the current peak export. |
 | Curation | Window bounds and notes; inclusion at each scope with reasons; readout-specific sample exclusions; after-gap rules | Partial: ROI-in-window exclusions. The rest in saved formats. |
 | Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Adopter, except the window condition and declared recording metadata (saved formats) |
 | Review checklist | A project-specific working rule built on these measurements | Adopter |

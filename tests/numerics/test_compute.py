@@ -30,7 +30,7 @@ def test_unavailable_counts(
     ).peak
     assert result.status == status
     assert result.n_events is None
-    assert result.timing.period_mean_s is None
+    assert result.timing.crossing_to_crossing_mean_s is None
 
 
 def test_longest_segment_and_original_indices_respect_missing_samples_and_gaps() -> (
@@ -45,7 +45,7 @@ def test_longest_segment_and_original_indices_respect_missing_samples_and_gaps()
     )
     result = analyze(obs, AnalysisSettings())
     assert result.peak.sample_slice == (23, 28)
-    assert result.peak.events[1].sample_index == 24
+    assert result.peak.events[1].sample == 24
     assert np.isnan(result.detector_values[8])
     tie = Observation.from_arrays([0, 1, 5, 6], [0, 2, 0, 2], cadence_s=1)
     assert analyze(tie, AnalysisSettings()).peak.sample_slice == (0, 2)
@@ -54,7 +54,7 @@ def test_longest_segment_and_original_indices_respect_missing_samples_and_gaps()
 def test_exact_reversal_does_not_confirm_and_flat_top_keeps_first_maximum() -> None:
     obs = Observation.from_arrays([0, 1, 2, 3, 4], [0, 1, 2, 2, 0], cadence_s=1)
     result = analyze(obs, AnalysisSettings(peak=PeakSettings(reversal_fraction=0.5)))
-    assert [(e.kind, e.sample_index, e.confirmed_s) for e in result.peak.events] == [
+    assert [(e.kind, e.sample, e.confirmed_s) for e in result.peak.events] == [
         ("minimum", 0, 2.0),
         ("maximum", 2, 4.0),
         ("minimum", 4, None),
@@ -127,9 +127,7 @@ def test_fixed_lowpass_at_its_cutoff_has_half_amplitude_and_no_phase_shift() -> 
         e for e in out.peak.events if e.kind == "maximum" and 256 <= e.time_s < 768
     ]
     assert len(maxima) == 16
-    assert all(
-        e.sample_index == int(e.time_s) + 10 and e.time_s % 32 == 0 for e in maxima
-    )
+    assert all(e.sample == int(e.time_s) + 10 and e.time_s % 32 == 0 for e in maxima)
     np.testing.assert_allclose([e.value for e in maxima], 102, atol=1e-10, rtol=0)
     assert estimate_spectrum(obs, settings) == estimate_spectrum(obs)
     np.testing.assert_array_equal(out.baseline.corrected, obs.values)
@@ -147,7 +145,7 @@ def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
     )
     out = analyze(obs, settings)
     first, short = out.peak.segments
-    assert first.observed_slices == ((0, 15), (16, 32))
+    assert first.runs == ((0, 15), (16, 32))
     assert first.filter_grid is not None
     assert (first.filter_grid.n_grid, first.filter_grid.interval_s) == (32, 1)
     assert np.isnan(out.detector_values[15])
@@ -172,7 +170,7 @@ def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
         out = analyze(obs, settings)
         assert out.peak.status == "filter_unsupported"
         assert out.peak.n_cycles is None
-        assert out.peak.timing.period_mean_s is None
+        assert out.peak.timing.crossing_to_crossing_mean_s is None
         assert np.isnan(out.detector_values).all()
         grid = out.peak.segments[0].filter_grid
         assert grid is not None
@@ -194,16 +192,16 @@ def test_falling_edge_timing_and_sampled_crossings() -> None:
         detector_input=DetectorInputSettings(interpolate_crossings=False)
     )
     peak = analyze(obs, settings).peak
-    assert peak.timing.landmark == "down"
-    assert peak.timing.period_mean_s == 8.0
+    assert peak.timing.crossing == "down"
+    assert peak.timing.crossing_to_crossing_mean_s == 8.0
     assert len(peak.timing.intervals) == peak.timing.n_intervals
     for entry in peak.timing.intervals:
         assert entry.start_s == peak.cycles[entry.first_cycle].down_s
         assert entry.end_s == peak.cycles[entry.second_cycle].down_s
     for event in peak.events:
         if event.kind in {"up", "down"}:
-            assert event.time_s == time[event.sample_index]
-            assert event.value == values[event.sample_index]
+            assert event.time_s == time[event.sample]
+            assert event.value == values[event.sample]
 
 
 def test_wholly_excluded_observation_has_an_unavailable_count() -> None:
@@ -225,16 +223,28 @@ def test_each_stretch_chooses_an_edge_and_the_combined_timing_pools_slopes() -> 
     )
     peak = analyze(obs, settings).peak
     assert peak.reference_segment == 0
-    assert [s.timing.landmark for s in peak.segments] == ["up", "down"]
-    assert peak.timing.landmark == "down"
+    assert [s.timing.crossing for s in peak.segments] == ["up", "down"]
+    assert peak.timing.crossing == "down"
     assert peak.timing.n_intervals == 3
     assert peak.timing.longest_run == 2
-    assert peak.timing.cadence_supported is False
-    assert peak.timing.period_mean_s == 4.0
-    assert [
-        (i.segment, i.first_cycle, i.second_cycle) for i in peak.timing.intervals
-    ] == [(0, 0, 1), (1, 0, 1), (1, 1, 2)]
-    for interval in peak.timing.intervals:
+    assert peak.timing.period_supported is False
+    assert peak.timing.crossing_to_crossing_mean_s == 4.0
+    supported = [i for i in peak.timing.intervals if i.status is Status.OK]
+    assert [(i.segment, i.first_cycle, i.second_cycle) for i in supported] == [
+        (0, 0, 1),
+        (1, 0, 1),
+        (1, 1, 2),
+    ]
+    (separate,) = [
+        i for i in peak.timing.intervals if i.status is Status.SEPARATE_CYCLE_RUNS
+    ]
+    assert (
+        separate.segment,
+        separate.first_cycle,
+        separate.second_cycle,
+        separate.duration_s,
+    ) == (0, 1, 0, None)
+    for interval in supported:
         cycles = peak.segments[interval.segment].cycles
         assert (interval.start_s, interval.end_s) == (
             cycles[interval.first_cycle].down_s,
@@ -268,7 +278,7 @@ def test_missing_and_excluded_samples_isolate_quiet_and_active_stretches() -> No
     assert peak.n_cycles == 1
     assert peak.analyzed_duration_s == 11.0
     assert [
-        e.sample_index for e in peak.events if e.kind == "maximum" and not e.censored
+        e.sample for e in peak.events if e.kind == "maximum" and not e.censored
     ] == [22]
 
 
@@ -295,7 +305,7 @@ def test_bounded_repair_preserves_native_peaks_and_rejects_the_crossing_cycle() 
             times, values, excluded=mask, cadence_s=15, sample_offset=40
         )
         peak = analyze(obs, AnalysisSettings(bridge_max_s=30)).peak
-        (footprint,) = peak.footprints
+        (footprint,) = peak.excluded_spans
         assert (footprint.first_excluded, footprint.last_excluded) == (50, 50)
         assert (footprint.start_s, footprint.end_s, footprint.bridgeable) == (
             135,
@@ -303,19 +313,24 @@ def test_bounded_repair_preserves_native_peaks_and_rejects_the_crossing_cycle() 
             True,
         )
         (segment,) = peak.segments
-        assert segment.observed_slices == ((40, 50), (51, 64))
+        assert segment.runs == ((40, 50), (51, 64))
         assert peak.analyzed_duration_s == 315.0
         np.testing.assert_array_equal(
             [c.peak_s for c in peak.cycles], times[[2, 4, 6, 8, 14, 16, 18, 20]]
         )
         (rejected,) = segment.rejected_cycles
         assert (rejected.start_s, rejected.end_s) == (135, 195)
-        assert all(
-            e.sample_index != 50 and e.cycle != rejected.cycle for e in peak.events
-        )
+        assert all(e.sample != 50 and e.cycle != rejected.cycle for e in peak.events)
         assert peak.timing.n_intervals == 6
         assert peak.timing.longest_run == 3
-        assert all(i.end_s <= 135 or i.start_s >= 165 for i in peak.timing.intervals)
+        for interval in peak.timing.intervals:
+            if interval.status == Status.OK:
+                assert interval.start_s is not None
+                assert interval.end_s is not None
+                assert interval.end_s <= 135 or interval.start_s >= 165
+            else:
+                assert interval.status is Status.CROSSES_EXCLUSION
+                assert interval.duration_s is None
 
 
 def test_gap_and_bridge_apply_their_own_time_tolerances() -> None:
@@ -333,7 +348,7 @@ def test_gap_and_bridge_apply_their_own_time_tolerances() -> None:
     )
     peak = analyze(masked, settings).peak
     assert [s.sample_slice for s in peak.segments] == [(0, 1), (2, 4)]
-    assert not peak.footprints[0].bridgeable
+    assert not peak.excluded_spans[0].bridgeable
 
 
 @pytest.mark.parametrize(
@@ -356,7 +371,7 @@ def test_wide_missing_and_delayed_runs_do_not_bridge(
         ),
     ).peak
     assert len(peak.segments) == 2
-    assert not any(f.bridgeable for f in peak.footprints)
+    assert not any(f.bridgeable for f in peak.excluded_spans)
 
 
 @pytest.mark.parametrize(
@@ -395,7 +410,7 @@ def test_two_pulses_separated_by_a_gap(
     )
     peak = analyze(observation, settings).peak
     maxima = [
-        event.sample_index
+        event.sample
         for event in peak.events
         if event.kind == "maximum" and not event.censored
     ]
@@ -414,8 +429,8 @@ def test_two_pulses_separated_by_a_gap(
             time_s[i + 1],
         )
         assert (cycle.segment, cycle.cycle) == (segment, 0)
-        assert cycle.height == pytest.approx(4, rel=0, abs=1e-12)
+        assert cycle.amplitude == pytest.approx(4, rel=0, abs=1e-12)
         assert all(e.segment == segment for e in peak.segments[segment].events)
-    assert peak.timing.landmark == "up"
+    assert peak.timing.crossing == "up"
     assert peak.timing.n_intervals == 0
-    assert peak.timing.period_mean_s is None
+    assert peak.timing.crossing_to_crossing_mean_s is None
