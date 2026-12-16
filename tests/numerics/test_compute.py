@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from oscarkit import analyze, estimate_spectrum
+from oscarkit import Status, analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
     AnalysisSettings,
@@ -153,9 +153,13 @@ def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
     assert np.isnan(out.detector_values[15])
     assert np.isfinite(out.detector_values[16:32]).all()
     assert short.filter_grid is not None
-    assert short.filter_grid.status == "insufficient_filter_support"
+    assert short.filter_grid.status is Status.FILTER_UNSUPPORTED
+    assert short.filter_grid.detail is not None
+    assert "7 points" in short.filter_grid.detail
     assert np.isnan(out.detector_values[32:]).all()
-    assert out.peak.status == "partial"
+    # Only the first segment supplied detector input.
+    assert out.peak.status is first.status
+    assert out.peak.n_unanalyzed_segments == 1
 
 
 def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
@@ -172,7 +176,9 @@ def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
         assert np.isnan(out.detector_values).all()
         grid = out.peak.segments[0].filter_grid
         assert grid is not None
-        assert grid.status == "cutoff_at_or_above_nyquist"
+        assert grid.status is Status.FILTER_UNSUPPORTED
+        assert grid.detail is not None
+        assert "Nyquist" in grid.detail
         assert grid.interval_s == pytest.approx(1.02)
     unknown = Observation.from_arrays(t, np.cos(t), cadence_s=None)
     assert np.isnan(analyze(unknown, settings).detector_values).all()
@@ -256,7 +262,8 @@ def test_missing_and_excluded_samples_isolate_quiet_and_active_stretches() -> No
         ((20, 25), "ok", 4.0),
     ]
     assert peak.reference_segment == 1
-    assert peak.status == "partial"
+    assert peak.status is Status.OK
+    assert peak.n_unanalyzed_segments == 1
     assert peak.sample_slice == (11, 19)
     assert peak.n_cycles == 1
     assert peak.analyzed_duration_s == 11.0
@@ -274,6 +281,7 @@ def test_only_isolated_samples_cannot_supply_a_count_or_duration() -> None:
     assert peak.status == "too_few_samples"
     assert peak.analyzed_duration_s is None
     assert peak.n_cycles is None
+    assert peak.n_unanalyzed_segments is None
     assert peak.timing.n_intervals is None
 
 
@@ -310,6 +318,24 @@ def test_bounded_repair_preserves_native_peaks_and_rejects_the_crossing_cycle() 
         assert all(i.end_s <= 135 or i.start_s >= 165 for i in peak.timing.intervals)
 
 
+def test_gap_and_bridge_apply_their_own_time_tolerances() -> None:
+    # At a 1 s interval, 0.5 microseconds fits the segment allowance (1
+    # microsecond) but exceeds the bridge allowance (0.06 microseconds).
+    time = [0.0, 1.0, 2.5000005, 3.5000005]
+    values = [0, 1, 2, 3]
+    settings = AnalysisSettings(
+        bridge_max_s=3, support=SupportSettings(policy="all_segments")
+    )
+    whole = Observation.from_arrays(time, values, cadence_s=1)
+    assert analyze(whole, settings).peak.sample_slice == (0, 4)
+    masked = Observation.from_arrays(
+        time, values, cadence_s=1, excluded=[False, True, False, False]
+    )
+    peak = analyze(masked, settings).peak
+    assert [s.sample_slice for s in peak.segments] == [(0, 1), (2, 4)]
+    assert not peak.footprints[0].bridgeable
+
+
 @pytest.mark.parametrize(
     ("times", "values", "mask", "width"),
     [
@@ -331,3 +357,65 @@ def test_wide_missing_and_delayed_runs_do_not_bridge(
     ).peak
     assert len(peak.segments) == 2
     assert not any(f.bridgeable for f in peak.footprints)
+
+
+@pytest.mark.parametrize(
+    ("start", "stop", "support", "peak_indices", "segment_ids"),
+    [
+        pytest.param(0, 5, SupportSettings(), [2], [0], id="first-stretch"),
+        pytest.param(5, 10, SupportSettings(), [7], [0], id="second-stretch"),
+        pytest.param(0, 10, SupportSettings(), [2], [0], id="default-longest-stretch"),
+        pytest.param(
+            0,
+            10,
+            SupportSettings(policy="all_segments"),
+            [2, 7],
+            [0, 1],
+            id="all-stretches",
+        ),
+    ],
+)
+def test_two_pulses_separated_by_a_gap(
+    start: int,
+    stop: int,
+    support: SupportSettings,
+    peak_indices: list[int],
+    segment_ids: list[int],
+) -> None:
+    """Each observed stretch has one complete pulse and one rising crossing."""
+    time_s = [0, 15, 30, 45, 60, 150, 165, 180, 195, 210]
+    values = [4, 0, 4, 0, 4] * 2
+    observation = Observation.from_arrays(
+        time_s[start:stop], values[start:stop], cadence_s=15, sample_offset=start
+    )
+    settings = AnalysisSettings(
+        baseline="constant_subtract",
+        detector_input=DetectorInputSettings(minimum_range=0.5),
+        support=support,
+    )
+    peak = analyze(observation, settings).peak
+    maxima = [
+        event.sample_index
+        for event in peak.events
+        if event.kind == "maximum" and not event.censored
+    ]
+    assert maxima == peak_indices
+    assert [s.sample_slice for s in peak.segments] == [
+        (i - 2, i + 3) for i in peak_indices
+    ]
+    assert peak.reference_segment == 0
+    assert peak.sample_slice == peak.segments[0].sample_slice
+    assert peak.analyzed_duration_s == 60.0 * len(peak_indices)
+    assert peak.n_cycles == len(peak_indices)
+    for cycle, i, segment in zip(peak.cycles, peak_indices, segment_ids, strict=True):
+        assert (cycle.start_s, cycle.peak_s, cycle.end_s) == (
+            time_s[i - 1],
+            time_s[i],
+            time_s[i + 1],
+        )
+        assert (cycle.segment, cycle.cycle) == (segment, 0)
+        assert cycle.height == pytest.approx(4, rel=0, abs=1e-12)
+        assert all(e.segment == segment for e in peak.segments[segment].events)
+    assert peak.timing.landmark == "up"
+    assert peak.timing.n_intervals == 0
+    assert peak.timing.period_mean_s is None

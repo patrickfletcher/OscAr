@@ -51,9 +51,9 @@ its first caller exists.
 | --- | --- | --- |
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. Saved formats adds the sections, schema version, identity, notes and the writer, which now sits in `_project_files`. |
-| `results` | `Status`, shared records, measurement groups and result types | Next (core records). The records are in `compute` now. |
+| `results` | `Status`, shared records, measurement groups and result types | `Status` works across the calculation and exports. Core records adds the shared detector records. |
 | `compute` | `analyze` and the public step functions | Working for peaks. Core records makes it the only composition. |
-| `_rules` | Rule versions and named numerical tolerances | Next (core records). Tolerances are inline literals now. |
+| `_rules` | Rule versions and named numerical tolerances | Working for the implemented rules. The peak result and export use its version identifiers. |
 | `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | The first four work. Core records adds `_detect`; core summaries adds the rest. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. Saved formats moves MetaFluor recognition into `_metafluor`. |
 | `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
@@ -64,7 +64,7 @@ Dependencies point down this table. The desktop uses only the public API.
 The core installs NumPy and SciPy. The `excel` extra adds the workbook readers.
 The `gui` extra adds PySide6 and pyqtgraph. Optional engines load at the
 point of use. Importing `oscarkit` reads no data and loads no Qt, plotting
-library or pandas. A [package test](../../tests/test_package.py) checks this
+library or pandas. A [package test](../../tests/contracts/test_package.py) checks this
 boundary.
 
 ## Data model
@@ -358,7 +358,7 @@ be saved to a new folder. Closing with unsaved edits offers Save, Discard and
 Cancel, and a failed save keeps the draft. Creating a project refuses an
 existing folder, and adding a recording refuses an existing recording ID. This
 works for one recording, and the
-[project tests](../../tests/test_project.py) exercise interruptions and
+[project tests](../../tests/contracts/test_project.py) exercise interruptions and
 conflicts.
 
 **Re-import.** `preview_reimport` reports added, missing and ambiguous ROIs. A

@@ -3,10 +3,11 @@
 import numpy as np
 import pytest
 
-from oscarkit import analyze, estimate_spectrum
+from oscarkit import Status, analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
     AnalysisSettings,
+    AnchoredButterworthTrend,
     BaselineSettings,
     DetectorInputSettings,
     PolynomialTrend,
@@ -112,9 +113,15 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
     assert (
         status(Observation.from_arrays(t[:9], t[:9], cadence_s=1)) == "too_few_samples"
     )
-    assert (
-        status(Observation.from_arrays(t / 8, t, cadence_s=1)) == "too_few_grid_samples"
-    )
+    short_grid = estimate_spectrum(Observation.from_arrays(t / 8, t, cadence_s=1))
+    assert short_grid.status is Status.TOO_FEW_SAMPLES
+    assert short_grid.detail is not None
+    assert "3 points" in short_grid.detail
+    assert short_grid.total_power is None
+    assert short_grid.psd.size == 0
+    band = short_grid.band_power(0.1, 0.2)
+    assert band.status is short_grid.status
+    assert band.detail == short_grid.detail
     assert (
         status(Observation.from_arrays(t, t, cadence_s=1, exclusion_reason="movement"))
         == "excluded"
@@ -153,6 +160,46 @@ def test_band_integral_includes_partial_bins_even_without_a_bin_center() -> None
     assert second.power is not None
     assert full.power == pytest.approx(first.power + second.power)
     assert full.power == pytest.approx(0.5, rel=1e-5)
+
+
+def test_unrepresentable_density_keeps_its_grid_and_reason() -> None:
+    # A finite alternating signal of this size has power above float64's range.
+    time = np.arange(16.0)
+    obs = Observation.from_arrays(time, (-1.0) ** time * 1e200, cadence_s=1)
+    spectrum = estimate_spectrum(obs, detrend="none")
+    assert spectrum.status is Status.NUMERICAL_LIMIT
+    assert spectrum.detail is not None
+    assert "nonfinite" in spectrum.detail
+    assert spectrum.n_grid == 16
+    assert spectrum.total_power is None
+
+
+def test_unrepresentable_grid_reports_the_same_limit_at_each_step() -> None:
+    # An 11 s span at 1e-19 s per point needs more than 2**63 float64 samples.
+    time = np.arange(12.0)
+    obs = Observation.from_arrays(time, time, cadence_s=1e-19)
+    settings = AnalysisSettings(
+        max_gap_intervals=2e19,
+        detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1),
+    )
+    spectrum = estimate_spectrum(obs, settings)
+    assert spectrum.status is Status.NUMERICAL_LIMIT
+    assert spectrum.psd.size == 0
+    peak = analyze(obs, settings).peak
+    (segment,) = peak.segments
+    assert segment.filter_grid is not None
+    assert segment.filter_grid.status is Status.NUMERICAL_LIMIT
+    assert segment.status is peak.status is peak.timing.status is Status.NUMERICAL_LIMIT
+    assert peak.n_events is None
+
+    baseline = BaselineSettings(
+        trend=AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1),
+        correction="subtract",
+    )
+    result = analyze(obs, AnalysisSettings(baseline=baseline, max_gap_intervals=2e19))
+    assert result.baseline.status is Status.NUMERICAL_LIMIT
+    assert result.baseline.pieces[0].status is Status.NUMERICAL_LIMIT
+    assert result.peak.status is Status.UPSTREAM_UNAVAILABLE
 
 
 def test_band_support_includes_exact_limits_and_preserves_measured_zero() -> None:

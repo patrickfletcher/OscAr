@@ -6,9 +6,11 @@ Update when: a rule, threshold, status or tolerance changes; bump the rule's ver
 
 Version 1 follows the prototype except for the
 [intended differences](#intended-differences-from-the-prototype). Each rule
-has a version. A change that alters a number bumps it, and results and exports
-record the versions they used. A rule marked *planned* describes a method not
-yet ported. Read the prototype before implementing it
+has a version. A change that alters a number bumps it. Results and exports
+record the versions they used. The [rule registry](../../src/oscarkit/_rules.py)
+supplies the calculation tolerances and the identifiers used by peak results
+and exports. A rule marked *planned* describes a method not yet ported.
+Read the prototype before implementing it
 ([reproduction target](reproduction.md)). This contract uses the
 [resolved vocabulary](decisions.md#vocabulary).
 
@@ -17,7 +19,7 @@ yet ported. Read the prototype before implementing it
 | Rule | Version 1 convention | Status |
 | --- | --- | --- |
 | `window.membership` | `start_s <= t <= end_s`, compared exactly | Working |
-| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. | Working as `cadence.modal` |
+| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. | Working |
 | `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. | Working |
 | `support.reference` | The longest segment by native duration; the earlier wins a tie | Working |
 | `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. | Working as `footprint` |
@@ -274,9 +276,10 @@ the sample standard deviation.
 | `EXCLUDED` | curation | Excluded by a curated decision; the inventory holds the reasons |
 | `ERROR` | execution | Unexpected exception during a batch |
 
-Statuses are stable snake_case strings with a free-text detail per instance.
-The core-records slice maps the current free strings as follows. Prototype and MATLAB statuses map
-the same way when their results are compared.
+[Status](../../src/oscarkit/results.py) gives each code a stable snake_case
+value and a description. Filter and grid failures can add detail about the
+specific calculation. The following mapping also applies to comparisons
+with the prototype and MATLAB.
 
 | Earlier status | New status |
 | --- | --- |
@@ -299,11 +302,11 @@ the same way when their results are compared.
 | `zero_relative_power_denominator`; OscarKit `zero_denominator` | `ZERO_DENOMINATOR` |
 | `filter_cutoff_above_nyquist`, `insufficient_filter_support`, `nonfinite_filter_output`; OscarKit `cutoff_at_or_above_nyquist`, `filter_unsupported` | `FILTER_UNSUPPORTED` |
 | OscarKit `fit_failed` | `FIT_FAILED` |
-| OscarKit `grid_unsupported`, `numerical_overflow` | `NUMERICAL_LIMIT` |
+| OscarKit `grid_unsupported`, `numerical_overflow`, or `filter_unsupported` for an unrepresentable grid | `NUMERICAL_LIMIT` |
 | OscarKit `excluded`, `all_excluded` | `EXCLUDED` for a curated decision; `ALL_EXCLUDED` when sample exclusions cover the window |
 | OscarKit `upstream_unavailable` | `UPSTREAM_UNAVAILABLE` |
 | `no_spectral_guide` | Detector-input flag: unfiltered, no guide |
-| `partial` | Qualification: a count of unanalyzed segments or unfitted samples |
+| `partial` | The peak status describes the measured segments. `n_unanalyzed_segments` counts selected segments omitted when a measurement is available. A usable baseline reports `OK` with counts of unfitted and zero-divisor samples. |
 | `ok`, `success`, `eligible_*`, `measured_*`, `unique_peak` | `OK` |
 
 ## Intended differences from the prototype
@@ -326,7 +329,7 @@ results may change.
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
 | Timing for segments other than the reference | Not reported | Reported |
-| Status names | Mixed vocabularies | The `Status` enum above |
+| Status names and partial results | Mixed vocabularies | The `Status` enum above. A flat segment and an isolated sample give zero events and [one unanalyzed segment](../../tests/integration/test_starter.py). An [unrepresentable grid](../../tests/numerics/test_spectrum.py) reports `NUMERICAL_LIMIT`. |
 
 ## Comparison normalization and tolerances
 

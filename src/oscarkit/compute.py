@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from oscarkit._baseline import BaselineResult
 from oscarkit._baseline import fit_trend as fit_trend
 from oscarkit._filters import FilterGrid, fixed_lowpass
+from oscarkit._rules import PEAK_RULES, RULE_VERSIONS
 from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
 from oscarkit._support import (
     Footprint,
@@ -21,18 +22,13 @@ from oscarkit._support import (
     observed_blocks,
 )
 from oscarkit.model import Observation
+from oscarkit.results import Status
 from oscarkit.settings import AnalysisSettings
 
 type Floats = NDArray[np.float64]
 type Kind = Literal["minimum", "maximum", "up", "down"]
 
 _DEFAULT_SETTINGS = AnalysisSettings()
-_PEAK_RULES = (
-    "support.gap@1",
-    "support.reference@1",
-    "detect.peak@1",
-    "timing.edges@1",
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +90,7 @@ class EdgeTiming:
     n_intervals: int | None
     longest_run: int | None
     period_mean_s: float | None
-    status: str
+    status: Status
     cadence_supported: bool | None
     intervals: tuple[TimingInterval, ...] = ()
 
@@ -110,7 +106,7 @@ class PeakSegment:
 
     sample_slice: tuple[int, int]
     analyzed_duration_s: float | None
-    status: str
+    status: Status
     events: tuple[PeakEvent, ...]
     cycles: tuple[PeakCycle, ...]
     timing: EdgeTiming
@@ -123,7 +119,7 @@ class PeakSegment:
 class PeakResult:
     """Combined measurements. The legacy sample_slice identifies the reference."""
 
-    status: str
+    status: Status
     sample_slice: tuple[int, int] | None
     analyzed_duration_s: float | None
     events: tuple[PeakEvent, ...]
@@ -131,7 +127,7 @@ class PeakResult:
     timing: EdgeTiming
     segments: tuple[PeakSegment, ...] = ()
     reference_segment: int | None = None
-    rule_versions: tuple[str, ...] = _PEAK_RULES
+    rule_versions: tuple[str, ...] = PEAK_RULES
     footprints: tuple[Footprint, ...] = ()
 
     @property
@@ -143,6 +139,13 @@ class PeakResult:
     def n_cycles(self) -> int | None:
         """Return a measured cycle count when at least one segment was analyzed."""
         return None if self.analyzed_duration_s is None else len(self.cycles)
+
+    @property
+    def n_unanalyzed_segments(self) -> int | None:
+        """Count selected segments omitted from the available measurements."""
+        if self.analyzed_duration_s is None:
+            return None
+        return sum(seg.analyzed_duration_s is None for seg in self.segments)
 
     @property
     def height_mean(self) -> float | None:
@@ -163,18 +166,22 @@ class PeakResult:
         return float(np.mean(values)) if values else None
 
     @property
-    def cycle_status(self) -> str:
+    def cycle_status(self) -> Status:
         """Return availability for complete-cycle period and height."""
         if self.analyzed_duration_s is None:
             return self.status
-        return "ok" if self.cycles else "no_complete_cycles"
+        return Status.OK if self.cycles else Status.NO_COMPLETE_CYCLES
 
     @property
-    def span_status(self) -> str:
+    def span_status(self) -> Status:
         """Return availability for the active span."""
         if self.analyzed_duration_s is None:
             return self.status
-        return "ok" if self.half_height_span_fraction is not None else "no_crossings"
+        return (
+            Status.OK
+            if self.half_height_span_fraction is not None
+            else Status.NO_CROSSINGS
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,7 +324,7 @@ def _timing(
         if np.all(pair > 0):
             slopes.append(pair)
     if not slopes:
-        return EdgeTiming(None, 0, 0, None, "no_crossings", False)
+        return EdgeTiming(None, 0, 0, None, Status.NO_CROSSINGS, False)
     rising, falling = np.median(slopes, axis=0)
     edge: Literal["up", "down"] = "up" if rising >= falling else "down"
     intervals = []
@@ -347,7 +354,7 @@ def _timing(
         len(periods),
         longest,
         float(np.mean(periods)) if periods else None,
-        "ok" if periods else "too_few_intervals",
+        Status.OK if periods else Status.TOO_FEW_INTERVALS,
         longest >= minimum,
         tuple(intervals),
     )
@@ -364,8 +371,10 @@ def _measure_segment(
 ) -> PeakSegment:
     bounds = (int(native[0]), int(native[-1]) + 1)
     observed = tuple((int(run[0]), int(run[-1]) + 1) for run in contiguous_runs(native))
-    if len(t) < 2 or (filter_grid is not None and filter_grid.status != "ok"):
-        status = "too_few_samples" if len(t) < 2 else "filter_unsupported"
+    status = filter_grid.status if filter_grid is not None else Status.OK
+    if len(t) < 2:
+        status = Status.TOO_FEW_SAMPLES
+    if status != Status.OK:
         timing = EdgeTiming(None, None, None, None, status, None)
         return PeakSegment(
             bounds, None, status, (), (), timing, observed, filter_grid=filter_grid
@@ -375,7 +384,7 @@ def _measure_segment(
     events: list[PeakEvent] = []
     cycles: tuple[PeakCycle, ...] = ()
     rejected: tuple[PeakCycle, ...] = ()
-    status = "below_minimum_range"
+    status = Status.BELOW_MINIMUM_RANGE
     if scale > settings.detector_input.minimum_range:
         reversal = max(
             settings.peak.minimum_reversal, settings.peak.reversal_fraction * scale
@@ -392,7 +401,7 @@ def _measure_segment(
             cycles = tuple(c for c in cycles if c.cycle not in lost)
             events = [event for event in events if event.cycle not in lost]
         events.sort(key=lambda e: e.time_s)
-        status = "ok" if cycles else "no_complete_cycles"
+        status = Status.OK if cycles else Status.NO_COMPLETE_CYCLES
     return PeakSegment(
         bounds,
         float(np.sum(np.diff(t)[np.diff(native) == 1])),
@@ -428,20 +437,22 @@ def analyze(
     )
     cadence = observation.cadence_s
     cutoff = settings.detector_input.lowpass_cutoff_hz
-    rules = _PEAK_RULES if cutoff is None else (*_PEAK_RULES, "detect.fixed_lowpass@1")
+    rules = (
+        PEAK_RULES if cutoff is None else (*PEAK_RULES, RULE_VERSIONS["detect.prepare"])
+    )
     detector = values if cutoff is None else np.full_like(values, np.nan)
     if not blocks or cadence is None:
         if not blocks:
             status = (
-                "upstream_unavailable"
+                Status.UPSTREAM_UNAVAILABLE
                 if baseline.n_untrended or baseline.n_zero_denominator
                 else baseline.status
             )
         else:
             status = (
-                "too_few_samples"
+                Status.TOO_FEW_SAMPLES
                 if sum(map(len, blocks)) == 1
-                else "unknown_sampling_interval"
+                else Status.UNKNOWN_SAMPLING_INTERVAL
             )
         unavailable = PeakResult(
             status,
@@ -490,19 +501,16 @@ def analyze(
         if seg.analyzed_duration_s is not None
     ]
     if not durations:
-        status = (
-            "filter_unsupported"
-            if any(s.status == "filter_unsupported" for s in segments)
-            else "too_few_samples"
+        status = next(
+            (s.status for s in segments if s.status != Status.TOO_FEW_SAMPLES),
+            Status.TOO_FEW_SAMPLES,
         )
-    elif len(durations) < len(segments):
-        status = "partial"
     elif cycles:
-        status = "ok"
-    elif any(seg.status == "no_complete_cycles" for seg in segments):
-        status = "no_complete_cycles"
+        status = Status.OK
+    elif any(seg.status == Status.NO_COMPLETE_CYCLES for seg in segments):
+        status = Status.NO_COMPLETE_CYCLES
     else:
-        status = "below_minimum_range"
+        status = Status.BELOW_MINIMUM_RANGE
     timing = ref.timing
     if len(segments) > 1 and durations:
         timing = _timing(time, detector, cycles, settings.minimum_intervals)

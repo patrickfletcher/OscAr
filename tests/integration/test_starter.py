@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from oscarkit import analyze, create_example, export_results
+from oscarkit import Status, analyze, create_example, export_results
 from oscarkit.model import Observation
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import AnalysisSettings, SupportSettings
 
 
 def run_starter(folder: Path, filename: str) -> Path:
@@ -34,7 +34,7 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
     subprocess.run(
         [
             sys.executable,
-            str(Path(__file__).with_name("make_original_example.py")),
+            str(Path(__file__).parents[1] / "make_original_example.py"),
             str(folder),
         ],
         check=True,
@@ -75,6 +75,25 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
     }
     with pytest.raises(FileExistsError):
         create_example(folder)
+
+
+def test_export_keeps_a_measured_zero_and_counts_the_skipped_segment(
+    tmp_path: Path,
+) -> None:
+    # Three constant samples give zero events. The gap leaves one isolated sample.
+    obs = Observation.from_arrays([0, 1, 2, 8], [4, 4, 4, 9], cadence_s=1)
+    settings = AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    result = analyze(obs, settings)
+    assert result.peak.status is Status.BELOW_MINIMUM_RANGE
+    run = export_results(result, tmp_path)
+    (feature,) = records(run / "features.csv")
+    assert feature["status"] == "below_minimum_range"
+    assert (feature["n_events"], feature["n_cycles"]) == ("0", "0")
+    assert feature["n_unanalyzed_segments"] == "1"
+    assert (feature["cycle_status"], feature["height_mean"]) == (
+        "no_complete_cycles",
+        "",
+    )
 
 
 def test_failed_snapshot_keeps_previous_run(

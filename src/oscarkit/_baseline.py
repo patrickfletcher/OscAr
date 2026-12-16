@@ -6,8 +6,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._filters import usable_lowpass
+from oscarkit._rules import FRACTIONAL_DIVISOR_ATOL, GAP_ATOL_S, GRID_FLOOR_ATOL
 from oscarkit._support import observed_blocks
 from oscarkit.model import Observation
+from oscarkit.results import Status
 from oscarkit.settings import (
     AnchoredButterworthTrend,
     BaselineSettings,
@@ -16,9 +18,6 @@ from oscarkit.settings import (
 )
 
 type Floats = NDArray[np.float64]
-
-# In the input signal's units. This guards division, not biological signal size.
-_DIVISOR_TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +31,7 @@ class TrendPiece:
 
     sample_slice: tuple[int, int]
     n_support: int
-    status: str
+    status: Status
     center_s: float | None = None
     scale_s: float | None = None
     coefficients: tuple[float, ...] = ()
@@ -40,13 +39,14 @@ class TrendPiece:
     grid_interval_s: float | None = None
     n_grid: int | None = None
     unused_tail_s: float | None = None
+    detail: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
 class BaselineResult:
     """The fitted trend, measured signal, fit support and unavailable samples."""
 
-    status: str
+    status: Status
     unit: str
     pieces: tuple[TrendPiece, ...]
     n_untrended: int
@@ -70,7 +70,7 @@ def _fit_polynomial(
 ) -> tuple[TrendPiece, Floats | None]:
     n = len(time)
     if n <= degree:
-        return TrendPiece(bounds, n, "too_few_samples"), None
+        return TrendPiece(bounds, n, Status.TOO_FEW_SAMPLES), None
     center = float(time[0] + np.mean(time - time[0]))
     if degree == 0:
         scale = 1.0
@@ -85,19 +85,19 @@ def _fit_polynomial(
                 np.vander(scaled, degree + 1), signal - signal[0], rcond=None
             )
         except np.linalg.LinAlgError:
-            return TrendPiece(bounds, n, "fit_failed"), None
+            return TrendPiece(bounds, n, Status.FIT_FAILED), None
         if rank != degree + 1:
-            return TrendPiece(bounds, n, "fit_failed"), None
+            return TrendPiece(bounds, n, Status.FIT_FAILED), None
         coefficients[-1] += signal[0]
         fitted = np.polyval(coefficients, scaled)
     if not np.all(np.isfinite(fitted)):
-        return TrendPiece(bounds, n, "fit_failed"), None
+        return TrendPiece(bounds, n, Status.FIT_FAILED), None
     residual = signal - fitted
     rmse = float(np.hypot.reduce(np.abs(residual) / np.sqrt(n)))
     if not np.isfinite(rmse):
-        return TrendPiece(bounds, n, "fit_failed"), None
+        return TrendPiece(bounds, n, Status.FIT_FAILED), None
     piece = TrendPiece(
-        bounds, n, "ok", center, scale, tuple(map(float, coefficients)), rmse
+        bounds, n, Status.OK, center, scale, tuple(map(float, coefficients)), rmse
     )
     return piece, fitted
 
@@ -130,22 +130,41 @@ def _fit_anchored(
     n = len(time)
     step = settings.grid_interval_s if settings.grid_interval_s is not None else cadence
     if n < required:
-        return TrendPiece(bounds, n, "too_few_samples"), None
+        return TrendPiece(bounds, n, Status.TOO_FEW_SAMPLES), None
     if step is None:
-        return TrendPiece(bounds, n, "unknown_sampling_interval"), None
+        return TrendPiece(bounds, n, Status.UNKNOWN_SAMPLING_INTERVAL), None
     if settings.transition_hz >= 0.5 / step:
-        return TrendPiece(bounds, n, "filter_unsupported", grid_interval_s=step), None
-    if np.max(np.diff(time)) > settings.max_interpolation_gap_s + 6e-8:
-        return TrendPiece(bounds, n, "gap_exceeds_limit", grid_interval_s=step), None
+        return TrendPiece(
+            bounds,
+            n,
+            Status.FILTER_UNSUPPORTED,
+            grid_interval_s=step,
+            detail="The cutoff reaches or exceeds the grid's Nyquist frequency.",
+        ), None
+    if np.max(np.diff(time)) > settings.max_interpolation_gap_s + GAP_ATOL_S:
+        return TrendPiece(
+            bounds, n, Status.GAP_EXCEEDS_LIMIT, grid_interval_s=step
+        ), None
     elapsed = time - time[0]
     with np.errstate(over="ignore"):
         intervals = elapsed[-1] / step
     if intervals >= np.iinfo(np.intp).max // np.dtype(np.float64).itemsize:
-        return TrendPiece(bounds, n, "filter_unsupported", grid_interval_s=step), None
-    n_grid = int(np.floor(intervals + 1e-9)) + 1
+        return TrendPiece(
+            bounds,
+            n,
+            Status.NUMERICAL_LIMIT,
+            grid_interval_s=step,
+            detail="The baseline grid is too large to represent.",
+        ), None
+    n_grid = int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
     if n_grid < required:
         return TrendPiece(
-            bounds, n, "too_few_grid_samples", grid_interval_s=step, n_grid=n_grid
+            bounds,
+            n,
+            Status.TOO_FEW_SAMPLES,
+            grid_interval_s=step,
+            n_grid=n_grid,
+            detail=f"The baseline grid has {n_grid} points and needs {required}.",
         ), None
     anchor_piece, anchor = _fit_polynomial(time, signal, settings.anchor_degree, bounds)
     if anchor is None:
@@ -157,13 +176,13 @@ def _fit_anchored(
     )
     if filtered is None:
         return TrendPiece(
-            bounds, n, "filter_unsupported", grid_interval_s=step, n_grid=n_grid
+            bounds, n, Status.FILTER_UNSUPPORTED, grid_interval_s=step, n_grid=n_grid
         ), None
     fitted = anchor + np.interp(elapsed, grid, filtered)
     rmse = float(np.hypot.reduce(np.abs(signal - fitted) / np.sqrt(n)))
     if not np.isfinite(rmse):
         return TrendPiece(
-            bounds, n, "fit_failed", grid_interval_s=step, n_grid=n_grid
+            bounds, n, Status.FIT_FAILED, grid_interval_s=step, n_grid=n_grid
         ), None
     return replace(
         anchor_piece,
@@ -192,14 +211,14 @@ def fit_trend(
     indices = np.flatnonzero(retained)
     corrected = np.where(retained, signal, np.nan)
     unit = "1" if baseline.correction == "fractional" else observation.unit
-    status = "ok"
+    status = Status.OK
     if not indices.size:
         if observation.exclusion_reason:
-            status = "excluded"
+            status = Status.EXCLUDED
         elif signal.size and observation.excluded.all():
-            status = "all_excluded"
+            status = Status.ALL_EXCLUDED
         else:
-            status = "no_samples"
+            status = Status.NO_SAMPLES
     if baseline.trend is None:
         return BaselineResult(status, unit, (), 0, 0, None, corrected.tobytes())
 
@@ -213,7 +232,7 @@ def fit_trend(
         if observation.cadence_s is None:
             # A sample clock is needed to distinguish a delay from an ordinary step.
             blocks = []
-            status = "unknown_sampling_interval"
+            status = Status.UNKNOWN_SAMPLING_INTERVAL
         else:
             blocks, _ = observed_blocks(
                 observation, signal, max_gap_intervals, bridge_max_s
@@ -235,26 +254,27 @@ def fit_trend(
             trend[block] = fitted
     untrended = int(np.count_nonzero(retained & ~np.isfinite(trend)))
     zero = 0
-    if untrended and status == "ok":
-        status = "partial" if untrended < indices.size else "fit_failed"
-        if status == "fit_failed" and len({piece.status for piece in pieces}) == 1:
+    if untrended and untrended == indices.size and status is Status.OK:
+        status = Status.FIT_FAILED
+        if len({piece.status for piece in pieces}) == 1:
             reason = pieces[0].status
             if reason in (
-                "gap_exceeds_limit",
-                "unknown_sampling_interval",
-                "filter_unsupported",
+                Status.GAP_EXCEEDS_LIMIT,
+                Status.UNKNOWN_SAMPLING_INTERVAL,
+                Status.FILTER_UNSUPPORTED,
+                Status.NUMERICAL_LIMIT,
             ):
                 status = reason
     if baseline.correction != "none":
         corrected = signal - trend
         if baseline.correction == "fractional":
-            usable = np.isfinite(trend) & (np.abs(trend) > _DIVISOR_TOLERANCE)
+            usable = np.isfinite(trend) & (np.abs(trend) > FRACTIONAL_DIVISOR_ATOL)
             zero = int(np.count_nonzero(np.isfinite(trend) & ~usable))
             corrected = np.divide(
                 corrected, trend, out=np.full_like(trend, np.nan), where=usable
             )
-            if zero:
-                status = "partial" if np.any(usable) else "zero_denominator"
+            if zero and not np.any(usable):
+                status = Status.ZERO_DENOMINATOR
     return BaselineResult(
         status,
         unit,

@@ -109,7 +109,7 @@ meet. [NASA overview of verification and validation](https://www.grc.nasa.gov/ww
 ## Captured references
 
 **First peak reference.** The
-[manufactured reference](../../tests/fixtures/peak_reference.json) stores the
+[manufactured reference](../../tests/reference/peak_reference.json) stores the
 full time axis in seconds, two signals in arbitrary intensity units and one
 set of settings. The baseline subtracts a fitted constant from each window.
 The detector uses the unsmoothed result and the same absolute range floor in
@@ -123,7 +123,7 @@ every case.
 
 Each event keeps its zero-based sample index in the full recording. An
 interpolated crossing also keeps its time and the time of the sample that
-confirmed it. The [reference tests](../../tests/test_peak_reference.py) check
+confirmed it. The [reference tests](../../tests/reference/test_peak_reference.py) check
 the analytic waveform and compare every saved event with the calculation.
 
 **Two pulses separated by a gap.** Two segments of equal duration are
@@ -139,7 +139,7 @@ crossing, so no interval within a segment exists.
   timing. Cycle numbers start at zero within each segment. The earlier segment
   wins the duration tie for the reference.
 
-The [timing tests](../../tests/test_compute.py) also exercise segments whose
+The [timing tests](../../tests/numerics/test_compute.py) also exercise segments whose
 timing directions differ from the pooled choice.
 
 **Next captures.** The capture script adds the plateau detector, summaries,
@@ -171,10 +171,10 @@ checkout:
 
 | Decision | Evidence |
 | --- | --- |
-| Exact closed bounds. Two included windows cannot share a sample, and the editor reports that conflict. | [On-sample, off-sample and final bounds](../../tests/test_model.py) |
-| The first sample of a tied extremum is kept, and a reversal must strictly exceed the threshold. A complete pulse is counted separately from the intervals that timing needs. | [Ties and threshold equality](../../tests/test_compute.py) and the [three reference cases](../../tests/test_peak_reference.py) |
-| Source samples, clocks and ambiguous mark rows are preserved. A named ROI is matched after its column moves. A changed sheet can require a fresh mapping. | [Reader cases](../../tests/test_readers.py) and the [saved-session exercise](workflow.md#saving-decisions) |
-| A failed recalculation clears its old markers. An export carries the settings and coordinates of the stored result. | [Inspector failure case](../../tests/test_inspector.py) and the [script export](../../tests/test_starter.py) |
+| Exact closed bounds. Two included windows cannot share a sample, and the editor reports that conflict. | [On-sample, off-sample and final bounds](../../tests/numerics/test_sampling.py) |
+| The first sample of a tied extremum is kept, and a reversal must strictly exceed the threshold. A complete pulse is counted separately from the intervals that timing needs. | [Ties and threshold equality](../../tests/numerics/test_compute.py) and the [three reference cases](../../tests/reference/test_peak_reference.py) |
+| Source samples, clocks and ambiguous mark rows are preserved. A named ROI is matched after its column moves. A changed sheet can require a fresh mapping. | [Reader cases](../../tests/contracts/test_readers.py) and the [saved-session exercise](workflow.md#saving-decisions) |
+| A failed recalculation clears its old markers. An export carries the settings and coordinates of the stored result. | [Inspector failure case](../../tests/integration/test_inspector_export.py) and the [script export](../../tests/integration/test_starter.py) |
 
 For the remaining ports, keep cycle amplitude, same-direction crossing
 intervals, time above a plateau threshold and spectral power distinct. Use the
@@ -200,13 +200,13 @@ observation key). A partial or missing status names the
 | Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Partial: grid, total power, resolution and single-band power. The rest in core summaries. |
 | Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
 | Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Partial: guided cutoff, as an explicit option, in core summaries |
-| Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Partial: the rest in core summaries |
+| Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Partial: counts include unanalyzed segments alongside the status of the measured segments. Remaining summaries in core summaries. |
 | Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Missing: records in core records, summary in core summaries |
 | Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Partial: the rest in core summaries |
 | Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Missing; core summaries |
 | Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
 | Waveform recurrence | Recurrence score and pair count | Deferred, as above |
-| Records | Segment, event, cycle, plateau state and supplementary point records; long spectrum table | Partial: events only. Shared records in core records; the spectrum table in saved formats. |
+| Records | Segment, event, cycle, plateau state and supplementary point records; long spectrum table | Partial: peak segments, events, cycles and timing intervals in Python. The export writes events and segment details. Shared detector records and plateau states come in core records, the spectrum table in saved formats. |
 | Curation | Window bounds and notes; inclusion at each scope with reasons; readout-specific sample exclusions; after-gap rules | Partial: ROI-in-window exclusions. The rest in saved formats. |
 | Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Adopter, except the window condition and declared recording metadata (saved formats) |
 | Review checklist | A project-specific working rule built on these measurements | Adopter |

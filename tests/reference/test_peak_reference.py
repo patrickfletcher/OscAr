@@ -13,13 +13,10 @@ from oscarkit.settings import (
     AnalysisSettings,
     DetectorInputSettings,
     PeakSettings,
-    SupportSettings,
 )
 
 REFERENCE = json.loads(
-    (Path(__file__).parent / "fixtures" / "peak_reference.json").read_text(
-        encoding="utf-8"
-    )
+    Path(__file__).with_name("peak_reference.json").read_text(encoding="utf-8")
 )
 
 
@@ -184,65 +181,3 @@ def test_control_range_is_below_the_shared_floor() -> None:
     assert expected["height_mean"] is None
     assert expected["timing"]["status"] == "no_crossings"
     assert expected["timing"]["frequency_hz"] is None
-
-
-@pytest.mark.parametrize(
-    ("start", "stop", "support", "peak_indices", "segment_ids"),
-    [
-        pytest.param(0, 5, SupportSettings(), [2], [0], id="first-stretch"),
-        pytest.param(5, 10, SupportSettings(), [7], [0], id="second-stretch"),
-        pytest.param(0, 10, SupportSettings(), [2], [0], id="default-longest-stretch"),
-        pytest.param(
-            0,
-            10,
-            SupportSettings(policy="all_segments"),
-            [2, 7],
-            [0, 1],
-            id="all-stretches",
-        ),
-    ],
-)
-def test_two_pulses_separated_by_a_gap(
-    start: int,
-    stop: int,
-    support: SupportSettings,
-    peak_indices: list[int],
-    segment_ids: list[int],
-) -> None:
-    """Each observed stretch has one complete pulse and one rising crossing."""
-    time_s = [0, 15, 30, 45, 60, 150, 165, 180, 195, 210]
-    values = [4, 0, 4, 0, 4] * 2
-    observation = Observation.from_arrays(
-        time_s[start:stop], values[start:stop], cadence_s=15, sample_offset=start
-    )
-    settings = AnalysisSettings(
-        baseline="constant_subtract",
-        detector_input=DetectorInputSettings(minimum_range=0.5),
-        support=support,
-    )
-    peak = analyze(observation, settings).peak
-    maxima = [
-        event.sample_index
-        for event in peak.events
-        if event.kind == "maximum" and not event.censored
-    ]
-    assert maxima == peak_indices
-    assert [s.sample_slice for s in peak.segments] == [
-        (i - 2, i + 3) for i in peak_indices
-    ]
-    assert peak.reference_segment == 0
-    assert peak.sample_slice == peak.segments[0].sample_slice
-    assert peak.analyzed_duration_s == 60.0 * len(peak_indices)
-    assert peak.n_cycles == len(peak_indices)
-    for cycle, i, segment in zip(peak.cycles, peak_indices, segment_ids, strict=True):
-        assert (cycle.start_s, cycle.peak_s, cycle.end_s) == (
-            time_s[i - 1],
-            time_s[i],
-            time_s[i + 1],
-        )
-        assert (cycle.segment, cycle.cycle) == (segment, 0)
-        assert cycle.height == pytest.approx(4, rel=0, abs=1e-12)
-        assert all(e.segment == segment for e in peak.segments[segment].events)
-    assert peak.timing.landmark == "up"
-    assert peak.timing.n_intervals == 0
-    assert peak.timing.period_mean_s is None

@@ -1,0 +1,200 @@
+"""Exercise the inspector's mapping dialogs and saved curation controls."""
+
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from oscarkit import Project, create_example, load_settings
+from oscarkit.io import load_column_mapping
+
+
+def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    import openpyxl  # type: ignore[import-untyped]
+    from PySide6 import QtWidgets as W
+    from PySide6.QtCore import QTimer
+
+    from oscarkit.desktop import Inspector
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = W.QApplication.instance() or W.QApplication([])
+    folder = create_example(tmp_path / "example")
+    view = Inspector()
+
+    def accept_roles() -> None:
+        dialog = W.QApplication.activeModalWidget()
+        assert isinstance(dialog, W.QDialog)
+        dialog.accept()
+
+    def map_columns() -> None:
+        dialog = W.QApplication.activeModalWidget()
+        assert isinstance(dialog, W.QDialog)
+        unit = dialog.findChild(W.QComboBox)
+        assert unit is not None
+        unit.setCurrentText("min")
+        dialog.accept()
+
+    try:
+        QTimer.singleShot(0, accept_roles)
+        assert view.open_path(folder / "recording.xlsx")
+        labeled = view.recording
+        assert labeled is not None
+        assert [m.time_s for m in labeled.marks] == [195.0]
+        book = openpyxl.Workbook()
+        book.active.append([0.25, 4])
+        book.save(folder / "unnamed.xlsx")
+        book.close()
+        QTimer.singleShot(0, map_columns)
+        assert view.open_path(folder / "unnamed.xlsx")
+        single = view.result
+        assert single is not None
+        assert single.observation.time_s.tolist() == [15.0]
+        assert single.peak.status == "too_few_samples"
+        app.processEvents()
+    finally:
+        view.close()
+
+
+def test_save_close_reopen_and_reimport_through_inspector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    import openpyxl
+    from PySide6 import QtWidgets as W
+    from PySide6.QtCore import QTimer
+
+    from oscarkit.desktop import Inspector
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = W.QApplication.instance() or W.QApplication([])
+    folder = create_example(tmp_path / "example")
+    source = folder / "recording.xlsx"
+    project_path = tmp_path / "practice"
+    view = Inspector()
+    errors: list[str] = []
+    monkeypatch.setattr(
+        W.QMessageBox,
+        "warning",
+        lambda _parent, _title, message: errors.append(message),
+    )
+    monkeypatch.setattr(
+        W.QMessageBox,
+        "information",
+        lambda _parent, _title, message: errors.append(message),
+    )
+
+    def dialog() -> W.QDialog:
+        active = W.QApplication.activeModalWidget()
+        assert isinstance(active, W.QDialog)
+        return active
+
+    def enter_bounds(name: str, start: str, end: str, note: str = "") -> None:
+        active = dialog()
+        fields = active.findChildren(W.QLineEdit)
+        for field, value in zip(fields, (name, start, end, note), strict=True):
+            field.setText(value)
+        active.accept()
+
+    def accept_reimport_rows() -> None:
+        QTimer.singleShot(0, lambda: dialog().accept())
+        dialog().accept()
+
+    reopened = Inspector()
+    try:
+        assert view.open_path(
+            source,
+            load_column_mapping(folder / "mapping.toml"),
+            load_settings(folder / "settings.toml"),
+        )
+        view.show()
+        app.processEvents()
+        QTimer.singleShot(0, lambda: enter_bounds("First", "15", "180"))
+        view.add_window_button.click()
+        QTimer.singleShot(0, lambda: enter_bounds("Second", "195", "555"))
+        view.add_window_button.click()
+        second = view.result
+        assert second is not None
+        view.windows.setCurrentIndex(view.windows.findData("First"))
+        QTimer.singleShot(0, lambda: enter_bounds("First", "30", "165", "Trim edges."))
+        view.edit_window_button.click()
+        first = view.result
+        assert first is not None
+        assert first.observation.sample_offset == 1
+        assert first.observation.time_s.tolist() == list(range(30, 166, 15))
+        assert any(e.sample_index == 4 and e.time_s == 75 for e in first.peak.events)
+
+        view.columns.setCurrentText("R2 · ratio")
+        monkeypatch.setattr(
+            W.QInputDialog, "getText", lambda *_, **__: ("Movement.", True)
+        )
+        view.exclude_button.click()
+        assert view.result is not None
+        assert view.result.peak.status == "excluded"
+        assert "Movement." in view.summary.text()
+        view.undo_action.trigger()
+        assert view.result is not None
+        assert view.result.peak.status == "below_minimum_range"
+        view.redo_action.trigger()
+        assert view.result is not None
+        assert view.result.peak.status == "excluded"
+
+        answers = W.QMessageBox.StandardButton
+        monkeypatch.setattr(W.QMessageBox, "question", lambda *_: answers.Cancel)
+        assert not view.close()
+        assert view.isVisible()
+        monkeypatch.setattr(W.QFileDialog, "getSaveFileName", lambda *_: ("", ""))
+        monkeypatch.setattr(W.QMessageBox, "question", lambda *_: answers.Save)
+        assert not view.close()
+        monkeypatch.setattr(
+            W.QFileDialog, "getSaveFileName", lambda *_: (str(project_path), "")
+        )
+        view.save_action.trigger()
+        assert project_path.is_dir()
+        view.plot.setXRange(20, 180, padding=0)
+        assert view.close()
+        monkeypatch.setattr(
+            W.QFileDialog, "getExistingDirectory", lambda *_: str(project_path)
+        )
+        reopened.choose_project()
+        assert reopened.columns.currentText() == "R2 · ratio"
+        assert reopened.windows.currentData() == "First"
+        np.testing.assert_allclose(reopened.plot.viewRange()[0], (20, 180))
+        assert "Movement." in reopened.summary.text()
+        reopened.columns.setCurrentText("R1 · ratio")
+        assert reopened.result == first
+        reopened.windows.setCurrentIndex(reopened.windows.findData("Second"))
+        assert reopened.result == second
+
+        reordered = folder / "reordered.xlsx"
+        book = openpyxl.load_workbook(source)
+        try:
+            for row in book.active.iter_rows():
+                row[1].value, row[2].value = row[2].value, row[1].value
+            book.save(reordered)
+        finally:
+            book.close()
+        monkeypatch.setattr(
+            W.QFileDialog, "getOpenFileName", lambda *_: (str(reordered), "")
+        )
+        QTimer.singleShot(0, accept_reimport_rows)
+        reopened.reimport_action.trigger()
+        reopened.columns.setCurrentText("R2 · ratio")
+        reopened.windows.setCurrentIndex(reopened.windows.findData("First"))
+        assert "Movement." in reopened.summary.text()
+        reopened.save_action.trigger()
+        saved = Project.open(project_path).draft
+        assert saved.recording.columns[0].roi_id == "R2"
+        assert saved.exclusion_reason("First", "R2") == "Movement."
+        assert errors == []
+    finally:
+        monkeypatch.setattr(
+            W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
+        )
+        view.close()
+        reopened.close()

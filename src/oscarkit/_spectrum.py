@@ -8,8 +8,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._baseline import fit_trend
+from oscarkit._rules import GRID_FLOOR_ATOL, sampling_tolerance_s
 from oscarkit._support import contiguous_runs, measured_blocks, observed_blocks
 from oscarkit.model import Observation, ObservationKey
+from oscarkit.results import Status
 from oscarkit.settings import AnalysisSettings
 
 type Floats = NDArray[np.float64]
@@ -25,10 +27,11 @@ class BandPower:
     high_hz: float
     minimum_cycles: float
     unit: str
-    status: str
+    status: Status
     power: float | None = None
     cycles_at_lower_edge: float | None = None
     samples_per_cycle_at_upper_edge: float | None = None
+    detail: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +42,7 @@ class SpectrumResult:
     unit: str
     cadence_s: float | None
     detrend: Detrend
-    status: str
+    status: Status
     segment: int | None = None
     sample_slice: tuple[int, int] | None = None
     observed_slices: tuple[tuple[int, int], ...] = ()
@@ -51,6 +54,7 @@ class SpectrumResult:
     nfft: int | None = None
     _frequency: bytes = field(default=b"", repr=False)
     _density: bytes = field(default=b"", repr=False)
+    detail: str | None = field(default=None, kw_only=True)
 
     @property
     def frequency_hz(self) -> Floats:
@@ -83,7 +87,7 @@ class SpectrumResult:
     def total_power(self) -> float | None:
         """Return the Hann-weighted mean square, including DC and Nyquist."""
         spacing = self.bin_spacing_hz
-        if spacing is None or self.status != "ok":
+        if spacing is None or self.status != Status.OK:
             return None
         return float(np.sum(self.psd * spacing))
 
@@ -101,9 +105,11 @@ class SpectrumResult:
         if not isfinite(minimum_cycles) or minimum_cycles <= 0:
             raise ValueError("The minimum cycle count must be positive and finite.")
         unit = "1" if self.unit == "1" else f"{self.unit}^2"
-        result = BandPower(low_hz, high_hz, minimum_cycles, unit, self.status)
+        result = BandPower(
+            low_hz, high_hz, minimum_cycles, unit, self.status, detail=self.detail
+        )
         if (
-            self.status != "ok"
+            self.status != Status.OK
             or self.support_duration_s is None
             or self.cadence_s is None
         ):
@@ -116,9 +122,9 @@ class SpectrumResult:
         )
         frequencies = self.frequency_hz
         if high_hz > 0.5 / self.cadence_s:
-            return replace(result, status="band_exceeds_nyquist")
+            return replace(result, status=Status.BAND_EXCEEDS_NYQUIST)
         if cycles < minimum_cycles:
-            return replace(result, status="insufficient_duration")
+            return replace(result, status=Status.INSUFFICIENT_DURATION)
         # Bound each bin by the midpoints to its neighbors, including a
         # partial endpoint cell when a band edge cuts across it.
         midpoints = frequencies[:-1] + np.diff(frequencies) / 2
@@ -181,7 +187,11 @@ def estimate_spectrum(
     )
     if not blocks:
         if baseline.n_untrended or baseline.n_zero_denominator:
-            return replace(result, status="upstream_unavailable")
+            return replace(
+                result,
+                status=Status.UPSTREAM_UNAVAILABLE,
+                detail=baseline.status.description,
+            )
         return result
     times = observation.time_s
     blocks, reference = measured_blocks(times, blocks, settings.support)
@@ -200,20 +210,28 @@ def estimate_spectrum(
         ),
     )
     if cadence is None:
-        return replace(result, status="unknown_sampling_interval")
+        return replace(result, status=Status.UNKNOWN_SAMPLING_INTERVAL)
     if len(indices) < 10:
-        return replace(result, status="too_few_samples")
+        return replace(result, status=Status.TOO_FEW_SAMPLES)
     elapsed = times[indices] - times[indices[0]]
     with np.errstate(over="ignore"):
         intervals = elapsed[-1] / cadence
     if intervals >= np.iinfo(np.intp).max // np.dtype(
         np.float64
     ).itemsize or not np.isfinite(1 / cadence):
-        return replace(result, status="grid_unsupported")
-    n_grid = int(np.floor(intervals + 1e-9)) + 1
+        return replace(
+            result,
+            status=Status.NUMERICAL_LIMIT,
+            detail="The spectral grid exceeds a numerical limit.",
+        )
+    n_grid = int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
     result = replace(result, n_grid=n_grid)
     if n_grid < 10:
-        return replace(result, status="too_few_grid_samples")
+        return replace(
+            result,
+            status=Status.TOO_FEW_SAMPLES,
+            detail=f"The spectral grid has {n_grid} points and needs 10.",
+        )
     grid = np.arange(n_grid, dtype=float) * cadence
     resampled = np.interp(grid, elapsed, values[indices])
     right = np.searchsorted(elapsed, grid).clip(0, len(elapsed) - 1)
@@ -222,7 +240,7 @@ def estimate_spectrum(
     nfft = max(2048, 1 << (n_grid - 1).bit_length())
     result = replace(
         result,
-        n_filled=int(np.count_nonzero(nearest > max(6e-8, cadence * 1e-6))),
+        n_filled=int(np.count_nonzero(nearest > sampling_tolerance_s(cadence))),
         unused_tail_s=max(0.0, float(elapsed[-1] - grid[-1])),
         support_duration_s=float(grid[-1]),
         nfft=nfft,
@@ -238,10 +256,14 @@ def estimate_spectrum(
             scaling="density",
         )
     if not np.isfinite(density).all() or not np.isfinite(frequencies).all():
-        return replace(result, status="numerical_overflow")
+        return replace(
+            result,
+            status=Status.NUMERICAL_LIMIT,
+            detail="The spectrum contains a nonfinite value.",
+        )
     return replace(
         result,
-        status="ok",
+        status=Status.OK,
         _frequency=frequencies.tobytes(),
         _density=density.tobytes(),
     )

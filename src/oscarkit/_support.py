@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from oscarkit._rules import GAP_ATOL_S, sampling_tolerance_s
 from oscarkit.model import Observation
 from oscarkit.settings import SupportSettings
 
@@ -66,9 +67,10 @@ def observed_blocks(
             and cadence is not None
             and retained[left]
             and retained[right]
-            and time[right] - time[left] <= bridge_max_s + 6e-8
+            and time[right] - time[left] <= bridge_max_s + GAP_ATOL_S
             and np.all(
-                np.diff(time[left : right + 1]) <= cadence * max_gap_intervals + 6e-8
+                np.diff(time[left : right + 1])
+                <= cadence * max_gap_intervals + GAP_ATOL_S
             )
         )
         joined[right] = bridgeable
@@ -85,7 +87,7 @@ def observed_blocks(
         return [], tuple(footprints)
     breaks = np.diff(finite) > 1
     if cadence is not None:
-        limit = cadence * max_gap_intervals + max(6e-8, cadence * 1e-6)
+        limit = cadence * max_gap_intervals + sampling_tolerance_s(cadence)
         breaks |= np.diff(time[finite]) > limit
     breaks &= ~joined[finite[1:]]
     return np.split(finite, np.flatnonzero(breaks) + 1), tuple(footprints)

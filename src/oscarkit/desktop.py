@@ -731,14 +731,16 @@ class Inspector(W.QMainWindow):
             f"{period:g} s crossing interval"
             + ("" if peak.timing.cadence_supported else " · limited cadence support")
             if period is not None
-            else f"Timing unavailable · {peak.timing.status.replace('_', ' ')}"
+            else f"Timing unavailable · {peak.timing.status.description}"
         )
         samples = f"{obs.time_s.size} samples  ·  " if self._window_id() else ""
         cutoff = result.settings.detector_input.lowpass_cutoff_hz
         smoothing = (
             f"  ·  Detector low-pass {cutoff:g} Hz" if cutoff is not None else ""
         )
-        status = peak.status.replace("_", " ")
+        status = peak.status.description
+        if skipped := peak.n_unanalyzed_segments:
+            status += f"  ·  {skipped} of {len(peak.segments)} segments skipped"
         self.summary.setText(f"{samples}{counts}  ·  {status}  ·  {timing}{smoothing}")
 
     def _select_marker(self, _item: object, points: list[Any], _event: object) -> None:

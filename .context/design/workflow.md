@@ -36,7 +36,7 @@ The [saved-session walkthrough](../../docs/getting-started.md#save-and-reopen-yo
 adds a trim, an exclusion, undo and a save. Reopening in a fresh Python
 process recovers the edited bounds, the native sample indices, and the peak
 result or the reason for an exclusion
-([session tests](../../tests/test_project.py)). The walkthrough waits for a
+([session tests](../../tests/contracts/test_project.py)). The walkthrough waits for a
 clean Windows lab machine, and the same wheel for macOS and Linux. A bundled
 installer depends on what stops a colleague from installing the wheel.
 
@@ -115,7 +115,7 @@ belongs to `R2` after it moves. A removed, renamed or ambiguous ROI needs
 reconciliation. If the changed sheet has only positions, or a locally assigned
 ROI name, ask the researcher to map the affected ROI. Row overrides stay tied
 to the version of the source that supplied those rows. The
-[reader tests](../../tests/test_readers.py) exercise these identities and
+[reader tests](../../tests/contracts/test_readers.py) exercise these identities and
 changed files.
 
 ## What can be measured after an edit

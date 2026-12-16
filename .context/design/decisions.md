@@ -95,7 +95,7 @@ earlier work can translate.
 | Time span from the retained sample before an excluded run to the one after it | excluded span | "footprint", "repair" and "recovery" retired | `Footprint` |
 | Interpolation across a short exclusion, inside regular-grid steps only | bridge | processing bridge | `bridge_max_s` |
 | Saved scientific choices | settings; a shipped, named settings file is a preset | "recipe" retired | |
-| Why a value is or is not available | status; a qualification that keeps the value is a support flag | | free strings |
+| Why a value is or is not available | status; a qualification that keeps the value is a support flag | | `Status` |
 | A folder written from results | export | "snapshot" until named, membership-checked exports exist; "run folder" retired | `run-…` folders |
 
 ### Landmark measures

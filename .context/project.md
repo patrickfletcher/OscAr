@@ -84,7 +84,7 @@ the next task.
 prototype's own material.
 
 - The frozen MATLAB code in `matlab/`, and the tag `matlab-final`.
-- The [manufactured peak reference](../tests/fixtures/peak_reference.json), captured from the prototype.
+- The [manufactured peak reference](../tests/reference/peak_reference.json), captured from the prototype.
 - The prototype's recordings and settings, which stay in the prototype.
 
 **What could make the result wrong even if the workflow completes or looks
@@ -96,7 +96,7 @@ measured when it is not.
 - Features can look plausible from windows too short to support them.
 - An unavailable value can be replaced by a zero.
 
-**Smallest useful check**: Run `uv run pytest tests/test_peak_reference.py`.
+**Smallest useful check**: Run `uv run pytest tests/reference/test_peak_reference.py`.
 It compares the detector with the captured landmarks, times, counts,
 measurements and reasons for unavailable values on the three manufactured
 cases.

@@ -39,6 +39,10 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- Python results report availability with `oscarkit.Status`. Its
+  `description` explains each code. CSV and JSON use the string value.
+- Peak results and feature exports report how many selected segments could
+  not be analyzed. The status describes the segments that supplied measurements.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
   marks its last commit at the repository root.
 

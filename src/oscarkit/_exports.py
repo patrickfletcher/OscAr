@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from oscarkit._rules import RULE_VERSIONS
 from oscarkit.compute import ObservationResult
 
 _KEY = ("recording_id", "window_id", "roi_id", "readout")
@@ -18,6 +19,7 @@ _FEATURES = (
     "status",
     "n_events",
     "n_cycles",
+    "n_unanalyzed_segments",
     "height_mean",
     "cycle_period_mean_s",
     "cycle_status",
@@ -119,7 +121,9 @@ def export_results(
                 "support_slice": peak.sample_slice,
                 "reference_segment": peak.reference_segment,
                 "peak_rule_versions": peak.rule_versions,
-                "footprint_rule": "footprint@1" if peak.footprints else None,
+                "footprint_rule": RULE_VERSIONS["excluded_span"]
+                if peak.footprints
+                else None,
                 "footprints": [asdict(f) for f in peak.footprints],
                 "support_segments": [
                     {
@@ -145,7 +149,9 @@ def export_results(
                     "n_untrended": result.baseline.n_untrended,
                     "n_zero_denominator": result.baseline.n_zero_denominator,
                     "pieces": [asdict(piece) for piece in result.baseline.pieces],
-                    "rule": f"trend.{trend.method}@1" if trend is not None else None,
+                    "rule": RULE_VERSIONS[f"baseline.{trend.method}"]
+                    if trend is not None
+                    else None,
                 },
             }
         )

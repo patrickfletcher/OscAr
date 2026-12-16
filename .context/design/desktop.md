@@ -28,7 +28,7 @@ channel of one ROI with its source marks, windows, peak events and optional
 crossings, and exports the displayed result. It adds and trims windows,
 excludes an ROI in a window with a reason, undoes and redoes, saves and
 reopens, and re-imports a changed source. It calculates synchronously inside
-one widget class. The [inspector tests](../../tests/test_inspector.py) force a
+one widget class. The [inspector tests](../../tests/integration/test_inspector_export.py) force a
 failed recalculation after a successful one, and match plotted landmarks to
 the script export. The desktop-frame slice replaces this structure.
 

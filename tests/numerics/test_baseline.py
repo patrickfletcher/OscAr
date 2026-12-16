@@ -1,14 +1,11 @@
 """Check the fitted trend and both correction coordinates against known signals."""
 
-import csv
-import json
-from pathlib import Path
 from typing import Literal
 
 import numpy as np
 import pytest
 
-from oscarkit import analyze, export_results, fit_trend, load_settings
+from oscarkit import Status, analyze, fit_trend
 from oscarkit.model import Observation
 from oscarkit.settings import (
     AnalysisSettings,
@@ -61,7 +58,8 @@ def test_invalid_fractional_divisors_only_remove_the_affected_samples() -> None:
     obs = Observation.from_arrays(x, x + residual, cadence_s=1)
     recipe = BaselineSettings(trend=PolynomialTrend(degree=1), correction="fractional")
     out = analyze(obs, AnalysisSettings(baseline=recipe))
-    assert (out.baseline.status, out.baseline.n_zero_denominator) == ("partial", 1)
+    assert out.baseline.status is Status.OK
+    assert out.baseline.n_zero_denominator == 1
     np.testing.assert_allclose(
         out.detector_values, [-0.5, 4, np.nan, -4, 0.5], atol=1e-12
     )
@@ -122,31 +120,6 @@ def test_exact_quadratic_counts_zero_with_an_explicit_positive_floor(
     assert result.peak.timing.period_mean_s is None
 
 
-def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) -> None:
-    recipe = tmp_path / "settings.toml"
-    recipe.write_text(
-        '[baseline]\ntrend = { method = "polynomial", degree = 0 }\n'
-        'correction = "fractional"\n',
-        encoding="utf-8",
-    )
-    obs = Observation.from_arrays(
-        np.arange(5.0), [120, 80, 120, 80, 120], unit="counts", cadence_s=1
-    )
-    result = analyze(obs, load_settings(recipe))
-    run = export_results(result, tmp_path)
-    manifest = json.loads((run / "manifest.json").read_bytes())["observations"][0]
-    assert (manifest["raw_unit"], manifest["unit"]) == ("counts", "1")
-    assert manifest["baseline_level"] == 104
-    assert manifest["baseline"]["pieces"][0]["n_support"] == 5
-    assert manifest["settings"]["detector_input"]["minimum_range"] == 0.0
-    with (run / "features.csv").open(newline="") as stream:
-        (feature,) = csv.DictReader(stream)
-    assert feature["unit"] == "1"
-    assert float(feature["height_mean"]) == pytest.approx(40 / 104)
-    with (run / "events.csv").open(newline="") as stream:
-        assert all(row["unit"] == "1" for row in csv.DictReader(stream))
-
-
 @pytest.mark.parametrize(
     ("bridge_max_s", "expected", "n_fits"),
     [(0.0, [2.0, 2.0, np.nan, 8.0, 8.0], 2), (2.0, [5.0, 5.0, np.nan, 5.0, 5.0], 1)],
@@ -177,7 +150,7 @@ def test_unsupported_trend_piece_does_not_erase_another_fit() -> None:
         trend=PolynomialTrend(degree=1), correction="subtract", split="at_breaks"
     )
     result = analyze(obs, AnalysisSettings(baseline=separate))
-    assert result.baseline.status == "partial"
+    assert result.baseline.status is Status.OK
     assert result.baseline.n_untrended == 1
     assert [p.status for p in result.baseline.pieces] == ["ok", "too_few_samples"]
     np.testing.assert_allclose(result.detector_values, [0, 0, np.nan], atol=1e-12)
@@ -264,7 +237,7 @@ def test_filtered_quadratic_stays_on_its_native_clock() -> None:
             AnchoredButterworthTrend(
                 transition_hz=0.1, grid_interval_s=2, max_interpolation_gap_s=1
             ),
-            "too_few_grid_samples",
+            "too_few_samples",
         ),
         (
             np.arange(10.0),
@@ -308,34 +281,3 @@ def test_filtered_fit_reports_unsupported_measurements(
     assert np.isnan(out.detector_values).all()
     assert out.peak.status == "upstream_unavailable"
     assert out.peak.n_cycles is None
-
-
-def test_filtered_recipe_and_grid_diagnostics_in_exports(tmp_path: Path) -> None:
-    path = tmp_path / "settings.toml"
-    path.write_text(
-        '[baseline]\ncorrection = "subtract"\n[baseline.trend]\n'
-        'method = "anchored_butterworth"\ntransition_hz = 0.1\n'
-        "grid_interval_s = 1.0\nmax_interpolation_gap_s = 2\n",
-        encoding="utf-8",
-    )
-    settings = load_settings(path)
-    time = np.arange(30.0)
-    obs = Observation.from_arrays(time, np.cos(time) + 5, unit="ratio", cadence_s=1)
-    out = analyze(obs, settings)
-    folder = export_results(out, tmp_path)
-    row = json.loads((folder / "manifest.json").read_bytes())["observations"][0]
-    assert row["baseline"]["rule"] == "trend.anchored_butterworth@1"
-    assert row["baseline"]["pieces"][0]["n_grid"] == len(time)
-    assert row["settings"]["baseline"]["trend"]["transition_hz"] == 0.1
-    assert row["unit"] == row["raw_unit"] == "ratio"
-
-
-def test_filter_rejects_an_invalid_recipe() -> None:
-    with pytest.raises(ValueError, match="Nyquist"):
-        AnchoredButterworthTrend(
-            transition_hz=0.5, grid_interval_s=1, max_interpolation_gap_s=1
-        )
-    with pytest.raises(ValueError, match="positive and finite"):
-        AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=np.nan)
-    with pytest.raises(ValueError, match="positive integer"):
-        AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1, order=0)
