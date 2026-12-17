@@ -209,7 +209,7 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
             ),
             "marks.csv": _table(
                 ("source_row", "time_s", "label"),
-                ((m.source_row, m.time_s, m.label) for m in rec.marks),
+                ((m.source_row, float(m.time_s), m.label) for m in rec.marks),
             ),
         }
     )

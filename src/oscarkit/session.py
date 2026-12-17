@@ -51,10 +51,13 @@ class ProjectMeasurement:
     observation: Observation | None
     scopes: tuple[tuple[str, str], ...]
     result: ObservationResult | None
+    diagnostic: str | None = None
 
     @property
     def status(self) -> Status:
         """Return the inclusion outcome or the calculation's support status."""
+        if self.diagnostic is not None:
+            return Status.ERROR
         return Status.EXCLUDED if self.result is None else self.result.support.status
 
 
@@ -383,7 +386,12 @@ class Draft:
         )
 
     def measure(
-        self, window_id: str | None, roi_id: str, readout: str
+        self,
+        window_id: str | None,
+        roi_id: str,
+        readout: str,
+        *,
+        capture_error: bool = False,
     ) -> ProjectMeasurement:
         """Apply curation before measuring an included observation."""
         scopes = self.current.exclusion_scopes(self._window(window_id), roi_id)
@@ -403,7 +411,20 @@ class Draft:
             return ProjectMeasurement(
                 key=key, observation=None, scopes=scopes, result=None
             )
-        result = None if scopes else analyze(obs, self.settings_for(readout))
+        result = None
+        if not scopes:
+            try:
+                result = analyze(obs, self.settings_for(readout))
+            except Exception as exc:
+                if not capture_error:
+                    raise
+                return ProjectMeasurement(
+                    key=obs.key,
+                    observation=obs,
+                    scopes=scopes,
+                    result=None,
+                    diagnostic=f"{type(exc).__name__}: {exc}",
+                )
         return ProjectMeasurement(
             key=obs.key, observation=obs, scopes=scopes, result=result
         )
@@ -434,11 +455,11 @@ class Draft:
             exclusion_digest=digest.hexdigest(),
         )
 
-    def planned(self) -> Iterator[tuple[Draft, Window, Roi, ReadoutSpec]]:
+    def planned(self) -> Iterator[tuple[Draft, Window | None, Roi, ReadoutSpec]]:
         """Iterate the recording, window, ROI and readout combinations."""
         for entry in self.recordings:
             selected = self.select_recording(entry.recording.recording_id)
-            for window in entry.windows:
+            for window in entry.windows or (None,):
                 for roi in entry.rois:
                     for readout in self.readouts:
                         yield selected, window, roi, readout

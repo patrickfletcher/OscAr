@@ -31,7 +31,7 @@ def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) ->
     with (run / "features.csv").open(newline="") as stream:
         (feature,) = csv.DictReader(stream)
     assert feature["unit"] == "1"
-    assert float(feature["height_mean"]) == pytest.approx(40 / 104)
+    assert float(feature["peak_amplitude_mean"]) == pytest.approx(40 / 104)
     with (run / "events.csv").open(newline="") as stream:
         assert all(row["unit"] == "1" for row in csv.DictReader(stream))
 

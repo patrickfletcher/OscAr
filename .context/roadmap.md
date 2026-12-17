@@ -27,8 +27,8 @@ for a lab session or for an open decision.
   names leave with the code that used them. The current inspector and guides
   keep their names until the desktop rebuild and the documentation pass.
 - **Formats once.** Settings, project files and export columns can change
-  freely until the saved-formats slice. Then they become contracts. Projects
-  saved before it are disposable.
+  only with an explicit schema change. The version-one saved formats are contracts.
+  Projects saved before these formats are disposable.
 - **Guides once.** Rewrite the public guides in the documentation pass, for the
   rebuilt desktop and the final names. Until then the guides may lag the code.
 
@@ -81,12 +81,6 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 | --- | --- | --- |
 | OscarKit slices | A session here, one slice at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
-
-## Saved formats
-
-| Slice | Deliverable | Check |
-| --- | --- | --- |
-| Saved formats | Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. Copy declared recording metadata and window conditions into every observation's exported rows. Export columns use the [landmark measures](design/decisions.md#landmark-measures). | Script and inspector exports agree byte for byte. Every column has a dictionary entry. The harness covers the remaining export fields. |
 
 ## Desktop
 

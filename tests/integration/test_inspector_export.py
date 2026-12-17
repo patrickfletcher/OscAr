@@ -117,6 +117,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         (gui_run,) = gui_folder.iterdir()
         with (gui_run / "events.csv").open(newline="", encoding="utf-8") as stream:
             assert list(csv.DictReader(stream)) == rows
+        rows = [row for row in rows if row["detector"] == "peak"]
         view.crossings.setChecked(True)
         xs, ys = view.markers.getData()
         np.testing.assert_allclose(
@@ -253,7 +254,9 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
             peaks = [
                 (int(r["segment"]), int(r["sample_index"]))
                 for r in csv.DictReader(stream)
-                if r["kind"] == "maximum" and r["censored"] == "False"
+                if r["detector"] == "peak"
+                and r["kind"] == "maximum"
+                and r["censored"] == "false"
             ]
         assert peaks == [(0, 2), (1, 7)]
     finally:

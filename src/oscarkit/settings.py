@@ -370,6 +370,11 @@ class AnalysisSettings:
     spectrum: SpectrumSettings = field(default_factory=SpectrumSettings)
     agreement: AgreementSettings = field(default_factory=AgreementSettings)
 
+    section_notes: tuple[SectionNote, ...] = field(
+        default=(), compare=False, repr=False
+    )
+    based_on: str | None = field(default=None, compare=False, repr=False)
+
     def __post_init__(self) -> None:
         """Check the settings sections and the sampling and timing limits."""
         _numbers(self, "max_gap_intervals", "bridge_max_s", "step_tolerance_s")
@@ -515,6 +520,10 @@ class ProjectSettings:
                     minimum_intervals=self.minimum_intervals,
                     spectrum=self.spectrum,
                     agreement=self.agreement,
+                    section_notes=tuple(
+                        n for n in self.notes if n.readout in (None, key)
+                    ),
+                    based_on=self.based_on,
                     **asdict(self.sampling),
                 )
         raise SettingsError(f"readouts: unknown readout {key!r}.")
@@ -530,7 +539,25 @@ class ProjectSettings:
             raise SettingsError(
                 "project: shared sections must agree for every readout."
             )
-        return cls(readouts=tuple(_local(k, v) for k, v in recipes.items()), **shared)
+        notes: dict[tuple[str | None, str], SectionNote] = {}
+        for key, recipe in recipes.items():
+            for note in recipe.section_notes:
+                scoped = replace(
+                    note, readout=key if note.readout is not None else None
+                )
+                prior = notes.setdefault((scoped.readout, scoped.section), scoped)
+                if prior != scoped:
+                    raise SettingsError(
+                        "Shared section notes must agree across readouts."
+                    )
+        return cls(
+            readouts=tuple(_local(k, v) for k, v in recipes.items()),
+            notes=tuple(notes.values()),
+            based_on=first.based_on
+            if all(r.based_on == first.based_on for r in recipes.values())
+            else None,
+            **shared,
+        )
 
     def with_readout(self, key: str, value: AnalysisSettings) -> ProjectSettings:
         """Apply shared fields project-wide and local fields to this readout."""

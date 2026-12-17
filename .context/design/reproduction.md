@@ -206,11 +206,11 @@ observation key). A partial or missing status names the
 | Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Done |
 | Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
 | Waveform recurrence | Recurrence score and pair count | Deferred, as above |
-| Records | Segment, event, cycle, plateau state and supplementary point records, and a long spectrum table | Partial. The [nine manufactured captures](#captured-references) and the prototype comparison agree on segments, thresholds, events, accepted cycles, plateau states and supplementary points. The prototype comparison also matches pooled timing records for both detectors, including unavailable intervals. Saved formats adds the tables to the current peak export. |
+| Records | Segments, both detectors' events and cycles, plateau states, supplementary extrema, timing intervals and reference spectrum bins | Done. The [capture comparison](#captured-references) checks returned records. The [export tests](../../tests/integration/test_project_export.py) check keys, dictionary coverage and shared desktop and script output. |
 | Source mapping | Requested and resolved columns, source rows, declared sampling interval and normalized array input | Done |
 | Settings | Shared project sections and per-readout processing, including distinct baseline corrections; normalized file round trips and identities | Done |
 | Curation | Window bounds and notes; inclusion at each scope with reasons; readout-specific sample exclusions; after-gap rules | Done. Includes the full-clock after-gap rule, all four inclusion scopes and the [manufactured project](../../tests/contracts/test_project.py). |
-| Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Window condition and declared metadata are saved with the project. Export fields land in saved formats. Other labels are adopter fields. |
+| Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Done for the window condition and declared recording metadata in every observation table. Other labels are adopter fields. |
 | Review checklist | A project-specific working rule built on these measurements | Adopter |
 
 ## Converting a prototype project

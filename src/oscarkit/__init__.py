@@ -8,7 +8,6 @@ from importlib.metadata import version
 
 from oscarkit._curation import AfterGap, ExcludedTimeSpan, Roi, WindowRoi
 from oscarkit._example import create_example
-from oscarkit._exports import export_results
 from oscarkit.compute import (
     analyze,
     detect_peaks,
@@ -25,6 +24,7 @@ from oscarkit.errors import (
     ProjectError,
     SettingsError,
 )
+from oscarkit.export import column_catalog, export_project, export_results
 from oscarkit.io import (
     ColumnMapping,
     LayoutOptions,
@@ -78,10 +78,12 @@ __all__ = [
     "analyze",
     "build_observation",
     "check_settings",
+    "column_catalog",
     "create_example",
     "detect_peaks",
     "detect_plateaus",
     "estimate_spectrum",
+    "export_project",
     "export_results",
     "find_support",
     "fit_trend",

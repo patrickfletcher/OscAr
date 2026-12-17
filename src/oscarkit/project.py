@@ -262,6 +262,51 @@ class Project:
         state = decode(files)
         return cls(root, Draft(state, state, base_revision=revision))
 
+    def _snapshot(self, draft: Draft, *, include_samples: bool) -> dict[str, bytes]:
+        """Read the opened revision under its lock before publishing measurements."""
+        if draft.dirty or draft.base_revision is None:
+            raise ProjectError("Save the project before exporting edits or previews.")
+        with _lock(self.path):
+            _recover(self.path)
+            revision, digests = _read_revision(self.path)
+            if draft.base_revision != revision or draft._current != self.draft._saved:
+                raise ProjectConflictError((_REVISION,))
+            snapshot = {}
+            for name, digest in digests.items():
+                if (
+                    name.endswith("/samples.csv") or name == _REVISION
+                ) and not include_samples:
+                    if _file_digest(self.path / name) != digest:
+                        raise ProjectConflictError((name,))
+                    continue
+                try:
+                    data = (self.path / name).read_bytes()
+                except FileNotFoundError as exc:
+                    raise ProjectConflictError((name,)) from exc
+                if _digest(data) != digest:
+                    raise ProjectConflictError((name,))
+                snapshot[name] = data
+        return snapshot
+
+    def export(
+        self,
+        directory: Path | str,
+        *,
+        draft: Draft | None = None,
+        include_spectra: bool = True,
+        include_samples: bool = False,
+    ) -> Path:
+        """Export measurements and a copy of the saved project decisions."""
+        from oscarkit.export import export_project
+
+        return export_project(
+            self,
+            directory,
+            draft=draft,
+            include_spectra=include_spectra,
+            include_samples=include_samples,
+        )
+
     def save(self, draft: Draft) -> Draft:
         """Commit the draft and return it rebased, with undo history intact.
 

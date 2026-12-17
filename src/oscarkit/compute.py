@@ -47,6 +47,12 @@ class ObservationResult:
     plateau_agreement: Agreement
     detector_difference_cells: float | None
 
+    def features(self) -> dict[str, str | float | int | bool | None]:
+        """Return the same scalar feature row that a standalone export writes."""
+        from oscarkit.export import features
+
+        return features(self)
+
     @property
     def rule_versions(self) -> tuple[str, ...]:
         """Return the calculation rules used for these measurements."""

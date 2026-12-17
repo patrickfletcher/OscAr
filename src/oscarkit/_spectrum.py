@@ -106,6 +106,8 @@ class SpectrumResult:
     )
     bands: tuple[BandPower, ...] = field(default=(), kw_only=True)
     relative_primary_power: float | None = field(default=None, kw_only=True)
+    denominator_low_hz: float | None = field(default=None, kw_only=True)
+    denominator_high_hz: float | None = field(default=None, kw_only=True)
     relative_primary_status: Status = field(default=Status.NOT_APPLICABLE, kw_only=True)
     _frequency: bytes = field(default=b"", repr=False)
     _density: bytes = field(default=b"", repr=False)
@@ -389,6 +391,8 @@ def _profile(
     bands = []
     relative_status = Status.NOT_APPLICABLE
     fraction = None
+    denominator_low = None
+    denominator_high = None
     for band in spec.bands:
         power = spectrum.band_power(
             band.low_hz, band.high_hz, minimum_cycles=spec.minimum_cycles
@@ -413,6 +417,8 @@ def _profile(
         )
         bands.append(replace(power, name=band.name, support_tier=tier, peak=fixed_peak))
         if band.name == spec.primary_band:
+            denominator_low = band.low_hz
+            denominator_high = target_high if target_high > 0 else None
             relative_status = power.status
             if power.power is not None:
                 denominator = spectrum.band_power(
@@ -429,5 +435,7 @@ def _profile(
         adaptive=peak,
         bands=tuple(bands),
         relative_primary_power=fraction,
+        denominator_low_hz=denominator_low,
+        denominator_high_hz=denominator_high,
         relative_primary_status=relative_status,
     )

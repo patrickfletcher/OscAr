@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Script and inspector exports now share a versioned column catalog and data dictionary. Project exports include metadata, curation, cycle and timing records, reference spectrum bins, settings identities, source revision and optional normalized samples.
+
 - One project save now covers every recording, including readout settings, metadata, ROI parents, window conditions, inclusion decisions, notes and sample exclusions. Undo and recovery cover added recordings.
 
 - Recordings accept a declared sampling interval, native arrays or mapped tables. Source provenance records the requested and resolved columns. MetaFluor is a recognized layout.

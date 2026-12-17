@@ -56,7 +56,7 @@ its first caller exists.
 | `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
 | `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
-| `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
+| `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the schema-version-one headers, feature projection and dictionary. |
 | `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working as one widget class. The desktop frame rebuilds it. |
 
@@ -240,8 +240,7 @@ shape the core.
 
 - **Records shared by both detectors** (working). The prototype's records
   are the model. The field names follow the
-  [landmark measures](decisions.md#landmark-measures). They can still change
-  until the saved-formats slice fixes the public names. Unavailable fields are
+  [landmark measures](decisions.md#landmark-measures). The export schema fixes the column names. Unavailable fields are
   `None`.
 
   | Record | Fields |
@@ -369,11 +368,7 @@ reasons are not enough.
 
 ## Exports
 
-Working: `export_results` writes `features.csv`, `events.csv` and
-`manifest.json` for one or more observations into a new folder. The script and
-the inspector share it.
-
-Next (saved formats), export schema version 1:
+Export schema version 1 is working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. A recording without curated windows contributes its full trace. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
 
 | File | One row per | Content |
 | --- | --- | --- |
@@ -381,14 +376,14 @@ Next (saved formats), export schema version 1:
 | `events.csv` | Event | Key, detector, kind, segment, native index, source row, time, value, confirmation time, censoring, cycle |
 | `cycles.csv` | Cycle | Key, detector, segment, bounds, amplitude, crossings, durations and status. Rejected cycles are included. |
 | `spectra.csv` | Frequency bin, when requested | Key, estimator, frequency in hertz, density and its unit |
+| `segments.csv`, `states.csv`, `points.csv`, `timing_intervals.csv` | Returned segment, plateau state, supplementary extremum or adjacent crossing interval at segment and pooled scope | Native addresses, landmark measures and statuses |
 | `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
 | `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
 | `manifest.json` | Export | Schema versions, package version and source-control revision, settings, identities and notes per readout, rule versions, source digests, sample ranges and excluded spans per observation, row counts |
 
 Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
-for unavailable values and `true` or `false`. Large tables may be compressed
-as `.csv.gz`. An export rejects a repeated observation key. A project export
+for unavailable values and `true` or `false`. Frequency bins stream into the spectrum table. An export rejects a repeated observation key. A project export
 refuses unsaved edits and previews. A folder is written under a temporary
 name and renamed when complete. Folder names are never reused. Exports are
 the storage format for results; in-memory result objects are not.
@@ -409,8 +404,7 @@ the view model and workbook engines stay private until a script needs them.
 | Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Rule versions working for both detectors |
 | Deprecated names keep working for two minor releases | |
 
-A script should read as directly as the desktop works. This is the target for
-the saved-formats slice.
+A script should read as directly as the desktop works. The source selection and per-readout settings use the same public entry points.
 
 ```python
 import oscarkit as ok

@@ -46,11 +46,11 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
     assert (excel / "features.csv").read_bytes() == (text / "features.csv").read_bytes()
     assert (excel / "events.csv").read_bytes() == (text / "events.csv").read_bytes()
     features = records(excel / "features.csv")
-    assert [(r["roi_id"], r["n_cycles"], r["status"]) for r in features] == [
+    assert [(r["roi_id"], r["peak_n_cycles"], r["peak_status"]) for r in features] == [
         ("R1", "3", "ok"),
         ("R2", "0", "below_minimum_range"),
     ]
-    assert features[1]["timing_period_mean_s"] == ""
+    assert features[1]["peak_crossing_to_crossing_mean_s"] == ""
     for original, edited in zip(
         records(legacy / "events.csv"), records(excel / "events.csv"), strict=True
     ):
@@ -68,11 +68,18 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
         manifest["observations"][0]["settings"]["detector_input"]["minimum_range"]
         == 0.5
     )
-    options = manifest["observations"][0]["source"]["options"]
-    assert options["channels"] == {"ratio": {"R1": 2, "R2": 3}}
-    assert options["column_selection"]["channels"] == {
-        "ratio": {"R1": "R1 R1", "R2": "R2 R1"}
-    }
+    source = manifest["observations"][0]["source"]
+    assert (source["header_row"], source["time_column"], source["time_unit"]) == (
+        1,
+        1,
+        "min",
+    )
+    assert source["sample_rows"]
+    assert "reset_row" in source
+    selection = source["selection"]
+    assert [
+        (c["roi_id"], c["requested"], c["column"]) for c in selection["columns"]
+    ] == [("R1", "R1 R1", 2), ("R2", "R2 R1", 3)]
     with pytest.raises(FileExistsError):
         create_example(folder)
 
@@ -87,10 +94,10 @@ def test_export_keeps_a_measured_zero_and_counts_the_skipped_segment(
     assert result.peak.status is Status.BELOW_MINIMUM_RANGE
     run = export_results(result, tmp_path)
     (feature,) = records(run / "features.csv")
-    assert feature["status"] == "below_minimum_range"
-    assert (feature["n_events"], feature["n_cycles"]) == ("0", "0")
-    assert feature["n_unanalyzed_segments"] == "1"
-    assert (feature["cycle_status"], feature["height_mean"]) == (
+    assert feature["peak_status"] == "below_minimum_range"
+    assert (feature["peak_n_events"], feature["peak_n_cycles"]) == ("0", "0")
+    assert feature["peak_n_unanalyzed_segments"] == "1"
+    assert (feature["peak_cycle_status"], feature["peak_amplitude_mean"]) == (
         "no_complete_cycles",
         "",
     )
@@ -108,7 +115,7 @@ def test_failed_snapshot_keeps_previous_run(
     def fail(*args: object, **kwargs: object) -> None:
         raise OSError("write failed")
 
-    monkeypatch.setattr("oscarkit._exports._table", fail)
+    monkeypatch.setattr("oscarkit.export._table", fail)
     with pytest.raises(OSError, match="write failed"):
         export_results(result, tmp_path)
     assert list(tmp_path.iterdir()) == [first]

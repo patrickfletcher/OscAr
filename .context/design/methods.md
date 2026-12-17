@@ -357,6 +357,7 @@ results may change.
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
 | A text mark and a time-only row on the same clock tick | The row convention can depend on the acquisition layout. | Only a sample establishes coincidence. With a text mark and a single blank measurement at 1 s, [both source rows survive](../../tests/contracts/test_readers.py). |
 | Declared sampling interval | The prototype infers an interval from the full time axis. | A declared interval overrides inference. [Steps of 2 and 4 s](../../tests/contracts/test_readers.py) give a tied mode, while declaring 2.5 s preserves that value on reopening. |
+| Project exports | The prototype uses a study feature table and combined detector record tables. | Version-one tables use seconds, hertz and landmark names. They retain rejected cycles with their status, keep plateau states and supplementary extrema in separate tables, and carry the observation key, declared metadata and settings identity. Excluded observations keep their reasons and have empty measurements. [Export checks](../../tests/integration/test_project_export.py) |
 | Project decisions and after-gap rules | The prototype stores recovery counts in its analysis configuration and curates recording folders. | OscarKit saves counts, readout and ROI scope, gap threshold and reason with each recording. On a [2-to-7 s gap](../../tests/contracts/test_project.py), a two-sample rule still excludes the sample at 8 s after moving the window start. Curation stays outside the numerical observation. |
 | Saved settings | The prototype reads its own project configuration. | Versioned TOML resolves each readout with shared sampling and support. Notes and labels do not change the settings identity. The [two-readout check](../../tests/contracts/test_settings.py) gives subtraction and fractional change from the same trace. |
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
@@ -374,6 +375,14 @@ results may change.
 | Unknown sampling interval under all-segments support | Comparing gaps with an unknown interval can split contiguous samples into singletons. | Known finite runs keep their bounds. On [0, 1 and 3 s](../../tests/numerics/test_detectors.py) both policies report one segment with `UNKNOWN_SAMPLING_INTERVAL` and unavailable counts. |
 | Preparation label | `per_segment_spectral_guides` for any preparation with several segments, even with smoothing off | The smoothing applied to each segment |
 | Relative primary power column | `primary_fraction_of_0p2_2_cpm`, named for 0.2–2 cycles/min whatever the configured bands | Relative primary power, with its denominator band in the data dictionary and the manifest. Values are unchanged. |
+
+Exported crossing intervals identify their scope. Each segment chooses its own
+direction. Pooled timing chooses a direction from all contributing slopes and
+records the reason when a pair spans separated runs. The
+[manufactured two-segment export](../../tests/integration/test_project_export.py)
+contains three measured pooled intervals and a gap with an unavailable duration.
+The manifest gives explicit sample exclusions as half-open native index ranges,
+including for a curated-out observation with recorded samples.
 
 ## Comparison normalization and tolerances
 

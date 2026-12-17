@@ -412,6 +412,11 @@ class Inspector(W.QMainWindow):
 
     def _update_controls(self) -> None:
         draft = self.draft
+        self.export_action.setText(
+            "Export project…" if self.project is not None else "Export result…"
+        )
+        if self.project is not None and draft is not None:
+            self.export_action.setEnabled(not draft.dirty)
         self.window_controls.setVisible(draft is not None)
         self.save_action.setEnabled(
             draft is not None and (draft.dirty or self.project is None)
@@ -640,6 +645,9 @@ class Inspector(W.QMainWindow):
             settings = self.draft.settings_for(column.channel)
             self._show_baseline(settings.resolved_baseline)
             if measured.scopes:
+                self.export_action.setEnabled(
+                    self.project is not None and not self.draft.dirty
+                )
                 self.plot.clear()
                 if measured.observation is not None:
                     self.plot.plot(
@@ -658,7 +666,7 @@ class Inspector(W.QMainWindow):
             self.draw_result()
             self.summary.setText(f"Measurement unavailable · {exc}")
             return
-        self.export_action.setEnabled(True)
+        self.export_action.setEnabled(self.project is None or not self.draft.dirty)
         self.draw_result()
 
     def draw_result(self) -> None:
@@ -801,13 +809,18 @@ class Inspector(W.QMainWindow):
         )
 
     def choose_export(self) -> None:
-        """Export exactly the result displayed in the inspector."""
-        if self.result is None:
+        """Export the saved project, or the displayed result for a single recording."""
+        if self.project is None and self.result is None:
             return
         parent = W.QFileDialog.getExistingDirectory(self, "Folder for this export")
         if parent:
             try:
-                saved = export_results(self.result, parent)
+                if self.project is not None:
+                    saved = self.project.export(parent, draft=self.draft)
+                elif self.result is not None:
+                    saved = export_results(self.result, parent)
+                else:
+                    return
                 self.statusBar().showMessage(f"Exported to {saved}")
             except (OSError, ValueError) as exc:
                 W.QMessageBox.warning(self, "Could not export", str(exc))

@@ -47,7 +47,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - A status with a description for every unavailable value, and versioned rules.
 - Multi-recording projects with ROI parents, window conditions, declared metadata, notes, inclusion at four scopes and full-clock sample exclusions.
 - Versioned settings with shared project sections, processing for each readout, section notes and a reproducible settings identity.
-- Exports of features, events and settings.
+- Version-one project exports with landmark-named features, detector records, reference spectrum bins, an inventory, a column dictionary and a copy of the saved curation.
 - The inspector over the same calls, and a manufactured starter.
 
 [Getting started](../docs/getting-started.md)
@@ -55,7 +55,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 **How it is checked**: Known-answer tests check each method against its
 definition. The manufactured references check both detectors. Comparisons
 with the prototype matched workbook import, window membership, baselines,
-spectra, detector smoothing and the [peak and plateau records](design/reproduction.md#coverage).
+spectra, detector smoothing, landmark summaries, harmonic agreement and saved project decisions. The [coverage table](design/reproduction.md#coverage) identifies each group.
 
 The prototype keeps its findings. CI has not run, because nothing is pushed.
 Installation on a colleague's computer, macOS and Linux remain untried.
