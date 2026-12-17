@@ -79,7 +79,6 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 | Stream | Where | Remaining items, in order |
 | --- | --- | --- |
-| Prototype tools | A session started in the prototype, under its rules | Fold the core-records step 2 adapter, now in private scripts, into the committed harness. Sort the uncovered columns into core, deferred and left. Core summaries step 1 needs the harness for its comparison. |
 | OscarKit slices | A session here, one slice at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 
@@ -87,13 +86,13 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Core summaries | Step 1: a support record, and the reference spectrum inside `analyze`, with `estimate_spectrum` as a step on the same selected samples; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option. Step 2: the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; event–spectrum agreement. | Step 1: every existing test keeps its values; the captured fixtures match on spectra; the harness runs with the prototype's own detector preparation, with no unexplained difference; the noise-only control behaves as the method contract says. Step 2: the captured fixtures match on summaries; the harness covers every core column with no unexplained difference; the known pulses behave as the method contract says. |
+| Core summaries | Step 1: a support record, and the reference spectrum inside `analyze`, with `estimate_spectrum` as a step on the same selected samples; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option. Step 2: the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; event–spectrum agreement. | Step 1: every existing test keeps its values; the captured fixtures match on spectra; the harness runs with the prototype's own detector preparation, with no unexplained difference; the noise-only control behaves as the method contract says. Step 2: the captured fixtures match on summaries; the harness covers every core measurement column with no unexplained difference; the known pulses behave as the method contract says. |
 
 ## Saved formats
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Saved formats | Settings with project and readout sections, a schema version, an identity, notes and field metadata. A multi-recording project with ROI parents, inclusion at four scopes, notes, sample exclusions and the after-gap rule, saved with one **Save project**. Generic reader names, with MetaFluor as one recognized layout. Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. The prototype's manufactured project, ported as a test fixture. Export columns use the [landmark measures](design/decisions.md#landmark-measures). | Settings and project round trips. An interrupted save recovers, also inside a synced folder such as OneDrive on Windows. Two readouts with different corrections reopen identically. Script and inspector exports agree byte for byte. Every column has a dictionary entry. |
+| Saved formats | Settings with project and readout sections, a schema version, an identity, notes and field metadata. A multi-recording project with ROI parents, inclusion at four scopes, notes, sample exclusions and the after-gap rule, saved with one **Save project**. Recording metadata fields that the project declares, such as an animal, a date or a culture day, and window conditions, copied into every export row. Generic reader names, with MetaFluor as one recognized layout. Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. The prototype's manufactured project, ported as a test fixture. Export columns use the [landmark measures](design/decisions.md#landmark-measures). | Settings and project round trips. An interrupted save recovers, also inside a synced folder such as OneDrive on Windows. Two readouts with different corrections reopen identically. Script and inspector exports agree byte for byte. Every column has a dictionary entry. The harness covers the remaining core columns: identity, declared metadata and export fields. |
 
 ## Desktop
 
