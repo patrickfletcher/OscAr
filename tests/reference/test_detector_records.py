@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from oscarkit import Status, detect_peaks, detect_plateaus, prepare_detector_input
+from oscarkit._agreement import event_spectrum_agreement
 from oscarkit._spectrum import SpectrumResult
 from oscarkit.model import Observation, window_slice
 from oscarkit.results import DetectorEvent, DetectorResult
@@ -292,6 +293,8 @@ def test_captured_detector_records(case: str) -> None:
         )
     for result in results:
         _compare_records(case, result, records, selected.start, signal_range)
+        _compare_summaries(result, prepared.spectrum, expected)
+
         for segment in result.segments:
             window = slice(
                 segment.start - selected.start, segment.stop - selected.start
@@ -382,3 +385,68 @@ def _compare_spectrum(
     assert peak.near_edge == (
         summary["spectral_peak_boundary"] if peak.frequency_hz is not None else None
     )
+
+
+def _compare_summaries(
+    result: DetectorResult, spectrum: SpectrumResult, expected: dict[str, Any]
+) -> None:
+    # The capture computed each statistic independently in the prototype.
+    prefix = result.detector + "_"
+    features = expected["events"]["summary_features"]
+    summary = result.summary
+    cycle = (
+        summary.trough_to_trough
+        if result.detector == "peak"
+        else summary.cycle_up_to_up
+    )
+    for name, value in {
+        "period_mean_s": cycle.mean_s,
+        "period_sd_s": cycle.sd_s,
+        "period_cv": cycle.cv,
+        "active_duration_mean_s": summary.up_to_down_mean_s,
+        "silent_duration_mean_s": summary.outside_span_mean_s
+        if result.detector == "peak"
+        else summary.down_to_up_mean_s,
+        "max_slope_mean": summary.max_slope_mean,
+        "min_slope_mean": summary.min_slope_mean,
+        "observed_active_fraction": summary.states.high_state_occupancy,
+    }.items():
+        wanted = features[prefix + name]
+        assert value == (
+            None if wanted is None else pytest.approx(wanted, rel=1e-9, abs=1e-12)
+        )
+    osc = expected["oscillation"]["summary"]
+    timing = result.timing
+    agreement = event_spectrum_agreement(result, spectrum)
+    for name, value in {
+        "period_time_s": timing.crossing_to_crossing_mean_s,
+        "period_sd_s": timing.crossing_to_crossing_sd_s,
+        "period_cv": timing.crossing_to_crossing_cv,
+        "rising_period_s": timing.up_to_up.mean_s if timing.up_to_up else None,
+        "falling_period_s": timing.down_to_down.mean_s if timing.down_to_down else None,
+        "amplitude_median": summary.amplitude_median,
+        "spectral_reference_period_s": agreement.reference_crossing_to_crossing_mean_s,
+        "spectral_difference_cells": agreement.fundamental_difference_cells,
+        "spectral_error_cells": agreement.smallest_error_cells,
+    }.items():
+        wanted = osc[prefix + name]
+        assert value == (
+            None if wanted is None else pytest.approx(wanted, rel=1e-9, abs=1e-12)
+        )
+    if result.detector == "plateau":
+        states = summary.states
+        for name, value in {
+            "known_state_duration_s": states.known_duration_s,
+            "unknown_state_duration_s": states.unknown_duration_s,
+            "complete_high_intervals": states.n_complete_high,
+            "complete_low_intervals": states.n_complete_low,
+            "high_width_mean_s": states.high_width_mean_s,
+            "low_width_mean_s": states.low_width_mean_s,
+            "high_fraction_lower": states.lower,
+            "high_fraction_upper": states.upper,
+            "duration_weighted_cycle_fraction": summary.up_to_down_fraction_weighted,
+        }.items():
+            wanted = osc[prefix + name]
+            assert value == (
+                None if wanted is None else pytest.approx(wanted, rel=1e-9, abs=1e-12)
+            )

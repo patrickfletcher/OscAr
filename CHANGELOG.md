@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Observation results now include sample accounting, raw and corrected levels, separate landmark statistics, plateau occupancy and widths, and harmonic errors against the reference spectrum.
+
 - Each observation returns its reference spectrum, named band powers, relative primary power and spectral peak. An optional per-segment guide sets detector smoothing.
 
 - Python scripts can measure plateau transitions with relative or absolute

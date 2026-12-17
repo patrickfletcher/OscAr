@@ -11,6 +11,7 @@ from oscarkit._baseline import BaselineResult
 from oscarkit._filters import fixed_lowpass
 from oscarkit._rules import RULE_VERSIONS
 from oscarkit._spectrum import SpectrumResult, estimate_spectrum
+from oscarkit._summaries import summarize_detector
 from oscarkit._support import (
     ExcludedSpan,
     Indices,
@@ -101,14 +102,22 @@ def prepare_detector_input(
         grid = None
         cutoff = spec.lowpass_cutoff_hz
         guide_status = Status.NOT_REQUESTED
+        spectral = (
+            spectrum
+            if i == support.reference_segment
+            else estimate_spectrum(support, segment=i)
+        )
+        peak = spectral.adaptive
+        search_range = (
+            (peak.low_hz, peak.high_hz)
+            if peak.low_hz is not None
+            and peak.high_hz is not None
+            and peak.low_hz < peak.high_hz
+            else None
+        )
         if spec.spectrum_guided:
-            guide = (
-                spectrum
-                if i == support.reference_segment
-                else estimate_spectrum(support, segment=i)
-            )
-            guide_status = guide.adaptive.status
-            frequency = guide.adaptive.frequency_hz
+            guide_status = peak.status
+            frequency = peak.frequency_hz
             if frequency is not None and interval is not None:
                 cutoff = min(
                     spec.guide_multiplier * frequency,
@@ -145,6 +154,7 @@ def prepare_detector_input(
                 filter_grid=grid,
                 cutoff_hz=cutoff,
                 guide_status=guide_status,
+                search_range_hz=search_range,
             )
         )
     status = support.status
@@ -516,6 +526,7 @@ def _measure_segment(
         filter_grid=source.filter_grid,
         cutoff_hz=source.cutoff_hz,
         guide_status=source.guide_status,
+        search_range_hz=source.search_range_hz,
         analyzed_duration_s=source.analyzed_duration_s,
         timing=EdgeTiming(status=source.status),
     )
@@ -537,16 +548,23 @@ def _measure_segment(
     # A crossing at the edge of a bridge can lack a native slope sample.
     offset = prepared.observation.sample_offset
     window = slice(source.start - offset, source.stop - offset)
-    return replace(
-        segment,
-        timing=edge_timing(
-            prepared.observation.time_s[window],
-            prepared.values[window],
-            segment.cycles,
-            settings.minimum_intervals,
-            spans,
-        ),
+    timing = edge_timing(
+        prepared.observation.time_s[window],
+        prepared.values[window],
+        segment.cycles,
+        settings.minimum_intervals,
+        spans,
     )
+    return replace(segment, timing=_qualify_timing(timing, source.search_range_hz))
+
+
+def _qualify_timing(
+    timing: EdgeTiming, search: tuple[float, float] | None
+) -> EdgeTiming:
+    frequency = timing.frequency_hz
+    if frequency is None or search is None:
+        return timing
+    return replace(timing, frequency_in_search=search[0] <= frequency <= search[1])
 
 
 def _detect(
@@ -607,6 +625,11 @@ def _detect(
             settings.minimum_intervals,
             prepared.excluded_spans,
         )
+        if prepared.reference_segment is not None:
+            timing = _qualify_timing(
+                timing, segments[prepared.reference_segment].search_range_hz
+            )
+    duration = sum(durations) if durations else None
     rules = [
         "support.gap",
         "support.reference",
@@ -614,6 +637,7 @@ def _detect(
         "detect.percentiles",
         f"detect.{detector}",
         "cycles.values",
+        "detector.summaries",
         "timing.edges",
     ]
     if settings.detector_input.spectrum_guided:
@@ -630,7 +654,8 @@ def _detect(
         segments=segments,
         reference_segment=prepared.reference_segment,
         timing=timing,
-        analyzed_duration_s=sum(durations) if durations else None,
+        analyzed_duration_s=duration,
+        summary=summarize_detector(detector, segments, duration, status),
         excluded_spans=prepared.excluded_spans,
         rule_versions=tuple(RULE_VERSIONS[r] for r in rules)
         + (

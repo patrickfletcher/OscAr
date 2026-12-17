@@ -42,7 +42,9 @@ Read the prototype before implementing it
 | `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Working for peaks and two plateau modes |
 | `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossing interpolation is optional. | Working |
 | `timing.edges` | Slope at the native sample pair ending at `searchsorted(t, crossing, "left")`. Both crossings need finite, nonzero slopes. The higher median slope magnitude selects the direction. Rising wins a tie. | Working, version 2. Version 1 could use the retained neighbour across a bridge for segment timing. |
-| `agreement` | [Timing and agreement](#timing-and-agreement) | Planned (core summaries) |
+| `samples.summary` | Raw levels and corrected percentiles use all retained native samples. Centered RMS variation and a separate P95–P5 spread use the reference segment. Clock irregularities count steps whose absolute deviation from the window median exceeds the configured tolerance in seconds. | Working |
+| `detector.summaries` | [Availability by group](#availability-and-statuses). Only accepted cycles contribute. Censored high and low states contribute to occupancy. | Working |
+| `agreement` | [Timing and agreement](#timing-and-agreement) | Working |
 
 ## Sampling interval, windows and segments
 
@@ -239,15 +241,17 @@ Positive floors break scale invariance.
   result, the only segment and the reference segment coincide. Timing for
   segments other than the reference is new in OscarKit.
 - Period support holds when the longest run of adjacent intervals reaches
-  `minimum_intervals`. A frequency flag (core summaries) says whether the reciprocal of the
+  `minimum_intervals`. A frequency flag says whether the reciprocal of the
   mean interval lies inside the adaptive search range.
-- **Agreement** (core summaries) is descriptive and never a gate. It compares the
+- **Agreement** is descriptive and never a gate. It compares the
   reference segment's own timing, with its own direction, with the reference
   spectrum's adaptive peak. For each harmonic `h`, the error in resolution
   cells is `|h / period - peak| × duration`, using the reference segment's
   native duration. The smallest error within `half_cells` gives the matched
   harmonic. Guided smoothing uses the same spectrum, so agreement under guided
   smoothing is dependent evidence.
+
+A plateau cycle runs between two rises. Its `cycle_up_to_up` summary includes the last complete cycle. The separate `timing.up_to_up` group uses pairs of adjacent complete cycles. Three complete cycles give three cycle durations and two timing intervals. For peak cycles, the time outside the span and the time to the next rise also have separate means.
 
 Every landmark measure is reported under its own name, with no single
 headline period. The [landmark measures](decisions.md#landmark-measures)
@@ -355,6 +359,10 @@ results may change.
 | Timing for segments other than the reference | Not reported | Reported |
 | Tied crossing slopes on different time units | Rounding the second marks 1 through 8 to minutes gives the falling edges of an alternating 0-to-4 signal a slightly larger median slope magnitude. | The native second clock gives exactly 4 signal units/s in both directions. Both detectors choose rising and measure a 2 s interval. [Clock and slope test](../../tests/numerics/test_detectors.py) |
 | Status names and partial results | Mixed vocabularies | The `Status` enum above. A flat segment and an isolated sample give zero events and [one unanalyzed segment](../../tests/integration/test_starter.py). An [unrepresentable grid](../../tests/numerics/test_spectrum.py) reports `NUMERICAL_LIMIT`. |
+| Plateau bounds when a segment cannot be filtered | Time in an omitted segment can enter the occupancy bounds as unknown. | Bounds describe analyzed duration. A [64 s high segment](../../tests/numerics/test_summaries.py) with a separate unsupported 3 s segment has both bounds equal to one. |
+| Clock diagnostics on one sample | Zero irregular steps and an insufficient-time status. | The count is unavailable because there is no median step. [Single-sample check](../../tests/numerics/test_summaries.py) |
+| Harmonic outside the agreement tolerance | Reports the nearest harmonic even when agreement is false. | Keep the error of every tested harmonic. The matched harmonic is available only within tolerance. A [manufactured peak one resolution cell away](../../tests/numerics/test_summaries.py) exceeds the default half-cell tolerance. |
+| Frequency inside the adaptive range | A missing period or search range gives false. | The qualification is unavailable until both exist. A single pulse supplies no such frequency. |
 | Adaptive lower edge at a frequency bin | Subtraction on the minute clock can shorten an exact two-cycle span and exclude its first eligible bin. | On [65 samples at 6 s intervals](../../tests/numerics/test_spectrum.py), the 384 s span admits bin 64 at 1/192 Hz. The minute clock selects bin 65. A guided filter then changes its cutoff and the event records computed from its input. |
 | Segment count under longest-segment support with exclusions | The exclusion path counts segments after selection. | Count all available segments in the window. For [25 samples with one central exclusion](../../tests/numerics/test_spectrum.py), the window has two segments and the detector measures the earlier one. |
 | Spectral availability details | A missing peak has a false edge flag. A fixed peak can have a generic unsupported-band status. | The edge flag is unavailable with its peak. A fixed peak carries its band’s specific reason. [Manufactured captures](../../tests/reference/test_detector_records.py) |

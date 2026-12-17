@@ -156,7 +156,7 @@ matched the nine captures in `tests/reference/` within the
 [contract tolerances and intended differences](methods.md#intended-differences-from-the-prototype).
 It checks native indices, resolved thresholds, events, cycles, states and
 supplementary extrema. Each detector uses its own captured floor on the same
-prepared samples. The same captures check reference support, spectral densities, band powers and peaks. Timing and detector summaries follow.
+prepared samples. The same captures check reference support, spectra, cycle statistics, crossing timing, plateau occupancy and event–spectrum agreement.
 Add a case only when a slice needs a reference these lack, such as alternating pulses
 for the timing summaries, and pair a new periodic case with a drift-and-noise
 control under the same settings. Generated cases are test fixtures, not
@@ -192,18 +192,18 @@ observation key). A partial or missing status names the
 | Measurement group | What the prototype reports for each observation | Status |
 | --- | --- | --- |
 | Import and membership | Source samples and marks, sampling interval, exact closed window membership | Done |
-| Sample accounting | Sample, missing, excluded and observed counts; duration; excluded spans; sampling irregularities (count, largest deviation, largest step) | Partial: membership and excluded spans. The rest in core summaries. |
-| Raw level | Start, end, mean and median of retained native samples | Missing; core summaries |
-| Baseline correction | Fit status, support count, parameters and fit error; mean, minimum and maximum of the fitted curve; subtraction or fractional change; split fits when samples are excluded | Partial: curve summaries in core summaries |
-| Size of the corrected signal | Spreads P99–P1, P95–P5 and interquartile; range (maximum − minimum); centered RMS variation on the reference segment | Missing; core summaries |
+| Sample accounting | Sample, missing, excluded and observed counts; duration; excluded spans; sampling irregularities (count, largest deviation, largest step) | Done |
+| Raw level | Start, end, mean and median of retained native samples | Done |
+| Baseline correction | Fit status, support count, parameters and fit error; mean, minimum and maximum of the fitted curve; subtraction or fractional change; split fits when samples are excluded | Done |
+| Size of the corrected signal | Spreads P99–P1, P95–P5 and interquartile; range (maximum − minimum); centered RMS variation on the reference segment | Done |
 | Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Done |
 | Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Done |
 | Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
 | Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Done |
-| Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Partial: counts include unanalyzed segments alongside the status of the measured segments. Remaining summaries in core summaries. |
-| Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Partial. Transition and cycle counts, analyzed duration and cycle records work. Core summaries adds the state and remaining cycle summaries. |
-| Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Partial: the rest in core summaries |
-| Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Missing; core summaries |
+| Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Done |
+| Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Done |
+| Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Done |
+| Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Done |
 | Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
 | Waveform recurrence | Recurrence score and pair count | Deferred, as above |
 | Records | Segment, event, cycle, plateau state and supplementary point records, and a long spectrum table | Partial. The [nine manufactured captures](#captured-references) and the prototype comparison agree on segments, thresholds, events, accepted cycles, plateau states and supplementary points. The prototype comparison also matches pooled timing records for both detectors, including unavailable intervals. Saved formats adds the tables to the current peak export. |

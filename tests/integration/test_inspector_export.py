@@ -235,6 +235,7 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
             "detect.percentiles@1",
             "detect.peak@1",
             "cycles.values@1",
+            "detector.summaries@1",
             "timing.edges@2",
         ]
         assert manifest["support_slice"] == [0, 5]

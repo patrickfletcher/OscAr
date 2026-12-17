@@ -39,6 +39,10 @@ class TrendPiece:
     grid_interval_s: float | None = None
     n_grid: int | None = None
     unused_tail_s: float | None = None
+    anchor_rmse: float | None = None
+    max_observed_gap_s: float | None = None
+    max_chord_deviation: float | None = None
+    min_abs_level: float | None = None
     detail: str | None = field(default=None, kw_only=True)
 
 
@@ -187,6 +191,17 @@ def _fit_anchored(
     return replace(
         anchor_piece,
         rmse=rmse,
+        anchor_rmse=anchor_piece.rmse,
+        max_observed_gap_s=float(np.max(np.diff(time))),
+        max_chord_deviation=float(
+            np.max(
+                np.abs(
+                    fitted
+                    - (fitted[0] + elapsed / elapsed[-1] * (fitted[-1] - fitted[0]))
+                )
+            )
+        ),
+        min_abs_level=float(np.min(np.abs(fitted))),
         grid_interval_s=step,
         n_grid=n_grid,
         unused_tail_s=max(0.0, float(elapsed[-1] - grid[-1])),

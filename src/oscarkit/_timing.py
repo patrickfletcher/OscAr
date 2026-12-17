@@ -6,7 +6,31 @@ import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._support import ExcludedSpan
-from oscarkit.results import Crossing, DetectorCycle, EdgeTiming, Status, TimingInterval
+from oscarkit.results import (
+    Crossing,
+    DetectorCycle,
+    EdgeTiming,
+    IntervalStatistics,
+    Status,
+    TimingInterval,
+)
+
+
+def interval_statistics(
+    values: list[float], empty: Status, too_few: Status
+) -> IntervalStatistics:
+    """Compute a sample SD only when two durations contribute."""
+    n = len(values)
+    mean = float(np.mean(values)) if n else None
+    sd = float(np.std(values, ddof=1)) if n > 1 else None
+    return IntervalStatistics(
+        status=Status.OK if n else empty,
+        spread_status=Status.OK if n > 1 else too_few,
+        n=n,
+        mean_s=mean,
+        sd_s=sd,
+        cv=sd / mean if sd is not None and mean else None,
+    )
 
 
 def edge_timing(
@@ -30,15 +54,44 @@ def edge_timing(
         )
         if np.all(pair > 0):
             slopes.append(pair)
+    rising = _landmark_intervals(cycles, "up", spans)
+    falling = _landmark_intervals(cycles, "down", spans)
     if not slopes:
         return EdgeTiming(
             status=Status.NO_CROSSINGS,
             n_intervals=0,
             longest_run=0,
             period_supported=False,
+            up_to_up=rising[0],
+            down_to_down=falling[0],
+            n_slope_cycles=0,
         )
-    rising, falling = np.median(slopes, axis=0)
-    crossing: Crossing = "up" if rising >= falling else "down"
+    up_slope, down_slope = np.median(slopes, axis=0)
+    crossing: Crossing = "up" if up_slope >= down_slope else "down"
+    stats, longest, intervals = rising if crossing == "up" else falling
+    return EdgeTiming(
+        status=stats.status,
+        crossing=crossing,
+        n_intervals=stats.n,
+        longest_run=longest,
+        crossing_to_crossing_mean_s=stats.mean_s,
+        crossing_to_crossing_sd_s=stats.sd_s,
+        crossing_to_crossing_cv=stats.cv,
+        period_supported=longest >= minimum,
+        intervals=intervals,
+        n_slope_cycles=len(slopes),
+        median_up_slope=float(up_slope),
+        median_down_slope=float(down_slope),
+        up_to_up=rising[0],
+        down_to_down=falling[0],
+    )
+
+
+def _landmark_intervals(
+    cycles: tuple[DetectorCycle, ...],
+    crossing: Crossing,
+    spans: tuple[ExcludedSpan, ...],
+) -> tuple[IntervalStatistics, int, tuple[TimingInterval, ...]]:
     intervals = []
     durations = []
     run = longest = 0
@@ -69,18 +122,18 @@ def edge_timing(
                 crossing=crossing,
                 segment=first.segment,
                 first_cycle=first.cycle,
+                first_peak_s=first.peak_s,
+                second_peak_s=second.peak_s,
                 second_cycle=second.cycle,
                 start_s=start,
                 end_s=end,
                 status=status,
             )
         )
-    return EdgeTiming(
-        crossing=crossing,
-        n_intervals=len(durations),
-        longest_run=longest,
-        crossing_to_crossing_mean_s=float(np.mean(durations)) if durations else None,
-        status=Status.OK if durations else Status.TOO_FEW_INTERVALS,
-        period_supported=longest >= minimum,
-        intervals=tuple(intervals),
+    return (
+        interval_statistics(
+            durations, Status.TOO_FEW_INTERVALS, Status.TOO_FEW_INTERVALS
+        ),
+        longest,
+        tuple(intervals),
     )

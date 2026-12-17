@@ -43,6 +43,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Peak and plateau detection on shared unsmoothed or fixed-low-pass input,
   with resolved thresholds, crossing timing and censored plateau states.
 - Reference support, a Hann spectrum with named bands and an adaptive peak, and optional spectrum-guided detector smoothing.
+- Landmark timing, plateau occupancy and widths, raw levels, corrected spreads, reference RMS variation and harmonic agreement.
 - A status with a description for every unavailable value, and versioned rules.
 - Exports of features, events and settings.
 - A single-recording project with undo and recoverable saves.

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from oscarkit._agreement import Agreement, event_spectrum_agreement
 from oscarkit._analysis_support import AnalysisSupport
 from oscarkit._analysis_support import find_support as find_support
 from oscarkit._baseline import BaselineResult
@@ -13,8 +14,10 @@ from oscarkit._detect import PreparedDetectorInput as PreparedDetectorInput
 from oscarkit._detect import detect_peaks as detect_peaks
 from oscarkit._detect import detect_plateaus as detect_plateaus
 from oscarkit._detect import prepare_detector_input as prepare_detector_input
+from oscarkit._rules import RULE_VERSIONS
 from oscarkit._spectrum import SpectrumResult
 from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
+from oscarkit._summaries import SampleSummary, summarize_samples
 from oscarkit.model import Observation
 from oscarkit.results import DetectorResult
 from oscarkit.settings import AnalysisSettings
@@ -39,6 +42,34 @@ class ObservationResult:
     prepared: PreparedDetectorInput
     peak: DetectorResult
     plateau: DetectorResult
+    samples: SampleSummary
+    peak_agreement: Agreement
+    plateau_agreement: Agreement
+    detector_difference_cells: float | None
+
+    @property
+    def rule_versions(self) -> tuple[str, ...]:
+        """Return the calculation rules used for these measurements."""
+        baseline = self.settings.resolved_baseline
+        rules = (
+            [RULE_VERSIONS["baseline." + baseline.trend.method]]
+            if baseline.trend is not None
+            else []
+        )
+        if baseline.correction == "fractional":
+            rules.append(RULE_VERSIONS["baseline.fractional"])
+        return tuple(
+            dict.fromkeys(
+                (
+                    *rules,
+                    *self.spectrum.rule_versions,
+                    *self.peak.rule_versions,
+                    *self.plateau.rule_versions,
+                    RULE_VERSIONS["samples.summary"],
+                    RULE_VERSIONS["agreement"],
+                )
+            )
+        )
 
     @property
     def support(self) -> AnalysisSupport:
@@ -92,8 +123,20 @@ def analyze(
 ) -> ObservationResult:
     """Prepare the selected segments once and measure both detectors on them."""
     prepared = prepare_detector_input(observation, settings)
+    peak, plateau = detect_peaks(prepared), detect_plateaus(prepared)
+    peak_hz, plateau_hz = peak.timing.frequency_hz, plateau.timing.frequency_hz
+    duration = prepared.spectrum.native_duration_s
+    difference = (
+        abs(peak_hz - plateau_hz) * duration
+        if peak_hz is not None and plateau_hz is not None and duration is not None
+        else None
+    )
     return ObservationResult(
         prepared=prepared,
-        peak=detect_peaks(prepared),
-        plateau=detect_plateaus(prepared),
+        peak=peak,
+        plateau=plateau,
+        samples=summarize_samples(prepared.support),
+        peak_agreement=event_spectrum_agreement(peak, prepared.spectrum),
+        plateau_agreement=event_spectrum_agreement(plateau, prepared.spectrum),
+        detector_difference_cells=difference,
     )

@@ -13,6 +13,7 @@ from oscarkit.settings import AnalysisSettings
 
 if TYPE_CHECKING:
     from oscarkit._filters import FilterGrid
+    from oscarkit._summaries import DetectorSummary
     from oscarkit._support import ExcludedSpan
 
 type Detector = Literal["peak", "plateau"]
@@ -212,6 +213,9 @@ class TimingInterval:
     end_s: float | None
     status: Status
 
+    first_peak_s: float
+    second_peak_s: float
+
     @property
     def duration_s(self) -> float | None:
         """Return the interval for connected cycles with both crossings."""
@@ -225,6 +229,18 @@ class TimingInterval:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class IntervalStatistics:
+    """Counts and duration statistics for one pair of named landmarks."""
+
+    status: Status
+    spread_status: Status
+    n: int | None = None
+    mean_s: float | None = None
+    sd_s: float | None = None
+    cv: float | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class EdgeTiming:
     """Timing from the steeper crossing direction across the selected cycles."""
 
@@ -235,6 +251,22 @@ class EdgeTiming:
     crossing_to_crossing_mean_s: float | None = None
     period_supported: bool | None = None
     intervals: tuple[TimingInterval, ...] = ()
+
+    up_to_up: IntervalStatistics | None = None
+    down_to_down: IntervalStatistics | None = None
+    crossing_to_crossing_sd_s: float | None = None
+    crossing_to_crossing_cv: float | None = None
+    median_up_slope: float | None = None
+    median_down_slope: float | None = None
+    n_slope_cycles: int | None = None
+    frequency_in_search: bool | None = None
+
+    @property
+    def spread_status(self) -> Status:
+        """Return the availability of the selected interval SD and CV."""
+        if self.n_intervals is None:
+            return self.status
+        return Status.OK if self.n_intervals >= 2 else Status.TOO_FEW_INTERVALS
 
     @property
     def frequency_hz(self) -> float | None:
@@ -258,6 +290,7 @@ class PreparedSegment:
     filter_grid: FilterGrid | None
     cutoff_hz: float | None = None
     guide_status: Status = Status.NOT_REQUESTED
+    search_range_hz: tuple[float, float] | None = None
 
     @property
     def smoothing(self) -> str:
@@ -308,6 +341,7 @@ class DetectorResult:
     analyzed_duration_s: float | None
     excluded_spans: tuple[ExcludedSpan, ...]
     rule_versions: tuple[str, ...]
+    summary: DetectorSummary
 
     @property
     def sample_slice(self) -> tuple[int, int] | None:

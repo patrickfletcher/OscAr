@@ -292,6 +292,7 @@ class AnalysisSettings:
     baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
     max_gap_intervals: float = 1.5
     bridge_max_s: float = 0.0
+    step_tolerance_s: float = 1.2
     minimum_intervals: int = 2
     detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
     peak: PeakSettings = field(default_factory=PeakSettings)
@@ -318,6 +319,12 @@ class AnalysisSettings:
         ):
             raise ValueError("Supply baseline settings or a supported baseline name.")
         validate_sampling(self.max_gap_intervals, self.bridge_max_s)
+        if (
+            isinstance(self.step_tolerance_s, bool)
+            or not isfinite(self.step_tolerance_s)
+            or self.step_tolerance_s < 0
+        ):
+            raise ValueError("Sampling step tolerance must be finite and nonnegative.")
         if type(self.minimum_intervals) is not int or self.minimum_intervals < 1:
             raise ValueError("Minimum intervals must be a positive integer.")
 

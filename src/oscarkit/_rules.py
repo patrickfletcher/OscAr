@@ -27,6 +27,9 @@ RULE_VERSIONS = MappingProxyType(
             "detect.peak": 1,
             "detect.plateau": 1,
             "cycles.values": 1,
+            "samples.summary": 1,
+            "detector.summaries": 1,
+            "agreement": 1,
             "timing.edges": 2,
         }.items()
     }

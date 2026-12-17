@@ -51,10 +51,10 @@ its first caller exists.
 | --- | --- | --- |
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. Saved formats adds the sections, schema version, identity, notes and the writer, which now sits in `_project_files`. |
-| `results` | `Status`, shared records, measurement groups and result types | Shared detector records and their statuses work. Core summaries adds the remaining measurement groups. |
-| `compute` | `analyze` and the public step functions | Working for shared support, the reference spectrum, guided preparation and both detectors. |
+| `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
+| `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
 | `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
-| `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | The first six work. Core summaries extends timing and adds summaries and agreement. |
+| `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. Saved formats moves MetaFluor recognition into `_metafluor`. |
 | `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
 | `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for one recording. Saved formats makes it multi-recording. |
@@ -207,8 +207,8 @@ order. The [method contract](methods.md) gives each rule.
 The support record from `find_support` holds the baseline and the selected
 native runs. Both `estimate_spectrum` and `prepare_detector_input` accept
 this record. `analyze` returns the reference spectrum alongside both detectors.
-Guided preparation computes each additional measured segment's spectrum on
-demand. Each segment records the cutoff and the availability of its guide.
+Each measured segment supplies its own timing search range and optional guide.
+Pooled timing uses the reference range. Each segment records its smoothing cutoff.
 
 **Step functions** stay public for scripts and tests. Each takes the results
 of earlier steps instead of recomputing them. Examples are `fit_baseline`,

@@ -82,12 +82,6 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 | OscarKit slices | A session here, one slice at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 
-## Core calculation
-
-| Slice | Deliverable | Check |
-| --- | --- | --- |
-| Core summaries | The interval, timing and plateau-state summaries, with every landmark measure under its own name. Sample accounting, raw level, spreads and RMS variation. Event–spectrum agreement. | The captured fixtures match on summaries. The harness covers every core measurement column with no unexplained difference. The known pulses behave as the method contract says. |
-
 ## Saved formats
 
 | Slice | Deliverable | Check |
