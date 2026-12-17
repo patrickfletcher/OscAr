@@ -21,7 +21,7 @@ def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) ->
     obs = Observation.from_arrays(
         np.arange(5.0), [120, 80, 120, 80, 120], unit="counts", cadence_s=1
     )
-    result = analyze(obs, load_settings(recipe))
+    result = analyze(obs, load_settings(recipe).for_readout("signal"))
     run = export_results(result, tmp_path)
     manifest = json.loads((run / "manifest.json").read_bytes())["observations"][0]
     assert (manifest["raw_unit"], manifest["unit"]) == ("counts", "1")
@@ -44,7 +44,7 @@ def test_filtered_recipe_and_grid_diagnostics_in_exports(tmp_path: Path) -> None
         "grid_interval_s = 1.0\nmax_interpolation_gap_s = 2\n",
         encoding="utf-8",
     )
-    settings = load_settings(path)
+    settings = load_settings(path).for_readout("signal")
     time = np.arange(30.0)
     obs = Observation.from_arrays(time, np.cos(time) + 5, unit="ratio", cadence_s=1)
     out = analyze(obs, settings)

@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
+from oscarkit.errors import SettingsError
 from oscarkit.io import _named_regions
 from oscarkit.model import (
     FromChannel,
@@ -15,7 +16,7 @@ from oscarkit.model import (
     Window,
     build_observation,
 )
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import AnalysisSettings, ProjectSettings
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +41,7 @@ class ReimportPlan:
 @dataclass(frozen=True, slots=True)
 class _State:
     recording: Recording
-    settings: AnalysisSettings
+    settings: ProjectSettings
     windows: tuple[Window, ...] = ()
     exclusions: tuple[Exclusion, ...] = ()
 
@@ -90,10 +91,16 @@ class Draft:
 
     @classmethod
     def start(
-        cls, recording: Recording, settings: AnalysisSettings | None = None
+        cls,
+        recording: Recording,
+        settings: ProjectSettings | AnalysisSettings | None = None,
     ) -> Draft:
         """Start an in-memory session with the full recording available to browse."""
-        state = _State(recording, settings or AnalysisSettings())
+        if not isinstance(settings, ProjectSettings):
+            settings = ProjectSettings.from_readouts(
+                {c.channel: settings or AnalysisSettings() for c in recording.columns}
+            )
+        state = _State(recording, settings)
         return cls(state, state)
 
     @property
@@ -104,6 +111,21 @@ class Draft:
     @property
     def settings(self) -> AnalysisSettings:
         """Return the current analysis settings."""
+        recipes = self.settings_file.readouts
+        first = self.settings_for(recipes[0].key)
+        if any(self.settings_for(r.key) != first for r in recipes[1:]):
+            raise SettingsError(
+                "readouts: select the observation's recipe with settings_for."
+            )
+        return first
+
+    def settings_for(self, readout: str) -> AnalysisSettings:
+        """Resolve shared and local settings for this observation's readout."""
+        return self.settings_file.for_readout(readout)
+
+    @property
+    def settings_file(self) -> ProjectSettings:
+        """Return shared and per-readout settings, with notes."""
         return self._current.settings
 
     @property
@@ -168,8 +190,19 @@ class Draft:
         windows.sort(key=lambda w: w.start_s)
         return self._edit(replace(self._current, windows=tuple(windows)))
 
-    def set_settings(self, settings: AnalysisSettings) -> Draft:
-        """Apply the supplied settings to measurements throughout the recording."""
+    def set_settings(
+        self,
+        settings: AnalysisSettings | ProjectSettings,
+        *,
+        readout: str | None = None,
+    ) -> Draft:
+        """Replace the settings file or update a single readout and shared fields."""
+        if isinstance(settings, AnalysisSettings):
+            if readout is None and len(self.settings_file.readouts) > 1:
+                raise SettingsError("readouts: choose the readout to update.")
+            settings = self.settings_file.with_readout(
+                readout or self.settings_file.readouts[0].key, settings
+            )
         return self._edit(replace(self._current, settings=settings))
 
     def exclude(self, window_id: str, roi_id: str, reason: str) -> Draft:

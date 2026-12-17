@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Settings files now store shared and per-readout choices, preserve section notes, and give each resolved recipe a reproducible identity. Scripts can load the demo preset and check settings against a sampling interval.
+
 - Observation results now include sample accounting, raw and corrected levels, separate landmark statistics, plateau occupancy and widths, and harmonic errors against the reference spectrum.
 
 - Each observation returns its reference spectrum, named band powers, relative primary power and spectral peak. An optional per-segment guide sets detector smoothing.

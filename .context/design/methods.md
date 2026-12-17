@@ -355,6 +355,7 @@ results may change.
 | Odd trailing sample; mark at time zero | Sample removed; mark dropped | Both kept and reported |
 | Two nearby protocol marks | Can be grouped into one saved time | Both source rows kept; a suggested common boundary refers to those rows |
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
+| Saved settings | The prototype reads its own project configuration. | Versioned TOML resolves each readout with shared sampling and support. Notes and labels do not change the settings identity. The [two-readout check](../../tests/contracts/test_settings.py) gives subtraction and fractional change from the same trace. |
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
 | Timing for segments other than the reference | Not reported | Reported |
 | Tied crossing slopes on different time units | Rounding the second marks 1 through 8 to minutes gives the falling edges of an alternating 0-to-4 signal a slightly larger median slope magnitude. | The native second clock gives exactly 4 signal units/s in both directions. Both detectors choose rising and measure a 2 s interval. [Clock and slope test](../../tests/numerics/test_detectors.py) |

@@ -19,7 +19,7 @@ def measure(path: Path) -> Path:
     """Measure the recording using the two TOML files beside this script."""
     folder = Path(__file__).resolve().parent
     mapping = load_column_mapping(folder / "mapping.toml")
-    settings = load_settings(folder / "settings.toml")
+    settings = load_settings(folder / "settings.toml").for_readout("ratio")
     reader = read_csv if path.suffix.lower() == ".csv" else read_workbook
     rec = reader(folder / path, mapping, recording_id=path.stem).recording
     readout = ReadoutSpec(

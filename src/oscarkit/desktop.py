@@ -40,7 +40,12 @@ from oscarkit.io import (
 )
 from oscarkit.model import Recording, SignalColumn, Window
 from oscarkit.results import DetectorEvent
-from oscarkit.settings import AnalysisSettings, BaselineSettings, PolynomialTrend
+from oscarkit.settings import (
+    AnalysisSettings,
+    BaselineSettings,
+    PolynomialTrend,
+    ProjectSettings,
+)
 
 type MappingOptions = ColumnMapping | MetaFluorOptions
 
@@ -191,8 +196,11 @@ class Inspector(W.QMainWindow):
         controls = W.QHBoxLayout()
         self.columns = W.QComboBox()
         self.baseline = W.QComboBox()
-        self.baseline.addItem("None", "none")
-        self.baseline.addItem("Subtract constant", "constant_subtract")
+        self.baseline.addItem("None", BaselineSettings())
+        self.baseline.addItem(
+            "Subtract constant",
+            BaselineSettings(trend=PolynomialTrend(), correction="subtract"),
+        )
         self.crossings = W.QCheckBox("Show crossings")
         controls.addWidget(W.QLabel("Region and channel"))
         controls.addWidget(self.columns, 1)
@@ -273,7 +281,7 @@ class Inspector(W.QMainWindow):
         self,
         path: Path,
         mapping: MappingOptions | None = None,
-        settings: AnalysisSettings | None = None,
+        settings: ProjectSettings | AnalysisSettings | Path | None = None,
         sheet: str | None = None,
     ) -> bool:
         """Start a session from a source recording."""
@@ -283,6 +291,11 @@ class Inspector(W.QMainWindow):
         self._remember_view()
         self.project = None
         self.plot.enableAutoRange()
+        if isinstance(settings, Path):
+            channels = tuple(
+                dict.fromkeys(c.channel for c in imported.recording.columns)
+            )
+            settings = load_settings(settings, legacy_readout=channels)
         self._show_draft(Draft.start(imported.recording, settings))
         issues = ", ".join(sorted({i.kind for i in imported.issues}))
         self.statusBar().showMessage(
@@ -370,22 +383,24 @@ class Inspector(W.QMainWindow):
             )
         self.windows.setCurrentIndex(max(0, self.windows.findData(window_id)))
         self.windows.blockSignals(False)
+        self.recalculate()
+
+    def _show_baseline(self, choice: BaselineSettings) -> None:
         self.baseline.blockSignals(True)
         if self.baseline.count() > 2:
             self.baseline.removeItem(2)
-        choice = draft.settings.baseline
-        if isinstance(choice, BaselineSettings):
-            label = "None"
-            if isinstance(choice.trend, PolynomialTrend):
-                label = f"Degree {choice.trend.degree}, {choice.correction}"
-            elif choice.trend is not None:
-                label = f"Anchored filter, {choice.correction}"
-            self.baseline.addItem(label, choice)
-            self.baseline.setCurrentIndex(2)
-        else:
-            self.baseline.setCurrentIndex(int(choice == "constant_subtract"))
+        index = next((i for i in range(2) if self.baseline.itemData(i) == choice), -1)
+        if index < 0:
+            trend = choice.trend
+            label = (
+                f"Degree {trend.degree}"
+                if isinstance(trend, PolynomialTrend)
+                else "Anchored filter"
+            )
+            self.baseline.addItem(f"{label}, {choice.correction}", choice)
+            index = 2
+        self.baseline.setCurrentIndex(index)
         self.baseline.blockSignals(False)
-        self.recalculate()
 
     def _apply_draft(self, draft: Draft, window_id: str | None) -> None:
         column = self._column()
@@ -446,12 +461,14 @@ class Inspector(W.QMainWindow):
                 return
 
     def _set_baseline(self, index: int) -> None:
-        if self.draft is not None:
+        column = self._column()
+        if self.draft is not None and column is not None:
             self.draft = self.draft.set_settings(
                 replace(
-                    self.draft.settings,
+                    self.draft.settings_file.for_readout(column.channel),
                     baseline=self.baseline.itemData(index),
-                )
+                ),
+                readout=column.channel,
             )
             self.recalculate()
 
@@ -614,7 +631,9 @@ class Inspector(W.QMainWindow):
             observation = self.draft.observation(
                 self._window_id(), column.roi_id, column.channel
             )
-            self.result = analyze(observation, self.draft.settings)
+            settings = self.draft.settings_file.for_readout(column.channel)
+            self._show_baseline(settings.resolved_baseline)
+            self.result = analyze(observation, settings)
         except (ValueError, ArithmeticError) as exc:
             self.draw_result()
             self.summary.setText(f"Measurement unavailable · {exc}")
@@ -793,7 +812,7 @@ def main() -> int:
         view.open_path(
             args.file,
             load_column_mapping(args.mapping) if args.mapping else None,
-            load_settings(args.settings) if args.settings else None,
+            args.settings,
             args.sheet,
         )
     view.show()

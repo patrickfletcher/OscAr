@@ -17,22 +17,48 @@ from oscarkit.compute import (
     fit_trend,
     prepare_detector_input,
 )
-from oscarkit.io import load_settings, read_csv, read_workbook
+from oscarkit.errors import (
+    DataError,
+    OscarKitError,
+    OscarKitWarning,
+    ProjectError,
+    SettingsError,
+)
+from oscarkit.io import read_csv, read_workbook
 from oscarkit.model import build_observation, infer_cadence
 from oscarkit.project import Project, ProjectConflictError
 from oscarkit.results import Status
 from oscarkit.session import Draft
+from oscarkit.settings import (
+    SETTING_FIELDS,
+    ProjectSettings,
+    ReadoutSettings,
+    check_settings,
+    load_preset,
+    load_settings,
+    save_settings,
+    settings_identity,
+)
 
 __version__ = version("oscarkit")
 
 __all__ = [
+    "SETTING_FIELDS",
+    "DataError",
     "Draft",
+    "OscarKitError",
+    "OscarKitWarning",
     "Project",
     "ProjectConflictError",
+    "ProjectError",
+    "ProjectSettings",
+    "ReadoutSettings",
+    "SettingsError",
     "Status",
     "__version__",
     "analyze",
     "build_observation",
+    "check_settings",
     "create_example",
     "detect_peaks",
     "detect_plateaus",
@@ -41,8 +67,11 @@ __all__ = [
     "find_support",
     "fit_trend",
     "infer_cadence",
+    "load_preset",
     "load_settings",
     "prepare_detector_input",
     "read_csv",
     "read_workbook",
+    "save_settings",
+    "settings_identity",
 ]

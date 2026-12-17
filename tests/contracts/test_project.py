@@ -257,7 +257,7 @@ def test_settings_save_and_stale_editor(
     assert grid.status == "ok"
     with pytest.raises(ProjectConflictError, match="revision"):
         stale.save(_trim(stale.draft))
-    assert project.save(saved.undo()).settings.baseline == "none"
+    assert project.save(saved.undo()).settings.resolved_baseline == BaselineSettings()
 
 
 def test_recovery_preserves_external_edit_and_journal(

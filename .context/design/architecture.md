@@ -50,7 +50,7 @@ its first caller exists.
 | Module | Responsibility | Status |
 | --- | --- | --- |
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
-| `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. Saved formats adds the sections, schema version, identity, notes and the writer, which now sits in `_project_files`. |
+| `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The versioned reader and writer share a field catalog and resolve settings per readout. |
 | `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
 | `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
@@ -118,9 +118,7 @@ recording's provenance by native index.
 
 ## Settings
 
-Working now: one `AnalysisSettings` with nested baseline, detector-input,
-peak, plateau, support, spectrum and agreement settings, loaded from TOML. The saved-formats slice turns it
-into the contract below.
+Working. The file stores shared sections under `project` and one set of processing sections under `readouts.<key>`. The same resolver supplies scripts and the inspector. The [settings tests](../../tests/contracts/test_settings.py) pin the demo preset identity and check two different baseline corrections.
 
 | Section | Scope | Holds | Default |
 | --- | --- | --- | --- |

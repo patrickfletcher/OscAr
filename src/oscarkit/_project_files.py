@@ -12,7 +12,6 @@ from itertools import chain
 
 import numpy as np
 
-from oscarkit.io import _parse_settings
 from oscarkit.model import (
     ProtocolMark,
     Recording,
@@ -22,6 +21,7 @@ from oscarkit.model import (
     Window,
 )
 from oscarkit.session import Exclusion, _State
+from oscarkit.settings import parse_settings, settings_text
 
 PROJECT = "project.toml"
 SETTINGS = "settings.toml"
@@ -64,39 +64,8 @@ def _signal_header(column: SignalColumn) -> str:
 
 def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
     """Serialize decisions and, on import, the original normalized samples."""
-    settings = asdict(state.settings)
-    detector = settings.pop("detector_input")
-    peak = settings.pop("peak")
-    plateau = settings.pop("plateau")
-    support = settings.pop("support")
-    spectral = settings.pop("spectrum")
-    bands = spectral.pop("bands")
-    agreement = settings.pop("agreement")
-    baseline_table = ""
-    if isinstance(settings["baseline"], dict):
-        baseline = settings.pop("baseline")
-        trend = baseline.pop("trend")
-        baseline_table = "\n[baseline]\n" + _toml_fields(baseline)
-        if trend is not None:
-            baseline_table += "\n[baseline.trend]\n" + _toml_fields(trend)
     files = {
-        SETTINGS: (
-            _toml_fields(settings)
-            + baseline_table
-            + "\n[detector_input]\n"
-            + _toml_fields(detector)
-            + "\n[peak]\n"
-            + _toml_fields(peak)
-            + "\n[plateau]\n"
-            + _toml_fields(plateau)
-            + "\n[support]\n"
-            + _toml_fields(support)
-            + "\n[agreement]\n"
-            + _toml_fields(agreement)
-            + "\n[spectrum]\n"
-            + _toml_fields(spectral)
-            + "".join("\n[[spectrum.bands]]\n" + _toml_fields(band) for band in bands)
-        ).encode("utf-8"),
+        SETTINGS: settings_text(state.settings).encode("utf-8"),
         WINDOWS: _table(
             ("window_id", "start_s", "end_s", "note", "allow_mark_crossing"),
             (
@@ -213,7 +182,10 @@ def decode(files: dict[str, bytes]) -> _State:
     )
     state = _State(
         recording,
-        _parse_settings(files[SETTINGS].decode("utf-8")),
+        parse_settings(
+            files[SETTINGS].decode("utf-8"),
+            legacy_readout=tuple(dict.fromkeys(c.channel for c in columns)),
+        ),
         tuple(
             Window(
                 window_id=w["window_id"],

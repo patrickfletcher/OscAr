@@ -18,20 +18,9 @@ from typing import Literal
 
 import numpy as np
 
+from oscarkit.errors import OscarKitError
 from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
-from oscarkit.settings import (
-    AgreementSettings,
-    AnalysisSettings,
-    AnchoredButterworthTrend,
-    BaselineSettings,
-    DetectorInputSettings,
-    FrequencyBand,
-    PeakSettings,
-    PlateauSettings,
-    PolynomialTrend,
-    SpectrumSettings,
-    SupportSettings,
-)
+from oscarkit.settings import load_settings as load_settings
 
 type Row = Sequence[object]
 type Table = Sequence[Row]
@@ -42,7 +31,7 @@ _SIGNAL = re.compile(r"(R\d+)\s+(.+)", re.I)
 _UNITS = {"min": 60.0, "s": 1.0, "ms": 0.001}
 
 
-class ReaderError(ValueError):
+class ReaderError(OscarKitError):
     """The selected sheet or row cannot be interpreted using this mapping."""
 
 
@@ -629,48 +618,6 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
     if "row_roles" in data:
         data["row_roles"] = {int(k): v for k, v in data["row_roles"].items()}
     return ColumnMapping(**data)
-
-
-def load_settings(path: Path | str) -> AnalysisSettings:
-    """Load settings for the headless calculation."""
-    return _parse_settings(Path(path).read_text(encoding="utf-8"))
-
-
-def _parse_settings(text: str) -> AnalysisSettings:
-    data = tomllib.loads(text)
-    try:
-        if isinstance(data.get("baseline"), dict):
-            section = data["baseline"].copy()
-            trend = section.pop("trend", None)
-            if trend is not None:
-                if not isinstance(trend, dict):
-                    raise ValueError("Choose a supported trend method.")
-                method = trend.pop("method", None)
-                if method == "polynomial":
-                    trend = PolynomialTrend(**trend)
-                elif method == "anchored_butterworth":
-                    trend = AnchoredButterworthTrend(**trend)
-                else:
-                    raise ValueError("Choose a supported trend method.")
-            data["baseline"] = BaselineSettings(trend=trend, **section)
-        detector = DetectorInputSettings(**data.pop("detector_input", {}))
-        peak_fields = data.pop("peak", {})
-        if "active_level" in peak_fields:
-            if "span_level" in peak_fields:
-                raise ValueError("Specify the peak span level only once.")
-            peak_fields["span_level"] = peak_fields.pop("active_level")
-        peak = PeakSettings(**peak_fields)
-        plateau = PlateauSettings(**data.pop("plateau", {}))
-        spectral = data.pop("spectrum", {})
-        bands = tuple(FrequencyBand(**band) for band in spectral.pop("bands", ()))
-        data["spectrum"] = SpectrumSettings(bands=bands, **spectral)
-        data["agreement"] = AgreementSettings(**data.pop("agreement", {}))
-        support = SupportSettings(**data.pop("support", {}))
-        return AnalysisSettings(
-            detector_input=detector, peak=peak, plateau=plateau, support=support, **data
-        )
-    except TypeError as exc:
-        raise ValueError(f"Unrecognized analysis settings: {exc}") from exc
 
 
 def _named_regions(recording: Recording) -> set[str]:

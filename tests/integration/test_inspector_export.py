@@ -33,19 +33,19 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
     folder = create_example(tmp_path / "starter")
     recipe = tmp_path / "fixed.toml"
     recipe.write_text("[detector_input]\nlowpass_cutoff_hz = 0.01\n", encoding="utf-8")
-    settings = load_settings(recipe)
+    settings = load_settings(recipe, legacy_readout="ratio")
     app = QApplication.instance() or QApplication([])
     view = Inspector()
     try:
         assert view.open_path(
             folder / "recording.xlsx",
             load_column_mapping(folder / "mapping.toml"),
-            settings,
+            recipe,
         )
         app.processEvents()
         assert "0.01 Hz" in view.summary.text()
         assert view.result is not None
-        direct = analyze(view.result.observation, settings)
+        direct = analyze(view.result.observation, settings.for_readout("ratio"))
         assert direct == view.result
         lines = [
             item.getData()[1]
@@ -201,7 +201,8 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
         )
     recipe.write_text(settings_text, encoding="utf-8")
     project = Project.create(
-        tmp_path / "saved", Draft.start(rec, load_settings(recipe))
+        tmp_path / "saved",
+        Draft.start(rec, load_settings(recipe, legacy_readout="ratio")),
     )
     app = QApplication.instance() or QApplication([])
     view = Inspector()
@@ -218,7 +219,12 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
         assert [t.tolist() for t, _ in lines] == [times, times[:5], times[5:]]
         if fractional:
             expected = (np.array([4, 0, 4, 0, 4]) - 2.4) / 2.4
-            assert view.baseline.currentData() == load_settings(recipe).baseline
+            assert (
+                view.baseline.currentData()
+                == load_settings(recipe, legacy_readout="ratio")
+                .for_readout("ratio")
+                .baseline
+            )
             assert view.plot.getAxis("left").labelText.endswith("(1)")
             np.testing.assert_allclose(lines[0][1], np.tile(expected, 2))
             np.testing.assert_allclose(lines[1][1], expected)

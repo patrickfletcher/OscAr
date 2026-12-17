@@ -1,6 +1,10 @@
-# Demonstration settings for the manufactured pulse and drift-and-noise signals.
-baseline = "none"
+schema = "oscarkit.settings"
+schema_version = 1
+based_on = "demo@1"
+
+[project.support]
 minimum_intervals = 2
 
-[detector_input]
+[readouts.ratio.detector_input]
 minimum_range = 0.5
+note = "Separate the manufactured pulse from the small fluctuations in the second trace."
