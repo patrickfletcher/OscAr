@@ -164,11 +164,10 @@ you mean.
 | Settings | The saved scientific choices of a project. Shared sections, such as sampling and spectrum, apply to every readout. Processing sections, such as the baseline and the detectors, belong to one readout. | Recipe |
 | Preset | A named settings file shipped with OscarKit, such as `demo` for the practice recording. A preset is not a validated scientific choice. | |
 | Settings identity | The `settings_id` code computed from one readout's settings. Equal codes mean equal settings. Notes do not change it. | |
-| Rule version | The name and version of a calculation rule, such as `support.gap@1`. Exports record the versions of the rules applied after window selection. | |
 | Export | A new folder of tables written from results. Its name starts with `run-`, and a name is never reused. | Snapshot, run folder |
 | Inventory | `inventory.csv` in a project export: every planned observation, with its inclusion and the reasons for any exclusion. | Membership |
 | Data dictionary | `data_dictionary.csv`: the name, unit, group, availability rule and definition of every exported column. | |
-| Manifest | `manifest.json`: the package version, source revision, settings, rule versions, source file digests and the samples behind each observation. | |
+| Manifest | `manifest.json`: the package version, source revision, settings, source file digests and the samples behind each observation. | |
 
 ## Evidence
 

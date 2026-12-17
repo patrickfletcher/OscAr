@@ -54,7 +54,7 @@ its first caller exists.
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The versioned reader and writer share a field catalog and resolve settings per readout. |
 | `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
-| `_rules` | Rule versions and named numerical tolerances | Working. Each `analyze` result records the rule versions it used, and exports write them. Window membership and sampling-interval inference are not yet recorded. |
+| `_rules` | Named numerical tolerances | Working |
 | `_support`, `_analysis_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
 | `export` | Column catalog (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the schema-version-one headers, feature projection and dictionary. |
@@ -262,8 +262,8 @@ shape the core.
   upstream results carry forward as a qualification, such as a count of
   samples without a baseline. A qualification is `None` when the value it
   describes is unavailable.
-- **`ObservationResult`** holds the observation, its resolved settings, the
-  rule versions used, and the results of every step.
+- **`ObservationResult`** holds the observation, its resolved settings and
+  the results of every step.
 - **`ObservationResult.features()`** returns the row that the export writes.
   The column catalog builds it, so a script and an export always agree.
 
@@ -370,7 +370,7 @@ reasons are not enough.
 
 ## Exports
 
-Export schema version 1 is working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. A recording without curated windows contributes its full trace. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
+Export schema version 2 is working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. A recording without curated windows contributes its full trace. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
 
 | File | One row per | Content |
 | --- | --- | --- |
@@ -382,7 +382,7 @@ Export schema version 1 is working. `export_results` writes returned measurement
 | `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
 | `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
-| `manifest.json` | Export | Schema versions, package version and source-control revision, settings, identities and notes per readout, rule versions, source digests, sample ranges and excluded spans per observation, row counts |
+| `manifest.json` | Export | Schema versions, package version and source-control revision, settings, identities and notes per readout, source digests, sample ranges and excluded spans per observation, row counts |
 
 Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
 for unavailable values and `true` or `false`. Frequency bins stream into the spectrum table. An export rejects a repeated observation key. A project export
@@ -403,7 +403,7 @@ the view model and workbook engines stay private until a script needs them.
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
 | Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
-| Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Working for rules, settings, projects and exports |
+| Semantic versioning for the package, and an integer schema version for each file type | Working for settings, projects and exports |
 | From version 1.0, deprecated names keep working for two minor releases | Nothing is released, so a rename before 1.0 keeps no alias |
 
 A script should read as directly as the desktop works. The source selection and per-readout settings use the same public entry points. This script measures the starter from its folder.
@@ -425,7 +425,7 @@ Method sets are closed and typed. A new baseline, estimator or detector needs
 these parts:
 
 1. A settings variant with field metadata.
-2. A private module and a rule version.
+2. A private module, and a named rule in the method contract.
 3. Its statuses and its catalog columns.
 4. Known-answer tests, and a captured reference when the prototype has the method.
 5. A public guide.
@@ -436,7 +436,8 @@ A plug-in registry waits until a second package needs to add methods.
 
 | Feature | Need |
 | --- | --- |
-| Hashes of samples and rules as result identity | A result cache shared between sessions or computers |
+| A version for each numerical rule, recorded with every result | Results are published, or another tool depends on exports from several package versions. Until then the package version and source-control revision identify the code. |
+| Hashes of samples and the code version as result identity | A result cache shared between sessions or computers |
 | A `steps` argument for partial requests | The first support-only request while a bound is dragged (desktop curation) |
 | Entry units and exact decimal parsing | People edit settings files by hand in minutes |
 | Plan binding and named exports that verify a confirmed set of observations | A downstream analysis depends on a confirmed export population |

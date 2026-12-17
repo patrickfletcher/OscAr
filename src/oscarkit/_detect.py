@@ -9,7 +9,6 @@ from numpy.typing import NDArray
 from oscarkit._analysis_support import AnalysisSupport, find_support
 from oscarkit._baseline import BaselineResult
 from oscarkit._filters import fixed_lowpass
-from oscarkit._rules import RULE_VERSIONS
 from oscarkit._spectrum import SpectrumResult, estimate_spectrum
 from oscarkit._summaries import summarize_detector
 from oscarkit._support import (
@@ -630,20 +629,6 @@ def _detect(
                 timing, segments[prepared.reference_segment].search_range_hz
             )
     duration = sum(durations) if durations else None
-    rules = [
-        "support.gap",
-        "support.reference",
-        "detect.prepare",
-        "detect.percentiles",
-        f"detect.{detector}",
-        "cycles.values",
-        "detector.summaries",
-        "timing.edges",
-    ]
-    if settings.detector_input.spectrum_guided:
-        rules.append("detect.guide")
-    if prepared.excluded_spans:
-        rules.append("excluded_span")
     return DetectorResult(
         detector=detector,
         key=prepared.observation.key,
@@ -657,12 +642,6 @@ def _detect(
         analyzed_duration_s=duration,
         summary=summarize_detector(detector, segments, duration, status),
         excluded_spans=prepared.excluded_spans,
-        rule_versions=tuple(RULE_VERSIONS[r] for r in rules)
-        + (
-            prepared.spectrum.rule_versions
-            if settings.detector_input.spectrum_guided
-            else ()
-        ),
     )
 
 

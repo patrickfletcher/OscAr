@@ -41,7 +41,8 @@ def test_project_snapshot_and_dictionary_cover_every_table(
     project = manufactured_project
     folder = project.export(tmp_path / "outputs", include_samples=True)
     manifest = json.loads((folder / "manifest.json").read_bytes())
-    assert manifest["schema_version"] == 1
+    assert manifest["schema_version"] == 2
+    assert manifest["package_version"]
     assert manifest["source_control"]["revision"]
     assert manifest["project_revision"] == project.draft.base_revision
     assert Project.open(folder / "project").draft.recordings == project.draft.recordings

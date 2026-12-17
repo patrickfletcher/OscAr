@@ -14,7 +14,6 @@ from oscarkit._detect import PreparedDetectorInput as PreparedDetectorInput
 from oscarkit._detect import detect_peaks as detect_peaks
 from oscarkit._detect import detect_plateaus as detect_plateaus
 from oscarkit._detect import prepare_detector_input as prepare_detector_input
-from oscarkit._rules import RULE_VERSIONS
 from oscarkit._spectrum import SpectrumResult
 from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
 from oscarkit._summaries import SampleSummary, summarize_samples
@@ -52,30 +51,6 @@ class ObservationResult:
         from oscarkit.export import features
 
         return features(self)
-
-    @property
-    def rule_versions(self) -> tuple[str, ...]:
-        """Return the calculation rules used for these measurements."""
-        baseline = self.settings.resolved_baseline
-        rules = (
-            [RULE_VERSIONS["baseline." + baseline.trend.method]]
-            if baseline.trend is not None
-            else []
-        )
-        if baseline.correction == "fractional":
-            rules.append(RULE_VERSIONS["baseline.fractional"])
-        return tuple(
-            dict.fromkeys(
-                (
-                    *rules,
-                    *self.spectrum.rule_versions,
-                    *self.peak.rule_versions,
-                    *self.plateau.rule_versions,
-                    RULE_VERSIONS["samples.summary"],
-                    RULE_VERSIONS["agreement"],
-                )
-            )
-        )
 
     @property
     def support(self) -> AnalysisSupport:

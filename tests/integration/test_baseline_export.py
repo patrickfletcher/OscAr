@@ -50,7 +50,7 @@ def test_filtered_recipe_and_grid_diagnostics_in_exports(tmp_path: Path) -> None
     out = analyze(obs, settings)
     folder = export_results(out, tmp_path)
     row = json.loads((folder / "manifest.json").read_bytes())["observations"][0]
-    assert row["baseline"]["rule"] == "baseline.anchored_butterworth@1"
     assert row["baseline"]["pieces"][0]["n_grid"] == len(time)
+    assert row["settings"]["baseline"]["trend"]["method"] == "anchored_butterworth"
     assert row["settings"]["baseline"]["trend"]["transition_hz"] == 0.1
     assert row["unit"] == row["raw_unit"] == "ratio"

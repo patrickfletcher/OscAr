@@ -340,7 +340,6 @@ class DetectorResult:
     timing: EdgeTiming
     analyzed_duration_s: float | None
     excluded_spans: tuple[ExcludedSpan, ...]
-    rule_versions: tuple[str, ...]
     summary: DetectorSummary
 
     @property

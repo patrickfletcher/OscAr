@@ -36,9 +36,7 @@ inspector that use the same calculation.
   occupancy and state widths, sample accounting, raw levels, spreads, RMS
   variation and agreement between detector timing and the adaptive peak.
   [Glossary](docs/glossary.md)
-- `oscarkit.Status` gives the reason for every unavailable value. Each
-  `analyze` result and each export records the versions of the rules applied
-  after window selection.
+- `oscarkit.Status` gives the reason for every unavailable value.
 - Versioned settings files with shared project sections, processing sections
   for each readout, section notes, a reproducible settings identity, the
   `demo` preset and `check_settings`.
@@ -47,10 +45,11 @@ inspector that use the same calculation.
   exclusions. Edits can be undone. Saves are atomic, recover after an
   interruption and detect files changed outside OscarKit. Re-import matches
   ROIs by name and asks about the rest.
-- Version-one exports of features, events, cycles, segments, states,
+- Versioned exports of features, events, cycles, segments, states,
   supplementary points, timing intervals and spectra. Each carries a data
-  dictionary and a manifest. A project export adds an inventory, a copy of the
-  project's settings and curation, and optionally its samples.
+  dictionary, and a manifest with the package version and source-control
+  revision. A project export adds an inventory, a copy of the project's
+  settings and curation, and optionally its samples.
 - The `oscarkit-inspect` desktop inspector. It opens a recording, the example
   or a project, adds and trims windows, excludes an ROI in a window with a
   reason, undoes, saves, re-imports and exports.
@@ -62,8 +61,10 @@ inspector that use the same calculation.
 
 ### Changed
 
-- Crossing timing (`timing.edges@2`) measures each slope between two adjacent
-  observed samples, also at a bridge boundary.
+- Crossing timing measures each slope between two adjacent retained samples.
+  Beside a bridge, a pair that includes an excluded sample supplies no slope.
+- Exports identify the code by the package version and source-control
+  revision, and no longer list a version for each calculation rule.
 - Settings files from earlier development builds, without a schema version,
   still load. `active_level` reads as `span_level`.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`

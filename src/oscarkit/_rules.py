@@ -1,39 +1,4 @@
-"""Versioned calculation rules and the tolerances used at their boundaries."""
-
-from types import MappingProxyType
-
-RULE_VERSIONS = MappingProxyType(
-    {
-        name: f"{name}@{version}"
-        for name, version in {
-            "window.membership": 1,
-            "sampling_interval.modal": 1,
-            "support.gap": 1,
-            "support.reference": 1,
-            "excluded_span": 1,
-            "baseline.polynomial": 1,
-            "baseline.anchored_butterworth": 1,
-            "baseline.fractional": 1,
-            "spectrum.grid": 1,
-            "spectrum.detrend": 1,
-            "spectrum.periodogram": 1,
-            "spectrum.support": 1,
-            "spectrum.bands": 1,
-            "spectrum.peak": 1,
-            "spectrum.adaptive": 1,
-            "detect.guide": 1,
-            "detect.prepare": 1,
-            "detect.percentiles": 1,
-            "detect.peak": 1,
-            "detect.plateau": 1,
-            "cycles.values": 1,
-            "samples.summary": 1,
-            "detector.summaries": 1,
-            "agreement": 1,
-            "timing.edges": 2,
-        }.items()
-    }
-)
+"""Named numerical tolerances used at the boundaries of calculation rules."""
 
 GAP_ATOL_S = 6e-8  # Absolute allowance for gaps and bridge widths in seconds.
 SAMPLING_INTERVAL_RTOL = 1e-6

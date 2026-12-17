@@ -21,7 +21,6 @@ import numpy as np
 from oscarkit._columns import Cell, Column, column_catalog, feature_columns, projected
 from oscarkit._curation import Roi
 from oscarkit._files import rename_new
-from oscarkit._rules import RULE_VERSIONS
 from oscarkit._support import contiguous_runs
 from oscarkit.compute import ObservationResult
 from oscarkit.errors import ProjectError
@@ -39,7 +38,7 @@ if TYPE_CHECKING:
     from oscarkit.project import Project
     from oscarkit.session import Draft
 
-EXPORT_SCHEMA_VERSION = 1
+EXPORT_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,11 +279,8 @@ def _manifest_entry(entry: _Entry) -> dict[str, object]:
         )
     if result is None:
         return data
-    trend = entry.settings.resolved_baseline.trend
     peak = result.peak
     data.update(
-        rule_versions=result.rule_versions,
-        peak_rule_versions=peak.rule_versions,
         support_slice=peak.sample_slice,
         reference_segment=peak.reference_segment,
         excluded_spans=[asdict(span) for span in result.support.excluded_spans],
@@ -305,7 +301,6 @@ def _manifest_entry(entry: _Entry) -> dict[str, object]:
             "n_untrended": result.baseline.n_untrended,
             "n_zero_denominator": result.baseline.n_zero_denominator,
             "pieces": [asdict(p) for p in result.baseline.pieces],
-            "rule": RULE_VERSIONS[f"baseline.{trend.method}"] if trend else None,
         },
     )
     return data
@@ -344,7 +339,6 @@ def _write(
         recipes.values(), metadata, project=snapshot is not None, spectra=spectra
     )
     info = []
-    rule_versions: set[str] = set()
     seen = set()
     counts = dict.fromkeys(catalog, 0)
     with TemporaryDirectory(dir=parent, prefix=".pending-") as temp:
@@ -382,7 +376,6 @@ def _write(
                 if snapshot is not None:
                     write("inventory", {**base, **entry.inventory})
                 if entry.result is not None:
-                    rule_versions.update(entry.result.rule_versions)
                     for table, row in _records(entry.result, spectra):
                         write(table, {**base, **row})
                 info.append(_manifest_entry(entry))
@@ -432,7 +425,6 @@ def _write(
             },
             "readouts": readouts,
             "settings_based_on": settings.based_on if settings else None,
-            "rule_versions": sorted(rule_versions),
             "row_counts": counts,
             "observations": info,
         }

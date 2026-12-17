@@ -2,18 +2,17 @@
 
 Purpose: state the numerical rules, availability conditions, statuses, intended differences and comparison tolerances that each calculation follows.
 Read when: implementing, porting or checking a calculation, or judging whether a change alters a reproduced value.
-Update when: a rule, threshold, status or tolerance changes; bump the rule's version when a value changes.
+Update when: a rule, threshold, status or tolerance changes; record an intended difference when a reproduced value changes.
 
 Version 1 follows the prototype except for the
 [intended differences](#intended-differences-from-the-prototype). Each rule
-has a version. A change that alters a number bumps it. `analyze` results and
-exports record the versions they used. Window membership and the sampling interval
-are applied before `analyze`, and results do not yet record their versions.
-An identifier is the rule's name in the table
-below, `@` and the version, such as `support.gap@1`. The [rule registry](../../src/oscarkit/_rules.py)
-supplies the calculation tolerances and the identifiers used by results and
-exports. Rules are at version 1 except where the table specifies a later version.
-A rule marked *Deferred* describes a method not yet ported.
+has a name in the table below, such as `support.gap`, so code, tests and
+discussion can cite it. Exports identify the code that produced them by its
+package version and source-control revision. Rules carry no versions of their
+own until results are published or another tool depends on an export
+([deferred](architecture.md#deferred-with-the-need-that-would-justify-each)).
+The [tolerance module](../../src/oscarkit/_rules.py) defines the calculation
+tolerances. A rule marked *Deferred* describes a method not yet ported.
 Read the prototype before implementing it
 ([reproduction target](reproduction.md)). This contract uses the
 [glossary's terms](../../docs/glossary.md).
@@ -43,7 +42,7 @@ Read the prototype before implementing it
 | `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
 | `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Working for peaks and two plateau modes |
 | `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossing interpolation is optional. | Working |
-| `timing.edges` | Slope at the native sample pair ending at `searchsorted(t, crossing, "left")`. Both crossings need finite, nonzero slopes. The higher median slope magnitude selects the direction. Rising wins a tie. | Working, version 2. Version 1 could use the retained neighbour across a bridge for segment timing. |
+| `timing.edges` | Slope at the adjacent native sample pair ending at `searchsorted(t, crossing, "left")`. Both crossings need finite, nonzero slopes, so a pair that includes an excluded sample supplies none, also beside a bridge. The higher median slope magnitude selects the direction. Rising wins a tie. | Working |
 | `samples.summary` | Raw levels and corrected percentiles use all retained native samples. Centered RMS variation and a separate P95–P5 spread use the reference segment. Clock irregularities count steps whose absolute deviation from the window median exceeds the configured tolerance in seconds. | Working |
 | `detector.summaries` | [Availability by group](#availability-and-statuses). Only accepted cycles contribute. Censored high and low states contribute to occupancy. | Working |
 | `agreement` | [Timing and agreement](#timing-and-agreement) | Working |

@@ -12,7 +12,6 @@ from oscarkit._rules import (
     GRID_FLOOR_ATOL,
     PEAK_DENSITY_ATOL,
     PEAK_DENSITY_RTOL,
-    RULE_VERSIONS,
     sampling_tolerance_s,
 )
 from oscarkit.model import Observation, ObservationKey
@@ -22,20 +21,6 @@ from oscarkit.settings import AnalysisSettings, SpectrumSettings
 type Floats = NDArray[np.float64]
 type Detrend = Literal["none", "constant", "linear"]
 _DEFAULT_SETTINGS = AnalysisSettings()
-
-
-SPECTRAL_RULES = tuple(
-    RULE_VERSIONS[name]
-    for name in (
-        "spectrum.grid",
-        "spectrum.detrend",
-        "spectrum.periodogram",
-        "spectrum.support",
-        "spectrum.bands",
-        "spectrum.peak",
-        "spectrum.adaptive",
-    )
-)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -93,7 +78,6 @@ class SpectrumResult:
     n_filled: int = 0
     unused_tail_s: float | None = None
     support_duration_s: float | None = None
-    rule_versions: tuple[str, ...] = field(default=SPECTRAL_RULES, kw_only=True)
     target_high_hz: float | None = field(default=None, kw_only=True)
     n_inserted: int | None = None
     n_timestamp_adjusted: int | None = None

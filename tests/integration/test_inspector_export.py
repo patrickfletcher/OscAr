@@ -58,7 +58,6 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
         output = export_results(direct, tmp_path / "export")
         row = json.loads((output / "manifest.json").read_bytes())["observations"][0]
         assert row["support_segments"][0]["filter_grid"]["status"] == "ok"
-        assert "detect.prepare@1" in row["peak_rule_versions"]
     finally:
         view.close()
 
@@ -235,16 +234,6 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
         manifest = json.loads((output / "manifest.json").read_text())["observations"][0]
         assert manifest["settings"]["support"]["policy"] == "all_segments"
         assert manifest["reference_segment"] == 0
-        assert manifest["peak_rule_versions"] == [
-            "support.gap@1",
-            "support.reference@1",
-            "detect.prepare@1",
-            "detect.percentiles@1",
-            "detect.peak@1",
-            "cycles.values@1",
-            "detector.summaries@1",
-            "timing.edges@2",
-        ]
         assert manifest["support_slice"] == [0, 5]
         assert [s["sample_slice"] for s in manifest["support_segments"]] == [
             [0, 5],

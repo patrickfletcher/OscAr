@@ -68,8 +68,8 @@ the system-level rules these serve.
 - **Prefer deep functions.** A function should hide more than it exposes.
   Avoid wrappers that only rename or forward their arguments, and keep public
   signatures small.
-- **One place for each rule.** A tolerance, rule version, setting or export
-  column is defined once, in `_rules` or a catalog, and other code refers to it.
+- **One place for each rule.** A tolerance, setting or export column is
+  defined once, in `_rules` or a catalog, and other code refers to it.
 - **Records, not loose dictionaries.** Pass results between modules as frozen
   dataclasses with named fields, so that a reader and the type checker can see
   what a value holds.
