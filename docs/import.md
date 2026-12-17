@@ -5,23 +5,23 @@ CSV. If several sheets match, choose the one with the recording times and
 signal values. OscarKit reads the source file. An export goes into a new
 folder you choose.
 
-## Choose the region and signal
+## Choose the ROI and signal
 
 | What you see in the file | What to do in the inspector |
 | --- | --- |
-| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Under **Region and channel**, choose the region and the signal you want. For a heading such as `R2 R1`, the first label identifies region 2 and the second is the instrument's ratio channel. Choose **R2 · R1** to see that ratio. |
-| Edited `.xlsx` with a time heading and surviving region headings | Open it directly. The reader uses the saved ratio values. If the only signal heading is `Ratio`, the inspector gives it the local region name `R1`. Use your recording notes to identify the original region. |
-| Edited `.xlsx` starting with numbers, or a CSV | In **Map recording columns**, enter the time column, its recorded unit and the column for each region's ratio. Tick **First row contains column labels** only if the first row holds headings. |
+| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Under **Region and channel**, choose the region of interest (ROI) and the signal you want. For a heading such as `R2 R1`, the first label identifies ROI 2 and the second is the instrument's ratio channel. Choose **R2 · R1** to see that ratio. |
+| Edited `.xlsx` with a time heading and surviving ROI headings | Open it directly. The reader uses the saved ratio values. If the only signal heading is `Ratio`, the inspector gives it the local ROI name `R1`. Use your recording notes to identify the original ROI. |
+| Edited `.xlsx` starting with numbers, or a CSV | In **Map recording columns**, enter the time column, its recorded unit and the column for each ROI's ratio. Tick **First row contains column labels** only if the first row holds headings. |
 
 For example, suppose column A holds times in minutes and column B holds the
-ratio for region 4. Choose time column **1**, unit **min**, and enter
+ratio for ROI 4. Choose time column **1**, unit **min**, and enter
 `R4=2` for the ratio. If row 1 starts with a time and a ratio, leave the
 heading box clear. That row is your first sample. Use the unit from the
 acquisition settings or recording notes. The inspector displays time in seconds.
 
-## Keep the time marks you made during acquisition
+## Keep the protocol marks you made during acquisition
 
-A time mark records something you annotated during acquisition, such as a
+A protocol mark records something you annotated during acquisition, such as a
 solution change. A row with a time and an empty signal cell can also mean
 a missed measurement. In an original export, a lone number may be a mark
 label or the only measured value in that row.
@@ -72,9 +72,13 @@ elapsed_s = rec.timebase.time_s - rec.timebase.elapsed_zero_s
 ```
 
 Use `time_only="mark"` when you know that time-only rows are annotations.
-For an original file with numeric mark labels, import `MetaFluorOptions`
-from `oscarkit.io` and pass `MetaFluorOptions(numeric_marker="mark", row_roles={18: "sample"})`
+For an original file with numeric mark labels, import `LayoutOptions` from
+`oscarkit` and pass `LayoutOptions(numeric_marker="mark", row_roles={18: "sample"})`
 if row 18 is an exception. `AmbiguousRowsError.candidates` gives the
 unresolved source rows and cells. For CSV, import `read_csv` from `oscarkit`
 and pass the same column mapping. It also accepts `delimiter`, `decimal`
 and `encoding`.
+
+OscarKit takes the sampling interval from the most common step between
+samples. If no single step is most common, pass `sampling_interval_s` to
+either reader to declare the interval in seconds.

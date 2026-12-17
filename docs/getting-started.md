@@ -1,8 +1,8 @@
 # Inspect your first recording
 
-In the practice recording, one region produces a pulse every two minutes.
-A second region drifts without a repeating pulse. Use the inspector to
-find one peak, then check its time against the exported Excel-readable table.
+In the practice recording, one region of interest (ROI) produces a pulse every
+two minutes. A second ROI drifts without a repeating pulse. Use the inspector
+to find one peak, then check its time against the exported Excel-readable table.
 
 ## Find the peak on the trace
 
@@ -20,11 +20,11 @@ find one peak, then check its time against the exported Excel-readable table.
 
 ![The circled R1 peak reaches a ratio of 7 at 195 seconds. The event line below the plot identifies sample 12 and confirmation at 225 seconds.](images/inspector-peak.png)
 
-The dashed line labeled **Mark** comes from a time mark in the recording.
+The dashed line labeled **Mark** comes from a protocol mark in the recording.
 In this example it happens to coincide with the peak. The triangles come
-from the detector. The circles and squares on the slopes mark half-height
-crossings. The summary below the plot shows three complete cycles and a
-mean crossing interval of 120 seconds.
+from the detector. The circles and squares on the slopes mark the upward and
+downward crossings halfway up each pulse. The summary below the plot
+shows **3 complete cycles** and a **120 s crossing interval**.
 
 Select **R2 · ratio**. You can still see the recorded drift. With the
 example settings its range is too small to count a cycle. The summary
@@ -39,14 +39,16 @@ shows zero complete cycles and unavailable timing.
    equal to 195.
 3. Compare `value` (7) and `confirmed_s` (225) with the screen.
    `source_row` is 15 in the example worksheet. `sample_index` is 12
-   because sample numbering starts at zero and skips the heading and time mark.
-4. Open `features.csv`. This export summarizes the selected region and
-   channel. The row gives `n_cycles` as 3 and `timing_period_mean_s` as
-   120. Keep `manifest.json` with the tables. It records the input file,
-   column choices, units and measurement settings.
+   because sample numbering starts at zero and skips the heading and the protocol mark.
+4. Open `features.csv`. This export summarizes the selected ROI and channel.
+   Columns from the peak detector start with `peak_`. The row gives
+   `peak_n_cycles` as 3 and `peak_crossing_to_crossing_mean_s` as 120.
+   `data_dictionary.csv` defines every column. Keep `manifest.json` with the
+   tables. It records the input file, column choices, units and measurement
+   settings.
 
 To repeat the exercise on a file you collected, follow [Open a recording](import.md).
-For help with a blank period or the two time columns, see [Understand the peak measurements](peaks.md).
+For help with a blank interval or the two time columns, see [Understand the peak measurements](peaks.md).
 
 ## Save and reopen your edits
 
@@ -72,7 +74,7 @@ Keep the practice recording open. The **Window** list starts at
 | Select | Check |
 | --- | --- |
 | **First**, **R1 · ratio** | The window shows 30 to 165 seconds. Select **Maximum · 75 s** to see sample 4, a ratio of 7, and confirmation at 105 seconds. |
-| **First**, **R2 · ratio** | The summary shows **Excluded** and your reason. The region has no events or measured features in this window. |
+| **First**, **R2 · ratio** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
 | **Second**, **R2 · ratio** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
 
 Keep the entire project folder together. It contains the samples and your edits.
@@ -84,7 +86,7 @@ folder while you check the Excel edits.
 
 ## Optional Python comparison
 
-The example includes a script that measures **both** regions with the same
+The example includes a script that measures **both** ROIs with the same
 settings. If you installed from the package file, return to its folder.
 Use the command for your computer. Replace `oscarkit-example` with the
 path to your copy if you chose a different location.
@@ -95,8 +97,8 @@ path to your copy if you chose a different location.
 | macOS or Linux | `.venv/bin/python oscarkit-example/measure.py` |
 | From an OscAr checkout | `uv run python path/to/oscarkit-example/measure.py` |
 
-The script prints the path to its new run folder under `exports/`. Its
-`features.csv` includes the control region with zero events and a blank
-crossing period. Add `recording.csv` to the end of the command to use the CSV copy.
+The script prints the path to its new export folder under `exports/`. Its
+`features.csv` includes the control ROI with zero events and a blank
+`peak_crossing_to_crossing_mean_s`. Add `recording.csv` to the end of the command to use the CSV copy.
 For a script-only installation, the wheel's `excel` extra supplies the
 readers. Call `oscarkit.create_example("oscarkit-example")` to make a fresh copy.

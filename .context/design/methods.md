@@ -6,15 +6,17 @@ Update when: a rule, threshold, status or tolerance changes; bump the rule's ver
 
 Version 1 follows the prototype except for the
 [intended differences](#intended-differences-from-the-prototype). Each rule
-has a version. A change that alters a number bumps it. Results and exports
-record the versions they used. An identifier is the rule's name in the table
+has a version. A change that alters a number bumps it. `analyze` results and
+exports record the versions they used. Window membership and the sampling interval
+are applied before `analyze`, and results do not yet record their versions.
+An identifier is the rule's name in the table
 below, `@` and the version, such as `support.gap@1`. The [rule registry](../../src/oscarkit/_rules.py)
-supplies the calculation tolerances and the identifiers used by detector results
-and exports. Rules are at version 1 except where the table specifies a later version.
-A rule marked *planned* describes a method not yet ported.
+supplies the calculation tolerances and the identifiers used by results and
+exports. Rules are at version 1 except where the table specifies a later version.
+A rule marked *Deferred* describes a method not yet ported.
 Read the prototype before implementing it
 ([reproduction target](reproduction.md)). This contract uses the
-[resolved vocabulary](decisions.md#vocabulary).
+[glossary's terms](../../docs/glossary.md).
 
 ## Rules
 
@@ -254,8 +256,8 @@ Positive floors break scale invariance.
 A plateau cycle runs between two rises. Its `cycle_up_to_up` summary includes the last complete cycle. The separate `timing.up_to_up` group uses pairs of adjacent complete cycles. Three complete cycles give three cycle durations and two timing intervals. For peak cycles, the time outside the span and the time to the next rise also have separate means.
 
 Every landmark measure is reported under its own name, with no single
-headline period. The [landmark measures](decisions.md#landmark-measures)
-give the names.
+headline period. The [glossary](../../docs/glossary.md#landmark-measures)
+gives the names.
 
 ## Availability and statuses
 
@@ -264,12 +266,12 @@ Detector groups pool the measured segments. Cycles never span segments.
 | Group | Values | Available when | Otherwise |
 | --- | --- | --- | --- |
 | Counts | Analyzed and unanalyzed segments, events of each kind, cycles, rejected cycles, analyzed duration | At least one segment analyzed. `BELOW_MINIMUM_RANGE` segments contribute zeros. | The failure's status |
-| Cycle duration | Mean | 1 complete cycle | `NO_COMPLETE_CYCLES` |
-| Cycle-duration spread | Standard deviation (SD), coefficient of variation (CV) | 2 complete cycles | `TOO_FEW_CYCLES` |
+| `trough_to_trough` (peak), `cycle_up_to_up` (plateau) | Mean | 1 complete cycle | `NO_COMPLETE_CYCLES` |
+| Their spread | Standard deviation (SD), coefficient of variation (CV) | 2 complete cycles | `TOO_FEW_CYCLES` |
 | Amplitude | Mean, median | 1 complete cycle | `NO_COMPLETE_CYCLES` |
-| Span fraction (peak) | Mean, count | 1 cycle with both crossings | `NO_CROSSINGS` |
-| Cycle high fraction (plateau) | Mean, count | 1 complete cycle | `NO_COMPLETE_CYCLES` |
-| Weighted fraction | Sum of span or high durations over the sum of cycle durations | 1 cycle with that duration | `NO_CROSSINGS` |
+| `up_to_down_fraction` (peak) | Mean, count | 1 cycle with both crossings | `NO_CROSSINGS` |
+| `up_to_down_fraction` (plateau) | Mean, count | 1 complete cycle | `NO_COMPLETE_CYCLES` |
+| Weighted `up_to_down_fraction` | Sum of `up_to_down_s` over the sum of cycle durations | 1 cycle with that duration | `NO_CROSSINGS` |
 | Slopes | Means of the maximum and minimum slopes | 1 complete cycle | `NO_COMPLETE_CYCLES` |
 | Occupancy (plateau) | High-state occupancy, known duration | Known high plus low time above zero | `NO_STATE_SUPPORT` |
 | Occupancy bounds (plateau) | Lower, upper, unknown duration | Analyzed duration above zero | `NO_SAMPLES` |

@@ -1,12 +1,13 @@
 # Decision register
 
-Purpose: list the choices still open, with options, a recommendation and a due point; the questions scoped for later; pointers to settled choices; the vocabulary; and the questions for a lab session.
+Purpose: list the choices still open, with options, a recommendation and a due point; the questions scoped for later; pointers to settled choices; and the questions for a lab session.
 Read when: before a slice that a listed decision affects, when naming anything, or when resolving a decision.
 Update when: the user resolves, reverses or defers a decision; move the result into the architecture, the method contract, the roadmap or the glossary, and delete the entry.
 
 One choice remains open: installation. It does not block the next slice.
 Feature inspection, sensitivity evidence and readers for other software are
-scoped later, at the points named below.
+scoped later, at the points named below. The [glossary](../../docs/glossary.md)
+holds the resolved terms.
 
 ## Open decisions
 
@@ -51,7 +52,8 @@ and a larger download. conda-forge suits labs that already use conda.
 | The prototype's names and results stay private: the study's name, people, recording identities, paths, data and findings. Its methods, code, settings and technical knowledge are used freely. | [Agent instructions](../../AGENTS.md#project-essentials) |
 | Work on `main`, one session per repository at a time. The session that implements a step also runs its comparison from the prototype. | [Roadmap](../roadmap.md#how-a-slice-is-run) |
 | Tests prove the code: a small, layered suite backed by analysis, with the prototype cross-checks retired method by method | [Contributor guide](../../CONTRIBUTING.md#tests), [reproduction target](reproduction.md#leaving-the-cross-checks) |
-| Saved formats after the core calculation; names in new code at once; guides in one documentation pass | [Roadmap](../roadmap.md#working-rules) |
+| Saved formats after the core calculation; names in new code at once; guides updated with each public change, and the walkthrough rewritten once for the rebuilt desktop | [Roadmap](../roadmap.md#working-rules) |
+| Retire the earlier names still in code and saved formats in one slice, before the desktop slices | [Roadmap](../roadmap.md#foundation) |
 | Project and readout settings sections, each with a note | [Architecture](architecture.md#settings) |
 | A project holds many recordings, with inclusion and notes in each table, ROI parents, one draft and one **Save project** | [Architecture](architecture.md#projects-and-curation) |
 | No review records; an export freezes an analysis | [Architecture](architecture.md#projects-and-curation), [exports](architecture.md#exports) |
@@ -66,63 +68,7 @@ and a larger download. conda-forge suits labs that already use conda.
 | The user chooses the moment of the study's collaborator handoff, after the desktop works | [Roadmap](../roadmap.md#after-the-desktop) |
 | `oscarkit` is the working name. The user confirms it and makes the first public push. Do not call the desktop "OSCAR": a Qt application of that name analyzes sleep-therapy data. | Here |
 | Deferred features and the needs that would justify them | [Architecture](architecture.md#deferred-with-the-need-that-would-justify-each) |
-
-## Vocabulary
-
-The user resolved these names. The [roadmap's working rules](../roadmap.md#working-rules)
-say when code, the inspector and the guides adopt them. The
-[glossary](../../docs/glossary.md) will list each synonym, so readers of
-earlier work can translate.
-
-| Concept | Term | Synonyms to document; words retired | Name in code now |
-| --- | --- | --- | --- |
-| Curated interval of one recording, shared by its ROIs | window | MATLAB OscAr called this a "segment" | `Window` |
-| Uninterrupted part of a window, ended by a missing sample, a gap or an unbridged exclusion | segment | "stretch" and "block" retired | `DetectorSegment`, `observed_blocks` |
-| Contiguous native samples inside a bridged segment | run | | `DetectorSegment.runs` |
-| Time between consecutive samples | sampling interval, `sampling_interval_s`; sampling frequency is its reciprocal | "cadence" retired in every sense | `cadence_s`, `infer_cadence` |
-| Fitted slow curve, and the step that uses it | baseline; baseline correction | "trend" retired. Never use "baseline" for a period of time; use the window's condition. | `fit_trend`, `PolynomialTrend`, `BaselineResult.trend` |
-| `(F − B) / B` | fractional change; setting value `fractional`; unit `1` | ΔF/F0, for intensities | `fractional` |
-| A cycle's maximum minus the mean of its two bounding minima | amplitude (peak-to-trough). A sine of amplitude A, in the signal-processing sense, gives 2A. | "height" retired | `amplitude`, `amplitude_mean` |
-| The mean of a cycle's two bounding minima | trough level | MATLAB's "baseline" in this sense retired | `trough_level` |
-| Percentile range of the corrected signal | spread, always with its percentiles (`spread_p95_p5`); range for maximum minus minimum; root-mean-square (RMS) variation for the centered RMS | never "amplitude" | not built |
-| Crossing level of a peak cycle | span level: the trough level plus a fraction of the amplitude | | `PeakSettings.span_level` |
-| Plateau: high time over known high-plus-low time, over a window | high-state occupancy | "plateau fraction": synonym from earlier OscAr work. "Duty cycle" retired, because it implies a square wave. | not built |
-| Any point a detector reports | event, of kind maximum, minimum, up or down | | `DetectorEvent` |
-| The event kind that times cycles | landmark | | `EdgeTiming.crossing` |
-| A cycle's maximum and its bounding minima | peak, trough | | |
-| Detector output | segment, event, cycle, state and timing-interval records, shared by both detectors | | [Shared records](architecture.md#results) |
-| Identity | recording, channel, readout, observation, trace, ROI | bare "region" retired in the inspector | "Region and channel" and "Exclude region…" labels |
-| Spectral weighting function | taper, such as the Hann taper or DPSS tapers | never "window" | |
-| The longest segment, which supplies the spectrum and agreement | reference segment | | `reference_segment`; `DetectorResult.sample_slice` holds its range |
-| Time span from the retained sample before an excluded run to the one after it | excluded span | "footprint", "repair" and "recovery" retired | `ExcludedSpan` |
-| Interpolation across a short exclusion, inside regular-grid steps only | bridge | processing bridge | `bridge_max_s` |
-| Saved scientific choices | settings; a shipped, named settings file is a preset | "recipe" retired | |
-| Why a value is or is not available | status; a qualification that keeps the value is a support flag | | `Status` |
-| A folder written from results | export | "snapshot" until named, membership-checked exports exist; "run folder" retired | `run-…` folders |
-
-### Landmark measures
-
-Each landmark marks a different part of a waveform, and so a different part of
-the biology. A crossing sits on a steep edge and locates time precisely. A
-trough is wide and flat. OscarKit reports every landmark measure under its own
-name, with no single headline period, so measures from different landmarks
-can be compared. Each name joins the two landmarks it measures between. The
-documentation pass adds idealized diagrams that show each measure on a peak
-cycle and a plateau cycle.
-
-| Measure | Name | Synonyms to document | Name in code now |
-| --- | --- | --- | --- |
-| Time from one bounding trough of a peak cycle to the other | `trough_to_trough_s` | cycle duration; period in MATLAB OscAr | `trough_to_trough_s`, `trough_to_trough_mean_s` |
-| Time between upward crossings in adjacent complete cycles | `up_to_up_s` | period from rising crossings; for plateaus, the cycle duration | `DetectorCycle.up_to_up_s` (plateau) |
-| Time between downward crossings in adjacent complete cycles | `down_to_down_s` | period from falling crossings | |
-| The same, on the steeper crossing, chosen for each segment | `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | the prototype's primary period | `crossing_to_crossing_mean_s`, `crossing` |
-| Time from a cycle's first upward crossing to its last downward crossing, and its share of the cycle | `up_to_down_s`, `up_to_down_fraction` | span duration and span fraction (peak); high duration and cycle high fraction (plateau); active duration and active fraction; plateau fraction | `up_to_down_s`, `up_to_down_fraction` |
-| Time from a downward crossing to the next upward crossing | `down_to_up_s` | low duration in a plateau cycle | `down_to_up_s` |
-| Reciprocal of the spectral peak frequency | `spectral_period_s` | dominant period | |
-
-Statistics follow the name: `up_to_up_mean_s`, `up_to_up_sd_s`,
-`up_to_up_cv` and `n_up_to_up`, prefixed by the detector in export columns,
-as in `peak_up_to_up_mean_s`. "Period" alone names none of these.
+| The resolved vocabulary, with the other names readers may meet. Each landmark measure has its own name, and "period" alone names none of them. | [Glossary](../../docs/glossary.md) |
 
 ## Lab session
 

@@ -10,12 +10,12 @@ to locate the peak on the trace.
 
 The small dots are recorded samples. A line connects samples used for
 detection. A missing or excluded sample, or a long gap between samples,
-starts a new stretch. By default the detector uses the longest stretch
-by duration. If two tie, it uses the earlier one. The inspector starts with **Baseline**
-set to **None** when you open a file without settings. **Subtract constant**
-subtracts the mean of the usable samples in the selected observation.
-For fitted trends and measurements relative to fluorescence intensity, see
-[Choose what a change in signal means](baseline.md).
+starts a new segment. By default the detector uses the longest segment by
+duration. If two tie, it uses the earlier one. The inspector starts with
+**Baseline** set to **None** when you open a file without settings.
+**Subtract constant** subtracts the mean of the usable samples in the
+selected observation. For fitted baselines and measurements relative to
+fluorescence intensity, see [Choose what a change in signal means](baseline.md).
 
 Triangles mark maxima and minima. The detector confirms each turning point
 when the signal reverses by more than the chosen threshold. A hollow triangle
@@ -23,36 +23,41 @@ marks a turning point cut off by a boundary. For example, a high point near
 the end can remain unconfirmed when the recording stops. The table retains it
 and marks it as censored.
 
-### Choose a minimum amplitude
+### Choose a minimum range
 
 Two settings answer different questions. `minimum_range` decides whether
-a whole stretch varies enough to examine. Its default is **zero**. Any
+a whole segment varies enough to examine. Its default is **zero**. Any
 positive difference between the chosen range limits passes that check.
-A truly flat stretch gives zero peaks and a blank period. The original
+A truly flat segment gives zero peaks and a blank interval. The original
 and corrected samples remain available.
 
 If a quiet control spans 0.02 ratio units, for example, setting
-`minimum_range = 0.02` skips stretches whose selected range is that small
-or smaller. A noisy stretch that contains one large pulse can still pass.
+`minimum_range = 0.02` skips segments whose selected range is that small
+or smaller. A noisy segment that contains one large pulse can still pass.
 Use `minimum_reversal` to require a minimum rise or fall for **each**
-turning point. Both numbers use the detector signal's units. Start from a
+turning point. Both numbers use the detector input's units. Start from a
 quiet interval recorded and processed in the same way as the signal of interest.
 Regions of interest (ROIs) of different sizes can have different noise
 levels. Check a proposed threshold across representative ROIs before
 applying it across recordings.
 
-At zero, a fit to an exactly simulated trend can leave enough roundoff to
-count apparent cycles. A positive range in the detector signal's units
-can suppress these. The export manifest records both thresholds.
+The practice recording's `settings.toml` sets `minimum_range = 0.5` in its
+`[readouts.ratio.detector_input]` section, with a note that says why. At
+zero, a baseline fitted to an exactly simulated drift can leave enough
+roundoff to count apparent cycles. A positive range in the detector input's
+units can suppress these. The export manifest records the settings used.
 
 ### Smooth only the detector input
 
 Smoothing is off by default. If fast fluctuations obscure a pulse, you
-can specify a fixed low-pass cutoff in a settings file. For example, use
-the following section for a cutoff of 0.02 Hz.
+can set a fixed low-pass cutoff in the settings file. For a cutoff of
+0.02 Hz, add the last two lines below to this section of the practice
+recording's `settings.toml`.
 
 ```toml
-[detector_input]
+[readouts.ratio.detector_input]
+minimum_range = 0.5
+smoothing = "fixed"
 lowpass_cutoff_hz = 0.02
 ```
 
@@ -63,25 +68,36 @@ In the inspector the dots show the original or baseline-corrected samples.
 The line and the peak markers use the detector input. The summary shows
 the cutoff. The [power spectrum](spectrum.md) uses the signal before detector smoothing.
 
-Each measured stretch has its own filter grid. A long gap ends a stretch.
-A window too short for the filter, or sampled too slowly for the cutoff,
-gives unavailable counts. The export manifest records the reason for that
-stretch under `filter_grid`. Other supported stretches can still contribute.
+Each measured segment has its own filter grid. A long gap ends a segment.
+A segment too short for the filter, or sampled too slowly for the cutoff,
+gives unavailable counts. In `segments.csv`, its `status` and `smoothing`
+columns give the reason, such as `filter_unsupported`. Other supported
+segments can still contribute.
 [SciPy forward-backward filter](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.sosfiltfilt.html)
+
+`smoothing = "spectrum_guided"` sets each segment's cutoff from the adaptive
+peak of its own spectrum instead: four times the peak frequency, at most 0.8
+of the Nyquist frequency. A segment without an adaptive peak is measured
+unfiltered, and `segments.csv` reports its `guide_status`. Pure noise can still
+produce an adaptive peak, so compare the guided result with the unfiltered
+trace. The [glossary](glossary.md) defines the adaptive peak.
 
 ### Complete cycles
 
 A complete cycle runs from one confirmed trough to the next, with a confirmed
-peak in between. Height is the peak value minus the average of those two
-troughs. With **Show crossings** selected, the extra points show where the
-signal crosses a chosen fraction of that height. The default is halfway up
-the pulse. A crossing time can fall between two recorded samples.
+peak in between. Its amplitude is the peak value minus the average of those
+two troughs. With **Show crossings** selected, the extra points show where
+the signal crosses a chosen fraction of that amplitude above the troughs.
+The default is halfway up the pulse. A crossing time can fall between two
+recorded samples.
 
-To measure both sides of an interruption, add this section to the settings
-file you open with the recording. The inspector draws each stretch separately.
+To measure both sides of an interruption, add `policy = "all_segments"` to
+the `[project.support]` section of the settings file you open with the
+recording. The inspector draws each segment separately.
 
 ```toml
-[support]
+[project.support]
+minimum_intervals = 2
 policy = "all_segments"
 ```
 
@@ -89,48 +105,58 @@ For the practice recording, open a terminal in the example folder and run
 `oscarkit-inspect recording.xlsx --mapping mapping.toml --settings settings.toml`.
 
 If you see one complete pulse on each side of a gap, the pulse count is two.
-The time between matching crossings stays blank because each stretch has only
+The time between matching crossings stays blank because each segment has only
 one pulse. Saving the project keeps your choice for the next session.
-If a stretch has only one sample, the other stretches can still supply a
-count. The feature table reports `partial` when only some stretches could be measured.
+If a segment has only one sample, the other segments can still supply a
+count. `peak_n_unanalyzed_segments` in the feature table counts the segments
+that could not be measured.
 
 ### A marked interruption
 
 In Python, pass an exclusion mask for the affected readout when building
 the observation. The default `bridge_max_s = 0` keeps the two sides separate.
 If you know a short run of marked samples is an artifact, set a maximum bridge
-width in seconds. Measure that width between the retained neighbors.
-Unmarked missing samples and long acquisition delays still break the signal.
+width in seconds under `[project.sampling]`. Measure that width between the
+retained neighbors. Unmarked missing samples and long acquisition delays still
+break the signal.
 
 A bridge lets the detector follow a pulse up to the interruption and resume
 on the other side. Missing time contributes no measured duration. A cycle
-that overlaps the marked interval contributes no height, count or period.
-The export manifest preserves its bounds under `cycles_crossing_exclusions`
-and lists which source samples were observed.
+that overlaps the marked interval contributes no amplitude, count or interval.
+`cycles.csv` keeps that cycle with status `crosses_exclusion`. The export
+manifest lists each excluded span and the excluded samples.
 
 ## Read the tables
+
+Columns in `features.csv` that start with `peak_` come from the peak
+detector. `data_dictionary.csv` in the same folder defines every column.
 
 | Question | Where to look |
 | --- | --- |
 | When did the maximum occur? | In `events.csv`, find `kind = maximum`. Read `time_s` for the peak and `confirmed_s` for the sample that confirmed it. Both use seconds on the source clock. |
-| How many pulses were complete? | In `features.csv`, read `n_cycles`. The separate `n_events` counts individual landmarks, including troughs, peaks and crossings. |
-| How large were the pulses? | `height_mean` gives the mean height of the complete cycles in the signal units. The `unit` column identifies those units. |
-| How long between pulses? | `timing_period_mean_s` averages intervals between matching crossings in adjacent complete cycles. The detector uses the direction with the steeper median slope. `cycle_period_mean_s` reports the mean trough-to-trough cycle duration. |
+| How many pulses were complete? | In `features.csv`, read `peak_n_cycles`. The separate `peak_n_events` counts individual events, including troughs, peaks and crossings. |
+| How large were the pulses? | `peak_amplitude_mean` gives the mean amplitude of the complete cycles in signal units. The `unit` column identifies those units. |
+| How long between pulses? | `peak_crossing_to_crossing_mean_s` averages intervals between matching crossings in adjacent complete cycles. The detector uses the direction with the steeper median slope, named in `peak_timing_crossing`. `peak_up_to_up_mean_s` and `peak_down_to_down_mean_s` give each direction separately. |
+| How long did each cycle last? | `peak_trough_to_trough_mean_s` gives the mean time from one bounding trough to the other. `cycles.csv` lists each cycle. |
 
-One complete pulse can have a measurable height. It takes a second adjacent
+One complete pulse can have a measurable amplitude. It takes a second adjacent
 cycle to get one interval between matching crossings. At the default setting,
-two adjacent intervals are needed for `timing_cadence_supported` to be true.
-A blank period means the detector could not measure that interval. On the
+two adjacent intervals are needed for `peak_timing_period_supported` to be true.
+A blank interval means the detector could not measure that interval. On the
 practice control, the range falls below the chosen minimum, the count is
-zero, and `timing_status` is `no_crossings`. These results describe the
+zero, and `peak_timing_status` is `no_crossings`. These results describe the
 selected trace under its settings. They cannot establish the biological
 cause of a pulse or its absence.
+
+Columns that start with `plateau_` come from the plateau detector. It measures
+high and low states on the same detector input. The [glossary](glossary.md)
+defines its terms and each landmark measure.
 
 ## Optional Python measurement
 
 This example uses the files created by **Open example…**. Run it in the
 example folder with OscarKit installed. The mapping gives the instrument's
-ratio channel the name `ratio` and supplies the region labels.
+ratio channel the name `ratio` and supplies the ROI labels.
 
 ```python
 from oscarkit import analyze, build_observation, load_settings, read_workbook
@@ -142,13 +168,15 @@ rec = read_workbook("recording.xlsx", mapping, recording_id="recording").recordi
 ratio = ReadoutSpec(key="ratio", label="Ratio", expr=FromChannel("ratio"), unit="ratio")
 window = Window(window_id="example", start_s=15.0, end_s=555.0)
 obs = build_observation(rec, window, "R1", ratio)
-result = analyze(obs, load_settings("settings.toml"))
-print(result.peak.n_cycles, result.peak.timing.period_mean_s)  # 3, 120.0 seconds
+settings = load_settings("settings.toml").for_readout("ratio")
+result = analyze(obs, settings)
+print(result.peak.n_cycles, result.peak.timing.crossing_to_crossing_mean_s)  # 3, 120.0 seconds
 ```
 
 Pass `None` in place of the window to use the whole recording. For a shorter
 window, give both bounds in seconds. A sample exactly on either boundary is
-included. The reversal rule builds on the peak detector in the original
-MATLAB toolbox. [Original OscAr peak detector](https://github.com/patrickfletcher/OscAr/blob/v0.1.0/peak_detector.m)
+included. `result.features()` returns the same row that `features.csv` holds.
+The reversal rule builds on the peak detector in the original MATLAB toolbox.
+[Original OscAr peak detector](https://github.com/patrickfletcher/OscAr/blob/v0.1.0/peak_detector.m)
 
 The [glossary](glossary.md) defines the other terms used in the tables.

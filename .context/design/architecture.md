@@ -9,10 +9,11 @@ desktop consume its returned results. Most remaining parts are adapted from
 the prototype ([how a port is done](reproduction.md#how-a-port-is-done)).
 Each part below is marked **Working**, **Next** with its
 [roadmap](../roadmap.md) slice, or **Deferred** with the need that would
-justify it. The [method contract](methods.md) holds the numerical rules, and
-the [decision register](decisions.md) holds the open choices and the
-vocabulary. This document uses that vocabulary. Code keeps its earlier names
-until the code is replaced.
+justify it. The [method contract](methods.md) holds the numerical rules, the
+[decision register](decisions.md) holds the open choices, and the
+[glossary](../../docs/glossary.md) holds the terms. This document uses those
+terms. Code kept from earlier work still has some
+[earlier names](../roadmap.md#earlier-names).
 
 ## Scope
 
@@ -53,12 +54,12 @@ its first caller exists.
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The versioned reader and writer share a field catalog and resolve settings per readout. |
 | `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
-| `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
-| `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
+| `_rules` | Rule versions and named numerical tolerances | Working. Each `analyze` result records the rule versions it used, and exports write them. Window membership and sampling-interval inference are not yet recorded. |
+| `_support`, `_analysis_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
-| `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the schema-version-one headers, feature projection and dictionary. |
-| `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. |
-| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working as one widget class. The desktop frame rebuilds it. |
+| `export` | Column catalog (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the schema-version-one headers, feature projection and dictionary. |
+| `project`, `session` | Project folder (`_project_files`), curation records (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. |
+| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Next: the desktop frame. Now one widget class in the `desktop` module, with dialogs in `_session_dialogs`. |
 
 Dependencies point down this table. The desktop uses only the public API.
 The core installs NumPy and SciPy. The `excel` extra adds the workbook readers.
@@ -77,11 +78,11 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 
 | Type | Holds | Status |
 | --- | --- | --- |
-| `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working, with `cadence_s` until core records |
+| `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working. The interval field is still `cadence_s`, with a `sampling_interval_s` property. |
 | `Recording` | Recording ID, time base, one signal column per channel and ROI, protocol marks with source rows, and source provenance | Working |
 | `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. A typed selection retains requested and resolved column addresses and source row conventions. |
 | `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Working |
-| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, and permission to cross a protocol mark | Working |
+| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, permission to cross a protocol mark, and its inclusion with a reason | Working |
 | `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. | Working. Ratios computed from two channels are deferred. |
 | `ObservationKey` | Recording, window, ROI and readout | Working |
 | `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working |
@@ -122,12 +123,12 @@ Working. The file stores shared sections under `project` and one set of processi
 
 | Section | Scope | Holds | Default |
 | --- | --- | --- | --- |
-| `sampling` | Project | Gap limit in sampling intervals; widest bridge in seconds | 1.5 intervals; no bridges |
+| `sampling` | Project | Gap limit in sampling intervals; widest bridge in seconds; tolerance for counting irregular steps | 1.5 intervals; no bridges; 1.2 s |
 | `support` | Project | Which segments the detectors measure (`longest_segment` or `all_segments`); adjacent intervals needed for period support | longest segment; 2 |
-| `spectrum` | Project | Estimator; detrending; target range and named fixed bands; minimum cycles at a band's lower edge; minimum samples per cycle for the adaptive search | Hann periodogram; mean removed; no bands; 2; 5 |
+| `spectrum` | Project | Estimator; detrending; target range, named fixed bands and the primary band; cycles at a band's lower edge for the minimum, limited and strong support tiers; minimum samples per cycle for the adaptive search | Hann periodogram; mean removed; no target, no bands, `primary`; 2, 3 and 5; 5 |
 | `agreement` | Project | Harmonics compared; tolerance in resolution cells | 1, 2, 3; 0.5 |
 | `baseline` | Readout | Method and its parameters (`polynomial`, `anchored_butterworth`); correction (`none`, `subtract`, `fractional`); where fits split | no baseline; no correction; never split |
-| `detector_input` | Readout | Smoothing (`off`, `fixed`, `spectrum_guided`); range percentiles; minimum range; crossing interpolation | off; 0–100; 0; on |
+| `detector_input` | Readout | Smoothing (`off`, `fixed` with a cutoff, `spectrum_guided` with a multiplier of the segment's peak and a cap as a fraction of the Nyquist frequency); range percentiles; minimum range; crossing interpolation | off, with a guide of 4 × the peak capped at 0.8; 0–100; 0; on |
 | `peak` | Readout | Reversal fraction, minimum reversal, span level | 0.35; 0; 0.5 |
 | `plateau` | Readout | Threshold method, up and down thresholds | relative range; 0.5; 0.4 |
 
@@ -209,9 +210,10 @@ Each measured segment supplies its own timing search range and optional guide.
 Pooled timing uses the reference range. Each segment records its smoothing cutoff.
 
 **Step functions** stay public for scripts and tests. Each takes the results
-of earlier steps instead of recomputing them. Examples are `fit_baseline`,
-`find_support`, `estimate_spectrum`, `prepare_detector_input`, `detect_peaks`
-and `detect_plateaus`. Detector preparation is separate from detection, so a
+of earlier steps instead of recomputing them. Examples are `fit_trend`, which
+fits the baseline, `find_support`, `estimate_spectrum`,
+`prepare_detector_input`, `detect_peaks` and `detect_plateaus`. Detector
+preparation is separate from detection, so a
 threshold change or a sweep reuses one prepared input. A convenience form of
 each step accepts an observation and settings. A step whose input is
 unavailable returns its result with `UPSTREAM_UNAVAILABLE`, naming that step.
@@ -227,12 +229,12 @@ batch with repeated single calls and profile it before optimizing.
 The desktop is the researcher's main route into the package. These needs
 shape the core.
 
-| Need | Library provision | Lands |
+| Need | Library provision | Status |
 | --- | --- | --- |
-| Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Core records, core summaries |
-| Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Core records |
-| Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Core records, desktop frame |
-| Reuse and discard results correctly | A request key for each measurement: the observation key, the window bounds, the settings identity and the recording's exclusion version. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Saved formats, desktop frame |
+| Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Working |
+| Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Working |
+| Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Working in the library; measured with the desktop frame |
+| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, the source digest, the sampling interval and a digest of the sample exclusions and inclusion. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library; the desktop frame caches by it |
 | Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Working |
 | Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Working |
 
@@ -240,16 +242,16 @@ shape the core.
 
 - **Records shared by both detectors** (working). The prototype's records
   are the model. The field names follow the
-  [landmark measures](decisions.md#landmark-measures). The export schema fixes the column names. Unavailable fields are
+  [landmark measures](../../docs/glossary.md#landmark-measures). The export schema fixes the column names. Unavailable fields are
   `None`.
 
   | Record | Fields |
   | --- | --- |
-  | Segment | `segment`; `start`, `stop` (half-open native indices); `start_s`, `end_s`; `runs`; `status`; `lower`, `upper` (range limits); `reversal_threshold` (peak); `up_threshold`, `down_threshold`, `initial_state` (plateau) |
+  | Segment | `segment`; `start`, `stop` (half-open native indices); `start_s`, `end_s`; `runs`; `status`; `analyzed_duration_s`; the applied smoothing, `cutoff_hz`, `guide_status` and `search_range_hz`; `lower`, `upper` (range limits); `reversal_threshold` (peak); `up_threshold`, `down_threshold`, `initial_state` (plateau) |
   | Event | `detector` (`peak` or `plateau`); `kind` (`maximum`, `minimum`, `up`, `down`); `segment`; `sample` (native index); `time_s`; `value`; `threshold`; `confirmed_s`; `censored`; `cycle` |
   | Cycle | `detector`, `segment`, `cycle`, `start_s`, `end_s`, `peak_s`, `peak_value`, `trough_level`, `amplitude`, `up_s`, `down_s`, `trough_to_trough_s` (peak), `up_to_up_s` (plateau), `up_to_down_s`, `down_to_up_s`, `down_to_up_status`, `outside_span_s` (peak), `up_to_down_fraction`, `max_slope`, `min_slope` (signal units per second), and `status`. Each segment keeps its rejected cycles separately. |
   | State (plateau) | `segment`; `state` (`high`, `low`, `unknown`); `start_s`, `end_s`; `left_censored`, `right_censored` |
-  | Timing interval | `detector`; `crossing` (`up` or `down`); `segment` of the first cycle; `first_cycle`, `second_cycle`; `start_s`, `end_s`; `status`, which gives the reason when a break, an excluded span or a rejected cycle separates the two cycles |
+  | Timing interval | `detector`; `crossing` (`up` or `down`); `segment` of the first cycle; `first_cycle`, `second_cycle`; `first_peak_s`, `second_peak_s`; `start_s`, `end_s`; `status`, which gives the reason when a break, an excluded span or a rejected cycle separates the two cycles. The export adds its scope, segment or pooled. |
 - **Measurement groups.** Values with one availability rule form a group with
   one `Status`. Counts form their own group, so zero events is a measurement.
   The [method contract](methods.md#availability-and-statuses) lists the groups
@@ -401,15 +403,17 @@ the view model and workbook engines stay private until a script needs them.
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
 | Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
-| Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Rule versions working for both detectors |
-| Deprecated names keep working for two minor releases | |
+| Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Working for rules, settings, projects and exports |
+| From version 1.0, deprecated names keep working for two minor releases | Nothing is released, so a rename before 1.0 keeps no alias |
 
-A script should read as directly as the desktop works. The source selection and per-readout settings use the same public entry points.
+A script should read as directly as the desktop works. The source selection and per-readout settings use the same public entry points. This script measures the starter from its folder.
 
 ```python
 import oscarkit as ok
+from oscarkit.io import load_column_mapping
 
-rec = ok.read_workbook("recording.xlsx", recording_id="rec01").recording
+mapping = load_column_mapping("mapping.toml")
+rec = ok.read_workbook("recording.xlsx", mapping, recording_id="rec01").recording
 obs = rec.observation("R1", "ratio", window=(15.0, 555.0))
 result = ok.analyze(obs, ok.load_settings("settings.toml").for_readout("ratio"))
 print(result.features())
@@ -435,7 +439,7 @@ A plug-in registry waits until a second package needs to add methods.
 | Hashes of samples and rules as result identity | A result cache shared between sessions or computers |
 | A `steps` argument for partial requests | The first support-only request while a bound is dragged (desktop curation) |
 | Entry units and exact decimal parsing | People edit settings files by hand in minutes |
-| Plan binding and named snapshots that verify a confirmed membership | A downstream analysis depends on a confirmed export population |
+| Plan binding and named exports that verify a confirmed set of observations | A downstream analysis depends on a confirmed export population |
 | A long-format feature table with catalog versions | A downstream script needs one |
 | An edit protocol with descriptions | An edit-history view |
 | ROI roles, and parent suggestions from ROI geometry | A project needs roles, or geometry is imported |
@@ -467,10 +471,10 @@ machine, library versions, workload and median wall time.
 
 ## Similar tools
 
-A research assistant read the documentation and source of nine tools in
-December 2026, and two published papers in full. The software was not run. The
-uv, pyBOAT installation and Mesmerize statements were rechecked directly on the
-linked pages. None of these sources sets a value that later work depends on.
+A research assistant read the documentation and source of nine tools, and two
+published papers in full. The software was not run. The uv, pyBOAT
+installation and Mesmerize statements were rechecked directly on the linked
+pages. None of these sources sets a value that later work depends on.
 
 | Tool | What its documentation or source shows | What OscarKit takes |
 | --- | --- | --- |

@@ -3,18 +3,21 @@
 OscarKit lets you open a fluorescence recording, pick a region of interest
 (ROI) and inspect the peaks in its trace. You can see a mark you made during
 acquisition, select a detected peak and find that same point in a table you
-can open in Excel. The desktop and Python use the same calculation.
+can open in Excel. The desktop and Python use the same calculation. Each
+export also includes plateau states and the power spectrum of the trace.
 
 - **First time?** Follow a practice recording from a peak on screen to its
   row in Excel. [Inspect your first recording](docs/getting-started.md)
 - **Have your own file?** Open an original MetaFluor `.xls`, an edited
   ratio-only `.xlsx`, or a CSV. [Open a recording](docs/import.md)
-- **Interpreting a result?** Find out how a peak is confirmed, what the
-  reported period measures and why a cell can be blank. [Understand the peak measurements](docs/peaks.md)
-- **Comparing pulse heights?** Choose original signal units or a fraction
+- **Interpreting a result?** Find out how a peak is confirmed, what each
+  reported interval measures and why a cell can be blank. [Understand the peak measurements](docs/peaks.md)
+- **Comparing pulse amplitudes?** Choose original signal units or a fraction
   of baseline fluorescence. [Choose a baseline correction](docs/baseline.md)
 - **Comparing timescales?** Measure how much variation occurs at different
-  frequencies in one trace. [Measure spectral power in Python](docs/spectrum.md)
+  frequencies in one trace. [Measure power across frequencies](docs/spectrum.md)
+- **Unfamiliar label or column?** Look up the term and its other names.
+  [Glossary](docs/glossary.md)
 
 OscarKit is the Python successor to the MATLAB OscAr toolbox. The Python
 version is available as a local development build. [Install and open the inspector](docs/install.md)

@@ -36,7 +36,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 
 **What works**:
 
-- Readers for original MetaFluor `.xls`, edited `.xlsx` and CSV, with source marks.
+- Readers for original MetaFluor `.xls`, edited `.xlsx` and CSV, with protocol marks.
 - Exact window membership.
 - Polynomial and quadratic-anchored Butterworth baselines, with subtraction or fractional change.
 - Segments with bridged exclusions.
@@ -55,7 +55,9 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 **How it is checked**: Known-answer tests check each method against its
 definition. The manufactured references check both detectors. Comparisons
 with the prototype matched workbook import, window membership, baselines,
-spectra, detector smoothing, landmark summaries, harmonic agreement and saved project decisions. The [coverage table](design/reproduction.md#coverage) identifies each group.
+spectra, detector smoothing, landmark summaries, harmonic agreement and saved project decisions. Every row of the [coverage table](design/reproduction.md#coverage) is Done, Deferred or Adopter.
+The full-project comparison waits for the
+[reproduction check](roadmap.md#after-the-desktop).
 
 The prototype keeps its findings. CI has not run, because nothing is pushed.
 Installation on a colleague's computer, macOS and Linux remain untried.
@@ -63,10 +65,7 @@ Installation on a colleague's computer, macOS and Linux remain untried.
 **Where the design stands**: The [architecture](design/architecture.md) is
 the target design, with each part's status. Most remaining parts are adapted
 from the prototype's working code
-([port modes](design/reproduction.md#how-a-port-is-done)). The
-[method contract](design/methods.md) holds the numerical rules. The
-[decision register](design/decisions.md) holds the choices that are the
-user's and the resolved vocabulary.
+([port modes](design/reproduction.md#how-a-port-is-done)).
 
 ## Current Work
 

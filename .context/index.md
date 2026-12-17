@@ -13,7 +13,7 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
   - Purpose: describe the design OscarKit is built to: layers, data model, settings, computation, results, readers, projects, exports and what the desktop needs from the library.
   - Read when: implementing or restructuring a package feature, or judging whether a change fits the design.
 - [design/decisions.md](design/decisions.md)
-  - Purpose: list the choices still open, with options, a recommendation and a due point; the questions scoped for later; pointers to settled choices; the vocabulary; and the questions for a lab session.
+  - Purpose: list the choices still open, with options, a recommendation and a due point; the questions scoped for later; pointers to settled choices; and the questions for a lab session.
   - Read when: before a slice that a listed decision affects, when naming anything, or when resolving a decision.
 - [design/desktop.md](design/desktop.md)
   - Purpose: define what the desktop shows, how a researcher navigates and edits, and how the desktop uses the library.

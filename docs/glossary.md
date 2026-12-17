@@ -1,79 +1,182 @@
 # Glossary
 
-Use this page when a label on the trace or in an exported table is
-unfamiliar. The [practice recording](getting-started.md) shows where to
-find these values. The later sections also define terms used when comparing
-methods or curating recordings.
+Use this page when a label on the trace or a column in an exported table is
+unfamiliar. The [practice recording](getting-started.md) shows where to find
+these values. Each table gives the term OscarKit uses and its meaning. The last
+column lists other names you may meet in the inspector, in earlier versions or
+in other software. OscarKit's guides use the term in the first column.
 
-## Data and identity
+## Recordings and identity
 
-| Term | Meaning |
-| --- | --- |
-| Recording | One acquisition, with its time axis, sample gaps and protocol marks. |
-| Sample | One measurement time in the acquisition. Its `sample_index` starts at zero in the imported recording. Its `source_row` gives the original worksheet or CSV row, counting from one. |
-| Source time | The time on the acquisition clock, displayed in seconds. An edited file can start after zero. |
-| Protocol mark | An annotation at a time in the recording, such as a solution change. A dashed line shows the mark on the trace. |
-| Sampling interval | The usual time between consecutive recorded samples. |
-| Channel | A signal column in the source file, such as an acquired intensity or a ratio already calculated by the instrument. |
-| Readout | A signal analyzed for every region of interest. It is a channel or a signal derived from channels, such as the ratio of two excitation channels. |
-| Region of interest (ROI) | The part of an image you outlined for measurement. Each signal measured there gives one trace. |
-| Field | The ROIs imaged together in one recording. |
-| Window | The part of a recording selected for measurement. Choose **Full recording** to see the whole trace, or **Add window…** to name an interval. Samples at both bounds are included. |
-| Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. |
-| Observation | One measurement unit, identified by its recording, window, ROI and readout. |
-| Biological unit | The source of biological replication, such as one donor or one cell culture. Metadata can link several recordings to one unit. |
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Recording | One acquisition, with its time axis, sample gaps and protocol marks. | |
+| Sample | One measurement time in the acquisition. Its `sample_index` counts from zero in the imported recording. Its `source_row` gives the original worksheet or CSV row, counting from one. | |
+| Source time | The time on the acquisition clock, in seconds. An edited file can start after zero. | |
+| Protocol mark | An annotation at a time in the recording, such as a solution change. A dashed line shows the mark on the trace. | Time mark; source mark, in the inspector's status bar |
+| Sampling interval | The usual time between consecutive samples, in seconds. OscarKit uses the most frequent step in the whole recording, unless you declare the interval. Its reciprocal is the sampling frequency. | Cadence |
+| Channel | A signal column in the source file, such as an acquired intensity or a ratio calculated by the instrument. | |
+| Readout | A signal measured for every region of interest. Each readout reads one channel and has its own units and processing settings. | |
+| Region of interest (ROI) | The part of an image you outlined for measurement. | Region, in the inspector's labels and dialogs, such as **Region and channel** and **Exclude region…** |
+| Parent ROI | An ROI that contains other ROIs. A child ROI names its parent in the project's ROI table. A top-level ROI has no parent. | ROI family |
+| Trace | The samples of one readout for one ROI, as drawn on the screen. | |
+| Window | The part of a recording selected for measurement. Its bounds are in seconds, and samples at both bounds are included. Every ROI in the recording shares the window. | Segment, in the MATLAB OscAr toolbox |
+| Condition | A label for what the protocol applied during a window, such as a solution. It never changes a calculation. | Baseline period |
+| Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. | |
+| Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation. | |
+| Biological unit | The source of biological replication, such as one donor or one cell culture. Metadata can link several recordings to one unit. | |
+| Project | A folder that holds the samples, settings and curation decisions for one or more recordings. It reopens after the source file moves. | |
 
-## Signals and processing
+## Samples and segments
 
-| Term | Meaning |
-| --- | --- |
-| Trend, baseline | The slow component that correction removes or that a model fits. |
-| Corrected trace | A readout after baseline correction, by subtraction or as a fraction of the baseline. |
-| Detector input | The values used to locate peaks. The current peak detector uses an unsmoothed trace, optionally after constant subtraction. |
-| Gap | Missing samples, or a delay between samples longer than the configured limit. |
-| Stretch | A run of usable samples without a gap. |
-| Sample exclusion | Samples removed from one readout before baseline fitting and measurement, with a recorded reason. |
-| Processing bridge | Linear interpolation across a short exclusion, used only inside calculations that need a regular time grid. Measurements never treat bridged values as observations, and a cycle that crosses a bridge is rejected. |
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Missing sample | A recorded time without a usable value. It ends a segment. | |
+| Gap | A step between consecutive samples longer than the gap limit, which is 1.5 sampling intervals by default. A gap ends a segment. | Acquisition gap |
+| Sample exclusion | Samples left out of the measurements of named readouts and ROIs, with a recorded reason. It covers a closed time span, or a number of samples after every gap. The project keeps the excluded values. | |
+| Excluded span | The time from the retained sample before a run of excluded samples to the retained sample after it. | Footprint, repair, recovery |
+| Segment | An uninterrupted part of a window. A missing sample, a gap or an exclusion that is not bridged ends it. Detectors and spectra never join segments. | Stretch, block |
+| Bridge | Linear interpolation across a short run of excluded samples, between its retained neighbors. Only calculations that need a regular time grid use it. Bridged values are never reported as samples. Bridges are off unless you set a maximum width. | Processing bridge |
+| Run | The consecutive retained samples inside a bridged segment. | |
+| Reference segment | A window's longest segment by duration. The earlier one wins a tie. It supplies the window's spectrum. | Longest segment |
+| Support policy | Which segments the detectors measure: only the reference segment (`longest_segment`, the default) or every segment (`all_segments`). | |
+| Regular grid | Evenly spaced times used inside the spectrum and the filters. Values filled onto the grid are counted and never reported as samples. | |
 
-## Measurements
+## Baseline and detector input
 
-| Term | Meaning |
-| --- | --- |
-| Size, variation | The P95–P5 spread or the root-mean-square variation of the corrected trace, including noise. |
-| Rhythm | A pattern that repeats at least twice in the observed window. |
-| Cycle | For peaks, one complete pulse bounded by two confirmed troughs with a confirmed maximum between them. |
-| Landmark | A maximum, a minimum or a crossing identified on the trace. These appear in `events.csv`. |
-| Confirmation time | For a peak, the time of the later sample that completes a sufficient reversal. The peak time is the time the signal reached its maximum. |
-| Period, cycle cadence | The time between matching landmarks in adjacent cycles. The inspector shows the mean crossing interval in seconds. |
-| Full-pattern period | The period of the whole repeating pattern. It can span several pulse cycles. |
-| Height | The peak value minus the mean of its two bounding troughs, in signal units. |
-| Active fraction (cycle half-height span) | The mean fraction of each complete peak cycle between its first rising and last falling half-height crossings. Dips inside that span remain part of it. |
-| Plateau fraction (known-state occupancy) | High-state duration divided by known high-plus-low duration, under the plateau detector's thresholds. It includes known states at the window edges. |
-| Regularity | The interval coefficient of variation (CV): the sample standard deviation of the intervals divided by their mean. |
-| Support | The cycles, intervals and duration behind a value. |
-| Supported cadence | A cadence that meets the recipe's support rules. |
-| Censored edge | A turning point cut off by the start or end of the analyzed stretch. It stays visible and cannot bound a complete cycle. |
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Baseline | A fitted slow curve: a polynomial, or a quadratic-anchored Butterworth fit. Some Python and settings names still use `trend`. | Trend |
+| Baseline correction | Subtraction of the baseline, or fractional change. Without a correction, measurements use the recorded values. | |
+| Fractional change | `(F − B) / B`, where `F` is the recorded value and `B` the baseline. Its unit is `1`. | ΔF/F0, for intensities |
+| Corrected signal | A readout after baseline correction. | Corrected trace |
+| Detector input | The values both detectors receive: the corrected signal, smoothed only when the settings ask for it. | |
+| Smoothing | A low-pass filter on the detector input only. It is off by default. It can use a fixed cutoff in hertz or a spectrum-guided cutoff. The spectrum always uses the unsmoothed signal. | |
+| Spectrum-guided smoothing | Smoothing whose cutoff comes from the adaptive peak of each segment's own spectrum. It is an explicit option, never a default. | |
+| Range | The difference between two percentiles of a segment's detector input. By default they are its minimum and maximum. | |
+| Minimum range | The range a segment must exceed for detection, in the detector input's units. A segment at or below it gives zero events. The default is zero. | Minimum amplitude |
+| Reversal threshold | How far the signal must move back from a maximum or minimum to confirm it. It is the larger of the minimum reversal and the reversal fraction times the range. | |
+| Span level | The crossing level of a peak cycle: its trough level plus a fraction of its amplitude, one half by default. | Half-height level |
+| Up and down thresholds | The plateau detector's levels. Rising above the up threshold enters the high state. Falling below the down threshold enters the low state. | |
 
-Half-height span measures the width of a pulse. Plateau occupancy measures
-the share of time in a high state. [How the current peak measurements work](peaks.md)
+## Events and cycles
 
-## Curation and export
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Peak detector | Finds maxima and minima that the signal confirms by reversing past the reversal threshold. | |
+| Plateau detector | Finds upward and downward threshold crossings between high and low states. | |
+| Event | Any point a detector reports, of kind `maximum`, `minimum`, `up` or `down`. `events.csv` lists them. | Landmark, for any event |
+| Crossing | The time the signal passes a level: the span level for peaks, or a threshold for plateaus. An `up` crossing rises and a `down` crossing falls. Its time can lie between two samples. | Transition |
+| Landmark | An event that times cycles, such as a trough or an upward crossing. Each landmark measure is the time between two landmarks. | |
+| Peak, trough | A peak cycle's maximum, and the two minima that bound it. | |
+| Trough level | For a peak cycle, the mean of its two bounding minima. For a plateau cycle, its lowest value. | Baseline, in the MATLAB OscAr toolbox |
+| Amplitude | A cycle's maximum minus its trough level, in signal units. A sine wave of amplitude A, in the signal-processing sense, gives 2A. | Height, peak-to-trough amplitude |
+| Confirmation time | For a peak, the time of the later sample that completes a sufficient reversal. The peak time is when the signal reached its maximum. | |
+| Censored | Cut off by the start or end of a segment. A censored maximum, minimum or state stays visible but cannot bound a complete cycle. | Censored edge |
+| Cycle | A peak cycle runs from one confirmed minimum to the next, with exactly one confirmed maximum between them. A plateau cycle runs from one upward crossing to the next, with exactly one downward crossing between them. | |
+| Rejected cycle | A cycle that overlaps an excluded span. `cycles.csv` lists it with status `crosses_exclusion`, and no summary uses it. | |
+| High, low and unknown states | The plateau detector's states. A trace that starts between the thresholds is in the unknown state until its first crossing. | Active and silent phases |
+| State width | The duration of a complete high or low state. | |
+| Supplementary point | The first maximum and minimum of each accepted plateau cycle, listed in `points.csv`. They are not counted as events. | |
+| High-state occupancy | High-state time divided by known high-plus-low time, under the plateau thresholds. Censored states count. | Known-state occupancy; plateau fraction (see below); duty cycle |
 
-| Term | Meaning |
-| --- | --- |
-| Curation | A project's saved window bounds, exclusions, notes and concerns. |
-| Exclusion | A decision to leave data out, with one specific reason and an explicit scope: an ROI in one window, an ROI throughout a recording, a window, or a recording. |
-| Concern | A recorded problem that keeps the data in the cohort. |
-| Recipe | The saved set of measurement settings. |
-| Result export | A new run folder with one summary row per measured observation in `features.csv`, its landmarks in `events.csv`, and the input and settings in `manifest.json`. |
-| Membership | The recordings, windows and ROIs included in a cohort or an export. |
-| Snapshot | A named export of saved settings, included and excluded observations, features and events. |
+## Landmark measures
+
+Each landmark marks a different part of a waveform. A crossing sits on a steep
+edge and locates time precisely. A trough is wide and flat. OscarKit reports
+each measure under its own name, so measures from different landmarks can be
+compared. Each name joins the two landmarks it measures between, except
+`outside_span_s` and `spectral_period_s`. "Period" alone names none of them.
+
+| Name | Measure | Other names |
+| --- | --- | --- |
+| `trough_to_trough_s` | Time from one bounding trough of a peak cycle to the other | Cycle duration; period, in the MATLAB OscAr toolbox |
+| `up_to_up_s` | Time between upward crossings in adjacent complete cycles | Period from rising crossings; the duration of a plateau cycle |
+| `down_to_down_s` | Time between downward crossings in adjacent complete cycles | Period from falling crossings |
+| `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | The same, on the steeper crossing of each segment | Crossing interval; primary period |
+| `up_to_down_s` | Time from a cycle's first upward crossing to its last downward crossing | Span duration; high duration; active duration |
+| `up_to_down_fraction` | That time as a fraction of the cycle's duration | Span fraction; cycle high fraction; active fraction; plateau fraction (see below) |
+| `down_to_up_s` | Time from a downward crossing to the next upward crossing | Low duration, in a plateau cycle |
+| `outside_span_s` | Time inside a peak cycle outside its span | Silent duration |
+| `spectral_period_s` | Reciprocal of a spectral peak's frequency | Dominant period |
+
+Statistics follow the name: `up_to_up_mean_s`, `up_to_up_sd_s`, `up_to_up_cv`
+and `n_up_to_up`. In `features.csv` the detector comes first, as in
+`peak_up_to_up_mean_s`. The adaptive peak's spectral period is
+`adaptive_spectral_period_s`, and each fixed band's is
+`band.<name>.peak.spectral_period_s`.
+For plateau cycles, `cycle_up_to_up` summarizes the duration of each complete
+cycle. The `up_to_up` columns use pairs of adjacent cycles.
+
+**Plateau fraction** has named two quantities in earlier work: high-state
+occupancy, and the mean `up_to_down_fraction` of plateau cycles. Say which one
+you mean.
+
+## Timing and spread
+
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Interval | The time between the same crossing in two adjacent complete cycles of one segment. Intervals never join segments, excluded spans or rejected cycles. | |
+| Standard deviation (SD) | The sample standard deviation. | |
+| Coefficient of variation (CV) | The SD of a measure divided by its mean. | Regularity |
+| Period support | A support flag that is true when the longest run of adjacent intervals reaches the minimum, two by default. Its column ends in `timing_period_supported`. | Supported cadence |
+| Spread | The difference between two percentiles of the corrected signal, named with its percentiles, as in `spread_p95_p5`. It includes noise. | Size |
+| Signal range | The corrected signal's maximum minus its minimum. | |
+| Root-mean-square (RMS) variation | The root mean square of the corrected signal about its mean, on the reference segment. | |
+| Rhythm | A pattern that repeats at least twice in the observed window. | |
+| Full-pattern period | The period of the whole repeating pattern. It can span several pulse cycles. | |
+
+## Spectrum
+
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Power spectrum | The power spectral density (PSD) of the reference segment's corrected signal, before any detector smoothing. OscarKit computes a periodogram with a Hann taper, in squared signal units per hertz. | |
+| Taper | A weighting applied to the samples before the spectrum is computed. | Window, in signal-processing texts |
+| Frequency resolution | The reciprocal of the spectrum's support duration, in hertz. Zero padding draws the curve more finely but adds no resolution. | |
+| Resolution cell | The reciprocal of the reference segment's duration, in hertz. Agreement errors are counted in resolution cells. | |
+| Fixed band | A named frequency range from the settings. Its band power integrates the spectrum over that range. Each band also reports its own spectral peak, in its `band.<name>.peak` columns. | |
+| Support tier | How many cycles at a band's lower edge the segment's duration holds: unsupported, bare, limited or strong. The default boundaries are 2, 3 and 5 cycles. | |
+| Target range | The frequency range the question is about. It bounds the adaptive peak search. | |
+| Spectral peak | The unique largest maximum of the spectrum within a frequency range. Zero power, a flat spectrum or a tie gives no peak, and the status says which. | |
+| Adaptive peak | The spectral peak in the search range. The search range is the target range, narrowed so that the segment holds the minimum number of cycles and each cycle holds at least five samples. | Dominant frequency |
+| Relative primary power | Power in the primary band divided by power from the primary band's lower edge to the target range's upper edge. | |
+| Harmonic | A whole-number multiple of a frequency. Sharp or double pulses put power at harmonics of their repetition frequency. | |
+| Event–spectrum agreement | Whether a harmonic of a detector's crossing frequency lies within half a resolution cell of the adaptive peak. It describes the two results and never removes a value. | |
+
+## Availability
+
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Status | The reason a value is or is not available, such as `ok` or `no_complete_cycles`. Each group of values has its own status column. | |
+| Unavailable value | An empty cell. Its status gives the reason. OscarKit never puts a zero in its place. | |
+| Measured zero | A count that is truly zero, such as zero complete cycles on a flat segment. | |
+| Support flag | A qualification that describes a value without removing it, such as period support, a support tier, a near-edge flag or censoring. | |
+| Unanalyzed segment | A selected segment that gave no measurement, for example one too short to filter. `n_unanalyzed_segments` counts them. | Partial result |
+
+## Curation, settings and export
+
+| Term | Meaning | Other names |
+| --- | --- | --- |
+| Curation | A project's saved window bounds, inclusion decisions, sample exclusions and notes. | |
+| Inclusion | Whether a recording, a window, an ROI, or an ROI in one window is measured. An observation is measured only when all four are included. | |
+| Exclusion | A decision to leave data out, with one specific reason and an explicit scope. An excluded observation keeps its row in `features.csv`, with its reason and no values. | |
+| Note | Text saved with a recording, window, ROI or settings section that says why a choice was made. A window's boundary note says why its bounds are where they are. | |
+| Settings | The saved scientific choices of a project. Shared sections, such as sampling and spectrum, apply to every readout. Processing sections, such as the baseline and the detectors, belong to one readout. | Recipe |
+| Preset | A named settings file shipped with OscarKit, such as `demo` for the practice recording. A preset is not a validated scientific choice. | |
+| Settings identity | The `settings_id` code computed from one readout's settings. Equal codes mean equal settings. Notes do not change it. | |
+| Rule version | The name and version of a calculation rule, such as `support.gap@1`. Exports record the versions of the rules applied after window selection. | |
+| Export | A new folder of tables written from results. Its name starts with `run-`, and a name is never reused. | Snapshot, run folder |
+| Inventory | `inventory.csv` in a project export: every planned observation, with its inclusion and the reasons for any exclusion. | Membership |
+| Data dictionary | `data_dictionary.csv`: the name, unit, group, availability rule and definition of every exported column. | |
+| Manifest | `manifest.json`: the package version, source revision, settings, rule versions, source file digests and the samples behind each observation. | |
 
 ## Evidence
 
 | Term | Meaning |
 | --- | --- |
-| Reference | Comparison values used to test one named explanation. |
+| Verification | A check that a calculation follows its definition, such as a hand-calculated answer. |
+| Validation | Evidence that a method measures what a scientific use needs, on the signals and conditions it will meet. |
+| Reference | Comparison values used to test one named explanation, such as other ROIs, other recordings or time-shifted traces. |
 | Working rule | A versioned decision rule used while exploring, with explicit settings and measured performance on named references. |
 | Sensitivity | A repeat of a calculation with one named alternative setting. |
 | Error rate | The fraction of known reference cases that a rule misclassifies. State the error type and the reference set. |

@@ -24,11 +24,12 @@ forward.
 ## Working now
 
 `oscarkit-inspect` opens one Excel file, CSV or saved project. It shows one
-channel of one ROI with its source marks, windows, peak events and optional
-crossings, and exports the displayed result. It adds and trims windows,
-excludes an ROI in a window with a reason, undoes and redoes, saves and
-reopens, and re-imports a changed source. It calculates synchronously inside
-one widget class. The [inspector tests](../../tests/integration/test_inspector_export.py) force a
+channel of one ROI with its protocol marks, windows, peak events and optional
+crossings, and exports the displayed result or the saved project. It adds and
+trims windows, excludes an ROI in a window with a reason, undoes and redoes,
+saves and reopens, and re-imports a changed source. It calculates
+synchronously inside one widget class, and its summary line shows each
+status's description. The [inspector tests](../../tests/integration/test_inspector_export.py) force a
 failed recalculation after a successful one, and match plotted landmarks to
 the script export. The desktop-frame slice replaces this structure.
 
@@ -77,10 +78,10 @@ class InspectorModel:
 
 The prototype's mechanism works and is simple. Keep it, with a fuller key.
 
-- **Request key.** Each request is keyed by the recording, window bounds, ROI
-  and readout, the settings identity, and the recording's exclusion version.
+- **Request key.** Each request is keyed by the library's
+  [request key](architecture.md#what-the-desktop-needs-from-the-library).
   A trim changes the bounds. A settings preview changes the settings identity.
-  A sample exclusion changes the exclusion version.
+  A sample exclusion changes the exclusion digest.
 - **Stale results are never drawn.** A finished result is stored under its key.
   The view draws it only when its key equals the key of the current request. A
   late result for an earlier trim, ROI or setting stays in the cache, so
@@ -167,7 +168,7 @@ line pattern or marker shape. Scientific choices never live in the style.
 ## Layout
 
 The first view shows the selected ROI's readouts on a shared time axis, the
-source marks, the windows and the peak events. A recording with two readouts
+protocol marks, the windows and the peak events. A recording with two readouts
 could open as below. The mock-up uses a manufactured family of ROIs: parent
 `B` and its children. Its bounds and settings are illustrative.
 

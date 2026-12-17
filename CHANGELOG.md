@@ -6,67 +6,66 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+The Python successor to the MATLAB toolbox: a library and an optional desktop
+inspector that use the same calculation.
+
 ### Added
 
-- Script and inspector exports now share a versioned column catalog and data dictionary. Project exports include metadata, curation, cycle and timing records, reference spectrum bins, settings identities, source revision and optional normalized samples.
-
-- One project save now covers every recording, including readout settings, metadata, ROI parents, window conditions, inclusion decisions, notes and sample exclusions. Undo and recovery cover added recordings.
-
-- Recordings accept a declared sampling interval, native arrays or mapped tables. Source provenance records the requested and resolved columns. MetaFluor is a recognized layout.
-
-- Settings files now store shared and per-readout choices, preserve section notes, and give each resolved recipe a reproducible identity. Scripts can load the demo preset and check settings against a sampling interval.
-
-- Observation results now include sample accounting, raw and corrected levels, separate landmark statistics, plateau occupancy and widths, and harmonic errors against the reference spectrum.
-
-- Each observation returns its reference spectrum, named band powers, relative primary power and spectral peak. An optional per-segment guide sets detector smoothing.
-
-- Python scripts can measure plateau transitions with relative or absolute
-  thresholds. Results include high and low states, censored edges and the
-  native samples that confirm each crossing.
-- `prepare_detector_input` lets scripts try different peak and plateau
-  thresholds on the same filtered samples. Both detectors report each
-  segment's resolved thresholds and retain cycles rejected at an exclusion.
-- A headless Hann power spectrum with native support, internal interpolation
-  counts, frequency in hertz and calibrated power density. [Spectrum guide](docs/spectrum.md)
-- Fixed-band power with partial frequency bins and explicit reasons for a
-  band outside the duration or sampling limits.
-- Optional fixed low-pass smoothing for peak detection. Events refer to
-  native times. The inspector and export report the selected filter.
-
-- Polynomial baseline fits with subtraction in signal units or fractional
-  change relative to baseline. Exports include the fit, units and unavailable
-  sample counts. [Baseline guide](docs/baseline.md)
-- Piecewise trends and bounded processing across explicitly excluded samples.
-  Peak results retain the affected time spans and cycles crossing an exclusion.
-- A quadratic-anchored Butterworth baseline for slower drift. The selected
-  correction is returned on the original clock with the fit support and grid.
-
-- Python package skeleton with uv, hatchling, pytest, mypy, ruff, pre-commit
-  and continuous integration.
-- Recording sampling interval inference and exact, inclusive window selection.
-- Excel and CSV recording import with source-row mark decisions and original clocks.
-- Unsmoothed peak detection with original event indices, cycle heights and supported edge timing.
-- Optional peak measurement on every uninterrupted stretch. Saved projects
-  keep the chosen policy, and exports identify the contributing samples.
-- Writable Excel and CSV starter, read-only peak inspector and feature and event
-  exports with the settings used for each observation.
-- Desktop-first recording walkthrough, illustrated peak example and guidance
-  for opening original and edited Excel files.
-- Python and desktop saved sessions with named windows, undoable region exclusions,
-  recoverable saves, and explicit region reconciliation on source re-import.
+- Readers for original MetaFluor `.xls`, edited `.xlsx` and CSV files. They
+  keep source rows, protocol marks and the original clock. A column mapping or
+  a recognized layout selects channels and ROIs, and a declared sampling
+  interval overrides the inferred one. [Import guide](docs/import.md)
+- Recordings and observations from NumPy arrays, exact inclusive window
+  selection, and the recording's sampling interval.
+- Polynomial and quadratic-anchored Butterworth baselines, with subtraction or
+  fractional change, fits split at breaks or exclusions, and counts of
+  unavailable samples. [Baseline guide](docs/baseline.md)
+- Segments that end at missing samples, gaps and exclusions, with optional
+  bridges across short excluded runs. A cycle that crosses an excluded span
+  keeps its record and leaves every summary.
+- A Hann power spectrum of each window's reference segment, with named fixed
+  bands, support tiers, an adaptive peak in a target range and relative
+  primary power. [Spectrum guide](docs/spectrum.md)
+- Optional fixed or spectrum-guided low-pass smoothing of the detector input.
+  `prepare_detector_input` lets scripts try thresholds on the same input.
+- Peak and plateau detectors with native sample indices, resolved thresholds,
+  censored events, cycles, plateau states, and timing intervals for each
+  segment and pooled across segments. [Peak guide](docs/peaks.md)
+- Measurements named by the landmarks they join, such as `trough_to_trough_s`
+  and `crossing_to_crossing_s`, with means, SDs and CVs. Amplitude, plateau
+  occupancy and state widths, sample accounting, raw levels, spreads, RMS
+  variation and agreement between detector timing and the adaptive peak.
+  [Glossary](docs/glossary.md)
+- `oscarkit.Status` gives the reason for every unavailable value. Each
+  `analyze` result and each export records the versions of the rules applied
+  after window selection.
+- Versioned settings files with shared project sections, processing sections
+  for each readout, section notes, a reproducible settings identity, the
+  `demo` preset and `check_settings`.
+- Projects of many recordings in one folder: readouts, metadata, ROI parents,
+  window conditions, inclusion at four scopes with reasons, notes and sample
+  exclusions. Edits can be undone. Saves are atomic, recover after an
+  interruption and detect files changed outside OscarKit. Re-import matches
+  ROIs by name and asks about the rest.
+- Version-one exports of features, events, cycles, segments, states,
+  supplementary points, timing intervals and spectra. Each carries a data
+  dictionary and a manifest. A project export adds an inventory, a copy of the
+  project's settings and curation, and optionally its samples.
+- The `oscarkit-inspect` desktop inspector. It opens a recording, the example
+  or a project, adds and trims windows, excludes an ROI in a window with a
+  reason, undoes, saves, re-imports and exports.
+- A manufactured practice recording with a measurement script, and a
+  walkthrough from a peak on screen to its row in Excel.
+  [Walkthrough](docs/getting-started.md)
+- Packaging with uv and hatchling, tests with pytest, type checks with mypy,
+  linting with ruff and pre-commit, and continuous integration.
 
 ### Changed
 
-- Python detector records use native `sample` indices, cycle `amplitude`
-  and names that identify the landmarks timing each duration. Peak settings
-  use `span_level`. Existing TOML files can still use `active_level`.
-- At a bridge boundary, crossing timing requires two adjacent observed
-  samples to measure the slope. Rule identifiers in exports use the names
-  of the baseline, excluded-span and detector preparation rules.
-- Python results report availability with `oscarkit.Status`. Its
-  `description` explains each code. CSV and JSON use the string value.
-- Peak results and feature exports report how many selected segments could
-  not be analyzed. The status describes the segments that supplied measurements.
+- Crossing timing (`timing.edges@2`) measures each slope between two adjacent
+  observed samples, also at a bridge boundary.
+- Settings files from earlier development builds, without a schema version,
+  still load. `active_level` reads as `span_level`.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
   marks its last commit at the repository root.
 

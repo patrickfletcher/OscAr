@@ -82,6 +82,8 @@ the system-level rules these serve.
 ## Conventions
 
 - Keep the package in `src/oscarkit/` and tests in the [layers](#tests) under `tests/`.
+- Name code, labels and text with the terms in the [glossary](docs/glossary.md).
+  Its last column lists other names that readers may meet; do not add them.
 - The numerical library never imports Qt. Desktop code needs the `gui` extra.
 - Pass settings explicitly. Nothing reads configuration at import time.
 - Keep units and observation identity with every result. Report an
@@ -96,8 +98,10 @@ the system-level rules these serve.
 - When a control or export field changes in a released version, follow the
   [practice recording](docs/getting-started.md) with the installed package.
   Check its button labels, picture and example spreadsheet row. Keep the
-  Python example runnable from the same recording. Before version 1.0, one
-  documentation pass updates the guides together.
+  Python example runnable from the same recording. Before version 1.0, a
+  change to a public name, setting, export column or documented behavior
+  updates the affected guides in the same commit. The documentation pass
+  rewrites the walkthrough for the rebuilt desktop.
 - For a lab trial, build the wheel into an empty folder and pair it with the
   guide from the same commit. Local builds can share a version number.
 - Write commit messages as

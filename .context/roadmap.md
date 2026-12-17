@@ -4,10 +4,11 @@ Purpose: order the remaining work into slices, each with a deliverable, a check 
 Read when: choosing the next task, starting or finishing a slice, or writing a prompt for an implementation agent.
 Update when: a slice, a step of one or a work-stream item lands (delete it, and update the statuses in the architecture and the coverage table), or the scope, order or way of working changes.
 
-The prototype already computes, saves and displays almost everything 1.0
-needs. Port its calculation first by adapting its source. Then define the saved
-formats once, and rebuild the desktop around the prototype's working parts.
-Each slice follows the
+The calculation and the saved formats are ported: every
+[coverage](design/reproduction.md#coverage) row is Done, Deferred or Adopter.
+The remaining work retires the earlier names, rebuilds the desktop around the
+prototype's working parts, then checks reproduction on a full project and
+prepares the release. Each slice follows the
 [three port steps](design/reproduction.md#how-a-port-is-done). No slice waits
 for a lab session or for an open decision.
 
@@ -23,14 +24,19 @@ for a lab session or for an open decision.
   ([test layers](../CONTRIBUTING.md#tests)). The prototype cross-checks are
   [retired](design/reproduction.md#leaving-the-cross-checks) method by method.
 - **Names as code lands.** New and adapted code uses the
-  [resolved vocabulary](design/decisions.md#vocabulary) at once. Earlier
-  names leave with the code that used them. The current inspector and guides
-  keep their names until the desktop rebuild and the documentation pass.
+  [glossary's terms](../docs/glossary.md) at once. Earlier names leave with
+  the code that used them. Those in kept code leave in the
+  [vocabulary rename](#foundation). The inspector keeps its labels until the
+  desktop rebuild. The guides quote them, and the glossary lists them as other
+  names.
 - **Formats once.** Settings, project files and export columns can change
   only with an explicit schema change. The version-one saved formats are contracts.
   Projects saved before these formats are disposable.
-- **Guides once.** Rewrite the public guides in the documentation pass, for the
-  rebuilt desktop and the final names. Until then the guides may lag the code.
+- **Guides follow public changes.** The guides describe the current inspector
+  and library. A slice that changes a public name, setting, export column or
+  documented behavior updates the affected guides and glossary entries in the
+  same commit. A desktop slice may leave the walkthrough and its picture for
+  the documentation pass, which rewrites the guides for the rebuilt desktop.
 
 ## How a slice is run
 
@@ -49,8 +55,10 @@ feel.
 4. The method contract, the [coverage table](design/reproduction.md#coverage)
    and the architecture's statuses describe the code as committed.
 5. Tracked files pass the private-pattern check in `.local/reference.md`.
-6. The changelog records user-facing changes. Guides wait for the
-   documentation pass.
+6. The changelog records user-facing changes. The guides and the glossary
+   describe every changed public name, setting, column and documented
+   behavior. A desktop slice may leave the walkthrough for the documentation
+   pass.
 7. The harness, run on the step's commit, shows no unexplained difference in
    the columns the step touches. The implementing session runs it from the
    prototype, under that repository's `AGENTS.md`, as its transition plan
@@ -81,6 +89,27 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 | --- | --- | --- |
 | OscarKit slices | A session here, one slice at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
+
+## Foundation
+
+| Slice | Deliverable | Check |
+| --- | --- | --- |
+| Vocabulary rename | Replace the [earlier names](#earlier-names) in the library with the glossary's terms: Python names, messages, field labels and help, settings keys, project files and export columns. The settings, project and export schemas move to version 2, and version-one settings and projects migrate in memory. Settings identities change with the schema version. Update the guides, the glossary's other names and the harness adapter in the prototype. | No name in the table remains in the library. Every reproduced value, count and status is unchanged. A version-one settings file and project reopen with the same settings and decisions. The guides' examples run. |
+
+### Earlier names
+
+Code kept from earlier work still carries these names. The inspector's own
+labels and messages leave with the desktop rebuild instead.
+
+| Term | Earlier name, and where it remains |
+| --- | --- |
+| Sampling interval | `infer_cadence`; `cadence_s` on `TimeBase`, `Observation`, `Observation.from_arrays` and `SpectrumResult`; the `cadence_s` key in each project's `recording.toml`; the `spectrum_cadence_s` feature column and the manifest's `cadence_s`; "cadence" in a data error message |
+| Baseline | `fit_trend`; `PolynomialTrend`, `AnchoredButterworthTrend`, `TrendPiece`, `BaselineSettings.trend`, `BaselineResult.trend` and `BaselineResult.n_untrended`; the settings key `baseline.trend` and its field labels, such as "Trend method"; "trend" in settings error messages; the `n_untrended` feature column and the manifest's `baseline.n_untrended` |
+| Amplitude | "height" in the help text of `peak.reversal_fraction` and `peak.minimum_reversal` |
+| Settings | `AnalysisSettings`, with `ReadoutSettings` as an alias; the `recipes` parameters of `column_catalog` and `ProjectSettings.from_readouts`; "recipe" in two error messages and in private names |
+| ROI | `SourceInfo.region_headers`; the `region_mapping` parameter of `Draft.reimport_recording`; "region" in re-import error messages and docstrings |
+| Generic readers | `MetaFluorOptions`, an alias of `LayoutOptions` exported by `oscarkit.io` |
+| Segment, export, excluded span | "block", "stretch", "snapshot" and "footprint" in private names and tests |
 
 ## Desktop
 

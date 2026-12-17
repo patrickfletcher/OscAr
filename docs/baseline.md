@@ -1,7 +1,7 @@
 # Choose what a change in signal means
 
 Open a recording with **Baseline** set to **None** to inspect its original
-values and protocol marks. Before measuring a pulse, decide what its height
+values and protocol marks. Before measuring a pulse, decide what its amplitude
 should mean. Let $F$ be the recorded value and $B$ the baseline at that time.
 
 | Question | Calculation | Example |
@@ -28,27 +28,29 @@ can follow slower changes. OscarKit first fits a quadratic, then adds the
 slow component of the remaining signal to that fit. Choose the transition
 frequency with the pulse periods you want to preserve in mind. For example,
 a period of 100 seconds corresponds to 0.01 Hz. A pulse repeating at that
-frequency can lose substantial height. For a long sine wave sampled at
+frequency can lose substantial amplitude. For a long sine wave sampled at
 regular intervals, subtraction retains half its amplitude at the transition,
 away from the recording edges. Always inspect the original trace alongside
 the fit when a slow response matters.
 
 By default, one fit uses all retained samples in the selected window.
-Set `split = "at_breaks"` under `[baseline]` to fit separate pieces on either
-side of an interruption. Choose `"when_excluded"` to split only windows with
-an explicit sample exclusion. A piece too short for the requested degree has
-no fitted trend. The other pieces can still give measurements.
+Set `split = "at_breaks"` in the readout's baseline section to fit separate
+pieces on either side of an interruption. Choose `"when_excluded"` to split
+only windows with an explicit sample exclusion. A piece too short for the
+requested degree has no baseline. The other pieces can still give measurements.
 
 The threshold for detecting a pulse uses the corrected signal's units.
 For fractional change, a minimum range of 0.05 means 5% of baseline.
 The default minimum range is zero. Use a quiet interval to choose a
 positive threshold when fit roundoff or measurement noise matters.
-[Choose a minimum amplitude](peaks.md#choose-a-minimum-amplitude)
+[Choose a minimum range](peaks.md#choose-a-minimum-range)
 At a fitted magnitude of $10^{-12}$ or less in source units, fractional
 change is unavailable for that sample. Check whether your baseline is
 meaningful even when it exceeds this numerical limit.
 
 ## Try both on one trace
+
+`fit_trend` is the Python step that fits and applies a baseline.
 
 ```python
 from oscarkit import fit_trend
@@ -59,33 +61,34 @@ trace = Observation.from_arrays(
     [0, 1, 2, 3, 4], [90, 100, 120, 100, 90], cadence_s=1, unit="counts"
 )
 for mode in ("subtract", "fractional"):
-    recipe = BaselineSettings(trend=PolynomialTrend(degree=0), correction=mode)
-    result = fit_trend(trace, recipe)
+    baseline = BaselineSettings(trend=PolynomialTrend(degree=0), correction=mode)
+    result = fit_trend(trace, baseline)
     print(result.corrected[2], result.unit)  # 20 counts, then 0.2 in unit 1
 ```
 
-To use a fitted baseline for peaks, pass the same recipe as
-`AnalysisSettings(baseline=recipe)` to `analyze`. To save that choice in a
-settings file, use a section like this one.
+To use a fitted baseline for peaks, pass the same choice as
+`AnalysisSettings(baseline=baseline)` to `analyze`. To save it in a
+settings file, add a section like this one for the readout. The practice
+recording's readout is named `ratio`.
 
 ```toml
-[baseline]
-trend = { method = "polynomial", degree = 1 }
+[readouts.ratio.baseline]
 correction = "fractional"
+trend = { method = "polynomial", degree = 1 }
 ```
 
-For a filtered fit, use the following settings as a worked example. Here
-the interpolation limit is two seconds between retained samples. The
-filter uses a one-second grid internally and returns the trend at the
-original retained times. Missing and excluded samples stay empty. A longer
-gap within a fit makes that fit unavailable. Dropping `grid_interval_s`
-uses the recording's sampling interval when known.
+For a filtered fit, the following settings suit a recording sampled about
+once per second. Here the interpolation limit is two seconds between
+retained samples. The filter uses a one-second grid internally and returns
+the baseline at the original retained times. Missing and excluded samples
+stay empty. A longer gap within a fit makes that fit unavailable. Dropping
+`grid_interval_s` uses the recording's sampling interval when known.
 
 ```toml
-[baseline]
+[readouts.ratio.baseline]
 correction = "subtract"
 
-[baseline.trend]
+[readouts.ratio.baseline.trend]
 method = "anchored_butterworth"
 transition_hz = 0.01
 grid_interval_s = 1

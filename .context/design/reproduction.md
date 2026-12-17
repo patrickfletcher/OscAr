@@ -62,7 +62,8 @@ Each slice of the [roadmap](../roadmap.md) follows three steps:
 Exact fields must match exactly: statuses, counts, sample indices, segment
 and cycle membership, landmarks and flags. Floating-point fields use the
 [comparison tolerances](methods.md#comparison-normalization-and-tolerances).
-A public guide is written in the documentation pass, not with each slice.
+The roadmap's [working rules](../roadmap.md#working-rules) say when a slice
+updates the guides.
 
 ### The harness and the capture script
 
@@ -151,8 +152,8 @@ each with its inputs, settings, records, summaries and spectra:
 - an acquisition gap;
 - an excluded run, with and without a bridge.
 
-On 2026-12-16 the [record comparison](../../tests/reference/test_detector_records.py)
-matched the nine captures in `tests/reference/` within the
+The [record comparison](../../tests/reference/test_detector_records.py)
+matches the nine captures in `tests/reference/` within the
 [contract tolerances and intended differences](methods.md#intended-differences-from-the-prototype).
 It checks native indices, resolved thresholds, events, cycles, states and
 supplementary extrema. Each detector uses its own captured floor on the same
@@ -199,12 +200,12 @@ observation key). A partial or missing status names the
 | Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Done |
 | Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Done |
 | Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
-| Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Done |
-| Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Done |
+| Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the adaptive peak, capped at a fraction of the Nyquist frequency) | Done |
+| Peak detector summary | Event and cycle counts; analyzed duration; `trough_to_trough` mean, SD and CV; amplitude mean and median; mean `up_to_down_s` and `outside_span_s`; mean `up_to_down_fraction`; slope means; rejected cycles | Done |
 | Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Done |
 | Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Done |
 | Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Done |
-| Settings sweeps | Ranges of timing, amplitude, span fraction and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
+| Settings sweeps | Ranges of timing, amplitude, `up_to_down_fraction` and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
 | Waveform recurrence | Recurrence score and pair count | Deferred, as above |
 | Records | Segments, both detectors' events and cycles, plateau states, supplementary extrema, timing intervals and reference spectrum bins | Done. The [capture comparison](#captured-references) checks returned records. The [export tests](../../tests/integration/test_project_export.py) check keys, dictionary coverage and shared desktop and script output. |
 | Source mapping | Requested and resolved columns, source rows, declared sampling interval and normalized array input | Done |
@@ -246,3 +247,6 @@ mapping in the prototype. The conversion must pass these checks.
 2. The prototype converts a copy of its project and runs a pinned OscarKit
    build with its own settings. The harness reports every covered column as
    matched.
+
+The first condition holds. The second is the
+[reproduction check](../roadmap.md#after-the-desktop), after the desktop.
