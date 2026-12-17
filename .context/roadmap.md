@@ -34,9 +34,10 @@ for a lab session or for an open decision.
 
 ## How a slice is run
 
-Run one OscarKit slice, or one step of it, at a time, on a branch named for
-it. A second agent reviews the diff before it is merged. The user reviews
-adapted code for private material, and the desktop slices for their look and
+Run one slice at a time, on `main`; its steps run back to back in one
+session. Only one session edits a repository at a time. Commit each step once
+items 1–6 below hold and a review agent has checked its diff, then run the
+harness on that commit. The user reviews the desktop slices for their look and
 feel.
 
 ### Definition of done
@@ -47,47 +48,46 @@ feel.
 3. New tests sit in their layer and state the source of each expected value.
 4. The method contract, the [coverage table](design/reproduction.md#coverage)
    and the architecture's statuses describe the code as committed.
-5. Adapted code passes the private-pattern check in `.local/reference.md`.
+5. Tracked files pass the private-pattern check in `.local/reference.md`.
 6. The changelog records user-facing changes. Guides wait for the
    documentation pass.
-7. The prototype comparisons that exist for the methods the step touches show
-   no unexplained difference. Until the harness exists, these are the earlier
-   per-method comparisons; after that, the harness. The user, or a session in
-   the prototype, runs them, and the report names the columns they should now
-   cover. A step merges into `main` once this item holds with the others.
+7. The harness, run on the step's commit, shows no unexplained difference in
+   the columns the step touches. The implementing session runs it from the
+   prototype, under that repository's `AGENTS.md`, as its transition plan
+   describes. It updates the harness's adapter there, and commits the adapter
+   and the result record on the prototype's `main`. Only the pass, and the
+   columns the harness now covers, come back here. Fix an unexplained
+   difference before the next step.
 8. The finished step, slice row or work-stream item is deleted from this
-   roadmap in the same commit. The first remaining item of each stream is then
-   the next task.
+   roadmap. The first remaining item of each stream is then the next task.
 
 ### Prompt for an implementation agent
 
-> Implement step *N* of the *name* slice in `.context/roadmap.md`. Read
+> Implement the *name* slice in `.context/roadmap.md`, step by step. Read
 > `AGENTS.md`, `.context/project.md`, the slice row, the architecture and
 > method-contract sections it names, and the port map in
-> `.local/reference.md`. Work on a branch named for the step. Meet the
-> definition of done in the roadmap. Then stop, and report what changed, the
-> tests added, every difference from the prototype, and any question left
-> open.
+> `.local/reference.md`. Work on `main`. Meet the definition of done for each
+> step, including the harness run from the prototype, before starting the
+> next. Then stop, and report what changed, the tests added, every difference
+> from the prototype, and any question left open.
 
 ### Work streams
 
 Each stream lists its remaining items in order. Whoever finishes an item
-deletes it. A prototype session records its own work in the prototype's
-transition plan, and the OscarKit session that adopts its result deletes the
-item here. The prompts for prototype sessions are in that plan's "Next
-study-side work" section, which `.local/reference.md` locates.
+deletes it. Work in the prototype is recorded in its transition plan, which
+`.local/reference.md` locates.
 
 | Stream | Where | Remaining items, in order |
 | --- | --- | --- |
-| OscarKit slices | A session here, one slice or step at a time | The slices below, in order |
+| Prototype tools | A session started in the prototype, under its rules | Fold the core-records step 2 adapter, now in private scripts, into the committed harness. Sort the uncovered columns into core, deferred and left. Core summaries step 1 needs the harness for its comparison. |
+| OscarKit slices | A session here, one slice at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 
 ## Core calculation
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Core records | Step 3: a `SupportResult`, and `analyze` as the only composition of the baseline, support, reference spectrum, detector input and both detectors, with `estimate_spectrum` as a step. | Every existing test keeps its values. One analysis supplies both detectors and the reference spectrum from the selected native samples. The harness shows no unexplained difference. |
-| Core summaries | Adapt the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option; event–spectrum agreement | The captured fixtures match on timing intervals, summaries and spectra. The harness covers every core column with no unexplained difference. The noise-only control and the known pulses behave as the method contract says. |
+| Core summaries | Step 1: a support record, and the reference spectrum inside `analyze`, with `estimate_spectrum` as a step on the same selected samples; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option. Step 2: the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; event–spectrum agreement. | Step 1: every existing test keeps its values; the captured fixtures match on spectra; the harness runs with the prototype's own detector preparation, with no unexplained difference; the noise-only control behaves as the method contract says. Step 2: the captured fixtures match on summaries; the harness covers every core column with no unexplained difference; the known pulses behave as the method contract says. |
 
 ## Saved formats
 

@@ -48,6 +48,8 @@ and a larger download. conda-forge suits labs that already use conda.
 | Choice | Where it is described |
 | --- | --- |
 | Port by keeping OscarKit's verified code and adapting the prototype's source for the rest, with the prototype as a reference that can be wrong | [Reproduction target](reproduction.md#how-a-port-is-done) |
+| The prototype's names and results stay private: the study's name, people, recording identities, paths, data and findings. Its methods, code, settings and technical knowledge are used freely. | [Agent instructions](../../AGENTS.md#project-essentials) |
+| Work on `main`, one session per repository at a time. The session that implements a step also runs its comparison from the prototype. | [Roadmap](../roadmap.md#how-a-slice-is-run) |
 | Tests prove the code: a small, layered suite backed by analysis, with the prototype cross-checks retired method by method | [Contributor guide](../../CONTRIBUTING.md#tests), [reproduction target](reproduction.md#leaving-the-cross-checks) |
 | Saved formats after the core calculation; names in new code at once; guides in one documentation pass | [Roadmap](../roadmap.md#working-rules) |
 | Project and readout settings sections, each with a note | [Architecture](architecture.md#settings) |
