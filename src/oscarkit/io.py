@@ -20,13 +20,16 @@ import numpy as np
 
 from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
 from oscarkit.settings import (
+    AgreementSettings,
     AnalysisSettings,
     AnchoredButterworthTrend,
     BaselineSettings,
     DetectorInputSettings,
+    FrequencyBand,
     PeakSettings,
     PlateauSettings,
     PolynomialTrend,
+    SpectrumSettings,
     SupportSettings,
 )
 
@@ -658,6 +661,10 @@ def _parse_settings(text: str) -> AnalysisSettings:
             peak_fields["span_level"] = peak_fields.pop("active_level")
         peak = PeakSettings(**peak_fields)
         plateau = PlateauSettings(**data.pop("plateau", {}))
+        spectral = data.pop("spectrum", {})
+        bands = tuple(FrequencyBand(**band) for band in spectral.pop("bands", ()))
+        data["spectrum"] = SpectrumSettings(bands=bands, **spectral)
+        data["agreement"] = AgreementSettings(**data.pop("agreement", {}))
         support = SupportSettings(**data.pop("support", {}))
         return AnalysisSettings(
             detector_input=detector, peak=peak, plateau=plateau, support=support, **data

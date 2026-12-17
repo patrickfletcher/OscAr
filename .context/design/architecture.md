@@ -52,7 +52,7 @@ its first caller exists.
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Partly working. Saved formats adds the sections, schema version, identity, notes and the writer, which now sits in `_project_files`. |
 | `results` | `Status`, shared records, measurement groups and result types | Shared detector records and their statuses work. Core summaries adds the remaining measurement groups. |
-| `compute` | `analyze` and the public step functions | Working for peaks and plateaus. Core summaries step 1 integrates the reference spectrum. |
+| `compute` | `analyze` and the public step functions | Working for shared support, the reference spectrum, guided preparation and both detectors. |
 | `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
 | `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | The first six work. Core summaries extends timing and adds summaries and agreement. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. Saved formats moves MetaFluor recognition into `_metafluor`. |
@@ -119,7 +119,7 @@ recording's provenance by native index.
 ## Settings
 
 Working now: one `AnalysisSettings` with nested baseline, detector-input,
-peak, plateau and support settings, loaded from TOML. The saved-formats slice turns it
+peak, plateau, support, spectrum and agreement settings, loaded from TOML. The saved-formats slice turns it
 into the contract below.
 
 | Section | Scope | Holds | Default |
@@ -204,13 +204,11 @@ order. The [method contract](methods.md) gives each rule.
 8. **Agreement** between the reference segment's timing and the reference
    spectrum's adaptive peak.
 
-Today `analyze` prepares the baseline, support and unsmoothed or fixed-filter
-input once, then calls `detect_peaks` and `detect_plateaus`. Both return
-records after exclusions and crossing timing. A script can call
-`prepare_detector_input` once and pass its result to either detector with
-new thresholds. The prepared values are read-only and span the original window.
-`estimate_spectrum` still computes its own baseline and support until core
-summaries step 1.
+The support record from `find_support` holds the baseline and the selected
+native runs. Both `estimate_spectrum` and `prepare_detector_input` accept
+this record. `analyze` returns the reference spectrum alongside both detectors.
+Guided preparation computes each additional measured segment's spectrum on
+demand. Each segment records the cutoff and the availability of its guide.
 
 **Step functions** stay public for scripts and tests. Each takes the results
 of earlier steps instead of recomputing them. Examples are `fit_baseline`,

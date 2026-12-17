@@ -33,11 +33,11 @@ Read the prototype before implementing it
 | `spectrum.periodogram` | Periodic Hann taper; `scipy.signal.periodogram` with `detrend=False`, one-sided, density scaling; `nfft = max(2048, 2**ceil(log2(n)))` | Working |
 | `spectrum.support` | Support duration `(n - 1) × interval`; resolution is its reciprocal | Working |
 | `spectrum.bands` | Integrate the piecewise-constant density over the cell around each bin centre, by exact overlap with the band. End cells are extrapolated. | Working |
-| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Planned (core summaries) |
-| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Planned (core summaries) |
+| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Working |
+| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Working |
 | `spectrum.dpss` | `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` | Deferred |
-| `detect.prepare` | [Detector input](#detector-input) | Working for a fixed cutoff of order 2 |
-| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Planned (core summaries) |
+| `detect.prepare` | [Detector input](#detector-input) | Working for off, fixed and spectrum-guided smoothing of order 2 |
+| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Working |
 | `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
 | `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Working for peaks and two plateau modes |
 | `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossing interpolation is optional. | Working |
@@ -124,12 +124,16 @@ support duration and the regularized duration. A missing target falls back to
 zero and the Nyquist frequency. The samples-per-cycle limit applies only to
 the adaptive search, never to fixed-band power.
 
+The absolute peak tolerance is in density per cycle/min. Its equivalent in density per hertz is 6e-29. A scaled-down sine can fall below it. The [seeded noise control](../../tests/numerics/test_spectrum.py) yields a unique peak and changes the complete-cycle count under guided smoothing.
+Fixed bands report unsupported, bare, limited or strong duration support. The default lower boundaries are 2, 3 and 5 cycles.
+An adaptive peak without a frequency has no edge flag. A fixed-band peak inherits the reason its band power is unavailable.
+
 **Padding is part of the contract.** Take a 300-sample sine at 0.26667
 cycles/min, sampled every 0.1 min. The padded estimate peaks at 0.2685546875
 cycles/min, and an unpadded periodogram peaks at 0.2666666667 cycles/min.
 Version 1 reports the padded value.
 
-**Named bands** (core summaries). The prototype derives its four fixed bands from a target
+**Named bands**. The prototype derives its four fixed bands from a target
 range and a primary range, with `target.low < primary.low < primary.high <
 target.high`. The slow band is `[target.low, primary.low]` and the fast band
 is `[primary.high, target.high]`. OscarKit settings hold a target range and a
@@ -152,7 +156,7 @@ express the prototype's four bands exactly.
   - the output is not finite.
 
   Other segments still give measurements.
-- **Spectrum-guided** (core summaries) is an explicit option and never a default. Each
+- **Spectrum-guided** is an explicit option and never a default. Each
   measured segment's own adaptive spectral peak sets its cutoff
   (`detect.guide`). Under `longest_segment`, that segment is the reference
   segment. A segment without a supported peak is detected unfiltered and
@@ -351,6 +355,8 @@ results may change.
 | Timing for segments other than the reference | Not reported | Reported |
 | Tied crossing slopes on different time units | Rounding the second marks 1 through 8 to minutes gives the falling edges of an alternating 0-to-4 signal a slightly larger median slope magnitude. | The native second clock gives exactly 4 signal units/s in both directions. Both detectors choose rising and measure a 2 s interval. [Clock and slope test](../../tests/numerics/test_detectors.py) |
 | Status names and partial results | Mixed vocabularies | The `Status` enum above. A flat segment and an isolated sample give zero events and [one unanalyzed segment](../../tests/integration/test_starter.py). An [unrepresentable grid](../../tests/numerics/test_spectrum.py) reports `NUMERICAL_LIMIT`. |
+| Segment count under longest-segment support with exclusions | The exclusion path counts segments after selection. | Count all available segments in the window. For [25 samples with one central exclusion](../../tests/numerics/test_spectrum.py), the window has two segments and the detector measures the earlier one. |
+| Spectral availability details | A missing peak has a false edge flag. A fixed peak can have a generic unsupported-band status. | The edge flag is unavailable with its peak. A fixed peak carries its band’s specific reason. [Manufactured captures](../../tests/reference/test_detector_records.py) |
 | Support label | `observed_segments_with_explicit_exclusions` for any support with several segments, even with no excluded sample | The support status, with the policy and the excluded-sample count as separate fields |
 | Unknown sampling interval under all-segments support | Comparing gaps with an unknown interval can split contiguous samples into singletons. | Known finite runs keep their bounds. On [0, 1 and 3 s](../../tests/numerics/test_detectors.py) both policies report one segment with `UNKNOWN_SAMPLING_INTERVAL` and unavailable counts. |
 | Preparation label | `per_segment_spectral_guides` for any preparation with several segments, even with smoothing off | The smoothing applied to each segment |

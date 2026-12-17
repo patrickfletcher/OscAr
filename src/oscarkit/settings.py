@@ -91,6 +91,91 @@ def validate_sampling(max_gap_intervals: float, bridge_max_s: float) -> None:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class FrequencyBand:
+    """A named, positive frequency interval in hertz."""
+
+    name: str
+    low_hz: float
+    high_hz: float
+
+    def __post_init__(self) -> None:
+        """Validate the name and frequency range."""
+        if not self.name or not self.name.isidentifier():
+            raise ValueError("Give each frequency band an identifier.")
+        _frequency_bounds(self.low_hz, self.high_hz)
+
+
+def _frequency_bounds(low: float, high: float) -> None:
+    if not 0 < low < high or not isfinite(high):
+        raise ValueError("Band edges must be increasing, positive and finite in hertz.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpectrumSettings:
+    """Reference spectrum, search support and named fixed frequency bands."""
+
+    detrend: Literal["none", "constant", "linear"] = "constant"
+    target_hz: tuple[float, float] | None = None
+    bands: tuple[FrequencyBand, ...] = ()
+    primary_band: str = "primary"
+    minimum_cycles: float = 2.0
+    limited_cycles: float = 3.0
+    strong_cycles: float = 5.0
+    minimum_samples_per_cycle: float = 5.0
+
+    def __post_init__(self) -> None:
+        """Validate frequency ranges and duration requirements."""
+        if self.detrend not in ("none", "constant", "linear"):
+            raise ValueError("Choose none, constant or linear for spectral detrending.")
+        if self.target_hz is not None:
+            _frequency_bounds(*self.target_hz)
+            object.__setattr__(self, "target_hz", tuple(self.target_hz))
+        bands = tuple(self.bands)
+        if not all(isinstance(b, FrequencyBand) for b in bands):
+            raise ValueError("Supply FrequencyBand objects for spectral bands.")
+        if len({b.name for b in bands}) != len(bands):
+            raise ValueError("Each named frequency band needs a unique name.")
+        object.__setattr__(self, "bands", bands)
+        if (
+            not 0 < self.minimum_cycles <= self.limited_cycles <= self.strong_cycles
+            or not isfinite(self.strong_cycles)
+        ):
+            raise ValueError(
+                "Spectral support tiers need increasing positive, finite cycle counts."
+            )
+        if (
+            not isfinite(self.minimum_samples_per_cycle)
+            or self.minimum_samples_per_cycle < 2
+        ):
+            raise ValueError(
+                "Supply at least two samples per cycle for the spectral search."
+            )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AgreementSettings:
+    """Harmonics and resolution-cell tolerance for comparing frequencies."""
+
+    half_cells: float = 0.5
+    harmonics: tuple[int, ...] = (1, 2, 3)
+
+    def __post_init__(self) -> None:
+        """Validate the harmonic search and tolerance."""
+        harmonics = tuple(self.harmonics)
+        if (
+            not harmonics
+            or any(type(h) is not int or h < 1 for h in harmonics)
+            or tuple(sorted(set(harmonics))) != harmonics
+        ):
+            raise ValueError("Supply increasing, distinct positive integer harmonics.")
+        object.__setattr__(self, "harmonics", harmonics)
+        if not isfinite(self.half_cells) or self.half_cells <= 0:
+            raise ValueError(
+                "The tolerance in resolution cells must be positive and finite."
+            )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PeakSettings:
     """Reversal threshold and span level for peak cycles."""
 
@@ -143,6 +228,9 @@ class DetectorInputSettings:
     minimum_range: float = 0.0
     interpolate_crossings: bool = True
     lowpass_cutoff_hz: float | None = None
+    spectrum_guided: bool = False
+    guide_multiplier: float = 4.0
+    guide_nyquist_fraction: float = 0.8
 
     def __post_init__(self) -> None:
         """Check the range anchors, floor and crossing convention."""
@@ -162,6 +250,20 @@ class DetectorInputSettings:
             )
         if type(self.interpolate_crossings) is not bool:
             raise ValueError("Interpolate crossings must be boolean.")
+        if type(self.spectrum_guided) is not bool:
+            raise ValueError("Spectrum-guided smoothing must be boolean.")
+        if self.spectrum_guided and self.lowpass_cutoff_hz is not None:
+            raise ValueError(
+                "Choose either a fixed cutoff or spectrum-guided smoothing."
+            )
+        if (
+            not isfinite(self.guide_multiplier)
+            or self.guide_multiplier <= 0
+            or not 0 < self.guide_nyquist_fraction < 1
+        ):
+            raise ValueError(
+                "Use a positive guide multiplier and a Nyquist fraction below one."
+            )
         cutoff = self.lowpass_cutoff_hz
         if cutoff is not None and (
             isinstance(cutoff, (bool, str)) or not isfinite(cutoff) or cutoff <= 0
@@ -195,10 +297,14 @@ class AnalysisSettings:
     peak: PeakSettings = field(default_factory=PeakSettings)
     plateau: PlateauSettings = field(default_factory=PlateauSettings)
     support: SupportSettings = field(default_factory=SupportSettings)
+    spectrum: SpectrumSettings = field(default_factory=SpectrumSettings)
+    agreement: AgreementSettings = field(default_factory=AgreementSettings)
 
     def __post_init__(self) -> None:
         """Check the settings sections and the sampling and timing limits."""
         for name, section, expected in (
+            ("spectrum", self.spectrum, SpectrumSettings),
+            ("agreement", self.agreement, AgreementSettings),
             ("peak", self.peak, PeakSettings),
             ("plateau", self.plateau, PlateauSettings),
             ("detector_input", self.detector_input, DetectorInputSettings),

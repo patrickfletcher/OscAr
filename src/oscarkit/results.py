@@ -256,6 +256,17 @@ class PreparedSegment:
     status: Status
     analyzed_duration_s: float | None
     filter_grid: FilterGrid | None
+    cutoff_hz: float | None = None
+    guide_status: Status = Status.NOT_REQUESTED
+
+    @property
+    def smoothing(self) -> str:
+        """Return the applied smoothing mode, or the filter failure status."""
+        if self.filter_grid is None:
+            return "off"
+        if self.filter_grid.status != Status.OK:
+            return self.filter_grid.status.value
+        return "guided" if self.guide_status == Status.OK else "fixed"
 
     @property
     def sample_slice(self) -> tuple[int, int]:

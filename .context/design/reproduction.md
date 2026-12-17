@@ -156,7 +156,7 @@ matched the nine captures in `tests/reference/` within the
 [contract tolerances and intended differences](methods.md#intended-differences-from-the-prototype).
 It checks native indices, resolved thresholds, events, cycles, states and
 supplementary extrema. Each detector uses its own captured floor on the same
-prepared samples. Core summaries will check timing rows, summaries and spectra.
+prepared samples. The same captures check reference support, spectral densities, band powers and peaks. Timing and detector summaries follow.
 Add a case only when a slice needs a reference these lack, such as alternating pulses
 for the timing summaries, and pair a new periodic case with a drift-and-noise
 control under the same settings. Generated cases are test fixtures, not
@@ -196,10 +196,10 @@ observation key). A partial or missing status names the
 | Raw level | Start, end, mean and median of retained native samples | Missing; core summaries |
 | Baseline correction | Fit status, support count, parameters and fit error; mean, minimum and maximum of the fitted curve; subtraction or fractional change; split fits when samples are excluded | Partial: curve summaries in core summaries |
 | Size of the corrected signal | Spreads P99–P1, P95–P5 and interquartile; range (maximum − minimum); centered RMS variation on the reference segment | Missing; core summaries |
-| Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Partial: one support record in core records |
-| Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Partial: grid, total power, resolution and single-band power. The rest in core summaries. |
+| Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Done |
+| Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Done |
 | Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
-| Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Partial: guided cutoff, as an explicit option, in core summaries |
+| Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the spectral peak, capped at a fraction of the Nyquist frequency) | Done |
 | Peak detector summary | Event and cycle counts; analyzed duration; cycle duration mean, SD and CV; amplitude mean and median; mean span duration and mean duration outside the span; span fraction; slope means; rejected cycles | Partial: counts include unanalyzed segments alongside the status of the measured segments. Remaining summaries in core summaries. |
 | Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Partial. Transition and cycle counts, analyzed duration and cycle records work. Core summaries adds the state and remaining cycle summaries. |
 | Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Partial: the rest in core summaries |

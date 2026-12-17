@@ -13,6 +13,7 @@ from oscarkit.compute import (
     detect_peaks,
     detect_plateaus,
     estimate_spectrum,
+    find_support,
     fit_trend,
     prepare_detector_input,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "detect_plateaus",
     "estimate_spectrum",
     "export_results",
+    "find_support",
     "fit_trend",
     "infer_cadence",
     "load_settings",

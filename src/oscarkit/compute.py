@@ -5,12 +5,15 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from oscarkit._analysis_support import AnalysisSupport
+from oscarkit._analysis_support import find_support as find_support
 from oscarkit._baseline import BaselineResult
 from oscarkit._baseline import fit_trend as fit_trend
 from oscarkit._detect import PreparedDetectorInput as PreparedDetectorInput
 from oscarkit._detect import detect_peaks as detect_peaks
 from oscarkit._detect import detect_plateaus as detect_plateaus
 from oscarkit._detect import prepare_detector_input as prepare_detector_input
+from oscarkit._spectrum import SpectrumResult
 from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.results import DetectorResult
@@ -23,6 +26,7 @@ __all__ = [
     "detect_peaks",
     "detect_plateaus",
     "estimate_spectrum",
+    "find_support",
     "fit_trend",
     "prepare_detector_input",
 ]
@@ -35,6 +39,16 @@ class ObservationResult:
     prepared: PreparedDetectorInput
     peak: DetectorResult
     plateau: DetectorResult
+
+    @property
+    def support(self) -> AnalysisSupport:
+        """Return the selected support shared by every method."""
+        return self.prepared.support
+
+    @property
+    def spectrum(self) -> SpectrumResult:
+        """Return the unsmoothed reference spectrum."""
+        return self.prepared.spectrum
 
     @property
     def observation(self) -> Observation:
@@ -65,7 +79,10 @@ class ObservationResult:
 
         The prepared input exposes exactly the samples supplied to both detectors.
         """
-        if self.settings.detector_input.lowpass_cutoff_hz is None:
+        if (
+            self.settings.detector_input.lowpass_cutoff_hz is None
+            and not self.settings.detector_input.spectrum_guided
+        ):
             return self.baseline.corrected.copy()
         return self.prepared.values.copy()
 

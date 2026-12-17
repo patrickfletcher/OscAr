@@ -10,7 +10,9 @@ from oscarkit.settings import (
     AnchoredButterworthTrend,
     BaselineSettings,
     DetectorInputSettings,
+    FrequencyBand,
     PolynomialTrend,
+    SpectrumSettings,
     SupportSettings,
 )
 
@@ -226,3 +228,93 @@ def test_band_support_includes_exact_limits_and_preserves_measured_zero() -> Non
         Observation.from_arrays([0, 1], [5, 5], cadence_s=1)
     ).band_power(0.1, 0.3)
     assert (unavailable.status, unavailable.power) == ("too_few_samples", None)
+
+
+def test_named_bands_and_guidance_use_the_unsmoothed_segment() -> None:
+    # A 16 s sinusoid peaks at 1/16 Hz. Identical primary and denominator
+    # ranges have a power ratio of one. The guide cap is half the Nyquist.
+    from dataclasses import replace
+
+    from oscarkit import find_support
+
+    t = np.arange(256.0)
+    x = np.sin(2 * np.pi * t / 16)
+    band = FrequencyBand(name="pulse", low_hz=1 / 32, high_hz=1 / 8)
+    settings = AnalysisSettings(
+        spectrum=SpectrumSettings(
+            target_hz=(1 / 32, 1 / 8), bands=(band,), primary_band="pulse"
+        ),
+        detector_input=DetectorInputSettings(
+            spectrum_guided=True, guide_multiplier=10, guide_nyquist_fraction=0.5
+        ),
+    )
+    obs = Observation.from_arrays(t, x, cadence_s=1.0)
+    result = analyze(obs, settings)
+    assert estimate_spectrum(find_support(obs, settings)) == result.spectrum
+    assert result.spectrum.adaptive.frequency_hz == 1 / 16
+    assert result.spectrum.relative_primary_power == 1
+    assert result.spectrum.bands[0].support_tier == "strong"
+    assert result.peak.segments[0].cutoff_hz == 0.25
+    # The reference near-zero tolerance is absolute in signal units.
+    tiny = analyze(Observation.from_arrays(t, x * 1e-24, cadence_s=1), settings)
+    assert (
+        tiny.spectrum.adaptive.status
+        is tiny.peak.segments[0].guide_status
+        is Status.ZERO_POWER
+    )
+    assert tiny.peak.segments[0].smoothing == "off"
+    assert np.array_equal(tiny.prepared.values, x * 1e-24)
+    # Each segment has its own guide, including the unfiltered flat second segment.
+    from oscarkit.settings import SupportSettings
+
+    pieces = Observation.from_arrays(
+        np.r_[t, t + 300], np.r_[x, np.zeros_like(x)], cadence_s=1
+    )
+    both = analyze(
+        pieces, replace(settings, support=SupportSettings(policy="all_segments"))
+    )
+    assert [s.smoothing for s in both.peak.segments] == ["guided", "off"]
+    assert both.peak.segments[1].guide_status is Status.ZERO_POWER
+
+
+def test_noise_can_supply_a_spectral_guide() -> None:
+    # Fixed independent noise control in the decision register. Count complete cycles.
+    t = np.arange(256) * 0.5
+    obs = Observation.from_arrays(
+        t, np.random.default_rng(2026).normal(size=256), cadence_s=0.5
+    )
+    spectrum = SpectrumSettings(target_hz=(2 / 60, 10 / 60))
+    off = analyze(obs, AnalysisSettings(spectrum=spectrum))
+    guided = analyze(
+        obs,
+        AnalysisSettings(
+            spectrum=spectrum,
+            detector_input=DetectorInputSettings(spectrum_guided=True),
+        ),
+    )
+    assert guided.spectrum == off.spectrum
+    assert guided.spectrum.adaptive.frequency_hz == 93 / 1024
+    assert (off.peak.n_cycles, guided.peak.n_cycles) == (18, 10)
+
+
+def test_direct_and_named_bands_respect_the_same_target() -> None:
+    # The requested band lies below Nyquist (0.5 Hz) but above the target.
+    t = np.arange(97.0)
+    band = FrequencyBand(name="fast", low_hz=0.12, high_hz=0.2)
+    settings = AnalysisSettings(
+        spectrum=SpectrumSettings(target_hz=(0.01, 0.1), bands=(band,))
+    )
+    spectrum = estimate_spectrum(Observation.from_arrays(t, t, cadence_s=1), settings)
+    direct = spectrum.band_power(band.low_hz, band.high_hz)
+    assert direct.status is spectrum.bands[0].status is Status.BAND_EXCEEDS_NYQUIST
+    assert direct.power is spectrum.bands[0].power is None
+
+
+def test_longest_segment_reports_partition_before_selection() -> None:
+    # A central exclusion bisects 25 samples into two equal 12-sample runs.
+    time = np.arange(25.0) * 15.0
+    obs = Observation.from_arrays(time, time, cadence_s=15, excluded=(time == 180))
+    support = analyze(obs).support
+    assert (support.n_segments, len(support.segments)) == (2, 1)
+    assert (support.n_usable, support.n_selected) == (24, 12)
+    assert support.segments[0].runs == ((0, 12),)

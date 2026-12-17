@@ -6,16 +6,15 @@ from itertools import pairwise
 import numpy as np
 from numpy.typing import NDArray
 
-from oscarkit._baseline import BaselineResult, fit_trend
+from oscarkit._analysis_support import AnalysisSupport, find_support
+from oscarkit._baseline import BaselineResult
 from oscarkit._filters import fixed_lowpass
 from oscarkit._rules import RULE_VERSIONS
+from oscarkit._spectrum import SpectrumResult, estimate_spectrum
 from oscarkit._support import (
     ExcludedSpan,
     Indices,
     clip_states,
-    contiguous_runs,
-    measured_blocks,
-    observed_blocks,
 )
 from oscarkit._timing import edge_timing
 from oscarkit.model import Observation
@@ -47,14 +46,31 @@ type Floats = NDArray[np.float64]
 class PreparedDetectorInput:
     """Corrected and optionally filtered samples on the observation's native clock."""
 
-    observation: Observation
-    settings: AnalysisSettings
-    baseline: BaselineResult
+    support: AnalysisSupport
+    spectrum: SpectrumResult
     segments: tuple[PreparedSegment, ...]
-    reference_segment: int | None
-    excluded_spans: tuple[ExcludedSpan, ...]
     status: Status
     _values: bytes = field(repr=False)
+
+    @property
+    def observation(self) -> Observation:
+        return self.support.observation
+
+    @property
+    def settings(self) -> AnalysisSettings:
+        return self.support.settings
+
+    @property
+    def baseline(self) -> BaselineResult:
+        return self.support.baseline
+
+    @property
+    def reference_segment(self) -> int | None:
+        return self.support.reference_segment
+
+    @property
+    def excluded_spans(self) -> tuple[ExcludedSpan, ...]:
+        return self.support.excluded_spans
 
     @property
     def values(self) -> Floats:
@@ -63,89 +79,84 @@ class PreparedDetectorInput:
 
 
 def prepare_detector_input(
-    observation: Observation, settings: AnalysisSettings | None = None
+    observation: Observation | AnalysisSupport, settings: AnalysisSettings | None = None
 ) -> PreparedDetectorInput:
     """Prepare the selected samples once for both detectors and threshold changes."""
-    if settings is None:
-        settings = AnalysisSettings()
-    baseline = fit_trend(
-        observation,
-        settings.resolved_baseline,
-        max_gap_intervals=settings.max_gap_intervals,
-        bridge_max_s=settings.bridge_max_s,
-    )
-    time, corrected = observation.time_s, baseline.corrected
-    blocks, spans = observed_blocks(
-        observation, corrected, settings.max_gap_intervals, settings.bridge_max_s
-    )
-    interval = observation.cadence_s
-    reference = None
+    if isinstance(observation, AnalysisSupport):
+        support = observation
+        if settings is not None and settings != support.settings:
+            raise ValueError("Use the settings attached to the selected support.")
+    else:
+        support = find_support(observation, settings or AnalysisSettings())
+    spectrum = estimate_spectrum(support)
+    obs = support.observation
+    spec = support.settings.detector_input
+    interval = obs.cadence_s
+    corrected = support.baseline.corrected
     prepared = []
     values = np.full_like(corrected, np.nan)
-    if not blocks:
-        status = (
-            Status.UPSTREAM_UNAVAILABLE
-            if baseline.n_untrended or baseline.n_zero_denominator
-            else baseline.status
-        )
-    else:
-        blocks, reference = measured_blocks(time, blocks, settings.support)
-        for i, block in enumerate(blocks):
-            t = time[block]
-            x = corrected[block]
-            grid = None
-            cutoff = settings.detector_input.lowpass_cutoff_hz
-            status = Status.OK
-            if interval is None:
-                status = (
-                    Status.TOO_FEW_SAMPLES
-                    if len(t) < 2
-                    else Status.UNKNOWN_SAMPLING_INTERVAL
+    for i, selected in enumerate(support.segments):
+        block = selected.indices(obs.sample_offset)
+        t, x = obs.time_s[block], corrected[block]
+        grid = None
+        cutoff = spec.lowpass_cutoff_hz
+        guide_status = Status.NOT_REQUESTED
+        if spec.spectrum_guided:
+            guide = (
+                spectrum
+                if i == support.reference_segment
+                else estimate_spectrum(support, segment=i)
+            )
+            guide_status = guide.adaptive.status
+            frequency = guide.adaptive.frequency_hz
+            if frequency is not None and interval is not None:
+                cutoff = min(
+                    spec.guide_multiplier * frequency,
+                    spec.guide_nyquist_fraction * 0.5 / interval,
                 )
-            elif cutoff is not None:
-                grid, filtered = fixed_lowpass(t, x, interval, cutoff)
-                status = grid.status
-                if filtered is not None:
-                    values[block] = filtered
-            elif len(t) < 2:
-                status = Status.TOO_FEW_SAMPLES
-            else:
-                values[block] = x
-            native = block + observation.sample_offset
-            runs = tuple((int(r[0]), int(r[-1]) + 1) for r in contiguous_runs(native))
-            duration = (
-                float(np.sum(np.diff(t)[np.diff(block) == 1]))
+        status = Status.OK
+        if interval is None:
+            status = (
+                Status.TOO_FEW_SAMPLES
+                if len(t) < 2
+                else Status.UNKNOWN_SAMPLING_INTERVAL
+            )
+        elif cutoff is not None:
+            grid, filtered = fixed_lowpass(t, x, interval, cutoff)
+            status = grid.status
+            if filtered is not None:
+                values[block] = filtered
+        elif len(t) < 2:
+            status = Status.TOO_FEW_SAMPLES
+        else:
+            values[block] = x
+        prepared.append(
+            PreparedSegment(
+                segment=i,
+                start=selected.runs[0][0],
+                stop=selected.runs[-1][1],
+                start_s=selected.start_s,
+                end_s=selected.end_s,
+                runs=selected.runs,
+                analyzed_duration_s=selected.observed_duration_s
                 if status == Status.OK
-                else None
+                else None,
+                status=status,
+                filter_grid=grid,
+                cutoff_hz=cutoff,
+                guide_status=guide_status,
             )
-            prepared.append(
-                PreparedSegment(
-                    segment=i,
-                    start=runs[0][0],
-                    stop=runs[-1][1],
-                    start_s=float(t[0]),
-                    end_s=float(t[-1]),
-                    runs=runs,
-                    analyzed_duration_s=duration,
-                    status=status,
-                    filter_grid=grid,
-                )
-            )
-        status = (
-            Status.OK
-            if any(s.status == Status.OK for s in prepared)
-            else next(
-                (s.status for s in prepared if s.status != Status.TOO_FEW_SAMPLES),
-                Status.TOO_FEW_SAMPLES,
-            )
+        )
+    status = support.status
+    if prepared and not any(s.status == Status.OK for s in prepared):
+        status = next(
+            (s.status for s in prepared if s.status != Status.TOO_FEW_SAMPLES),
+            Status.TOO_FEW_SAMPLES,
         )
     return PreparedDetectorInput(
-        observation=observation,
-        settings=settings,
-        baseline=baseline,
+        support=support,
+        spectrum=spectrum,
         segments=tuple(prepared),
-        reference_segment=reference,
-        excluded_spans=spans,
         status=status,
         _values=values.tobytes(),
     )
@@ -503,6 +514,8 @@ def _measure_segment(
         runs=source.runs,
         status=source.status,
         filter_grid=source.filter_grid,
+        cutoff_hz=source.cutoff_hz,
+        guide_status=source.guide_status,
         analyzed_duration_s=source.analyzed_duration_s,
         timing=EdgeTiming(status=source.status),
     )
@@ -553,6 +566,14 @@ def _detect(
         or settings.support != original.support
         or settings.max_gap_intervals != original.max_gap_intervals
         or settings.bridge_max_s != original.bridge_max_s
+        or settings.spectrum != original.spectrum
+        or settings.agreement.half_cells != original.agreement.half_cells
+        or settings.detector_input.spectrum_guided
+        != original.detector_input.spectrum_guided
+        or settings.detector_input.guide_multiplier
+        != original.detector_input.guide_multiplier
+        or settings.detector_input.guide_nyquist_fraction
+        != original.detector_input.guide_nyquist_fraction
         or settings.detector_input.lowpass_cutoff_hz
         != original.detector_input.lowpass_cutoff_hz
     ):
@@ -595,6 +616,8 @@ def _detect(
         "cycles.values",
         "timing.edges",
     ]
+    if settings.detector_input.spectrum_guided:
+        rules.append("detect.guide")
     if prepared.excluded_spans:
         rules.append("excluded_span")
     return DetectorResult(
@@ -609,7 +632,12 @@ def _detect(
         timing=timing,
         analyzed_duration_s=sum(durations) if durations else None,
         excluded_spans=prepared.excluded_spans,
-        rule_versions=tuple(RULE_VERSIONS[r] for r in rules),
+        rule_versions=tuple(RULE_VERSIONS[r] for r in rules)
+        + (
+            prepared.spectrum.rule_versions
+            if settings.detector_input.spectrum_guided
+            else ()
+        ),
     )
 
 

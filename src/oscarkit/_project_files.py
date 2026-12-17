@@ -69,6 +69,9 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
     peak = settings.pop("peak")
     plateau = settings.pop("plateau")
     support = settings.pop("support")
+    spectral = settings.pop("spectrum")
+    bands = spectral.pop("bands")
+    agreement = settings.pop("agreement")
     baseline_table = ""
     if isinstance(settings["baseline"], dict):
         baseline = settings.pop("baseline")
@@ -88,6 +91,11 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
             + _toml_fields(plateau)
             + "\n[support]\n"
             + _toml_fields(support)
+            + "\n[agreement]\n"
+            + _toml_fields(agreement)
+            + "\n[spectrum]\n"
+            + _toml_fields(spectral)
+            + "".join("\n[[spectrum.bands]]\n" + _toml_fields(band) for band in bands)
         ).encode("utf-8"),
         WINDOWS: _table(
             ("window_id", "start_s", "end_s", "note", "allow_mark_crossing"),

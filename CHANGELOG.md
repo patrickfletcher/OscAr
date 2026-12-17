@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Each observation returns its reference spectrum, named band powers, relative primary power and spectral peak. An optional per-segment guide sets detector smoothing.
+
 - Python scripts can measure plateau transitions with relative or absolute
   thresholds. Results include high and low states, censored edges and the
   native samples that confirm each crossing.

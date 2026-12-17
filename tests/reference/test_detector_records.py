@@ -10,15 +10,18 @@ import numpy as np
 import pytest
 
 from oscarkit import Status, detect_peaks, detect_plateaus, prepare_detector_input
+from oscarkit._spectrum import SpectrumResult
 from oscarkit.model import Observation, window_slice
 from oscarkit.results import DetectorEvent, DetectorResult
 from oscarkit.settings import (
     AnalysisSettings,
     BaselineSettings,
     DetectorInputSettings,
+    FrequencyBand,
     PeakSettings,
     PlateauSettings,
     PolynomialTrend,
+    SpectrumSettings,
     SupportSettings,
 )
 
@@ -219,6 +222,24 @@ def test_captured_detector_records(case: str) -> None:
             correction=config["baseline"]["correction"],
             split="when_excluded",
         ),
+        spectrum=SpectrumSettings(
+            target_hz=next(
+                (b["low_hz"], b["high_hz"])
+                for b in config["spectral"]["bands"]
+                if b["key"] == "target"
+            ),
+            bands=tuple(
+                FrequencyBand(name=b["key"], low_hz=b["low_hz"], high_hz=b["high_hz"])
+                for b in config["spectral"]["bands"]
+            ),
+            detrend=config["spectral"]["post_correction_detrend"],
+            minimum_cycles=config["spectral"]["exploratory_minimum_cycles"],
+            limited_cycles=config["spectral"]["limited_minimum_cycles"],
+            strong_cycles=config["spectral"]["strong_minimum_cycles"],
+            minimum_samples_per_cycle=config["oscillation"][
+                "minimum_samples_per_cycle"
+            ],
+        ),
         max_gap_intervals=prep["maximum_gap_intervals"],
         bridge_max_s=config["maximum_processing_bridge_s"],
         minimum_intervals=config["oscillation"]["minimum_intervals"],
@@ -239,6 +260,18 @@ def test_captured_detector_records(case: str) -> None:
         ),
     )
     prepared = prepare_detector_input(obs, settings)
+    support = prepared.support
+    captured_support = expected["analysis_support"]
+    for actual, key in (
+        (support.n_selected, "n_points"),
+        (support.n_usable, "total_finite_points"),
+        (support.n_segments, "segment_count"),
+        (support.observed_duration_s, "duration_s"),
+    ):
+        assert actual == pytest.approx(captured_support[key])
+    _compare_spectrum(
+        prepared.spectrum, expected["spectral"], expected["oscillation"]["summary"]
+    )
     # The prototype stored independent floors. Each comparison uses that detector's
     # own captured settings on the very same prepared samples.
     results = (
@@ -285,3 +318,67 @@ def test_captured_detector_records(case: str) -> None:
         "per_segment_spectral_guides",
     )
     assert all(s.filter_grid is None for s in prepared.segments)
+
+
+def _compare_spectrum(
+    result: SpectrumResult, captured: dict[str, Any], summary: dict[str, Any]
+) -> None:
+    # These densities and integrated powers were computed by the independent capture.
+    grid = captured["regularized"]
+    assert result.n_grid == grid["analyzed_n_points"]
+    if captured["spectrum"] is None:
+        assert result.status is result.adaptive.status is Status.TOO_FEW_SAMPLES
+        return
+    assert result.status is Status.OK
+    assert (result.n_filled, result.n_inserted, result.n_timestamp_adjusted) == (
+        grid["resampled_point_count"],
+        grid["inserted_point_count"],
+        grid["timestamp_adjusted_point_count"],
+    )
+    expected_psd = captured["spectrum"]["psd_density"]
+    np.testing.assert_allclose(
+        result.psd, expected_psd, rtol=1e-9, atol=1e-12 * max(expected_psd)
+    )
+    np.testing.assert_allclose(
+        result.frequency_hz,
+        captured["spectrum"]["frequencies_hz"],
+        rtol=1e-12,
+        atol=1e-15,
+    )
+    for band in result.bands:
+        wanted = captured["band_powers"][band.name]
+        assert band.power == (
+            None
+            if wanted["reportable_power"] is None
+            else pytest.approx(wanted["reportable_power"], rel=1e-9)
+        )
+        assert band.cycles_at_lower_edge == pytest.approx(
+            wanted["cycles_at_lower_edge"]
+        )
+        if band.name in captured["peaks"]:
+            assert band.peak.frequency_hz == (
+                None
+                if captured["peaks"][band.name]["frequency_hz"] is None
+                else pytest.approx(
+                    captured["peaks"][band.name]["frequency_hz"], abs=1e-15
+                )
+            )
+    assert result.relative_primary_power == pytest.approx(
+        captured["primary_fraction_of_0p2_2_cpm"]
+    )
+    peak = result.adaptive
+    assert peak.frequency_hz == (
+        None
+        if summary["spectral_frequency_hz"] is None
+        else pytest.approx(summary["spectral_frequency_hz"], abs=1e-15)
+    )
+    assert peak.power == pytest.approx(summary["spectral_total_power"], rel=1e-9)
+    assert (
+        peak.status
+        == {"unique_peak": Status.OK, "zero_or_unavailable_power": Status.ZERO_POWER}[
+            summary["spectral_status"]
+        ]
+    )
+    assert peak.near_edge == (
+        summary["spectral_peak_boundary"] if peak.frequency_hz is not None else None
+    )

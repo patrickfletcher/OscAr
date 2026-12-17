@@ -7,16 +7,53 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from oscarkit._baseline import fit_trend
-from oscarkit._rules import GRID_FLOOR_ATOL, sampling_tolerance_s
-from oscarkit._support import contiguous_runs, measured_blocks, observed_blocks
+from oscarkit._analysis_support import AnalysisSupport, find_support
+from oscarkit._rules import (
+    GRID_FLOOR_ATOL,
+    PEAK_DENSITY_ATOL,
+    PEAK_DENSITY_RTOL,
+    RULE_VERSIONS,
+    sampling_tolerance_s,
+)
 from oscarkit.model import Observation, ObservationKey
 from oscarkit.results import Status
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import AnalysisSettings, SpectrumSettings
 
 type Floats = NDArray[np.float64]
 type Detrend = Literal["none", "constant", "linear"]
 _DEFAULT_SETTINGS = AnalysisSettings()
+
+
+SPECTRAL_RULES = tuple(
+    RULE_VERSIONS[name]
+    for name in (
+        "spectrum.grid",
+        "spectrum.detrend",
+        "spectrum.periodogram",
+        "spectrum.support",
+        "spectrum.bands",
+        "spectrum.peak",
+        "spectrum.adaptive",
+    )
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpectralPeak:
+    """Unique maximum and integrated power inside the specified search range."""
+
+    status: Status
+    low_hz: float | None = None
+    high_hz: float | None = None
+    frequency_hz: float | None = None
+    density: float | None = None
+    power: float | None = None
+    near_edge: bool | None = None
+
+    @property
+    def spectral_period_s(self) -> float | None:
+        """Return the reciprocal of the peak frequency."""
+        return 1 / self.frequency_hz if self.frequency_hz else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +66,11 @@ class BandPower:
     unit: str
     status: Status
     power: float | None = None
+    name: str | None = field(default=None, kw_only=True)
+    support_tier: str | None = field(default=None, kw_only=True)
+    peak: SpectralPeak = field(
+        default=SpectralPeak(status=Status.NOT_REQUESTED), kw_only=True
+    )
     cycles_at_lower_edge: float | None = None
     samples_per_cycle_at_upper_edge: float | None = None
     detail: str | None = field(default=None, kw_only=True)
@@ -51,7 +93,20 @@ class SpectrumResult:
     n_filled: int = 0
     unused_tail_s: float | None = None
     support_duration_s: float | None = None
+    rule_versions: tuple[str, ...] = field(default=SPECTRAL_RULES, kw_only=True)
+    target_high_hz: float | None = field(default=None, kw_only=True)
+    n_inserted: int | None = None
+    n_timestamp_adjusted: int | None = None
+    window_coverage: float | None = None
+    unanalyzed_duration_s: float | None = None
+    native_duration_s: float | None = None
     nfft: int | None = None
+    adaptive: SpectralPeak = field(
+        default=SpectralPeak(status=Status.NOT_REQUESTED), kw_only=True
+    )
+    bands: tuple[BandPower, ...] = field(default=(), kw_only=True)
+    relative_primary_power: float | None = field(default=None, kw_only=True)
+    relative_primary_status: Status = field(default=Status.NOT_APPLICABLE, kw_only=True)
     _frequency: bytes = field(default=b"", repr=False)
     _density: bytes = field(default=b"", repr=False)
     detail: str | None = field(default=None, kw_only=True)
@@ -120,11 +175,16 @@ class SpectrumResult:
             cycles_at_lower_edge=cycles,
             samples_per_cycle_at_upper_edge=(1 / self.cadence_s) / high_hz,
         )
-        frequencies = self.frequency_hz
-        if high_hz > 0.5 / self.cadence_s:
+        if high_hz > 0.5 / self.cadence_s or (
+            self.target_high_hz is not None and high_hz > self.target_high_hz
+        ):
             return replace(result, status=Status.BAND_EXCEEDS_NYQUIST)
         if cycles < minimum_cycles:
             return replace(result, status=Status.INSUFFICIENT_DURATION)
+        return replace(result, power=self._integral(low_hz, high_hz))
+
+    def _integral(self, low_hz: float, high_hz: float) -> float:
+        frequencies = self.frequency_hz
         # Bound each bin by the midpoints to its neighbors, including a
         # partial endpoint cell when a band edge cuts across it.
         midpoints = frequencies[:-1] + np.diff(frequencies) / 2
@@ -136,7 +196,7 @@ class SpectrumResult:
         widths = np.maximum(
             0.0, np.minimum(edges[1:], high_hz) - np.maximum(edges[:-1], low_hz)
         )
-        return replace(result, power=float(np.sum(widths * self.psd)))
+        return float(np.sum(widths * self.psd))
 
 
 def _detrended(values: Floats, mode: Detrend) -> Floats:
@@ -152,62 +212,62 @@ def _detrended(values: Floats, mode: Detrend) -> Floats:
 
 
 def estimate_spectrum(
-    observation: Observation,
-    settings: AnalysisSettings = _DEFAULT_SETTINGS,
+    observation: Observation | AnalysisSupport,
+    settings: AnalysisSettings | None = None,
     *,
-    detrend: Detrend = "constant",
+    detrend: Detrend | None = None,
     segment: int | None = None,
 ) -> SpectrumResult:
-    """Measure the Hann power spectrum without running an event detector.
+    """Measure the unsmoothed reference spectrum or one selected segment.
 
-    By default use the longest measured stretch, choosing the earliest tie.
-    With all segments selected, pass their zero-based index to inspect one.
-    The grid starts at the first retained sample and uses the recording cadence.
-    Ten retained samples and ten grid points are required.
+    Pass an existing support record to reuse the baseline and native samples.
+    Segment indices follow the selected support policy, starting at zero.
     """
+    if isinstance(observation, AnalysisSupport):
+        support = observation
+        if settings is not None and settings != support.settings:
+            raise ValueError("Use the settings attached to the selected support.")
+    else:
+        support = find_support(observation, settings or _DEFAULT_SETTINGS)
+    mode = support.settings.spectrum.detrend if detrend is None else detrend
+    if mode not in ("none", "constant", "linear"):
+        raise ValueError("Choose none, constant or linear for spectral detrending.")
+    if segment is not None and (
+        type(segment) is not int or not 0 <= segment < len(support.segments)
+    ):
+        raise ValueError(
+            "Choose a nonnegative measured segment index within the selected support."
+        )
+    selected = support.reference_segment if segment is None else segment
+    spectrum = _estimate(support, mode, selected)
+    return _profile(
+        spectrum, support.settings.spectrum, support.settings.agreement.half_cells
+    )
+
+
+def _estimate(
+    support: AnalysisSupport, detrend: Detrend, selected: int | None
+) -> SpectrumResult:
     from scipy.signal import periodogram  # type: ignore[import-untyped]
 
-    if detrend not in ("none", "constant", "linear"):
-        raise ValueError("Choose none, constant or linear for spectral detrending.")
-    if segment is not None and (type(segment) is not int or segment < 0):
-        raise ValueError("Choose a nonnegative measured segment index.")
-    baseline = fit_trend(
-        observation,
-        settings.resolved_baseline,
-        max_gap_intervals=settings.max_gap_intervals,
-        bridge_max_s=settings.bridge_max_s,
-    )
-    values = baseline.corrected
-    blocks, _ = observed_blocks(
-        observation, values, settings.max_gap_intervals, settings.bridge_max_s
-    )
+    observation = support.observation
+    values = support.baseline.corrected
     cadence = observation.cadence_s
     result = SpectrumResult(
-        observation.key, baseline.unit, cadence, detrend, baseline.status
+        observation.key, support.baseline.unit, cadence, detrend, support.status
     )
-    if not blocks:
-        if baseline.n_untrended or baseline.n_zero_denominator:
-            return replace(
-                result,
-                status=Status.UPSTREAM_UNAVAILABLE,
-                detail=baseline.status.description,
-            )
-        return result
+    if selected is None:
+        return replace(result, detail=support.baseline.status.description)
+    segment = support.segments[selected]
+    indices = segment.indices(observation.sample_offset)
     times = observation.time_s
-    blocks, reference = measured_blocks(times, blocks, settings.support)
-    selected = reference if segment is None else segment
-    if selected >= len(blocks):
-        raise ValueError("The requested segment is outside the measured stretches.")
-    indices = blocks[selected]
-    native = indices + observation.sample_offset
     result = replace(
         result,
         segment=selected,
-        n_native=len(native),
-        sample_slice=(int(native[0]), int(native[-1]) + 1),
-        observed_slices=tuple(
-            (int(run[0]), int(run[-1]) + 1) for run in contiguous_runs(native)
-        ),
+        n_native=len(indices),
+        sample_slice=(segment.runs[0][0], segment.runs[-1][1]),
+        observed_slices=segment.runs,
+        native_duration_s=segment.end_s - segment.start_s,
     )
     if cadence is None:
         return replace(result, status=Status.UNKNOWN_SAMPLING_INTERVAL)
@@ -237,10 +297,17 @@ def estimate_spectrum(
     right = np.searchsorted(elapsed, grid).clip(0, len(elapsed) - 1)
     left = np.maximum(right - 1, 0)
     nearest = np.minimum(np.abs(grid - elapsed[left]), np.abs(grid - elapsed[right]))
+    n_resampled = int(np.count_nonzero(nearest > sampling_tolerance_s(cadence)))
+    n_inserted = int(np.maximum(0, np.rint(np.diff(elapsed) / cadence) - 1).sum())
+    window_duration = float(times[-1] - times[0])
     nfft = max(2048, 1 << (n_grid - 1).bit_length())
     result = replace(
         result,
-        n_filled=int(np.count_nonzero(nearest > sampling_tolerance_s(cadence))),
+        n_filled=n_resampled,
+        n_inserted=n_inserted,
+        n_timestamp_adjusted=max(0, n_resampled - n_inserted),
+        window_coverage=min(1.0, float(grid[-1]) / window_duration),
+        unanalyzed_duration_s=max(0.0, window_duration - float(grid[-1])),
         unused_tail_s=max(0.0, float(elapsed[-1] - grid[-1])),
         support_duration_s=float(grid[-1]),
         nfft=nfft,
@@ -266,4 +333,101 @@ def estimate_spectrum(
         status=Status.OK,
         _frequency=frequencies.tobytes(),
         _density=density.tobytes(),
+    )
+
+
+def _peak(
+    spectrum: SpectrumResult, low: float, high: float, *, adaptive: bool = False
+) -> SpectralPeak:
+    result = SpectralPeak(status=Status.OK, low_hz=low, high_hz=high)
+    if low >= high:
+        return replace(result, status=Status.EMPTY_SEARCH_RANGE)
+    f = spectrum.frequency_hz
+    mask = (low <= f) & (f <= high)
+    density = spectrum.psd[mask]
+    result = replace(result, power=spectrum._integral(low, high))
+    if not density.size:
+        return replace(
+            result,
+            status=Status.ZERO_POWER if adaptive else Status.NO_FREQUENCIES_IN_BAND,
+        )
+    if density.sum() <= PEAK_DENSITY_ATOL:
+        return replace(result, status=Status.ZERO_POWER)
+    if np.allclose(density, density[0], rtol=PEAK_DENSITY_RTOL, atol=PEAK_DENSITY_ATOL):
+        return replace(result, status=Status.FLAT_SPECTRUM)
+    maximum = float(np.max(density))
+    tied = np.flatnonzero(
+        np.isclose(density, maximum, rtol=PEAK_DENSITY_RTOL, atol=PEAK_DENSITY_ATOL)
+    )
+    if len(tied) != 1:
+        return replace(result, status=Status.TIED_MAXIMUM)
+    return replace(result, frequency_hz=float(f[mask][tied[0]]), density=maximum)
+
+
+def _profile(
+    spectrum: SpectrumResult, spec: SpectrumSettings, half_cells: float
+) -> SpectrumResult:
+    interval = spectrum.cadence_s
+    target = spec.target_hz
+    target_high = target[1] if target else (0.5 / interval if interval else 0.0)
+    spectrum = replace(spectrum, target_high_hz=target[1] if target else None)
+    peak = SpectralPeak(status=spectrum.status)
+    if spectrum.status == Status.OK:
+        assert spectrum.support_duration_s is not None
+        assert spectrum.native_duration_s is not None
+        assert interval is not None
+        duration = min(spectrum.support_duration_s, spectrum.native_duration_s)
+        low = max(target[0] if target else 0.0, spec.minimum_cycles / duration)
+        high = min(target_high, 1 / (spec.minimum_samples_per_cycle * interval))
+        peak = _peak(spectrum, low, high, adaptive=True)
+        if peak.frequency_hz is not None:
+            peak = replace(
+                peak,
+                near_edge=min(peak.frequency_hz - low, high - peak.frequency_hz)
+                < half_cells / duration,
+            )
+    bands = []
+    relative_status = Status.NOT_APPLICABLE
+    fraction = None
+    for band in spec.bands:
+        power = spectrum.band_power(
+            band.low_hz, band.high_hz, minimum_cycles=spec.minimum_cycles
+        )
+        cycles = power.cycles_at_lower_edge
+        tier = None
+        if cycles is not None:
+            if cycles < spec.minimum_cycles:
+                tier = "unsupported"
+            elif cycles < spec.limited_cycles:
+                tier = "bare"
+            elif cycles < spec.strong_cycles:
+                tier = "limited"
+            else:
+                tier = "strong"
+        fixed_peak = (
+            _peak(spectrum, band.low_hz, band.high_hz)
+            if power.status == Status.OK
+            else SpectralPeak(
+                status=power.status, low_hz=band.low_hz, high_hz=band.high_hz
+            )
+        )
+        bands.append(replace(power, name=band.name, support_tier=tier, peak=fixed_peak))
+        if band.name == spec.primary_band:
+            relative_status = power.status
+            if power.power is not None:
+                denominator = spectrum.band_power(
+                    band.low_hz, target_high, minimum_cycles=spec.minimum_cycles
+                )
+                relative_status = denominator.status
+                if denominator.power is not None:
+                    if denominator.power > 0:
+                        fraction = power.power / denominator.power
+                    else:
+                        relative_status = Status.ZERO_DENOMINATOR
+    return replace(
+        spectrum,
+        adaptive=peak,
+        bands=tuple(bands),
+        relative_primary_power=fraction,
+        relative_primary_status=relative_status,
     )

@@ -86,7 +86,7 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Core summaries | Step 1: a support record, and the reference spectrum inside `analyze`, with `estimate_spectrum` as a step on the same selected samples; the adaptive spectral peak, named bands, relative primary power and support tiers; the spectrum-guided cutoff as an explicit option. Step 2: the interval, timing and plateau-state summaries, with every landmark measure under its own name; sample accounting, raw level, spreads and RMS variation; event–spectrum agreement. | Step 1: every existing test keeps its values; the captured fixtures match on spectra; the harness runs with the prototype's own detector preparation, with no unexplained difference; the noise-only control behaves as the method contract says. Step 2: the captured fixtures match on summaries; the harness covers every core measurement column with no unexplained difference; the known pulses behave as the method contract says. |
+| Core summaries | The interval, timing and plateau-state summaries, with every landmark measure under its own name. Sample accounting, raw level, spreads and RMS variation. Event–spectrum agreement. | The captured fixtures match on summaries. The harness covers every core measurement column with no unexplained difference. The known pulses behave as the method contract says. |
 
 ## Saved formats
 

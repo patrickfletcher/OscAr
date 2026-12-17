@@ -19,6 +19,9 @@ RULE_VERSIONS = MappingProxyType(
             "spectrum.periodogram": 1,
             "spectrum.support": 1,
             "spectrum.bands": 1,
+            "spectrum.peak": 1,
+            "spectrum.adaptive": 1,
+            "detect.guide": 1,
             "detect.prepare": 1,
             "detect.percentiles": 1,
             "detect.peak": 1,
@@ -39,3 +42,8 @@ FILTER_GAIN_RTOL = 1e-6
 def sampling_tolerance_s(sampling_interval_s: float) -> float:
     """Return the time tolerance for segment breaks and regular-grid matches."""
     return max(GAP_ATOL_S, sampling_interval_s * SAMPLING_INTERVAL_RTOL)
+
+
+# The reference tolerance is a density per cycle/min, converted to density per Hz.
+PEAK_DENSITY_ATOL = 60e-30
+PEAK_DENSITY_RTOL = 1e-12
