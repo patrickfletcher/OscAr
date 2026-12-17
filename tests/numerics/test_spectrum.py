@@ -318,3 +318,20 @@ def test_longest_segment_reports_partition_before_selection() -> None:
     assert (support.n_segments, len(support.segments)) == (2, 1)
     assert (support.n_usable, support.n_selected) == (24, 12)
     assert support.segments[0].runs == ((0, 12),)
+
+
+def test_adaptive_search_includes_exact_two_cycle_lower_edge() -> None:
+    # 64 steps of 6 s give exactly 384 s. Two cycles occupy FFT bin 64.
+    # Subtracting these two endpoints in minutes rounds the span downward.
+    time = 125.0 + 6.0 * np.arange(65)
+    frequency = 2 / 384
+    values = np.cos(2 * np.pi * (time - time[0]) * frequency)
+    result = analyze(
+        Observation.from_arrays(time, values, cadence_s=6),
+        AnalysisSettings(detector_input=DetectorInputSettings(spectrum_guided=True)),
+    )
+    assert result.spectrum.adaptive.low_hz == frequency
+    assert result.spectrum.adaptive.frequency_hz == frequency
+    assert result.peak.segments[0].cutoff_hz == 4 * frequency
+    minutes = time / 60
+    assert 2 / (minutes[-1] - minutes[0]) > 60 * frequency
