@@ -210,7 +210,7 @@ def summarize_samples(support: AnalysisSupport) -> SampleSummary:
     raw = obs.values[finite & ~obs.excluded]
     x = baseline.corrected
     values = x[np.isfinite(x)]
-    base = baseline.trend
+    base = baseline.fitted
     fitted = base[np.isfinite(base)] if base is not None else np.array([])
     pieces = [p for p in baseline.pieces if p.rmse is not None]
     count = sum(p.n_support for p in pieces)

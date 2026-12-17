@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import subprocess
 import sys
@@ -34,7 +35,7 @@ from oscarkit.io import (
 )
 from oscarkit.model import Observation, ObservationKey, Window
 from oscarkit.settings import (
-    AnchoredButterworthTrend,
+    AnchoredButterworthFit,
     BaselineSettings,
     PlateauSettings,
 )
@@ -92,7 +93,7 @@ def test_fresh_process_reproduces_trimmed_samples_and_scoped_exclusion(
         Observation.from_arrays(
             time[indices],
             rec.channel_values("ratio", "R1")[indices],
-            cadence_s=rec.timebase.cadence_s,
+            sampling_interval_s=rec.timebase.sampling_interval_s,
             sample_offset=int(indices[0]),
             unit="ratio",
             key=ObservationKey(
@@ -230,9 +231,7 @@ def test_external_csv_edit_preserves_file_and_draft(tmp_path: Path) -> None:
     [
         "constant_subtract",
         BaselineSettings(
-            trend=AnchoredButterworthTrend(
-                transition_hz=0.005, max_interpolation_gap_s=30
-            ),
+            fit=AnchoredButterworthFit(transition_hz=0.005, max_interpolation_gap_s=30),
             correction="fractional",
         ),
     ],
@@ -303,7 +302,7 @@ def test_recovery_preserves_external_edit_and_journal(
     assert Project.open(project.path).draft.exclusions == pending.exclusions
 
 
-def test_reimport_reorders_named_regions_and_requires_explicit_mapping(
+def test_reimport_reorders_named_rois_and_requires_explicit_mapping(
     tmp_path: Path,
 ) -> None:
     folder, draft = _starter(tmp_path)
@@ -350,12 +349,10 @@ def test_reimport_reorders_named_regions_and_requires_explicit_mapping(
     with pytest.raises(ValueError, match="R1, R2"):
         rebound.reimport_recording(recording)
     with pytest.raises(ValueError, match="row overrides"):
-        rebound.reimport_recording(
-            recording, region_mapping={"R1": "unknown", "R2": "R1"}
-        )
+        rebound.reimport_recording(recording, roi_mapping={"R1": "unknown", "R2": "R1"})
     reconciled = rebound.reimport_recording(
         recording,
-        region_mapping={"R1": "unknown", "R2": "R1"},
+        roi_mapping={"R1": "unknown", "R2": "R1"},
         confirm_row_roles=True,
     )
     assert reconciled.exclusion_reason("First", "R1") == _REASON
@@ -549,3 +546,47 @@ def test_roi_order_breaks_numeric_and_case_ties() -> None:
         "R2",
         "R10",
     ]
+
+
+def test_version_one_project_reopens_and_saves_as_version_two(
+    manufactured_project: Project, tmp_path: Path
+) -> None:
+    # Rewrite the saved files with the version-one names, then update their digests.
+    root = manufactured_project.path
+    control = root / ".oscarkit" / "revision.json"
+    revision = json.loads(control.read_bytes())
+    earlier = {
+        "project.toml": [("schema_version = 2", "schema_version = 1")],
+        "settings.toml": [
+            ("schema_version = 2", "schema_version = 1"),
+            ("fit = ", "trend = "),
+        ],
+    }
+    for name in revision["files"]:
+        if name.endswith("recording.toml"):
+            pairs = [("sampling_interval_s = ", "cadence_s = ")]
+        else:
+            pairs = earlier.get(name, [])
+        text = (root / name).read_text(encoding="utf-8")
+        for old, new in pairs:
+            assert text.count(old) >= 1, (name, old)
+            text = text.replace(old, new)
+        data = text.encode("utf-8")
+        (root / name).write_bytes(data)
+        revision["files"][name] = hashlib.sha256(data).hexdigest()
+    control.write_bytes((json.dumps(revision, indent=2) + "\n").encode("utf-8"))
+    reopened = Project.open(root)
+    assert reopened.draft.recordings == manufactured_project.draft.recordings
+    assert reopened.draft.settings_file == manufactured_project.draft.settings_file
+    export = reopened.export(tmp_path / "exports", include_spectra=False)
+    assert (
+        json.loads((export / "manifest.json").read_bytes())["project_schema_version"]
+        == 1
+    )
+    reopened.save(reopened.draft)
+    assert "schema_version = 2" in (root / "project.toml").read_text(encoding="utf-8")
+    assert not any(
+        "cadence_s" in path.read_text(encoding="utf-8")
+        for path in root.glob("recordings/*/recording.toml")
+    )
+    assert Project.open(root).draft.recordings == manufactured_project.draft.recordings

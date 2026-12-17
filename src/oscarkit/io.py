@@ -82,14 +82,14 @@ class RowOptions:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LayoutOptions(RowOptions):
-    """Recognize region-column headers and optionally rename exported channels."""
+    """Recognize ROI column headers and optionally rename exported channels."""
 
     channel_keys: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ColumnMapping(RowOptions):
-    """Map header names or one-based column numbers to channels and regions."""
+    """Map header names or one-based column numbers to channels and ROIs."""
 
     header: bool
     time_column: Column
@@ -354,9 +354,12 @@ def _read_rows(
         reset_s=reset_s,
         sampling_interval_s=sampling_interval_s,
     )
-    if axis.cadence_s and len(samples) >= 3:
+    if axis.sampling_interval_s and len(samples) >= 3:
         step = samples[-1][1] - samples[-2][1]
-        if step < 0.5 * axis.cadence_s or step > 1.5 * axis.cadence_s:
+        if (
+            step < 0.5 * axis.sampling_interval_s
+            or step > 1.5 * axis.sampling_interval_s
+        ):
             issues.append(
                 ImportIssue(
                     "odd_trailing_step", "Retained the final sample.", samples[-1][0]
@@ -599,8 +602,8 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
     return ColumnMapping(**data)
 
 
-def _named_regions(recording: Recording) -> set[str]:
-    """Find regions whose source labels establish identity across imports."""
+def _named_rois(recording: Recording) -> set[str]:
+    """Find ROIs whose source labels establish identity across imports."""
     selection = recording.source.selection
     named, uncertain = set(), set()
     for column in selection.columns:
@@ -629,8 +632,6 @@ def _reimport_channels(recording: Recording) -> dict[str, str]:
     return {name: next(iter(keys)) for name, keys in aliases.items() if len(keys) == 1}
 
 
-MetaFluorOptions = LayoutOptions
-
 __all__ = [
     "AmbiguousRowsError",
     "CandidateRow",
@@ -639,7 +640,6 @@ __all__ = [
     "ImportResult",
     "LayoutOptions",
     "MappingRequiredError",
-    "MetaFluorOptions",
     "ReaderError",
     "RowOptions",
     "SheetSelectionError",

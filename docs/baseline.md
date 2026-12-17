@@ -50,31 +50,31 @@ meaningful even when it exceeds this numerical limit.
 
 ## Try both on one trace
 
-`fit_trend` is the Python step that fits and applies a baseline.
+`fit_baseline` fits a baseline and applies the chosen correction.
 
 ```python
-from oscarkit import fit_trend
+from oscarkit import fit_baseline
 from oscarkit.model import Observation
-from oscarkit.settings import BaselineSettings, PolynomialTrend
+from oscarkit.settings import BaselineSettings, PolynomialFit
 
 trace = Observation.from_arrays(
-    [0, 1, 2, 3, 4], [90, 100, 120, 100, 90], cadence_s=1, unit="counts"
+    [0, 1, 2, 3, 4], [90, 100, 120, 100, 90], sampling_interval_s=1, unit="counts"
 )
 for mode in ("subtract", "fractional"):
-    baseline = BaselineSettings(trend=PolynomialTrend(degree=0), correction=mode)
-    result = fit_trend(trace, baseline)
+    baseline = BaselineSettings(fit=PolynomialFit(degree=0), correction=mode)
+    result = fit_baseline(trace, baseline)
     print(result.corrected[2], result.unit)  # 20 counts, then 0.2 in unit 1
 ```
 
 To use a fitted baseline for peaks, pass the same choice as
-`AnalysisSettings(baseline=baseline)` to `analyze`. To save it in a
+`ReadoutSettings(baseline=baseline)` to `analyze`. To save it in a
 settings file, add a section like this one for the readout. The practice
 recording's readout is named `ratio`.
 
 ```toml
 [readouts.ratio.baseline]
 correction = "fractional"
-trend = { method = "polynomial", degree = 1 }
+fit = { method = "polynomial", degree = 1 }
 ```
 
 For a filtered fit, the following settings suit a recording sampled about
@@ -88,7 +88,7 @@ stay empty. A longer gap within a fit makes that fit unavailable. Dropping
 [readouts.ratio.baseline]
 correction = "subtract"
 
-[readouts.ratio.baseline.trend]
+[readouts.ratio.baseline.fit]
 method = "anchored_butterworth"
 transition_hz = 0.01
 grid_interval_s = 1

@@ -6,9 +6,9 @@ Update when: a slice, a step of one or a work-stream item lands (delete it, and 
 
 The calculation and the saved formats are ported: every
 [coverage](design/reproduction.md#coverage) row is Done, Deferred or Adopter.
-The remaining work retires the earlier names, rebuilds the desktop around the
-prototype's working parts, then checks reproduction on a full project and
-prepares the release. Each slice follows the
+The remaining work settles the library with property tests and the audit
+fixes, rebuilds the desktop around the prototype's working parts, then checks
+reproduction on a full project and prepares the release. Each slice follows the
 [three port steps](design/reproduction.md#how-a-port-is-done). No slice waits
 for a lab session or for an open decision.
 
@@ -25,13 +25,13 @@ for a lab session or for an open decision.
   [retired](design/reproduction.md#leaving-the-cross-checks) method by method.
 - **Names as code lands.** New and adapted code uses the
   [glossary's terms](../docs/glossary.md) at once. Earlier names leave with
-  the code that used them. Those in kept code leave in the
-  [vocabulary rename](#foundation). The inspector keeps its labels until the
-  desktop rebuild. The guides quote them, and the glossary lists them as other
-  names.
-- **Formats once.** Settings, project files and export columns can change
-  only with an explicit schema change. The version-one saved formats are contracts.
-  Projects saved before these formats are disposable.
+  the code that used them. The inspector keeps its labels until the desktop
+  rebuild. The guides quote them, and the glossary lists them as other names.
+- **Formats once.** Settings, project files and export columns change only
+  with an explicit schema change. Version 2 of each format stays open to the
+  [Foundation](#foundation) slices, and becomes a contract when they land.
+  OscarKit reads version-1 settings files and projects. Earlier projects are
+  disposable.
 - **Guides follow public changes.** The guides describe the current inspector
   and library. A slice that changes a public name, setting, export column or
   documented behavior updates the affected guides and glossary entries in the
@@ -94,22 +94,8 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Vocabulary rename | Replace the [earlier names](#earlier-names) in the library with the glossary's terms: Python names, messages, field labels and help, settings keys, project files and export columns. The settings, project and export schemas move to version 2, and version-one settings and projects migrate in memory. Settings identities change with the schema version. Update the guides, the glossary's other names and the harness adapter in the prototype. | No name in the table remains in the library. Every reproduced value, count and status is unchanged. A version-one settings file and project reopen with the same settings and decisions. The guides' examples run. |
-
-### Earlier names
-
-Code kept from earlier work still carries these names. The inspector's own
-labels and messages leave with the desktop rebuild instead.
-
-| Term | Earlier name, and where it remains |
-| --- | --- |
-| Sampling interval | `infer_cadence`; `cadence_s` on `TimeBase`, `Observation`, `Observation.from_arrays` and `SpectrumResult`; the `cadence_s` key in each project's `recording.toml`; the `spectrum_cadence_s` feature column and the manifest's `cadence_s`; "cadence" in a data error message |
-| Baseline | `fit_trend`; `PolynomialTrend`, `AnchoredButterworthTrend`, `TrendPiece`, `BaselineSettings.trend`, `BaselineResult.trend` and `BaselineResult.n_untrended`; the settings key `baseline.trend` and its field labels, such as "Trend method"; "trend" in settings error messages; the `n_untrended` feature column and the manifest's `baseline.n_untrended` |
-| Amplitude | "height" in the help text of `peak.reversal_fraction` and `peak.minimum_reversal` |
-| Settings | `AnalysisSettings`, with `ReadoutSettings` as an alias; the `recipes` parameters of `column_catalog` and `ProjectSettings.from_readouts`; "recipe" in two error messages and in private names |
-| ROI | `SourceInfo.region_headers`; the `region_mapping` parameter of `Draft.reimport_recording`; "region" in re-import error messages and docstrings |
-| Generic readers | `MetaFluorOptions`, an alias of `LayoutOptions` exported by `oscarkit.io` |
-| Segment, export, excluded span | "block", "stretch", "snapshot" and "footprint" in private names and tests |
+| Property tests | Hypothesis in the test group, and the first four [invariants](design/methods.md#invariants-for-property-tests) as property tests in the numerics layer, on generated signals with gaps, missing samples, exclusions and bridges | Each property passes on at least 100 generated cases, and the numerics layer stays fast. A failure shrinks to a manufactured case, which is fixed or recorded as an intended difference. |
+| Library audit fixes | Fixes for the findings of the two library audits that still hold, and the user's decisions on the rest | Each fix has a regression test built from the finding's manufactured trigger. The guides and the glossary describe every changed name. |
 
 ## Desktop
 

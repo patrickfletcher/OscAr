@@ -3,20 +3,20 @@
 import numpy as np
 import pytest
 
-from oscarkit import infer_cadence
+from oscarkit import infer_sampling_interval
 from oscarkit.model import window_slice
 
 
-def test_cadence_counts_steps_at_the_acquisition_precision() -> None:
+def test_sampling_interval_counts_steps_at_the_acquisition_precision() -> None:
     # The first two steps have different lengths in seconds but the same
     # recorded precision in minutes. A gap cannot change the winning step.
-    assert infer_cadence([10.0, 25.0007, 39.9995, 70.0]) == 15.0
-    assert infer_cadence([0.0, 0.001, 15.001]) == 15.0
+    assert infer_sampling_interval([10.0, 25.0007, 39.9995, 70.0]) == 15.0
+    assert infer_sampling_interval([0.0, 0.001, 15.001]) == 15.0
 
 
 @pytest.mark.parametrize("times", [[], [7.0], [0.0, 0.001], [1.0, 16.0, 46.0]])
-def test_unknown_cadence(times: list[float]) -> None:
-    assert infer_cadence(times) is None
+def test_unknown_sampling_interval(times: list[float]) -> None:
+    assert infer_sampling_interval(times) is None
 
 
 def test_adjacent_windows_and_last_sample() -> None:

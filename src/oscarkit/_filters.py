@@ -27,7 +27,7 @@ def usable_lowpass(b: Floats, a: Floats, cutoff: float) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class FilterGrid:
-    """The grid used to smooth one selected stretch for the event detector."""
+    """The grid used to smooth one selected segment for the detectors."""
 
     status: Status
     n_grid: int = 0
@@ -36,7 +36,7 @@ class FilterGrid:
 
 
 def fixed_lowpass(
-    time: Floats, values: Floats, cadence: float, cutoff: float
+    time: Floats, values: Floats, interval: float, cutoff: float
 ) -> tuple[FilterGrid, Floats | None]:
     """Smooth on an endpoint-preserving grid and return values at native times."""
     from scipy.signal import butter, sosfiltfilt
@@ -45,7 +45,7 @@ def fixed_lowpass(
         return FilterGrid(Status.TOO_FEW_SAMPLES), None
     elapsed = time - time[0]
     with np.errstate(over="ignore"):
-        intervals = elapsed[-1] / cadence
+        intervals = elapsed[-1] / interval
     if intervals >= np.iinfo(np.intp).max // np.dtype(np.float64).itemsize:
         return FilterGrid(
             Status.NUMERICAL_LIMIT,
@@ -54,7 +54,7 @@ def fixed_lowpass(
     n = max(2, round(float(intervals)) + 1)
     step = float(elapsed[-1]) / (n - 1)
     grid_info = FilterGrid(Status.OK, n, step)
-    if cutoff >= 0.5 / cadence or cutoff >= 0.5 / step:
+    if cutoff >= 0.5 / interval or cutoff >= 0.5 / step:
         return replace(
             grid_info,
             status=Status.FILTER_UNSUPPORTED,

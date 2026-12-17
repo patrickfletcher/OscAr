@@ -6,12 +6,12 @@ import pytest
 from oscarkit import Status, analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
-    AnalysisSettings,
-    AnchoredButterworthTrend,
+    AnchoredButterworthFit,
     BaselineSettings,
     DetectorInputSettings,
     FrequencyBand,
-    PolynomialTrend,
+    PolynomialFit,
+    ReadoutSettings,
     SpectrumSettings,
     SupportSettings,
 )
@@ -22,8 +22,8 @@ def test_harmonic_and_hann_normalization(scale: float) -> None:
     # Integer cycles, with the two lobes well separated even under a Hann window.
     t = np.arange(256.0) * 0.5
     signal = scale * (2 * np.sin(2 * np.pi * t / 16) + 3 * np.cos(2 * np.pi * t / 8))
-    obs = Observation.from_arrays(t, signal, cadence_s=0.5, unit="ratio")
-    settings = AnalysisSettings(detector_input=DetectorInputSettings(minimum_range=100))
+    obs = Observation.from_arrays(t, signal, sampling_interval_s=0.5, unit="ratio")
+    settings = ReadoutSettings(detector_input=DetectorInputSettings(minimum_range=100))
     assert analyze(obs, settings).peak.n_cycles == 0
     out = estimate_spectrum(obs, settings, detrend="none")
     assert out.status == "ok"
@@ -41,19 +41,21 @@ def test_power_at_dc_and_nyquist_and_parseval_for_a_short_nonperiodic_signal() -
     t = np.arange(73.0)
     window = 0.5 - 0.5 * np.cos(2 * np.pi * t / len(t))
     for y in (np.ones_like(t) * 0.1, (-1.0) ** t, (t / 12) ** 2 + np.cos(t)):
-        obs = Observation.from_arrays(t, y, cadence_s=1)
+        obs = Observation.from_arrays(t, y, sampling_interval_s=1)
         out = estimate_spectrum(obs, detrend="none")
         expected = np.sum(window**2 * y**2) / np.sum(window**2)
         assert out.total_power == pytest.approx(expected, rel=2e-14)
         assert out.frequency_hz[0] == 0
         assert out.frequency_hz[-1] == 0.5
-    const = Observation.from_arrays(t, np.full_like(t, 0.1), cadence_s=1)
+    const = Observation.from_arrays(t, np.full_like(t, 0.1), sampling_interval_s=1)
     assert estimate_spectrum(const).total_power == 0.0
-    line = Observation.from_arrays(t, 1e8 + t / 4, cadence_s=1)
+    line = Observation.from_arrays(t, 1e8 + t / 4, sampling_interval_s=1)
     assert estimate_spectrum(line, detrend="linear").total_power == pytest.approx(
         0.0, abs=1e-26
     )
-    long = Observation.from_arrays(np.arange(2200.0), np.ones(2200), cadence_s=1)
+    long = Observation.from_arrays(
+        np.arange(2200.0), np.ones(2200), sampling_interval_s=1
+    )
     assert estimate_spectrum(long).nfft == 4096
 
 
@@ -61,27 +63,32 @@ def test_no_join_across_gaps_and_no_spurious_observations_in_a_bridge() -> None:
     t = np.arange(32.0)
     y = 30 + t + np.sin(t)
     mask = t == 14
-    obs = Observation.from_arrays(t, y, excluded=mask, cadence_s=1, sample_offset=40)
-    settings = AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    obs = Observation.from_arrays(
+        t, y, excluded=mask, sampling_interval_s=1, sample_offset=40
+    )
+    settings = ReadoutSettings(support=SupportSettings(policy="all_segments"))
     ref = estimate_spectrum(obs, settings)
     assert ref.segment == analyze(obs, settings).peak.reference_segment == 1
     assert ref.sample_slice == (55, 72)
     assert estimate_spectrum(obs, settings, segment=0).sample_slice == (40, 54)
-    bridged = estimate_spectrum(obs, AnalysisSettings(bridge_max_s=2))
+    bridged = estimate_spectrum(obs, ReadoutSettings(bridge_max_s=2))
     assert bridged.observed_slices == ((40, 54), (55, 72))
     assert (bridged.n_filled, bridged.n_native, bridged.n_grid) == (1, 31, 32)
     y[14] = np.nan
-    missing = Observation.from_arrays(t, y, cadence_s=1, sample_offset=40)
-    assert estimate_spectrum(
-        missing, AnalysisSettings(bridge_max_s=2)
-    ).sample_slice == (55, 72)
-    broken = Observation.from_arrays(np.r_[t, 60 + t], np.r_[y * 0, y * 0], cadence_s=1)
+    missing = Observation.from_arrays(t, y, sampling_interval_s=1, sample_offset=40)
+    assert estimate_spectrum(missing, ReadoutSettings(bridge_max_s=2)).sample_slice == (
+        55,
+        72,
+    )
+    broken = Observation.from_arrays(
+        np.r_[t, 60 + t], np.r_[y * 0, y * 0], sampling_interval_s=1
+    )
     assert estimate_spectrum(broken).sample_slice == (15, 32)
 
 
 def test_irregular_clock_and_partial_tail_are_measured_in_seconds() -> None:
     t = np.r_[np.arange(12.0), 12.2, 13.3, 14.5]
-    obs = Observation.from_arrays(t, 5 + 2 * t, cadence_s=1)
+    obs = Observation.from_arrays(t, 5 + 2 * t, sampling_interval_s=1)
     out = estimate_spectrum(obs, detrend="none")
     assert (out.n_native, out.n_grid, out.n_filled) == (15, 15, 3)
     assert out.unused_tail_s == 0.5
@@ -90,7 +97,7 @@ def test_irregular_clock_and_partial_tail_are_measured_in_seconds() -> None:
         out.psd,
         estimate_spectrum(
             Observation.from_arrays(
-                np.arange(15.0), 5 + 2 * np.arange(15.0), cadence_s=1
+                np.arange(15.0), 5 + 2 * np.arange(15.0), sampling_interval_s=1
             ),
             detrend="none",
         ).psd,
@@ -109,13 +116,16 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
         return out.status
 
     assert (
-        status(Observation.from_arrays(t, t, cadence_s=None))
+        status(Observation.from_arrays(t, t, sampling_interval_s=None))
         == "unknown_sampling_interval"
     )
     assert (
-        status(Observation.from_arrays(t[:9], t[:9], cadence_s=1)) == "too_few_samples"
+        status(Observation.from_arrays(t[:9], t[:9], sampling_interval_s=1))
+        == "too_few_samples"
     )
-    short_grid = estimate_spectrum(Observation.from_arrays(t / 8, t, cadence_s=1))
+    short_grid = estimate_spectrum(
+        Observation.from_arrays(t / 8, t, sampling_interval_s=1)
+    )
     assert short_grid.status is Status.TOO_FEW_SAMPLES
     assert short_grid.detail is not None
     assert "3 points" in short_grid.detail
@@ -124,12 +134,12 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
     band = short_grid.band_power(0.1, 0.2)
     assert band.status is short_grid.status
     assert band.detail == short_grid.detail
-    settings = AnalysisSettings(
-        baseline=BaselineSettings(trend=PolynomialTrend(), correction="fractional")
+    settings = ReadoutSettings(
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="fractional")
     )
-    zero = Observation.from_arrays(t, t * 0, cadence_s=1)
+    zero = Observation.from_arrays(t, t * 0, sampling_interval_s=1)
     assert estimate_spectrum(zero, settings).status == "upstream_unavailable"
-    obs = Observation.from_arrays(t, 2 + (t % 2), cadence_s=1)
+    obs = Observation.from_arrays(t, 2 + (t % 2), sampling_interval_s=1)
     out = estimate_spectrum(obs, settings)
     assert out.psd_unit == "1/Hz"
     assert out.total_power == pytest.approx(0.04)
@@ -140,7 +150,7 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
 def test_band_integral_includes_partial_bins_even_without_a_bin_center() -> None:
     t = np.arange(256.0)
     obs = Observation.from_arrays(
-        t, np.cos(2 * np.pi * t / 8), cadence_s=1, unit="counts"
+        t, np.cos(2 * np.pi * t / 8), sampling_interval_s=1, unit="counts"
     )
     spectrum = estimate_spectrum(obs)
     df = spectrum.bin_spacing_hz
@@ -163,7 +173,7 @@ def test_band_integral_includes_partial_bins_even_without_a_bin_center() -> None
 def test_unrepresentable_density_keeps_its_grid_and_reason() -> None:
     # A finite alternating signal of this size has power above float64's range.
     time = np.arange(16.0)
-    obs = Observation.from_arrays(time, (-1.0) ** time * 1e200, cadence_s=1)
+    obs = Observation.from_arrays(time, (-1.0) ** time * 1e200, sampling_interval_s=1)
     spectrum = estimate_spectrum(obs, detrend="none")
     assert spectrum.status is Status.NUMERICAL_LIMIT
     assert spectrum.detail is not None
@@ -175,8 +185,8 @@ def test_unrepresentable_density_keeps_its_grid_and_reason() -> None:
 def test_unrepresentable_grid_reports_the_same_limit_at_each_step() -> None:
     # An 11 s span at 1e-19 s per point needs more than 2**63 float64 samples.
     time = np.arange(12.0)
-    obs = Observation.from_arrays(time, time, cadence_s=1e-19)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(time, time, sampling_interval_s=1e-19)
+    settings = ReadoutSettings(
         max_gap_intervals=2e19,
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1),
     )
@@ -191,10 +201,10 @@ def test_unrepresentable_grid_reports_the_same_limit_at_each_step() -> None:
     assert peak.n_events is None
 
     baseline = BaselineSettings(
-        trend=AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1),
+        fit=AnchoredButterworthFit(transition_hz=0.1, max_interpolation_gap_s=1),
         correction="subtract",
     )
-    result = analyze(obs, AnalysisSettings(baseline=baseline, max_gap_intervals=2e19))
+    result = analyze(obs, ReadoutSettings(baseline=baseline, max_gap_intervals=2e19))
     assert result.baseline.status is Status.NUMERICAL_LIMIT
     assert result.baseline.pieces[0].status is Status.NUMERICAL_LIMIT
     assert result.peak.status is Status.UPSTREAM_UNAVAILABLE
@@ -203,7 +213,7 @@ def test_unrepresentable_grid_reports_the_same_limit_at_each_step() -> None:
 def test_band_support_includes_exact_limits_and_preserves_measured_zero() -> None:
     t = np.arange(33.0)
     flat = estimate_spectrum(
-        Observation.from_arrays(t, np.zeros_like(t), cadence_s=1, unit="1")
+        Observation.from_arrays(t, np.zeros_like(t), sampling_interval_s=1, unit="1")
     )
     eligible = flat.band_power(1 / 16, 0.5)
     assert (eligible.status, eligible.power, eligible.unit) == ("ok", 0.0, "1")
@@ -221,7 +231,7 @@ def test_band_support_includes_exact_limits_and_preserves_measured_zero() -> Non
     with pytest.raises(ValueError, match="cycle"):
         flat.band_power(1 / 16, 0.5, minimum_cycles=0)
     unavailable = estimate_spectrum(
-        Observation.from_arrays([0, 1], [5, 5], cadence_s=1)
+        Observation.from_arrays([0, 1], [5, 5], sampling_interval_s=1)
     ).band_power(0.1, 0.3)
     assert (unavailable.status, unavailable.power) == ("too_few_samples", None)
 
@@ -236,7 +246,7 @@ def test_named_bands_and_guidance_use_the_unsmoothed_segment() -> None:
     t = np.arange(256.0)
     x = np.sin(2 * np.pi * t / 16)
     band = FrequencyBand(name="pulse", low_hz=1 / 32, high_hz=1 / 8)
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         spectrum=SpectrumSettings(
             target_hz=(1 / 32, 1 / 8), bands=(band,), primary_band="pulse"
         ),
@@ -244,7 +254,7 @@ def test_named_bands_and_guidance_use_the_unsmoothed_segment() -> None:
             spectrum_guided=True, guide_multiplier=10, guide_nyquist_fraction=0.5
         ),
     )
-    obs = Observation.from_arrays(t, x, cadence_s=1.0)
+    obs = Observation.from_arrays(t, x, sampling_interval_s=1.0)
     result = analyze(obs, settings)
     assert estimate_spectrum(find_support(obs, settings)) == result.spectrum
     assert result.spectrum.adaptive.frequency_hz == 1 / 16
@@ -252,7 +262,9 @@ def test_named_bands_and_guidance_use_the_unsmoothed_segment() -> None:
     assert result.spectrum.bands[0].support_tier == "strong"
     assert result.peak.segments[0].cutoff_hz == 0.25
     # The reference near-zero tolerance is absolute in signal units.
-    tiny = analyze(Observation.from_arrays(t, x * 1e-24, cadence_s=1), settings)
+    tiny = analyze(
+        Observation.from_arrays(t, x * 1e-24, sampling_interval_s=1), settings
+    )
     assert (
         tiny.spectrum.adaptive.status
         is tiny.peak.segments[0].guide_status
@@ -264,12 +276,12 @@ def test_named_bands_and_guidance_use_the_unsmoothed_segment() -> None:
     from oscarkit.settings import SupportSettings
 
     pieces = Observation.from_arrays(
-        np.r_[t, t + 300], np.r_[x, np.zeros_like(x)], cadence_s=1
+        np.r_[t, t + 300], np.r_[x, np.zeros_like(x)], sampling_interval_s=1
     )
     both = analyze(
         pieces, replace(settings, support=SupportSettings(policy="all_segments"))
     )
-    assert [s.smoothing for s in both.peak.segments] == ["guided", "off"]
+    assert [s.smoothing for s in both.peak.segments] == ["spectrum_guided", "off"]
     assert both.peak.segments[1].guide_status is Status.ZERO_POWER
 
 
@@ -277,13 +289,13 @@ def test_noise_can_supply_a_spectral_guide() -> None:
     # Fixed independent noise control in the decision register. Count complete cycles.
     t = np.arange(256) * 0.5
     obs = Observation.from_arrays(
-        t, np.random.default_rng(2026).normal(size=256), cadence_s=0.5
+        t, np.random.default_rng(2026).normal(size=256), sampling_interval_s=0.5
     )
     spectrum = SpectrumSettings(target_hz=(2 / 60, 10 / 60))
-    off = analyze(obs, AnalysisSettings(spectrum=spectrum))
+    off = analyze(obs, ReadoutSettings(spectrum=spectrum))
     guided = analyze(
         obs,
-        AnalysisSettings(
+        ReadoutSettings(
             spectrum=spectrum,
             detector_input=DetectorInputSettings(spectrum_guided=True),
         ),
@@ -297,10 +309,12 @@ def test_direct_and_named_bands_respect_the_same_target() -> None:
     # The requested band lies below Nyquist (0.5 Hz) but above the target.
     t = np.arange(97.0)
     band = FrequencyBand(name="fast", low_hz=0.12, high_hz=0.2)
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         spectrum=SpectrumSettings(target_hz=(0.01, 0.1), bands=(band,))
     )
-    spectrum = estimate_spectrum(Observation.from_arrays(t, t, cadence_s=1), settings)
+    spectrum = estimate_spectrum(
+        Observation.from_arrays(t, t, sampling_interval_s=1), settings
+    )
     direct = spectrum.band_power(band.low_hz, band.high_hz)
     assert direct.status is spectrum.bands[0].status is Status.BAND_EXCEEDS_NYQUIST
     assert direct.power is spectrum.bands[0].power is None
@@ -309,7 +323,9 @@ def test_direct_and_named_bands_respect_the_same_target() -> None:
 def test_longest_segment_reports_partition_before_selection() -> None:
     # A central exclusion bisects 25 samples into two equal 12-sample runs.
     time = np.arange(25.0) * 15.0
-    obs = Observation.from_arrays(time, time, cadence_s=15, excluded=(time == 180))
+    obs = Observation.from_arrays(
+        time, time, sampling_interval_s=15, excluded=(time == 180)
+    )
     support = analyze(obs).support
     assert (support.n_segments, len(support.segments)) == (2, 1)
     assert (support.n_usable, support.n_selected) == (24, 12)
@@ -323,8 +339,8 @@ def test_adaptive_search_includes_exact_two_cycle_lower_edge() -> None:
     frequency = 2 / 384
     values = np.cos(2 * np.pi * (time - time[0]) * frequency)
     result = analyze(
-        Observation.from_arrays(time, values, cadence_s=6),
-        AnalysisSettings(detector_input=DetectorInputSettings(spectrum_guided=True)),
+        Observation.from_arrays(time, values, sampling_interval_s=6),
+        ReadoutSettings(detector_input=DetectorInputSettings(spectrum_guided=True)),
     )
     assert result.spectrum.adaptive.low_hz == frequency
     assert result.spectrum.adaptive.frequency_hz == frequency

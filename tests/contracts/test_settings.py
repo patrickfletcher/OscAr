@@ -13,14 +13,14 @@ from oscarkit.errors import SettingsError
 from oscarkit.model import Observation
 from oscarkit.settings import (
     SETTING_FIELDS,
-    AnalysisSettings,
-    AnchoredButterworthTrend,
+    AnchoredButterworthFit,
     BaselineSettings,
     DetectorInputSettings,
     FrequencyBand,
     PlateauSettings,
-    PolynomialTrend,
+    PolynomialFit,
     ProjectSettings,
+    ReadoutSettings,
     SectionNote,
     SpectrumSettings,
     SupportSettings,
@@ -34,15 +34,15 @@ from oscarkit.settings import (
 )
 
 
-def test_filter_rejects_an_invalid_recipe() -> None:
+def test_filter_rejects_invalid_settings() -> None:
     with pytest.raises(ValueError, match="Nyquist"):
-        AnchoredButterworthTrend(
+        AnchoredButterworthFit(
             transition_hz=0.5, grid_interval_s=1, max_interpolation_gap_s=1
         )
     with pytest.raises(ValueError, match="finite"):
-        AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=np.nan)
+        AnchoredButterworthFit(transition_hz=0.1, max_interpolation_gap_s=np.nan)
     with pytest.raises(ValueError, match="positive integer"):
-        AnchoredButterworthTrend(transition_hz=0.1, max_interpolation_gap_s=1, order=0)
+        AnchoredButterworthFit(transition_hz=0.1, max_interpolation_gap_s=1, order=0)
 
 
 def test_plateau_threshold_domains() -> None:
@@ -61,13 +61,13 @@ def test_plateau_threshold_domains() -> None:
     with pytest.raises(ValueError, match="finite"):
         PlateauSettings(up_threshold=np.nan)
     with pytest.raises(ValueError, match="PeakSettings for peak"):
-        AnalysisSettings(peak=PlateauSettings())  # type: ignore[arg-type]
+        ReadoutSettings(peak=PlateauSettings())  # type: ignore[arg-type]
 
 
 def test_two_readout_file_round_trip_and_identity(tmp_path: Path) -> None:
     # Each corrected value follows from a constant baseline of 4 signal units.
-    base = AnalysisSettings(
-        baseline=BaselineSettings(trend=PolynomialTrend(), correction="subtract"),
+    base = ReadoutSettings(
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         support=SupportSettings(policy="all_segments"),
         max_gap_intervals=2,
         spectrum=SpectrumSettings(
@@ -92,7 +92,7 @@ def test_two_readout_file_round_trip_and_identity(tmp_path: Path) -> None:
     save_settings(path, file)
     saved = load_settings(path)
     assert saved == file
-    obs = Observation.from_arrays([0, 1, 2], [2, 4, 6], cadence_s=1)
+    obs = Observation.from_arrays([0, 1, 2], [2, 4, 6], sampling_interval_s=1)
     np.testing.assert_array_equal(
         analyze(obs, saved.for_readout("ratio")).baseline.corrected, [-2, 0, 2]
     )
@@ -111,48 +111,63 @@ def test_two_readout_file_round_trip_and_identity(tmp_path: Path) -> None:
 
 
 def test_preset_identity_and_legacy_normalization() -> None:
-    # The shipped demo's version-one identity is a cross-platform file contract.
+    # The shipped demo's identity is a cross-platform file contract.
     demo = load_preset("demo").for_readout("ratio")
     assert (
         settings_identity(demo)
-        == "s1:cb6b205bc3271a2be0d64a9a87e68b9f6ec742843f3f1dbd35616d41985c30b8"
+        == "s1:b0d8c5aacd641cbeca896a3dbfadea5f3115b943c1a8e2cb47263261d052e762"
     )
     legacy = parse_settings(
         'baseline = "constant_subtract"\n[peak]\nactive_level = 0.25'
     )
     canonical = parse_settings(settings_text(legacy)).for_readout("signal")
     assert canonical.resolved_baseline == BaselineSettings(
-        trend=PolynomialTrend(), correction="subtract"
+        fit=PolynomialFit(), correction="subtract"
     )
     assert canonical.peak.span_level == 0.25
     assert settings_identity(canonical) == settings_identity(
         legacy.for_readout("signal")
     )
     with pytest.raises(SettingsError, match="schema_version"):
-        parse_settings('schema = "oscarkit.settings"\nschema_version = 2')
+        parse_settings('schema = "oscarkit.settings"\nschema_version = 3')
     with pytest.raises(SettingsError, match=r"peak\.minimum_reversal"):
         parse_settings("[peak]\nminimum_reversal = true")
     with pytest.raises(SettingsError, match="unknown readout"):
         legacy.for_readout("missing")
 
 
+def test_version_one_settings_read_the_earlier_baseline_key() -> None:
+    fractional = BaselineSettings(fit=PolynomialFit(degree=1), correction="fractional")
+    current = ProjectSettings.from_readouts(
+        {"ratio": ReadoutSettings(baseline=fractional)}
+    )
+    text = settings_text(current)
+    assert text.count("schema_version = 2") == text.count("fit = ") == 1
+    earlier = text.replace("schema_version = 2", "schema_version = 1")
+    assert parse_settings(earlier.replace("fit = ", "trend = ")) == current
+    with pytest.raises(SettingsError, match="unknown settings field"):
+        parse_settings(text.replace("fit = ", "trend = "))
+
+
 def test_catalog_and_observation_warnings() -> None:
     # A 2 s sampling interval gives a Nyquist limit of 0.25 Hz.
-    recipe = AnalysisSettings(
+    resolved = ReadoutSettings(
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.25),
         spectrum=SpectrumSettings(
             bands=(FrequencyBand(name="wide", low_hz=0.1, high_hz=0.3),)
         ),
     )
-    assert {s.split(":")[0] for s in check_settings(recipe, 2)} == {
+    assert {s.split(":")[0] for s in check_settings(resolved, 2)} == {
         "detector_input.lowpass_cutoff_hz",
         "spectrum.bands.wide",
     }
-    assert not check_settings(recipe, 1)
-    capped = replace(recipe, spectrum=replace(recipe.spectrum, target_hz=(0.01, 0.1)))
+    assert not check_settings(resolved, 1)
+    capped = replace(
+        resolved, spectrum=replace(resolved.spectrum, target_hz=(0.01, 0.1))
+    )
     assert any("target limit" in warning for warning in check_settings(capped, 1))
     data = tomllib.loads(
-        settings_text(ProjectSettings.from_readouts({"trace": recipe}))
+        settings_text(ProjectSettings.from_readouts({"trace": resolved}))
     )
     for sections in (data["project"], data["readouts"]["trace"]):
         for section, values in sections.items():
@@ -163,13 +178,13 @@ def test_catalog_and_observation_warnings() -> None:
 
 def test_native_number_and_legacy_readout_binding() -> None:
     # 1.75 is exactly representable both in file TOML and a NumPy scalar.
-    recipe = AnalysisSettings(max_gap_intervals=cast(float, np.float32(1.75)))
-    file = ProjectSettings.from_readouts({"a": recipe})
+    resolved = ReadoutSettings(max_gap_intervals=cast(float, np.float32(1.75)))
+    file = ProjectSettings.from_readouts({"a": resolved})
     assert settings_identity(
         parse_settings(settings_text(file)).for_readout("a")
-    ) == settings_identity(recipe)
+    ) == settings_identity(resolved)
     with pytest.raises(SettingsError, match="max_gap_intervals"):
-        AnalysisSettings(max_gap_intervals=True)
+        ReadoutSettings(max_gap_intervals=True)
     legacy = parse_settings('baseline = "constant_subtract"', legacy_readout=("a", "b"))
     assert legacy.for_readout("a") == legacy.for_readout("b")
     with pytest.raises(SettingsError, match=r"sampling\.max_gap_intervals"):

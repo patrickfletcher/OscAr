@@ -15,7 +15,7 @@ from oscarkit._curation import (
 )
 from oscarkit.compute import ObservationResult, analyze
 from oscarkit.errors import ProjectError, SettingsError
-from oscarkit.io import _named_regions
+from oscarkit.io import _named_rois
 from oscarkit.model import (
     FromChannel,
     Observation,
@@ -26,7 +26,7 @@ from oscarkit.model import (
     build_observation,
 )
 from oscarkit.results import Status
-from oscarkit.settings import AnalysisSettings, ProjectSettings, settings_identity
+from oscarkit.settings import ProjectSettings, ReadoutSettings, settings_identity
 
 Exclusion = WindowRoi
 
@@ -63,7 +63,7 @@ class ProjectMeasurement:
 
 @dataclass(frozen=True, slots=True)
 class ReimportPlan:
-    """Identify region changes that need a choice before replacing samples."""
+    """Identify ROI changes that need a choice before replacing samples."""
 
     added: tuple[str, ...]
     missing: tuple[str, ...]
@@ -127,7 +127,7 @@ class Draft:
     def start(
         cls,
         recording: Recording,
-        settings: AnalysisSettings | ProjectSettings | None = None,
+        settings: ReadoutSettings | ProjectSettings | None = None,
         *,
         project_id: str | None = None,
         readouts: tuple[ReadoutSpec, ...] | None = None,
@@ -151,7 +151,7 @@ class Draft:
             )
         if not isinstance(settings, ProjectSettings):
             settings = ProjectSettings.from_readouts(
-                {r.key: settings or AnalysisSettings() for r in readouts}
+                {r.key: settings or ReadoutSettings() for r in readouts}
             )
         state = _State(
             project_id or recording.recording_id,
@@ -249,17 +249,17 @@ class Draft:
         return self._edit_recording(replace(self.current, sample_exclusions=rules))
 
     @property
-    def settings(self) -> AnalysisSettings:
-        """Return the current analysis settings."""
-        recipes = self.settings_file.readouts
-        first = self.settings_for(recipes[0].key)
-        if any(self.settings_for(r.key) != first for r in recipes[1:]):
+    def settings(self) -> ReadoutSettings:
+        """Return the settings shared by every readout."""
+        readouts = self.settings_file.readouts
+        first = self.settings_for(readouts[0].key)
+        if any(self.settings_for(r.key) != first for r in readouts[1:]):
             raise SettingsError(
-                "readouts: select the observation's recipe with settings_for."
+                "readouts: the readouts' settings differ; use settings_for."
             )
         return first
 
-    def settings_for(self, readout: str) -> AnalysisSettings:
+    def settings_for(self, readout: str) -> ReadoutSettings:
         """Resolve shared and local settings for this observation's readout."""
         return self.settings_file.for_readout(readout)
 
@@ -332,12 +332,12 @@ class Draft:
 
     def set_settings(
         self,
-        settings: AnalysisSettings | ProjectSettings,
+        settings: ReadoutSettings | ProjectSettings,
         *,
         readout: str | None = None,
     ) -> Draft:
         """Replace the settings file or update a single readout and shared fields."""
-        if isinstance(settings, AnalysisSettings):
+        if isinstance(settings, ReadoutSettings):
             if readout is None and len(self.settings_file.readouts) > 1:
                 raise SettingsError("readouts: choose the readout to update.")
             settings = self.settings_file.with_readout(
@@ -346,7 +346,7 @@ class Draft:
         return self._edit(replace(self._current, settings=settings))
 
     def exclude(self, window_id: str, roi_id: str, reason: str) -> Draft:
-        """Exclude a region in the named window, or update its reason."""
+        """Exclude an ROI in the named window, or update its reason."""
         return self.set_window_roi(WindowRoi(window_id, roi_id, reason.strip()))
 
     def set_window_roi(self, decision: WindowRoi) -> Draft:
@@ -450,7 +450,7 @@ class Draft:
             observation=obs.key,
             bounds_s=bounds,
             settings_id=settings_identity(self.settings_for(readout)),
-            sampling_interval_s=obs.cadence_s,
+            sampling_interval_s=obs.sampling_interval_s,
             source_digest=source.hexdigest(),
             exclusion_digest=digest.hexdigest(),
         )
@@ -471,7 +471,9 @@ class Draft:
         return replace(
             recording,
             timebase=replace(
-                recording.timebase, cadence_s=declared, declared_interval_s=declared
+                recording.timebase,
+                sampling_interval_s=declared,
+                declared_interval_s=declared,
             ),
         )
 
@@ -486,7 +488,7 @@ class Draft:
         identical = self.recording == replace(
             recording, recording_id=self.recording.recording_id
         )
-        named = _named_regions(self.recording) & _named_regions(recording)
+        named = _named_rois(self.recording) & _named_rois(recording)
         return ReimportPlan(
             added=tuple(sorted(new - old)),
             missing=tuple(sorted(old - new)),
@@ -501,14 +503,14 @@ class Draft:
         self,
         recording: Recording,
         *,
-        region_mapping: Mapping[str, str | None] | None = None,
+        roi_mapping: Mapping[str, str | None] | None = None,
         confirm_row_roles: bool = False,
         use_inferred_interval: bool = False,
     ) -> Draft:
-        """Stage a replacement source using confirmed old-to-new region matches.
+        """Stage a replacement source using confirmed old-to-new ROI matches.
 
         Map missing or ambiguous IDs explicitly. A None target accepts the
-        removal of a region that has no exclusion. Read row overrides from the
+        removal of an ROI that has no exclusion. Read row overrides from the
         replacement import and confirm them if the source digest changed.
         """
         if not use_inferred_interval:
@@ -518,21 +520,20 @@ class Draft:
         )
         old = {c.roi_id for c in self.recording.columns}
         new = {c.roi_id for c in recording.columns}
-        supplied = dict(region_mapping or {})
+        supplied = dict(roi_mapping or {})
         unresolved = (set(plan.missing) | set(plan.ambiguous)) - supplied.keys()
         if unresolved:
             raise ValueError(
-                "Map these existing regions explicitly: "
-                + ", ".join(sorted(unresolved))
+                "Map these existing ROIs explicitly: " + ", ".join(sorted(unresolved))
             )
         if plan.row_roles_need_confirmation and not confirm_row_roles:
             raise ValueError("Confirm the row overrides for the replacement source.")
         if supplied.keys() - old:
-            raise ValueError("Map only regions from the existing recording.")
+            raise ValueError("Map only ROIs from the existing recording.")
         mapping = {roi: supplied.get(roi, roi) for roi in old}
         targets = [roi for roi in mapping.values() if roi is not None]
         if set(targets) - new or len(set(targets)) != len(targets):
-            raise ValueError("Choose a distinct replacement region for each match.")
+            raise ValueError("Choose a distinct replacement ROI for each match.")
 
         def transfer(roi_id: str) -> str:
             target = mapping[roi_id]

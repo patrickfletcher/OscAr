@@ -40,10 +40,10 @@ from oscarkit.io import (
 from oscarkit.model import Recording, SignalColumn, Window
 from oscarkit.results import DetectorEvent
 from oscarkit.settings import (
-    AnalysisSettings,
     BaselineSettings,
-    PolynomialTrend,
+    PolynomialFit,
     ProjectSettings,
+    ReadoutSettings,
 )
 
 type MappingOptions = ColumnMapping | LayoutOptions
@@ -198,7 +198,7 @@ class Inspector(W.QMainWindow):
         self.baseline.addItem("None", BaselineSettings())
         self.baseline.addItem(
             "Subtract constant",
-            BaselineSettings(trend=PolynomialTrend(), correction="subtract"),
+            BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         )
         self.crossings = W.QCheckBox("Show crossings")
         controls.addWidget(W.QLabel("Region and channel"))
@@ -280,7 +280,7 @@ class Inspector(W.QMainWindow):
         self,
         path: Path,
         mapping: MappingOptions | None = None,
-        settings: ProjectSettings | AnalysisSettings | Path | None = None,
+        settings: ProjectSettings | ReadoutSettings | Path | None = None,
         sheet: str | None = None,
     ) -> bool:
         """Start a session from a source recording."""
@@ -394,10 +394,10 @@ class Inspector(W.QMainWindow):
             self.baseline.removeItem(2)
         index = next((i for i in range(2) if self.baseline.itemData(i) == choice), -1)
         if index < 0:
-            trend = choice.trend
+            fit = choice.fit
             label = (
-                f"Degree {trend.degree}"
-                if isinstance(trend, PolynomialTrend)
+                f"Degree {fit.degree}"
+                if isinstance(fit, PolynomialFit)
                 else "Anchored filter"
             )
             self.baseline.addItem(f"{label}, {choice.correction}", choice)
@@ -774,7 +774,7 @@ class Inspector(W.QMainWindow):
         )
         timing = (
             f"{period:g} s crossing interval"
-            + ("" if peak.timing.period_supported else " · limited cadence support")
+            + ("" if peak.timing.period_supported else " · too few adjacent intervals")
             if period is not None
             else f"Timing unavailable · {peak.timing.status.description}"
         )

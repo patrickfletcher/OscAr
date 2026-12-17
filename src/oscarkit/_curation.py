@@ -236,9 +236,9 @@ class RecordingDecisions:
             scopes.append(("recording", self.notes))
         if window is not None and not window.include:
             scopes.append(("window", window.reason or window.note))
-        region = next(r for r in self.rois if r.roi_id == roi)
-        if not region.include:
-            scopes.append(("roi", region.notes))
+        decision = next(r for r in self.rois if r.roi_id == roi)
+        if not decision.include:
+            scopes.append(("roi", decision.notes))
         if window is not None:
             scopes.extend(
                 ("window_roi", r.reason)

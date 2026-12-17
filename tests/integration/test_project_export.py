@@ -21,9 +21,9 @@ from oscarkit import (
 from oscarkit.compute import ObservationResult
 from oscarkit.model import Observation
 from oscarkit.settings import (
-    AnalysisSettings,
     FrequencyBand,
     ProjectSettings,
+    ReadoutSettings,
     SectionNote,
     SpectrumSettings,
     SupportSettings,
@@ -35,7 +35,7 @@ def rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(stream))
 
 
-def test_project_snapshot_and_dictionary_cover_every_table(
+def test_project_copy_and_dictionary_cover_every_table(
     manufactured_project: Project, tmp_path: Path
 ) -> None:
     project = manufactured_project
@@ -83,14 +83,14 @@ def test_standalone_features_spectra_and_duplicate_keys(tmp_path: Path) -> None:
     # A 64-sample, 8 s sine at 1 s intervals has a peak at 1/8 Hz.
     t = np.arange(64, dtype=float)
     obs = Observation.from_arrays(
-        t, 3 + np.cos(2 * np.pi * t / 8), cadence_s=1, unit="counts"
+        t, 3 + np.cos(2 * np.pi * t / 8), sampling_interval_s=1, unit="counts"
     )
-    recipe = AnalysisSettings(
+    settings = ReadoutSettings(
         spectrum=SpectrumSettings(
             bands=(FrequencyBand(name="primary", low_hz=0.08, high_hz=0.2),)
         )
     )
-    result = analyze(obs, recipe)
+    result = analyze(obs, settings)
     folder = export_results(result, tmp_path)
     (feature,) = rows(folder / "features.csv")
     assert {
@@ -199,10 +199,10 @@ def test_batch_retains_failure_and_sample_exclusions_then_continues(
     )
     proj = Project.create(tmp_path / "saved", draft)
 
-    def fail_first(obs: Observation, recipe: AnalysisSettings) -> ObservationResult:
+    def fail_first(obs: Observation, settings: ReadoutSettings) -> ObservationResult:
         if obs.key.roi_id == "R1":
             raise RuntimeError("manufactured failure")
-        return analyze(obs, recipe)
+        return analyze(obs, settings)
 
     monkeypatch.setattr("oscarkit.session.analyze", fail_first)
     folder = proj.export(tmp_path / "out")
@@ -232,10 +232,10 @@ def test_export_retains_pooled_timing_break_and_each_segments_direction(
     first = [6, 0, 6, 4, 2, 0, 6, 4, 2, 0, 6] + [6] * 10
     second = [6, 0, 2, 4, 6, 0, 2, 4, 6, 0, 2, 4, 6, 0, 6]
     time = np.r_[np.arange(len(first)), 30 + np.arange(len(second))]
-    obs = Observation.from_arrays(time, first + second, cadence_s=1)
+    obs = Observation.from_arrays(time, first + second, sampling_interval_s=1)
     result = analyze(
         obs,
-        AnalysisSettings(
+        ReadoutSettings(
             support=SupportSettings(policy="all_segments"), minimum_intervals=3
         ),
     )
@@ -263,9 +263,9 @@ def test_export_retains_pooled_timing_break_and_each_segments_direction(
     assert pooled[1]["status"] == "separate_cycle_runs"
     # Two spans leave 1 and 3 s outside; only the first has a next rise, 3 s later.
     pulses = Observation.from_arrays(
-        np.arange(10), [4, 0, 4, 0, 0, 0, 4, 4, 0, 4], cadence_s=1
+        np.arange(10), [4, 0, 4, 0, 0, 0, 4, 4, 0, 4], sampling_interval_s=1
     )
-    f = analyze(pulses, AnalysisSettings()).features()
+    f = analyze(pulses, ReadoutSettings()).features()
     assert (
         f["peak_n_down_to_up"],
         f["peak_down_to_up_mean_s"],
@@ -274,9 +274,9 @@ def test_export_retains_pooled_timing_break_and_each_segments_direction(
 
 
 def test_each_observation_preserves_its_settings_annotations(tmp_path: Path) -> None:
-    obs = Observation.from_arrays([1, 2, 3], [1, 2, 1], cadence_s=1)
-    recipes = [
-        AnalysisSettings(
+    obs = Observation.from_arrays([1, 2, 3], [1, 2, 1], sampling_interval_s=1)
+    readout_settings = [
+        ReadoutSettings(
             based_on=tag,
             section_notes=(SectionNote(section="peak", readout="signal", text=tag),),
         )
@@ -284,13 +284,13 @@ def test_each_observation_preserves_its_settings_annotations(tmp_path: Path) -> 
     ]
     assert (
         ProjectSettings.from_readouts(
-            dict(zip(("a", "b"), recipes, strict=True))
+            dict(zip(("a", "b"), readout_settings, strict=True))
         ).based_on
         is None
     )
     results = [
         analyze(replace(obs, key=replace(obs.key, roi_id=r.based_on or "")), r)
-        for r in recipes
+        for r in readout_settings
     ]
     folder = export_results(results, tmp_path)
     manifest = json.loads((folder / "manifest.json").read_bytes())

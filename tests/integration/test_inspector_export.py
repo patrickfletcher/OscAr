@@ -31,16 +31,18 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
     from oscarkit.desktop import Inspector
 
     folder = create_example(tmp_path / "starter")
-    recipe = tmp_path / "fixed.toml"
-    recipe.write_text("[detector_input]\nlowpass_cutoff_hz = 0.01\n", encoding="utf-8")
-    settings = load_settings(recipe, legacy_readout="ratio")
+    settings_file = tmp_path / "fixed.toml"
+    settings_file.write_text(
+        "[detector_input]\nlowpass_cutoff_hz = 0.01\n", encoding="utf-8"
+    )
+    settings = load_settings(settings_file, legacy_readout="ratio")
     app = QApplication.instance() or QApplication([])
     view = Inspector()
     try:
         assert view.open_path(
             folder / "recording.xlsx",
             load_column_mapping(folder / "mapping.toml"),
-            recipe,
+            settings_file,
         )
         app.processEvents()
         assert "0.01 Hz" in view.summary.text()
@@ -169,7 +171,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
 
 
 @pytest.mark.parametrize("fractional", [False, True])
-def test_reopened_project_draws_and_exports_the_two_stretches(
+def test_reopened_project_draws_and_exports_the_two_segments(
     tmp_path: Path, *, fractional: bool
 ) -> None:
     pytest.importorskip("PySide6")
@@ -192,17 +194,17 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
         channels={"ratio": {"R1": "Ratio"}},
     )
     rec = read_csv(csv_path, mapping, recording_id="pulses").recording
-    recipe = tmp_path / "settings.toml"
+    settings_file = tmp_path / "settings.toml"
     settings_text = '[support]\npolicy = "all_segments"\n'
     if fractional:
         settings_text += (
             '[baseline]\ntrend = {method="polynomial", degree=0}\n'
             'correction="fractional"\n'
         )
-    recipe.write_text(settings_text, encoding="utf-8")
+    settings_file.write_text(settings_text, encoding="utf-8")
     project = Project.create(
         tmp_path / "saved",
-        Draft.start(rec, load_settings(recipe, legacy_readout="ratio")),
+        Draft.start(rec, load_settings(settings_file, legacy_readout="ratio")),
     )
     app = QApplication.instance() or QApplication([])
     view = Inspector()
@@ -221,7 +223,7 @@ def test_reopened_project_draws_and_exports_the_two_stretches(
             expected = (np.array([4, 0, 4, 0, 4]) - 2.4) / 2.4
             assert (
                 view.baseline.currentData()
-                == load_settings(recipe, legacy_readout="ratio")
+                == load_settings(settings_file, legacy_readout="ratio")
                 .for_readout("ratio")
                 .baseline
             )

@@ -9,7 +9,7 @@ from oscarkit._agreement import Agreement, event_spectrum_agreement
 from oscarkit._analysis_support import AnalysisSupport
 from oscarkit._analysis_support import find_support as find_support
 from oscarkit._baseline import BaselineResult
-from oscarkit._baseline import fit_trend as fit_trend
+from oscarkit._baseline import fit_baseline as fit_baseline
 from oscarkit._detect import PreparedDetectorInput as PreparedDetectorInput
 from oscarkit._detect import detect_peaks as detect_peaks
 from oscarkit._detect import detect_plateaus as detect_plateaus
@@ -19,7 +19,7 @@ from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
 from oscarkit._summaries import SampleSummary, summarize_samples
 from oscarkit.model import Observation
 from oscarkit.results import DetectorResult
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import ReadoutSettings
 
 __all__ = [
     "ObservationResult",
@@ -29,7 +29,7 @@ __all__ = [
     "detect_plateaus",
     "estimate_spectrum",
     "find_support",
-    "fit_trend",
+    "fit_baseline",
     "prepare_detector_input",
 ]
 
@@ -68,7 +68,7 @@ class ObservationResult:
         return self.prepared.observation
 
     @property
-    def settings(self) -> AnalysisSettings:
+    def settings(self) -> ReadoutSettings:
         """Return the settings supplied to the calculation."""
         return self.prepared.settings
 
@@ -100,7 +100,7 @@ class ObservationResult:
 
 
 def analyze(
-    observation: Observation, settings: AnalysisSettings | None = None
+    observation: Observation, settings: ReadoutSettings | None = None
 ) -> ObservationResult:
     """Prepare the selected segments once and measure both detectors on them."""
     prepared = prepare_detector_input(observation, settings)

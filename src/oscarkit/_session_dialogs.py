@@ -111,7 +111,7 @@ def reconcile_source(
                 raise ValueError("Choose how to match each listed region.")
             return draft.reimport_recording(
                 recording,
-                region_mapping={
+                roi_mapping={
                     roi: choice.currentData() for roi, choice in choices.items()
                 },
                 confirm_row_roles=plan.row_roles_need_confirmation,

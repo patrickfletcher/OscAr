@@ -1,4 +1,4 @@
-"""Fit trends on native samples and express a readout relative to its trend."""
+"""Fit baselines on native samples and express a readout relative to its baseline."""
 
 from dataclasses import dataclass, field, replace
 
@@ -7,13 +7,13 @@ from numpy.typing import NDArray
 
 from oscarkit._filters import usable_lowpass
 from oscarkit._rules import FRACTIONAL_DIVISOR_ATOL, GAP_ATOL_S, GRID_FLOOR_ATOL
-from oscarkit._support import observed_blocks
+from oscarkit._support import split_segments
 from oscarkit.model import Observation
 from oscarkit.results import Status
 from oscarkit.settings import (
-    AnchoredButterworthTrend,
+    AnchoredButterworthFit,
     BaselineSettings,
-    PolynomialTrend,
+    PolynomialFit,
     validate_sampling,
 )
 
@@ -21,12 +21,12 @@ type Floats = NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True)
-class TrendPiece:
+class BaselinePiece:
     """One fit on retained samples within a half-open range of source indices.
 
     Polynomial coefficients (the anchor for a filtered fit) are in descending
     powers of (time_s - center_s) / scale_s.
-    The fitted trend and the root mean square residual use the input units.
+    The fitted baseline and the root mean square residual use the input units.
     """
 
     sample_slice: tuple[int, int]
@@ -48,20 +48,20 @@ class TrendPiece:
 
 @dataclass(frozen=True, slots=True)
 class BaselineResult:
-    """The fitted trend, measured signal, fit support and unavailable samples."""
+    """The fitted baseline, measured signal, fit support and unavailable samples."""
 
     status: Status
     unit: str
-    pieces: tuple[TrendPiece, ...]
-    n_untrended: int
+    pieces: tuple[BaselinePiece, ...]
+    n_unfitted: int
     n_zero_denominator: int
-    _trend: bytes | None = field(repr=False)
+    _fitted: bytes | None = field(repr=False)
     _corrected: bytes = field(repr=False)
 
     @property
-    def trend(self) -> Floats | None:
-        """Return the fit in source units at retained samples, if requested."""
-        return None if self._trend is None else np.frombuffer(self._trend, np.float64)
+    def fitted(self) -> Floats | None:
+        """Return the fitted baseline in source units at retained samples."""
+        return None if self._fitted is None else np.frombuffer(self._fitted, np.float64)
 
     @property
     def corrected(self) -> Floats:
@@ -71,10 +71,10 @@ class BaselineResult:
 
 def _fit_polynomial(
     time: Floats, signal: Floats, degree: int, bounds: tuple[int, int]
-) -> tuple[TrendPiece, Floats | None]:
+) -> tuple[BaselinePiece, Floats | None]:
     n = len(time)
     if n <= degree:
-        return TrendPiece(bounds, n, Status.TOO_FEW_SAMPLES), None
+        return BaselinePiece(bounds, n, Status.TOO_FEW_SAMPLES), None
     center = float(time[0] + np.mean(time - time[0]))
     if degree == 0:
         scale = 1.0
@@ -89,18 +89,18 @@ def _fit_polynomial(
                 np.vander(scaled, degree + 1), signal - signal[0], rcond=None
             )
         except np.linalg.LinAlgError:
-            return TrendPiece(bounds, n, Status.FIT_FAILED), None
+            return BaselinePiece(bounds, n, Status.FIT_FAILED), None
         if rank != degree + 1:
-            return TrendPiece(bounds, n, Status.FIT_FAILED), None
+            return BaselinePiece(bounds, n, Status.FIT_FAILED), None
         coefficients[-1] += signal[0]
         fitted = np.polyval(coefficients, scaled)
     if not np.all(np.isfinite(fitted)):
-        return TrendPiece(bounds, n, Status.FIT_FAILED), None
+        return BaselinePiece(bounds, n, Status.FIT_FAILED), None
     residual = signal - fitted
     rmse = float(np.hypot.reduce(np.abs(residual) / np.sqrt(n)))
     if not np.isfinite(rmse):
-        return TrendPiece(bounds, n, Status.FIT_FAILED), None
-    piece = TrendPiece(
+        return BaselinePiece(bounds, n, Status.FIT_FAILED), None
+    piece = BaselinePiece(
         bounds, n, Status.OK, center, scale, tuple(map(float, coefficients)), rmse
     )
     return piece, fitted
@@ -126,19 +126,21 @@ def _lowpass_residual(
 def _fit_anchored(
     time: Floats,
     signal: Floats,
-    settings: AnchoredButterworthTrend,
-    cadence: float | None,
+    settings: AnchoredButterworthFit,
+    interval: float | None,
     bounds: tuple[int, int],
-) -> tuple[TrendPiece, Floats | None]:
+) -> tuple[BaselinePiece, Floats | None]:
     required = max(5, 2 * settings.order + 1)
     n = len(time)
-    step = settings.grid_interval_s if settings.grid_interval_s is not None else cadence
+    step = (
+        settings.grid_interval_s if settings.grid_interval_s is not None else interval
+    )
     if n < required:
-        return TrendPiece(bounds, n, Status.TOO_FEW_SAMPLES), None
+        return BaselinePiece(bounds, n, Status.TOO_FEW_SAMPLES), None
     if step is None:
-        return TrendPiece(bounds, n, Status.UNKNOWN_SAMPLING_INTERVAL), None
+        return BaselinePiece(bounds, n, Status.UNKNOWN_SAMPLING_INTERVAL), None
     if settings.transition_hz >= 0.5 / step:
-        return TrendPiece(
+        return BaselinePiece(
             bounds,
             n,
             Status.FILTER_UNSUPPORTED,
@@ -146,14 +148,14 @@ def _fit_anchored(
             detail="The cutoff reaches or exceeds the grid's Nyquist frequency.",
         ), None
     if np.max(np.diff(time)) > settings.max_interpolation_gap_s + GAP_ATOL_S:
-        return TrendPiece(
+        return BaselinePiece(
             bounds, n, Status.GAP_EXCEEDS_LIMIT, grid_interval_s=step
         ), None
     elapsed = time - time[0]
     with np.errstate(over="ignore"):
         intervals = elapsed[-1] / step
     if intervals >= np.iinfo(np.intp).max // np.dtype(np.float64).itemsize:
-        return TrendPiece(
+        return BaselinePiece(
             bounds,
             n,
             Status.NUMERICAL_LIMIT,
@@ -162,7 +164,7 @@ def _fit_anchored(
         ), None
     n_grid = int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
     if n_grid < required:
-        return TrendPiece(
+        return BaselinePiece(
             bounds,
             n,
             Status.TOO_FEW_SAMPLES,
@@ -179,13 +181,13 @@ def _fit_anchored(
         residual, settings.order, settings.transition_hz * step
     )
     if filtered is None:
-        return TrendPiece(
+        return BaselinePiece(
             bounds, n, Status.FILTER_UNSUPPORTED, grid_interval_s=step, n_grid=n_grid
         ), None
     fitted = anchor + np.interp(elapsed, grid, filtered)
     rmse = float(np.hypot.reduce(np.abs(signal - fitted) / np.sqrt(n)))
     if not np.isfinite(rmse):
-        return TrendPiece(
+        return BaselinePiece(
             bounds, n, Status.FIT_FAILED, grid_interval_s=step, n_grid=n_grid
         ), None
     return replace(
@@ -208,16 +210,16 @@ def _fit_anchored(
     ), fitted
 
 
-def fit_trend(
+def fit_baseline(
     observation: Observation,
     baseline: BaselineSettings,
     *,
     max_gap_intervals: float = 1.5,
     bridge_max_s: float = 0.0,
 ) -> BaselineResult:
-    """Estimate the trend on retained native samples and apply the chosen correction.
+    """Fit the baseline on retained native samples and apply the chosen correction.
 
-    Fractional change uses (signal - trend) / trend and has unit "1".
+    Fractional change uses (signal - baseline) / baseline and has unit "1".
     A near-zero divisor removes only that sample from the corrected signal.
     """
     validate_sampling(max_gap_intervals, bridge_max_s)
@@ -232,42 +234,42 @@ def fit_trend(
             status = Status.ALL_EXCLUDED
         else:
             status = Status.NO_SAMPLES
-    if baseline.trend is None:
+    if baseline.fit is None:
         return BaselineResult(status, unit, (), 0, 0, None, corrected.tobytes())
 
-    trend = np.full_like(signal, np.nan)
-    pieces: list[TrendPiece] = []
-    blocks = [indices] if indices.size else []
+    curve = np.full_like(signal, np.nan)
+    pieces: list[BaselinePiece] = []
+    parts = [indices] if indices.size else []
     split = baseline.split == "at_breaks" or (
         baseline.split == "when_excluded" and observation.excluded.any()
     )
     if split and indices.size:
-        if observation.cadence_s is None:
+        if observation.sampling_interval_s is None:
             # A sample clock is needed to distinguish a delay from an ordinary step.
-            blocks = []
+            parts = []
             status = Status.UNKNOWN_SAMPLING_INTERVAL
         else:
-            blocks, _ = observed_blocks(
+            parts, _ = split_segments(
                 observation, signal, max_gap_intervals, bridge_max_s
             )
-    for block in blocks:
+    for part in parts:
         bounds = (
-            observation.sample_offset + int(block[0]),
-            observation.sample_offset + int(block[-1]) + 1,
+            observation.sample_offset + int(part[0]),
+            observation.sample_offset + int(part[-1]) + 1,
         )
-        t, y = observation.time_s[block], signal[block]
-        if isinstance(baseline.trend, PolynomialTrend):
-            piece, fitted = _fit_polynomial(t, y, baseline.trend.degree, bounds)
+        t, y = observation.time_s[part], signal[part]
+        if isinstance(baseline.fit, PolynomialFit):
+            piece, fitted = _fit_polynomial(t, y, baseline.fit.degree, bounds)
         else:
             piece, fitted = _fit_anchored(
-                t, y, baseline.trend, observation.cadence_s, bounds
+                t, y, baseline.fit, observation.sampling_interval_s, bounds
             )
         pieces.append(piece)
         if fitted is not None:
-            trend[block] = fitted
-    untrended = int(np.count_nonzero(retained & ~np.isfinite(trend)))
+            curve[part] = fitted
+    unfitted = int(np.count_nonzero(retained & ~np.isfinite(curve)))
     zero = 0
-    if untrended and untrended == indices.size and status is Status.OK:
+    if unfitted and unfitted == indices.size and status is Status.OK:
         status = Status.FIT_FAILED
         if len({piece.status for piece in pieces}) == 1:
             reason = pieces[0].status
@@ -279,12 +281,12 @@ def fit_trend(
             ):
                 status = reason
     if baseline.correction != "none":
-        corrected = signal - trend
+        corrected = signal - curve
         if baseline.correction == "fractional":
-            usable = np.isfinite(trend) & (np.abs(trend) > FRACTIONAL_DIVISOR_ATOL)
-            zero = int(np.count_nonzero(np.isfinite(trend) & ~usable))
+            usable = np.isfinite(curve) & (np.abs(curve) > FRACTIONAL_DIVISOR_ATOL)
+            zero = int(np.count_nonzero(np.isfinite(curve) & ~usable))
             corrected = np.divide(
-                corrected, trend, out=np.full_like(trend, np.nan), where=usable
+                corrected, curve, out=np.full_like(curve, np.nan), where=usable
             )
             if zero and not np.any(usable):
                 status = Status.ZERO_DENOMINATOR
@@ -292,8 +294,8 @@ def fit_trend(
         status,
         unit,
         tuple(pieces),
-        untrended,
+        unfitted,
         zero,
-        trend.tobytes(),
+        curve.tobytes(),
         corrected.tobytes(),
     )

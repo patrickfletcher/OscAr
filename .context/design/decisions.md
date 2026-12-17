@@ -53,7 +53,8 @@ and a larger download. conda-forge suits labs that already use conda.
 | Work on `main`, one session per repository at a time. The session that implements a step also runs its comparison from the prototype. | [Roadmap](../roadmap.md#how-a-slice-is-run) |
 | Tests prove the code: a small, layered suite backed by analysis, with the prototype cross-checks retired method by method | [Contributor guide](../../CONTRIBUTING.md#tests), [reproduction target](reproduction.md#leaving-the-cross-checks) |
 | Saved formats after the core calculation; names in new code at once; guides updated with each public change, and the walkthrough rewritten once for the rebuilt desktop | [Roadmap](../roadmap.md#working-rules) |
-| Retire the earlier names still in code and saved formats in one slice, before the desktop slices | [Roadmap](../roadmap.md#foundation) |
+| Code, settings files and exports use the glossary's terms. Earlier names appear only among its other names, and the inspector keeps its labels until the desktop rebuild. | [Glossary](../../docs/glossary.md), [contributor guide](../../CONTRIBUTING.md#conventions) |
+| Version 2 of the saved formats stays open until the Foundation slices land. Version-1 settings files and projects still open. | [Roadmap](../roadmap.md#working-rules) |
 | Project and readout settings sections, each with a note | [Architecture](architecture.md#settings) |
 | A project holds many recordings, with inclusion and notes in each table, ROI parents, one draft and one **Save project** | [Architecture](architecture.md#projects-and-curation) |
 | No review records; an export freezes an analysis | [Architecture](architecture.md#projects-and-curation), [exports](architecture.md#exports) |

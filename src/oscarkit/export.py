@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import subprocess
+import tomllib
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
@@ -28,8 +29,8 @@ from oscarkit.model import Observation, ObservationKey, ReadoutSpec, SourceInfo,
 from oscarkit.results import DetectorEvent, EdgeTiming, Status
 from oscarkit.settings import (
     SETTINGS_SCHEMA_VERSION,
-    AnalysisSettings,
     ProjectSettings,
+    ReadoutSettings,
     _sections,
     settings_identity,
 )
@@ -44,7 +45,7 @@ EXPORT_SCHEMA_VERSION = 2
 @dataclass(frozen=True, slots=True)
 class _Entry:
     key: ObservationKey
-    settings: AnalysisSettings
+    settings: ReadoutSettings
     raw_unit: str
     observation: Observation | None
     result: ObservationResult | None
@@ -264,14 +265,14 @@ def _manifest_entry(entry: _Entry) -> dict[str, object]:
         "source": None
         if source is None
         else {**asdict(source), "attributes": dict(source.attributes)},
-        "cadence_s": None,
+        "sampling_interval_s": None,
         "excluded_spans": None,
         "excluded_sample_ranges": None,
     }
     if obs is not None:
         data.update(
             sample_slice=[obs.sample_offset, obs.sample_offset + obs.time_s.size],
-            cadence_s=obs.cadence_s,
+            sampling_interval_s=obs.sampling_interval_s,
             excluded_sample_ranges=[
                 [obs.sample_offset + int(run[0]), obs.sample_offset + int(run[-1]) + 1]
                 for run in contiguous_runs(np.flatnonzero(obs.excluded))
@@ -298,7 +299,7 @@ def _manifest_entry(entry: _Entry) -> dict[str, object]:
         baseline_level=result.baseline_level,
         baseline={
             "status": result.baseline.status,
-            "n_untrended": result.baseline.n_untrended,
+            "n_unfitted": result.baseline.n_unfitted,
             "n_zero_denominator": result.baseline.n_zero_denominator,
             "pieces": [asdict(p) for p in result.baseline.pieces],
         },
@@ -321,28 +322,39 @@ def _table(
     return writer
 
 
+def _project_schema(files: Mapping[str, bytes] | None) -> int | None:
+    """Return the schema version of the copied project files."""
+    if files is None:
+        return None
+    project = tomllib.loads(files["project.toml"].decode("utf-8"))
+    return int(project["schema_version"])
+
+
 def _write(
     directory: Path | str,
     entries: Iterable[_Entry],
-    recipes: Mapping[tuple[str, str], AnalysisSettings],
+    readout_settings: Mapping[tuple[str, str], ReadoutSettings],
     *,
     spectra: bool,
     metadata: tuple[str, ...] = (),
     settings: ProjectSettings | None = None,
-    snapshot: Mapping[str, bytes] | None = None,
+    project_copy: Mapping[str, bytes] | None = None,
     revision: str | None = None,
 ) -> Path:
     parent = Path(directory)
     parent.mkdir(parents=True, exist_ok=True)
-    destination = parent / f"run-{uuid4().hex}"
+    destination = parent / f"export-{uuid4().hex}"
     catalog = column_catalog(
-        recipes.values(), metadata, project=snapshot is not None, spectra=spectra
+        readout_settings.values(),
+        metadata,
+        project=project_copy is not None,
+        spectra=spectra,
     )
     info = []
     seen = set()
     counts = dict.fromkeys(catalog, 0)
     with TemporaryDirectory(dir=parent, prefix=".pending-") as temp:
-        stage = Path(temp) / "run"
+        stage = Path(temp) / "export"
         stage.mkdir()
         with ExitStack() as stack:
             writers = {
@@ -373,7 +385,7 @@ def _write(
                 seen.add(entry.key)
                 base = _base(entry)
                 write("features", _features(entry, catalog["features"]))
-                if snapshot is not None:
+                if project_copy is not None:
                     write("inventory", {**base, **entry.inventory})
                 if entry.result is not None:
                     for table, row in _records(entry.result, spectra):
@@ -381,17 +393,17 @@ def _write(
                 info.append(_manifest_entry(entry))
         if not seen:
             raise ValueError("Supply at least one observation.")
-        for name, data in (snapshot or {}).items():
+        for name, data in (project_copy or {}).items():
             target = stage / "project" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         readouts = []
-        for (key, identity), recipe in recipes.items():
+        for (key, identity), resolved in readout_settings.items():
             primary = next(
                 (
                     b
-                    for b in recipe.spectrum.bands
-                    if b.name == recipe.spectrum.primary_band
+                    for b in resolved.spectrum.bands
+                    if b.name == resolved.spectrum.primary_band
                 ),
                 None,
             )
@@ -399,15 +411,15 @@ def _write(
                 {
                     "readout_key": key,
                     "settings_id": identity,
-                    "resolved": _sections(recipe),
-                    "notes": {n.section: n.text for n in recipe.section_notes},
-                    "based_on": recipe.based_on,
+                    "resolved": _sections(resolved),
+                    "notes": {n.section: n.text for n in resolved.section_notes},
+                    "based_on": resolved.based_on,
                     "relative_primary_denominator": None
                     if primary is None
                     else {
                         "low_hz": primary.low_hz,
-                        "high_hz": recipe.spectrum.target_hz[1]
-                        if recipe.spectrum.target_hz
+                        "high_hz": resolved.spectrum.target_hz[1]
+                        if resolved.spectrum.target_hz
                         else "nyquist",
                     },
                 }
@@ -416,12 +428,13 @@ def _write(
             "schema": "oscarkit.export",
             "schema_version": EXPORT_SCHEMA_VERSION,
             "settings_schema_version": SETTINGS_SCHEMA_VERSION,
-            "project_schema_version": 1 if snapshot is not None else None,
+            "project_schema_version": _project_schema(project_copy),
             "project_revision": revision,
             "package_version": version("oscarkit"),
             "source_control": _provenance(),
             "project_files": {
-                k: hashlib.sha256(v).hexdigest() for k, v in (snapshot or {}).items()
+                k: hashlib.sha256(v).hexdigest()
+                for k, v in (project_copy or {}).items()
             },
             "readouts": readouts,
             "settings_based_on": settings.based_on if settings else None,
@@ -445,23 +458,28 @@ def export_results(
 ) -> Path:
     """Export stored results and optional frequency bins into a new directory."""
     items = (results,) if isinstance(results, ObservationResult) else tuple(results)
-    recipes: dict[tuple[str, str], AnalysisSettings] = {}
+    readout_settings: dict[tuple[str, str], ReadoutSettings] = {}
     for result in items:
-        recipe = result.settings
-        key = result.observation.key.readout, settings_identity(recipe)
-        prior = recipes.get(key)
+        resolved = result.settings
+        key = result.observation.key.readout, settings_identity(resolved)
+        prior = readout_settings.get(key)
         if prior is not None:
             # Each observation retains all annotations. Report only shared ones here.
-            recipe = replace(
-                recipe,
+            resolved = replace(
+                resolved,
                 section_notes=tuple(
-                    n for n in prior.section_notes if n in recipe.section_notes
+                    n for n in prior.section_notes if n in resolved.section_notes
                 ),
-                based_on=prior.based_on if prior.based_on == recipe.based_on else None,
+                based_on=prior.based_on
+                if prior.based_on == resolved.based_on
+                else None,
             )
-        recipes[key] = recipe
+        readout_settings[key] = resolved
     return _write(
-        directory, (_standalone(r) for r in items), recipes, spectra=include_spectra
+        directory,
+        (_standalone(r) for r in items),
+        readout_settings,
+        spectra=include_spectra,
     )
 
 
@@ -516,7 +534,7 @@ def export_project(
 ) -> Path:
     """Export saved measurements, metadata, curation and a project copy."""
     selected = project.draft if draft is None else draft
-    snapshot = project._snapshot(selected, include_samples=include_samples)
+    project_copy = project._export_copy(selected, include_samples=include_samples)
     plans = list(selected.planned())
     missing = []
     for view, win, roi, readout in plans:
@@ -538,7 +556,7 @@ def export_project(
         raise ProjectError(
             "Missing source columns for included observations: " + ", ".join(missing)
         )
-    recipes = {
+    readout_settings = {
         (r.key, settings_identity(selected.settings_for(r.key))): selected.settings_for(
             r.key
         )
@@ -547,11 +565,11 @@ def export_project(
     return _write(
         directory,
         (_project_entry(*p) for p in plans),
-        recipes,
+        readout_settings,
         spectra=include_spectra,
         metadata=selected.metadata_fields,
         settings=selected.settings_file,
-        snapshot=snapshot,
+        project_copy=project_copy,
         revision=selected.base_revision,
     )
 

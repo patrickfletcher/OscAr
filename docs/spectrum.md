@@ -18,7 +18,7 @@ from oscarkit.model import Observation
 
 t = np.arange(256) * 0.5  # seconds
 y = 2 * np.sin(2 * np.pi * t / 16) + 3 * np.cos(2 * np.pi * t / 8)
-trace = Observation.from_arrays(t, y, cadence_s=0.5, unit="ratio")
+trace = Observation.from_arrays(t, y, sampling_interval_s=0.5, unit="ratio")
 spectrum = estimate_spectrum(trace)
 if spectrum.status == "ok":
     print(spectrum.frequency_hz[np.argmax(spectrum.psd)])  # 0.125 Hz

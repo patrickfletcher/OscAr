@@ -14,7 +14,7 @@ from oscarkit.compute import (
     detect_plateaus,
     estimate_spectrum,
     find_support,
-    fit_trend,
+    fit_baseline,
     prepare_detector_input,
 )
 from oscarkit.errors import (
@@ -32,7 +32,12 @@ from oscarkit.io import (
     read_csv,
     read_workbook,
 )
-from oscarkit.model import Recording, SourceSelection, build_observation, infer_cadence
+from oscarkit.model import (
+    Recording,
+    SourceSelection,
+    build_observation,
+    infer_sampling_interval,
+)
 from oscarkit.project import ConflictError, Project, ProjectConflictError
 from oscarkit.results import Status
 from oscarkit.session import Draft, ProjectMeasurement, RequestKey
@@ -86,8 +91,8 @@ __all__ = [
     "export_project",
     "export_results",
     "find_support",
-    "fit_trend",
-    "infer_cadence",
+    "fit_baseline",
+    "infer_sampling_interval",
     "load_preset",
     "load_settings",
     "prepare_detector_input",

@@ -22,7 +22,6 @@ from oscarkit import (
 from oscarkit.io import (
     AmbiguousRowsError,
     ColumnMapping,
-    MetaFluorOptions,
     ReaderError,
     classify_row,
     column_mapping,
@@ -54,7 +53,7 @@ def test_binary_acquisition_source_rows_ambiguity_and_reset(tmp_path: Path) -> N
     with pytest.raises(AmbiguousRowsError) as error:
         read_workbook(path, recording_id="trial")
     assert [(r.row, r.cells[1]) for r in error.value.candidates] == [(8, 3), (12, 12)]
-    options = MetaFluorOptions(numeric_marker="mark", row_roles={12: "sample"})
+    options = LayoutOptions(numeric_marker="mark", row_roles={12: "sample"})
     imported = read_workbook(path, options, recording_id="trial")
     rec = imported.recording
     assert rec.source.sha256 == hashlib.sha256(path.read_bytes()).hexdigest()
@@ -63,7 +62,7 @@ def test_binary_acquisition_source_rows_ambiguity_and_reset(tmp_path: Path) -> N
     assert rec.source.header_row == 3
     assert rec.source.reset_row == 5
     assert rec.source.wavelengths == ("blue", "green")
-    assert len(rec.source.region_headers) == 1
+    assert len(rec.source.roi_headers) == 1
     assert rec.source.sample_rows == (7, 9, 11, 12, 15, 16)
     assert rec.timebase.elapsed_zero_s == 0
     assert rec.timebase.origin == "clock_reset"
@@ -162,7 +161,7 @@ def test_sheet_selection_partial_signal_and_invalid_axes(tmp_path: Path) -> None
         read_workbook(path, sheet="B", recording_id="b")
 
 
-def test_sole_ratio_without_region_label(tmp_path: Path) -> None:
+def test_sole_ratio_without_roi_label(tmp_path: Path) -> None:
     path = tmp_path / "ratio.xlsx"
     write_book(path, {"Data": [["Time (s)", "Ratio"], [2, 7], [3, 8]]})
     result = read_workbook(path, recording_id="example")
@@ -174,17 +173,17 @@ def test_sole_ratio_without_region_label(tmp_path: Path) -> None:
     assert selection["local_roi_ids"] == ["R1"]
 
 
-def test_named_regions_stay_with_their_samples_when_columns_move(
+def test_named_rois_stay_with_their_samples_when_columns_move(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "regions.xlsx"
+    path = tmp_path / "rois.xlsx"
     named = ColumnMapping(
         header=True,
         time_column="Time (s)",
         time_unit="s",
         channels={"ratio": {"R1": "R1 R1", "R2": "R2 R1"}},
     )
-    automatic = MetaFluorOptions(channel_keys={"R1": "ratio"})
+    automatic = LayoutOptions(channel_keys={"R1": "ratio"})
     readout = ReadoutSpec(
         key="ratio", label="Ratio", expr=FromChannel("ratio"), unit="ratio"
     )
@@ -225,7 +224,7 @@ def test_named_regions_stay_with_their_samples_when_columns_move(
         read_workbook(path, automatic, recording_id="example")
 
 
-def test_positional_mapping_records_the_limits_of_region_identity(
+def test_positional_mapping_records_the_limits_of_roi_identity(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "unnamed.xlsx"
@@ -277,7 +276,7 @@ def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) 
     )
     assert (
         draft.reimport_recording(
-            inferred, use_inferred_interval=True, region_mapping={"R1": "R1"}
+            inferred, use_inferred_interval=True, roi_mapping={"R1": "R1"}
         ).recording.timebase.sampling_interval_s
         is None
     )

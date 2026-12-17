@@ -15,13 +15,13 @@ from oscarkit._spectrum import SpectrumResult
 from oscarkit.model import Observation, window_slice
 from oscarkit.results import DetectorEvent, DetectorResult
 from oscarkit.settings import (
-    AnalysisSettings,
     BaselineSettings,
     DetectorInputSettings,
     FrequencyBand,
     PeakSettings,
     PlateauSettings,
-    PolynomialTrend,
+    PolynomialFit,
+    ReadoutSettings,
     SpectrumSettings,
     SupportSettings,
 )
@@ -205,7 +205,7 @@ def test_captured_detector_records(case: str) -> None:
         time[selected],
         raw[selected],
         excluded=mask,
-        cadence_s=source["sampling_interval_s"],
+        sampling_interval_s=source["sampling_interval_s"],
         sample_offset=selected.start,
     )
     event_config = config["events"]
@@ -217,9 +217,9 @@ def test_captured_detector_records(case: str) -> None:
     assert prep["lowpass_cutoff_hz"] is None
     assert not prep["spectrum_guided_lowpass"]
     assert config["baseline"]["method"] == "polynomial"
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         baseline=BaselineSettings(
-            trend=PolynomialTrend(degree=config["baseline"]["degree"]),
+            fit=PolynomialFit(degree=config["baseline"]["degree"]),
             correction=config["baseline"]["correction"],
             split="when_excluded",
         ),

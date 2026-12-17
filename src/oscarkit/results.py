@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Literal, Self
 import numpy as np
 
 from oscarkit.model import ObservationKey
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import ReadoutSettings
 
 if TYPE_CHECKING:
     from oscarkit._filters import FilterGrid
@@ -299,7 +299,7 @@ class PreparedSegment:
             return "off"
         if self.filter_grid.status != Status.OK:
             return self.filter_grid.status.value
-        return "guided" if self.guide_status == Status.OK else "fixed"
+        return "spectrum_guided" if self.guide_status == Status.OK else "fixed"
 
     @property
     def sample_slice(self) -> tuple[int, int]:
@@ -333,7 +333,7 @@ class DetectorResult:
     key: ObservationKey
     unit: str
     sampling_interval_s: float | None
-    settings: AnalysisSettings
+    settings: ReadoutSettings
     status: Status
     segments: tuple[DetectorSegment, ...]
     reference_segment: int | None

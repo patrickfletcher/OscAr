@@ -19,7 +19,7 @@ SETTING_FIELDS = {
         "Maximum gap",
         "intervals",
         ">= 1",
-        "Split a run when the time step exceeds this multiple.",
+        "End a segment when a step exceeds this multiple of the sampling interval.",
     ),
     "sampling.bridge_max_s": FieldInfo(
         "Maximum bridge",
@@ -44,7 +44,7 @@ SETTING_FIELDS = {
         "Minimum adjacent intervals",
         "intervals",
         "integer >= 1",
-        "Qualify a period when a run has this many adjacent intervals.",
+        "Set period support when this many adjacent intervals occur in a row.",
     ),
     "spectrum.estimator": FieldInfo(
         "Estimator", "1", "hann", "Use a Hann periodogram on the reference segment."
@@ -53,7 +53,7 @@ SETTING_FIELDS = {
         "Spectral detrending",
         "1",
         "none | constant | linear",
-        "Remove this fitted trend before computing the spectrum.",
+        "Remove the mean or a fitted line before computing the spectrum.",
     ),
     "spectrum.target_hz": FieldInfo(
         "Target frequency range",
@@ -130,51 +130,54 @@ SETTING_FIELDS = {
         "Report the raw signal, the difference or the fractional change.",
     ),
     "baseline.split": FieldInfo(
-        "Separate trend fits",
+        "Separate baseline fits",
         "1",
         "never | at_breaks | when_excluded",
         "Choose where to fit an independent baseline.",
     ),
-    "baseline.trend.method": FieldInfo(
-        "Trend method",
+    "baseline.fit.method": FieldInfo(
+        "Baseline method",
         "1",
         "polynomial | anchored_butterworth",
-        "Choose the trend to fit to retained native samples.",
+        "Choose the baseline to fit to retained native samples.",
     ),
-    "baseline.trend.degree": FieldInfo(
+    "baseline.fit.degree": FieldInfo(
         "Polynomial degree", "1", "0 | 1 | 2", "Fit a constant, line or quadratic."
     ),
-    "baseline.trend.transition_hz": FieldInfo(
-        "Trend transition frequency",
+    "baseline.fit.transition_hz": FieldInfo(
+        "Transition frequency",
         "Hz",
         "> 0 and below grid Nyquist",
         "Set the low-pass transition frequency.",
     ),
-    "baseline.trend.max_interpolation_gap_s": FieldInfo(
-        "Maximum interpolation gap", "s", "> 0", "Limit the gap a trend grid may span."
+    "baseline.fit.max_interpolation_gap_s": FieldInfo(
+        "Maximum interpolation gap",
+        "s",
+        "> 0",
+        "Limit the gap the baseline grid may span.",
     ),
-    "baseline.trend.grid_interval_s": FieldInfo(
-        "Trend grid interval",
+    "baseline.fit.grid_interval_s": FieldInfo(
+        "Baseline grid interval",
         "s",
         "> 0",
         "Specify a grid interval or use the recording interval.",
         True,
     ),
-    "baseline.trend.order": FieldInfo(
+    "baseline.fit.order": FieldInfo(
         "Filter order per pass",
         "1",
         "integer >= 1",
         "Apply this filter order in each direction.",
         True,
     ),
-    "baseline.trend.anchor_degree": FieldInfo(
+    "baseline.fit.anchor_degree": FieldInfo(
         "Anchor degree",
         "1",
         "2",
         "Fit a quadratic anchor before filtering the residual.",
         True,
     ),
-    "baseline.trend.edge": FieldInfo(
+    "baseline.fit.edge": FieldInfo(
         "Filter edges",
         "1",
         "gustafsson",
@@ -226,13 +229,13 @@ SETTING_FIELDS = {
         "Reversal fraction",
         "1",
         "0 < value < 1",
-        "Set the reversal height as a fraction of the detector range.",
+        "Set the reversal threshold as a fraction of the detector range.",
     ),
     "peak.minimum_reversal": FieldInfo(
         "Minimum reversal",
         "detector signal",
         ">= 0",
-        "Apply a minimum height to peak reversals.",
+        "Set a floor for the reversal threshold.",
     ),
     "peak.span_level": FieldInfo(
         "Span level",

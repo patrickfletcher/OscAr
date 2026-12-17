@@ -37,7 +37,7 @@ def _pair(values: tuple[float, float], name: str) -> tuple[float, float]:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PolynomialTrend:
+class PolynomialFit:
     """Fit a constant, line or quadratic on retained native samples."""
 
     degree: int = 0
@@ -50,7 +50,7 @@ class PolynomialTrend:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class AnchoredButterworthTrend:
+class AnchoredButterworthFit:
     """Fit a quadratic anchor and low-pass filter its residual in both directions."""
 
     transition_hz: float
@@ -94,25 +94,25 @@ class AnchoredButterworthTrend:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BaselineSettings:
-    """Specify the trend estimate independently of the reported signal units."""
+    """Specify the baseline fit independently of the reported signal units."""
 
-    trend: PolynomialTrend | AnchoredButterworthTrend | None = None
+    fit: PolynomialFit | AnchoredButterworthFit | None = None
     correction: Literal["none", "subtract", "fractional"] = "none"
     split: Literal["never", "at_breaks", "when_excluded"] = "never"
 
     def __post_init__(self) -> None:
-        """Require a fitted trend for either correction."""
-        if self.trend is not None and not isinstance(
-            self.trend, (PolynomialTrend, AnchoredButterworthTrend)
+        """Require a baseline fit for either correction."""
+        if self.fit is not None and not isinstance(
+            self.fit, (PolynomialFit, AnchoredButterworthFit)
         ):
-            raise SettingsError("Choose a supported trend.")
+            raise SettingsError("Choose a supported baseline fit.")
         if self.correction not in ("none", "subtract", "fractional"):
             raise SettingsError("Choose none, subtract or fractional for correction.")
-        if self.trend is None and self.correction != "none":
-            raise SettingsError("A baseline correction needs a fitted trend.")
+        if self.fit is None and self.correction != "none":
+            raise SettingsError("A baseline correction needs a baseline fit.")
         if self.split not in ("never", "at_breaks", "when_excluded"):
             raise SettingsError(
-                "Choose never, at_breaks or when_excluded for trend fits."
+                "Choose never, at_breaks or when_excluded for baseline fits."
             )
 
 
@@ -355,8 +355,8 @@ class SupportSettings:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class AnalysisSettings:
-    """Settings for measurements on the selected segments of an observation."""
+class ReadoutSettings:
+    """Resolved settings for one readout: shared project and readout sections."""
 
     baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
     max_gap_intervals: float = 1.5
@@ -410,17 +410,15 @@ class AnalysisSettings:
 
     @property
     def resolved_baseline(self) -> BaselineSettings:
-        """Return the canonical baseline, including for the original recipe names."""
+        """Return the canonical baseline, including for the shorthand names."""
         if isinstance(self.baseline, BaselineSettings):
             return self.baseline
         if self.baseline == "constant_subtract":
-            return BaselineSettings(trend=PolynomialTrend(), correction="subtract")
+            return BaselineSettings(fit=PolynomialFit(), correction="subtract")
         return BaselineSettings()
 
 
-# The numerical API accepts a single resolved recipe.
-ReadoutSettings = AnalysisSettings
-SETTINGS_SCHEMA_VERSION = 1
+SETTINGS_SCHEMA_VERSION = 2
 _SHARED = ("sampling", "support", "spectrum", "agreement")
 _LOCAL = ("baseline", "detector_input", "peak", "plateau")
 _INTEGER = {
@@ -476,7 +474,7 @@ class ProjectSettings:
     based_on: str | None = None
 
     def __post_init__(self) -> None:
-        """Check declarations, note scopes and all resolved recipes."""
+        """Check declarations, note scopes and every readout's resolved settings."""
         keys = {r.key for r in self.readouts}
         if (
             not keys
@@ -507,11 +505,11 @@ class ProjectSettings:
         for key in keys:
             self.for_readout(key)
 
-    def for_readout(self, key: str) -> AnalysisSettings:
+    def for_readout(self, key: str) -> ReadoutSettings:
         """Resolve a declared readout with the project's shared settings."""
         for local in self.readouts:
             if local.key == key:
-                return AnalysisSettings(
+                return ReadoutSettings(
                     baseline=local.baseline,
                     detector_input=local.detector_input,
                     peak=local.peak,
@@ -529,19 +527,19 @@ class ProjectSettings:
         raise SettingsError(f"readouts: unknown readout {key!r}.")
 
     @classmethod
-    def from_readouts(cls, recipes: Mapping[str, AnalysisSettings]) -> ProjectSettings:
-        """Collect readout recipes, requiring all project settings to agree."""
-        if not recipes:
-            raise SettingsError("readouts: supply at least one recipe.")
-        first = next(iter(recipes.values()))
+    def from_readouts(cls, settings: Mapping[str, ReadoutSettings]) -> ProjectSettings:
+        """Collect each readout's settings, requiring the project sections to agree."""
+        if not settings:
+            raise SettingsError("readouts: supply settings for at least one readout.")
+        first = next(iter(settings.values()))
         shared = _project_parts(first)
-        if any(_project_parts(value) != shared for value in recipes.values()):
+        if any(_project_parts(value) != shared for value in settings.values()):
             raise SettingsError(
                 "project: shared sections must agree for every readout."
             )
         notes: dict[tuple[str | None, str], SectionNote] = {}
-        for key, recipe in recipes.items():
-            for note in recipe.section_notes:
+        for key, readout in settings.items():
+            for note in readout.section_notes:
                 scoped = replace(
                     note, readout=key if note.readout is not None else None
                 )
@@ -551,15 +549,15 @@ class ProjectSettings:
                         "Shared section notes must agree across readouts."
                     )
         return cls(
-            readouts=tuple(_local(k, v) for k, v in recipes.items()),
+            readouts=tuple(_local(k, v) for k, v in settings.items()),
             notes=tuple(notes.values()),
             based_on=first.based_on
-            if all(r.based_on == first.based_on for r in recipes.values())
+            if all(r.based_on == first.based_on for r in settings.values())
             else None,
             **shared,
         )
 
-    def with_readout(self, key: str, value: AnalysisSettings) -> ProjectSettings:
+    def with_readout(self, key: str, value: ReadoutSettings) -> ProjectSettings:
         """Apply shared fields project-wide and local fields to this readout."""
         self.for_readout(key)
         return replace(
@@ -571,7 +569,7 @@ class ProjectSettings:
         )
 
 
-def _project_parts(value: AnalysisSettings) -> dict[str, Any]:
+def _project_parts(value: ReadoutSettings) -> dict[str, Any]:
     return {
         "sampling": SamplingSettings(
             max_gap_intervals=value.max_gap_intervals,
@@ -585,7 +583,7 @@ def _project_parts(value: AnalysisSettings) -> dict[str, Any]:
     }
 
 
-def _local(key: str, value: AnalysisSettings) -> ReadoutConfig:
+def _local(key: str, value: ReadoutSettings) -> ReadoutConfig:
     return ReadoutConfig(
         key=key,
         baseline=value.resolved_baseline,
@@ -595,8 +593,8 @@ def _local(key: str, value: AnalysisSettings) -> ReadoutConfig:
     )
 
 
-def _sections(recipe: AnalysisSettings) -> dict[str, dict[str, Any]]:
-    det = asdict(recipe.detector_input)
+def _sections(settings: ReadoutSettings) -> dict[str, dict[str, Any]]:
+    det = asdict(settings.detector_input)
     guided = det.pop("spectrum_guided")
     det["smoothing"] = (
         "spectrum_guided"
@@ -604,17 +602,17 @@ def _sections(recipe: AnalysisSettings) -> dict[str, dict[str, Any]]:
         else ("fixed" if det["lowpass_cutoff_hz"] is not None else "off")
     )
     return {
-        "sampling": asdict(_project_parts(recipe)["sampling"]),
+        "sampling": asdict(_project_parts(settings)["sampling"]),
         "support": {
-            **asdict(recipe.support),
-            "minimum_intervals": recipe.minimum_intervals,
+            **asdict(settings.support),
+            "minimum_intervals": settings.minimum_intervals,
         },
-        "spectrum": {"estimator": "hann", **asdict(recipe.spectrum)},
-        "agreement": asdict(recipe.agreement),
-        "baseline": asdict(recipe.resolved_baseline),
+        "spectrum": {"estimator": "hann", **asdict(settings.spectrum)},
+        "agreement": asdict(settings.agreement),
+        "baseline": asdict(settings.resolved_baseline),
         "detector_input": det,
-        "peak": asdict(recipe.peak),
-        "plateau": asdict(recipe.plateau),
+        "peak": asdict(settings.peak),
+        "plateau": asdict(settings.plateau),
     }
 
 
@@ -628,7 +626,7 @@ def _canonical(value: Any, name: str = "") -> Any:
     return value
 
 
-def settings_identity(settings: AnalysisSettings) -> str:
+def settings_identity(settings: ReadoutSettings) -> str:
     """Hash the canonical, versioned settings of one readout."""
     payload = {"schema_version": SETTINGS_SCHEMA_VERSION, **_sections(settings)}
     data = json.dumps(
@@ -698,7 +696,7 @@ def _check_file_fields(values: dict[str, Any], path: str) -> None:
     """Check catalog types before validating relationships between fields."""
     for key, value in values.items():
         field_path = f"{path}.{key}"
-        if field_path == "baseline.trend":
+        if field_path == "baseline.fit":
             if value is not None:
                 _check_file_fields(_table(value, field_path), field_path)
             continue
@@ -758,19 +756,19 @@ def _read_section(name: str, data: dict[str, Any]) -> Any:
         if name == "agreement":
             return AgreementSettings(**data)
         if name == "baseline":
-            trend = data.pop("trend", None)
-            if trend is not None:
-                fields = _table(trend, "trend")
+            fit = data.pop("fit", None)
+            if fit is not None:
+                fields = _table(fit, "fit")
                 method = fields.pop("method", None)
                 if method == "polynomial":
-                    trend = PolynomialTrend(**fields)
+                    fit = PolynomialFit(**fields)
                 elif method == "anchored_butterworth":
-                    trend = AnchoredButterworthTrend(**fields)
+                    fit = AnchoredButterworthFit(**fields)
                 else:
                     raise SettingsError(
-                        "trend.method: choose polynomial or anchored_butterworth."
+                        "fit.method: choose polynomial or anchored_butterworth."
                     )
-            return BaselineSettings(trend=trend, **data)
+            return BaselineSettings(fit=fit, **data)
         if name == "detector_input":
             mode = data.pop("smoothing", None)
             if mode is not None:
@@ -790,10 +788,19 @@ def _read_section(name: str, data: dict[str, Any]) -> Any:
         raise SettingsError(f"{fields_text}: {exc}") from exc
 
 
+def _migrate_fit(baseline: object, path: str) -> None:
+    """Read the baseline fit's earlier key, `trend`, as `fit`."""
+    if isinstance(baseline, dict) and "trend" in baseline:
+        if "fit" in baseline:
+            raise SettingsError(f"{path}.fit: specify the baseline fit once.")
+        baseline["fit"] = baseline.pop("trend")
+
+
 def _legacy(data: dict[str, Any], key: str | tuple[str, ...]) -> ProjectSettings:
     baseline = data.get("baseline")
     if isinstance(baseline, str):
-        data["baseline"] = asdict(AnalysisSettings(baseline=baseline).resolved_baseline)  # type: ignore[arg-type]
+        data["baseline"] = asdict(ReadoutSettings(baseline=baseline).resolved_baseline)  # type: ignore[arg-type]
+    _migrate_fit(data.get("baseline"), "baseline")
     sampling = {k: data.pop(k) for k in asdict(SamplingSettings()) if k in data}
     support = _table(data.pop("support", {}), "support")
     if "minimum_intervals" in data:
@@ -867,11 +874,11 @@ def _parse_sections(
 def parse_settings(
     text: str, *, legacy_readout: str | tuple[str, ...] = "signal"
 ) -> ProjectSettings:
-    """Read a settings document, migrating the earlier single-readout shorthand."""
+    """Read a settings document, migrating earlier schema versions."""
     try:
         data = tomllib.loads(text)
         version = data.pop("schema_version", 0)
-        if type(version) is not int or version not in (0, SETTINGS_SCHEMA_VERSION):
+        if type(version) is not int or version not in (0, 1, SETTINGS_SCHEMA_VERSION):
             raise SettingsError(
                 f"schema_version: unsupported settings version {version!r}."
             )
@@ -883,9 +890,14 @@ def parse_settings(
         _known(data, ("project", "readouts", "based_on"), "settings")
         if "based_on" in data and not isinstance(data["based_on"], str):
             raise SettingsError("based_on: expected a preset name.")
+        readouts = _table(data.get("readouts", {}), "readouts")
+        if version == 1:
+            for name, table in readouts.items():
+                if isinstance(table, dict):
+                    _migrate_fit(table.get("baseline"), f"readouts.{name}.baseline")
         return _parse_sections(
             _table(data.get("project", {}), "project"),
-            _table(data.get("readouts", {}), "readouts"),
+            readouts,
             data.get("based_on"),
         )
     except (ValueError, TypeError) as exc:
@@ -913,7 +925,7 @@ def load_preset(name: str) -> ProjectSettings:
 
 
 def check_settings(
-    settings: AnalysisSettings, sampling_interval_s: float
+    settings: ReadoutSettings, sampling_interval_s: float
 ) -> tuple[str, ...]:
     """List frequency limits for a known sampling interval in seconds."""
     if not isfinite(sampling_interval_s) or sampling_interval_s <= 0:
@@ -927,9 +939,9 @@ def check_settings(
     cutoff = settings.detector_input.lowpass_cutoff_hz
     if cutoff is not None:
         checks.append(("detector_input.lowpass_cutoff_hz", cutoff, True))
-    trend = settings.resolved_baseline.trend
-    if isinstance(trend, AnchoredButterworthTrend) and trend.grid_interval_s is None:
-        checks.append(("baseline.trend.transition_hz", trend.transition_hz, True))
+    fit = settings.resolved_baseline.fit
+    if isinstance(fit, AnchoredButterworthFit) and fit.grid_interval_s is None:
+        checks.append(("baseline.fit.transition_hz", fit.transition_hz, True))
     target = settings.spectrum.target_hz
     capped = tuple(
         f"spectrum.bands.{band.name}: exceeds the target limit of {target[1]:g} Hz."
@@ -948,15 +960,14 @@ def check_settings(
 __all__ = [
     "SETTING_FIELDS",
     "AgreementSettings",
-    "AnalysisSettings",
-    "AnchoredButterworthTrend",
+    "AnchoredButterworthFit",
     "BaselineSettings",
     "DetectorInputSettings",
     "FieldInfo",
     "FrequencyBand",
     "PeakSettings",
     "PlateauSettings",
-    "PolynomialTrend",
+    "PolynomialFit",
     "ProjectSettings",
     "ReadoutConfig",
     "ReadoutSettings",

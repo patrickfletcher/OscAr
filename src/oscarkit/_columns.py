@@ -1,4 +1,4 @@
-"""Column definitions and projections shared by result rows and version-one exports."""
+"""Column definitions and projections shared by result rows and exports."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import ReadoutSettings
 
 if TYPE_CHECKING:
     from oscarkit.compute import ObservationResult
@@ -66,7 +66,7 @@ def common_columns(metadata: tuple[str, ...]) -> tuple[Column, ...]:
     )
 
 
-def feature_columns(recipes: Iterable[AnalysisSettings]) -> tuple[Column, ...]:
+def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
     """Describe every scalar feature, including configured bands and harmonics."""
     columns: list[Column] = []
 
@@ -210,11 +210,11 @@ def feature_columns(recipes: Iterable[AnalysisSettings]) -> tuple[Column, ...]:
         "Always recorded.",
     )
     add(
-        "n_untrended",
-        "baseline.n_untrended",
+        "n_unfitted",
+        "baseline.n_unfitted",
         "samples",
         "baseline",
-        "Retained samples without a fitted trend.",
+        "Retained samples without a fitted baseline.",
         "See baseline_status.",
     )
     add(
@@ -234,7 +234,11 @@ def feature_columns(recipes: Iterable[AnalysisSettings]) -> tuple[Column, ...]:
             ("status", "status", "Availability of the reference Hann periodogram."),
             ("segment", "index", "Segment used for the reference spectrum."),
             ("detrend", "text", "Detrending applied before computing the periodogram."),
-            ("cadence_s", "s", "Interval of the regular spectral grid."),
+            (
+                "sampling_interval_s",
+                "s",
+                "Sampling interval of the regular spectral grid.",
+            ),
             ("n_native", "samples", "Native samples used on the reference segment."),
             ("n_grid", "samples", "Samples on the completed regular grid."),
             ("n_filled", "samples", "Grid samples filled by interpolation."),
@@ -311,8 +315,8 @@ def feature_columns(recipes: Iterable[AnalysisSettings]) -> tuple[Column, ...]:
         "See adaptive_status.",
         peak_fields,
     )
-    recipes = tuple(recipes)
-    for band in sorted({b.name for r in recipes for b in r.spectrum.bands}):
+    settings = tuple(settings)
+    for band in sorted({b.name for r in settings for b in r.spectrum.bands}):
         prefix = "band." + band + "."
         root = "band:" + band + "."
         group(
@@ -626,7 +630,7 @@ def feature_columns(recipes: Iterable[AnalysisSettings]) -> tuple[Column, ...]:
                 ),
             ),
         )
-        for h in sorted({h for r in recipes for h in r.agreement.harmonics}):
+        for h in sorted({h for r in settings for h in r.agreement.harmonics}):
             add(
                 pre + f"harmonic_{h}_error_cells",
                 f"harmonic:{detector}:{h}",
@@ -867,7 +871,7 @@ _DICTIONARY = (
 
 
 def column_catalog(
-    recipes: Iterable[AnalysisSettings],
+    settings: Iterable[ReadoutSettings],
     metadata: tuple[str, ...],
     *,
     project: bool,
@@ -875,7 +879,7 @@ def column_catalog(
 ) -> dict[str, tuple[Column, ...]]:
     """Build table headers and dictionary entries from the same definitions."""
     base = common_columns(metadata)
-    tables = {"features": (*base, *feature_columns(recipes))}
+    tables = {"features": (*base, *feature_columns(settings))}
     for table, spec in TABLE_FIELDS.items():
         if (table == "inventory" and not project) or (
             table == "spectra" and not spectra

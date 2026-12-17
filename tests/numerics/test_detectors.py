@@ -14,9 +14,9 @@ from oscarkit import (
 )
 from oscarkit.model import Observation
 from oscarkit.settings import (
-    AnalysisSettings,
     DetectorInputSettings,
     PlateauSettings,
+    ReadoutSettings,
     SupportSettings,
 )
 
@@ -25,9 +25,9 @@ def test_square_wave_records_on_the_original_clock() -> None:
     # Each step moves 4 units in 1 s. The thresholds are 3 and 1 units.
     time = np.arange(9.0)
     obs = Observation.from_arrays(
-        time, [0, 0, 4, 4, 0, 0, 4, 4, 0], cadence_s=1, sample_offset=20
+        time, [0, 0, 4, 4, 0, 0, 4, 4, 0], sampling_interval_s=1, sample_offset=20
     )
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         plateau=PlateauSettings(up_threshold=0.75, down_threshold=0.25)
     )
     result = analyze(obs, settings).plateau
@@ -82,8 +82,8 @@ def test_square_wave_records_on_the_original_clock() -> None:
 
 def test_constant_high_state_and_floor_on_reused_input() -> None:
     # A constant level above both absolute thresholds has 6 s of high time.
-    obs = Observation.from_arrays([0, 2, 4, 6], [4] * 4, cadence_s=2)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays([0, 2, 4, 6], [4] * 4, sampling_interval_s=2)
+    settings = ReadoutSettings(
         plateau=PlateauSettings(
             threshold_method="absolute", up_threshold=3, down_threshold=2
         )
@@ -118,8 +118,8 @@ def test_unknown_first_state_and_repeated_threshold_values() -> None:
     # The first 2 is strictly between 1 and 3. Reaching either threshold
     # once changes state. Staying there adds no transition.
     values = [2, 3, 3, 4, 1, 1, 3, 3, 1, 1, 3]
-    obs = Observation.from_arrays(np.arange(len(values)), values, cadence_s=1)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(np.arange(len(values)), values, sampling_interval_s=1)
+    settings = ReadoutSettings(
         plateau=PlateauSettings(
             threshold_method="absolute", up_threshold=3, down_threshold=1
         )
@@ -138,7 +138,7 @@ def test_unknown_first_state_and_repeated_threshold_values() -> None:
     assert [(c.start_s, c.end_s) for c in plateau.cycles] == [(6, 10)]
     # A single common threshold also needs a strict approach from the other side.
     tied = Observation.from_arrays(
-        np.arange(9), [0, 1, 1, 2, 1, 1, 0, 1, 1], cadence_s=1
+        np.arange(9), [0, 1, 1, 2, 1, 1, 0, 1, 1], sampling_interval_s=1
     )
     equal = replace(
         settings,
@@ -156,10 +156,10 @@ def test_unknown_first_state_and_repeated_threshold_values() -> None:
 def test_acquisition_gap_ends_states_and_cycles() -> None:
     # Each side contains a rise and no fall. The 7 s gap supplies no state time.
     obs = Observation.from_arrays(
-        [0, 1, 2, 3, 10, 11, 12, 13], [0, 0, 4, 4] * 2, cadence_s=1
+        [0, 1, 2, 3, 10, 11, 12, 13], [0, 0, 4, 4] * 2, sampling_interval_s=1
     )
     result = detect_plateaus(
-        obs, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+        obs, ReadoutSettings(support=SupportSettings(policy="all_segments"))
     )
     assert [(e.segment, e.time_s) for e in result.events] == [(0, 1.5), (1, 11.5)]
     assert (result.n_cycles, result.analyzed_duration_s) == (0, 6)
@@ -175,10 +175,10 @@ def test_bridge_clips_high_state_and_rejects_its_cycle() -> None:
     obs = Observation.from_arrays(
         np.arange(11),
         [0, 0, 4, 4, 99, 99, 4, 0, 0, 4, 4],
-        cadence_s=1,
+        sampling_interval_s=1,
         excluded=[False] * 4 + [True] * 2 + [False] * 5,
     )
-    result = detect_plateaus(obs, AnalysisSettings(bridge_max_s=3))
+    result = detect_plateaus(obs, ReadoutSettings(bridge_max_s=3))
     (segment,) = result.segments
     assert segment.runs == ((0, 4), (6, 11))
     high = [s for s in result.states if s.state == "high"]
@@ -202,7 +202,7 @@ def test_peak_time_outside_span_and_time_to_next_rise() -> None:
     # Troughs at 1, 3 and 8 s bound unequal pulses. The first spans 1.5 to 2.5 s,
     # leaving 1 s inside its troughs. Its next rising crossing is at 5.5 s.
     obs = Observation.from_arrays(
-        np.arange(10), [4, 0, 4, 0, 0, 0, 4, 4, 0, 4], cadence_s=1
+        np.arange(10), [4, 0, 4, 0, 0, 0, 4, 4, 0, 4], sampling_interval_s=1
     )
     first, last = detect_peaks(obs).cycles
     assert (
@@ -225,12 +225,12 @@ def test_crossing_at_bridge_edge_needs_a_native_slope_pair() -> None:
     obs = Observation.from_arrays(
         np.arange(7),
         [0, 99, 2, 4, 0, 0, 4],
-        cadence_s=1,
+        sampling_interval_s=1,
         excluded=[False, True, False, False, False, False, False],
     )
     plateau = detect_plateaus(
         obs,
-        AnalysisSettings(
+        ReadoutSettings(
             bridge_max_s=2,
             plateau=PlateauSettings(
                 threshold_method="absolute", up_threshold=2, down_threshold=1
@@ -249,7 +249,7 @@ def test_crossing_at_bridge_edge_needs_a_native_slope_pair() -> None:
 def test_equal_slopes_on_the_seconds_clock_choose_rising() -> None:
     # Every adjacent pair changes by exactly 4 units in 1 s. Converting
     # these times to minutes first rounds some steps in opposite directions.
-    obs = Observation.from_arrays(np.arange(1, 9), [0, 4] * 4, cadence_s=1)
+    obs = Observation.from_arrays(np.arange(1, 9), [0, 4] * 4, sampling_interval_s=1)
     result = analyze(obs)
     for detector, count in ((result.peak, 1), (result.plateau, 2)):
         timing = detector.timing
@@ -266,8 +266,8 @@ def test_threshold_changes_reuse_prepared_samples(
     # A one-sided time gap makes the longer, second segment the only input.
     # A floor above its entire filtered range must give zero events.
     t = np.r_[0.0, 1.0, np.arange(10.0, 74.0)]
-    obs = Observation.from_arrays(t, np.sin(t), cadence_s=1)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(t, np.sin(t), sampling_interval_s=1)
+    settings = ReadoutSettings(
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1)
     )
     direct = analyze(obs, settings)
@@ -301,7 +301,7 @@ def test_threshold_changes_reuse_prepared_samples(
             changed,
         )
     with pytest.raises(ValueError, match="Prepare detector input"):
-        detect_peaks(direct.prepared, AnalysisSettings())
+        detect_peaks(direct.prepared, ReadoutSettings())
 
 
 @pytest.mark.parametrize(
@@ -319,9 +319,9 @@ def test_unavailable_segments_keep_their_native_bounds(
 ) -> None:
     # Having the native indices does not require knowing the sampling interval.
     obs = Observation.from_arrays(
-        times, np.arange(len(times)), sample_offset=10, cadence_s=None
+        times, np.arange(len(times)), sample_offset=10, sampling_interval_s=None
     )
-    result = analyze(obs, AnalysisSettings(support=support))
+    result = analyze(obs, ReadoutSettings(support=support))
     assert np.isnan(result.prepared.values).all()
     for detector in (result.peak, result.plateau):
         (segment,) = detector.segments

@@ -1,4 +1,4 @@
-"""Measure both starter regions with the same settings and export the result."""
+"""Measure both starter ROIs with the same settings and export the result."""
 
 import argparse
 from pathlib import Path

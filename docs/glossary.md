@@ -46,7 +46,7 @@ in other software. OscarKit's guides use the term in the first column.
 
 | Term | Meaning | Other names |
 | --- | --- | --- |
-| Baseline | A fitted slow curve: a polynomial, or a quadratic-anchored Butterworth fit. Some Python and settings names still use `trend`. | Trend |
+| Baseline | A fitted slow curve: a polynomial fit, or a quadratic-anchored Butterworth fit. Settings files name it `fit` in the `baseline` section. | Trend |
 | Baseline correction | Subtraction of the baseline, or fractional change. Without a correction, measurements use the recorded values. | |
 | Fractional change | `(F − B) / B`, where `F` is the recorded value and `B` the baseline. Its unit is `1`. | ΔF/F0, for intensities |
 | Corrected signal | A readout after baseline correction. | Corrected trace |
@@ -78,7 +78,7 @@ in other software. OscarKit's guides use the term in the first column.
 | High, low and unknown states | The plateau detector's states. A trace that starts between the thresholds is in the unknown state until its first crossing. | Active and silent phases |
 | State width | The duration of a complete high or low state. | |
 | Supplementary point | The first maximum and minimum of each accepted plateau cycle, listed in `points.csv`. They are not counted as events. | |
-| High-state occupancy | High-state time divided by known high-plus-low time, under the plateau thresholds. Censored states count. | Known-state occupancy; plateau fraction (see below); duty cycle |
+| High-state occupancy | High-state time divided by known high-plus-low time, under the plateau thresholds. Censored states count. | Known-state occupancy; plateau fraction; duty cycle |
 
 ## Landmark measures
 
@@ -95,7 +95,7 @@ compared. Each name joins the two landmarks it measures between, except
 | `down_to_down_s` | Time between downward crossings in adjacent complete cycles | Period from falling crossings |
 | `crossing_to_crossing_s`, with `crossing` set to `up` or `down` | The same, on the steeper crossing of each segment | Crossing interval; primary period |
 | `up_to_down_s` | Time from a cycle's first upward crossing to its last downward crossing | Span duration; high duration; active duration |
-| `up_to_down_fraction` | That time as a fraction of the cycle's duration | Span fraction; cycle high fraction; active fraction; plateau fraction (see below) |
+| `up_to_down_fraction` | That time as a fraction of the cycle's duration | Span fraction; cycle high fraction; active fraction; `pf`, and its mean `pfMean`, in the MATLAB OscAr toolbox |
 | `down_to_up_s` | Time from a downward crossing to the next upward crossing | Low duration, in a plateau cycle |
 | `outside_span_s` | Time inside a peak cycle outside its span | Silent duration |
 | `spectral_period_s` | Reciprocal of a spectral peak's frequency | Dominant period |
@@ -107,10 +107,6 @@ and `n_up_to_up`. In `features.csv` the detector comes first, as in
 `band.<name>.peak.spectral_period_s`.
 For plateau cycles, `cycle_up_to_up` summarizes the duration of each complete
 cycle. The `up_to_up` columns use pairs of adjacent cycles.
-
-**Plateau fraction** has named two quantities in earlier work: high-state
-occupancy, and the mean `up_to_down_fraction` of plateau cycles. Say which one
-you mean.
 
 ## Timing and spread
 
@@ -132,6 +128,7 @@ you mean.
 | --- | --- | --- |
 | Power spectrum | The power spectral density (PSD) of the reference segment's corrected signal, before any detector smoothing. OscarKit computes a periodogram with a Hann taper, in squared signal units per hertz. | |
 | Taper | A weighting applied to the samples before the spectrum is computed. | Window, in signal-processing texts |
+| Detrending | Removal of the mean or a least-squares line from the reference segment before its spectrum is computed. It is separate from the baseline. | |
 | Frequency resolution | The reciprocal of the spectrum's support duration, in hertz. Zero padding draws the curve more finely but adds no resolution. | |
 | Resolution cell | The reciprocal of the reference segment's duration, in hertz. Agreement errors are counted in resolution cells. | |
 | Fixed band | A named frequency range from the settings. Its band power integrates the spectrum over that range. Each band also reports its own spectral peak, in its `band.<name>.peak` columns. | |
@@ -164,7 +161,7 @@ you mean.
 | Settings | The saved scientific choices of a project. Shared sections, such as sampling and spectrum, apply to every readout. Processing sections, such as the baseline and the detectors, belong to one readout. | Recipe |
 | Preset | A named settings file shipped with OscarKit, such as `demo` for the practice recording. A preset is not a validated scientific choice. | |
 | Settings identity | The `settings_id` code computed from one readout's settings. Equal codes mean equal settings. Notes do not change it. | |
-| Export | A new folder of tables written from results. Its name starts with `run-`, and a name is never reused. | Snapshot, run folder |
+| Export | A new folder of tables written from results. Its name starts with `export-`, and a name is never reused. | Snapshot, run folder |
 | Inventory | `inventory.csv` in a project export: every planned observation, with its inclusion and the reasons for any exclusion. | Membership |
 | Data dictionary | `data_dictionary.csv`: the name, unit, group, availability rule and definition of every exported column. | |
 | Manifest | `manifest.json`: the package version, source revision, settings, source file digests and the samples behind each observation. | |

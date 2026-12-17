@@ -22,7 +22,7 @@ def _acquisition(rows: Table, header: int | None) -> bool:
 
 
 def recognize(rows: Table, channel_keys: Mapping[str, str]) -> _Layout | None:
-    """Resolve region-column headers from a known export."""
+    """Resolve ROI column headers from a known export."""
     for i, row in enumerate(rows):
         clock = _TIME.fullmatch(_text(_cell(row, 0)))
         signals_by_roi = [
@@ -43,7 +43,7 @@ def recognize(rows: Table, channel_keys: Mapping[str, str]) -> _Layout | None:
             )
             if len({(key, roi) for key, roi, _, _ in signals}) != len(signals):
                 raise ReaderError(
-                    "A channel and region identify more than one source column."
+                    "A channel and ROI identify more than one source column."
                 )
             return _Layout(i, 0, unit, signals, _acquisition(rows, i))
         if (
@@ -70,10 +70,10 @@ def attributes(
         for v in line.split(":", 1)[1].strip().split("\t")
         if v
     )
-    regions = tuple(line for line in preamble if re.match(r"Region \d+:", line, re.I))
+    roi_lines = tuple(line for line in preamble if re.match(r"Region \d+:", line, re.I))
     return tuple(
         (key, values)
-        for key, values in (("wavelengths", wavelengths), ("region_headers", regions))
+        for key, values in (("wavelengths", wavelengths), ("roi_headers", roi_lines))
         if values
     )
 

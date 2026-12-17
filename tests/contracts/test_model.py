@@ -3,14 +3,14 @@
 import numpy as np
 import pytest
 
-from oscarkit import infer_cadence
+from oscarkit import infer_sampling_interval
 from oscarkit.model import window_slice
 
 
 @pytest.mark.parametrize("times", [[1.0, 1.0], [1.0, 0.0], [1.0, np.nan], [[1.0]]])
 def test_invalid_recording_axis(times: list[float] | list[list[float]]) -> None:
     with pytest.raises(ValueError, match="Recording times"):
-        infer_cadence(times)
+        infer_sampling_interval(times)
     with pytest.raises(ValueError, match="Recording times"):
         window_slice(times, 1.0, 2.0)
 

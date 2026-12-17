@@ -6,9 +6,9 @@ import pytest
 from tests.workbooks import write_book
 
 from oscarkit import analyze, build_observation, read_workbook
-from oscarkit.io import MetaFluorOptions
+from oscarkit.io import LayoutOptions
 from oscarkit.model import FromChannel, ReadoutSpec, Window
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import ReadoutSettings
 
 
 def test_peak_uses_the_same_recording_from_both_excel_layouts(tmp_path: Path) -> None:
@@ -29,14 +29,14 @@ def test_peak_uses_the_same_recording_from_both_excel_layouts(tmp_path: Path) ->
     events = []
     for path in (raw, edit):
         rec = read_workbook(
-            path, MetaFluorOptions(time_only="mark"), recording_id="trial"
+            path, LayoutOptions(time_only="mark"), recording_id="trial"
         ).recording
         readout = ReadoutSpec(
             key="ratio", label="Ratio", expr=FromChannel("R1"), unit="ratio"
         )
         window = Window(window_id="whole", start_s=15.0, end_s=555.0)
         result = analyze(
-            build_observation(rec, window, "R1", readout), AnalysisSettings()
+            build_observation(rec, window, "R1", readout), ReadoutSettings()
         )
         assert result.peak.n_cycles == 3
         assert result.peak.timing.crossing_to_crossing_mean_s == pytest.approx(120.0)

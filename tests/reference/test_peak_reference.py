@@ -6,12 +6,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from oscarkit import analyze, infer_cadence
+from oscarkit import analyze, infer_sampling_interval
 from oscarkit.model import Observation, window_slice
 from oscarkit.settings import (
-    AnalysisSettings,
     DetectorInputSettings,
     PeakSettings,
+    ReadoutSettings,
 )
 
 REFERENCE = json.loads(
@@ -30,7 +30,7 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
         "scope": "window",
     }
     assert configured["support"] == "longest_continuous"
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         baseline="constant_subtract",
         peak=PeakSettings(
             reversal_fraction=configured["peak"]["reversal_fraction"],
@@ -50,7 +50,7 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
         obs = Observation.from_arrays(
             time[selected],
             values[selected],
-            cadence_s=infer_cadence(time),
+            sampling_interval_s=infer_sampling_interval(time),
             sample_offset=selected.start,
             unit=REFERENCE["signal_unit"],
         )
@@ -102,9 +102,9 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
         assert sorted(found - known) == expected["extra_maxima"]
 
 
-def test_reference_uses_original_samples_and_recording_cadence() -> None:
+def test_reference_uses_original_samples_and_recording_sampling_interval() -> None:
     times = np.asarray(REFERENCE["time_s"])
-    assert infer_cadence(times) == REFERENCE["sampling_interval_s"]
+    assert infer_sampling_interval(times) == REFERENCE["sampling_interval_s"]
     for case in REFERENCE["cases"]:
         expected = case["expected"]
         selected = window_slice(times, *case["bounds_s"])

@@ -33,7 +33,7 @@ shows zero complete cycles and unavailable timing.
 ## Find the same peak in Excel
 
 1. Select **R1 · ratio** again. Choose **Export result…** and select a
-   destination folder. The status bar shows the new `run-…` folder.
+   destination folder. The status bar shows the new `export-…` folder.
 2. Open `events.csv` from that folder in Excel or another spreadsheet
    program. Find the row with `kind` equal to `maximum` and `time_s`
    equal to 195.

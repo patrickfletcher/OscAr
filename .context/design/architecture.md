@@ -12,8 +12,7 @@ Each part below is marked **Working**, **Next** with its
 justify it. The [method contract](methods.md) holds the numerical rules, the
 [decision register](decisions.md) holds the open choices, and the
 [glossary](../../docs/glossary.md) holds the terms. This document uses those
-terms. Code kept from earlier work still has some
-[earlier names](../roadmap.md#earlier-names).
+terms.
 
 ## Scope
 
@@ -57,7 +56,7 @@ its first caller exists.
 | `_rules` | Named numerical tolerances | Working |
 | `_support`, `_analysis_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
-| `export` | Column catalog (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the schema-version-one headers, feature projection and dictionary. |
+| `export` | Column catalog (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
 | `project`, `session` | Project folder (`_project_files`), curation records (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Next: the desktop frame. Now one widget class in the `desktop` module, with dialogs in `_session_dialogs`. |
 
@@ -78,7 +77,7 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 
 | Type | Holds | Status |
 | --- | --- | --- |
-| `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working. The interval field is still `cadence_s`, with a `sampling_interval_s` property. |
+| `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working |
 | `Recording` | Recording ID, time base, one signal column per channel and ROI, protocol marks with source rows, and source provenance | Working |
 | `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. A typed selection retains requested and resolved column addresses and source row conventions. |
 | `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Working |
@@ -153,9 +152,10 @@ Working. The file stores shared sections under `project` and one set of processi
   per minute. Entry units and exact decimal parsing wait until people edit
   settings files by hand in minutes.
 - **Schema and identity.** Each settings file declares
-  `schema = "oscarkit.settings"` and an integer `schema_version`. A newer version
-  is an error. An older one migrates in memory, and writing always uses the
-  current version. The settings identity is `s1:` followed by the SHA-256 of
+  `schema = "oscarkit.settings"` and an integer `schema_version`, now 2. A
+  newer version is an error. An older one migrates in memory: version 1 names
+  the baseline fit `trend`. Writing always uses the current version. The
+  settings identity is `s1:` followed by the SHA-256 of
   canonical JSON for one readout's resolved settings. Canonical JSON sorts
   keys, tags variants, writes floats with `float.hex()` and includes the
   schema version, and leaves out notes. Exports record the identity for each
@@ -210,10 +210,9 @@ Each measured segment supplies its own timing search range and optional guide.
 Pooled timing uses the reference range. Each segment records its smoothing cutoff.
 
 **Step functions** stay public for scripts and tests. Each takes the results
-of earlier steps instead of recomputing them. Examples are `fit_trend`, which
-fits the baseline, `find_support`, `estimate_spectrum`,
-`prepare_detector_input`, `detect_peaks` and `detect_plateaus`. Detector
-preparation is separate from detection, so a
+of earlier steps instead of recomputing them. Examples are `fit_baseline`,
+`find_support`, `estimate_spectrum`, `prepare_detector_input`, `detect_peaks`
+and `detect_plateaus`. Detector preparation is separate from detection, so a
 threshold change or a sweep reuses one prepared input. A convenience form of
 each step accepts an observation and settings. A step whose input is
 unavailable returns its result with `UPSTREAM_UNAVAILABLE`, naming that step.
@@ -308,7 +307,11 @@ atomically: windows, inclusion decisions, sample exclusions, notes and
 settings. Generated outputs, such as exports, are reproducible from the other
 two and are never read back as inputs.
 
-**Working layout.** Project tables use seconds and OscarKit's names.
+**Working layout.** Project tables use seconds and OscarKit's names. Project
+schema version 2 is current. OscarKit opens a version-1 project, whose
+`recording.toml` names the sampling interval `cadence_s`, and saves it as
+version 2. An export copies the project files as saved, and its manifest
+gives their version.
 
 ```text
 <project>/

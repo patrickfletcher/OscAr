@@ -4,17 +4,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from oscarkit._baseline import BaselineResult, fit_trend
+from oscarkit._baseline import BaselineResult, fit_baseline
 from oscarkit._support import (
     ExcludedSpan,
     Indices,
     contiguous_runs,
-    measured_blocks,
-    observed_blocks,
+    measured_segments,
+    split_segments,
 )
 from oscarkit.model import Observation
 from oscarkit.results import Status
-from oscarkit.settings import AnalysisSettings
+from oscarkit.settings import ReadoutSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -38,7 +38,7 @@ class AnalysisSupport:
     """Native support before detector filtering and policy selection."""
 
     observation: Observation
-    settings: AnalysisSettings
+    settings: ReadoutSettings
     baseline: BaselineResult
     status: Status
     segments: tuple[SupportSegment, ...]
@@ -58,30 +58,30 @@ class AnalysisSupport:
 
 
 def find_support(
-    observation: Observation, settings: AnalysisSettings | None = None
+    observation: Observation, settings: ReadoutSettings | None = None
 ) -> AnalysisSupport:
     """Fit the requested baseline and select segments once, on the native clock."""
-    settings = settings or AnalysisSettings()
-    baseline = fit_trend(
+    settings = settings or ReadoutSettings()
+    baseline = fit_baseline(
         observation,
         settings.resolved_baseline,
         max_gap_intervals=settings.max_gap_intervals,
         bridge_max_s=settings.bridge_max_s,
     )
     t = observation.time_s
-    blocks, spans = observed_blocks(
+    parts, spans = split_segments(
         observation,
         baseline.corrected,
         settings.max_gap_intervals,
         settings.bridge_max_s,
     )
-    n_segments, n_usable = len(blocks), sum(map(len, blocks))
+    n_segments, n_usable = len(parts), sum(map(len, parts))
     reference = None
     segments = []
-    if blocks:
-        blocks, reference = measured_blocks(t, blocks, settings.support)
-    for block in blocks:
-        runs = contiguous_runs(block)
+    if parts:
+        parts, reference = measured_segments(t, parts, settings.support)
+    for part in parts:
+        runs = contiguous_runs(part)
         segments.append(
             SupportSegment(
                 runs=tuple(
@@ -91,15 +91,13 @@ def find_support(
                     )
                     for r in runs
                 ),
-                start_s=float(t[block[0]]),
-                end_s=float(t[block[-1]]),
-                observed_duration_s=float(
-                    np.sum(np.diff(t[block])[np.diff(block) == 1])
-                ),
+                start_s=float(t[part[0]]),
+                end_s=float(t[part[-1]]),
+                observed_duration_s=float(np.sum(np.diff(t[part])[np.diff(part) == 1])),
             )
         )
     status = Status.OK if segments else baseline.status
-    if not segments and (baseline.n_untrended or baseline.n_zero_denominator):
+    if not segments and (baseline.n_unfitted or baseline.n_zero_denominator):
         status = Status.UPSTREAM_UNAVAILABLE
     return AnalysisSupport(
         observation=observation,
@@ -111,6 +109,6 @@ def find_support(
         excluded_spans=spans,
         n_segments=n_segments,
         n_usable=n_usable,
-        n_selected=sum(map(len, blocks)),
+        n_selected=sum(map(len, parts)),
         n_excluded=int(observation.excluded.sum()),
     )

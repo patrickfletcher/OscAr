@@ -35,7 +35,7 @@ def _declared_interval(value: object) -> float:
     return float(value)
 
 
-def infer_cadence(time_s: ArrayLike) -> float | None:
+def infer_sampling_interval(time_s: ArrayLike) -> float | None:
     """Return the recording's nominal sampling interval in seconds.
 
     Count steps on the full recording at the original precision of four decimal
@@ -78,13 +78,8 @@ class TimeBase:
     _samples: bytes = field(repr=False)
     elapsed_zero_s: float
     origin: Literal["first_sample", "clock_reset"]
-    cadence_s: float | None
+    sampling_interval_s: float | None
     declared_interval_s: float | None = None
-
-    @property
-    def sampling_interval_s(self) -> float | None:
-        """Return the declared or inferred interval on the recording clock."""
-        return self.cadence_s
 
     @classmethod
     def from_seconds(
@@ -102,9 +97,9 @@ class TimeBase:
             sampling_interval_s = _declared_interval(sampling_interval_s)
         return cls(
             _samples=axis.tobytes(),
-            cadence_s=sampling_interval_s
+            sampling_interval_s=sampling_interval_s
             if sampling_interval_s is not None
-            else infer_cadence(axis),
+            else infer_sampling_interval(axis),
             declared_interval_s=sampling_interval_s,
             elapsed_zero_s=float(axis[0]) if reset_s is None else reset_s,
             origin="first_sample" if reset_s is None else "clock_reset",
@@ -233,9 +228,9 @@ class SourceInfo:
         return dict(self.attributes).get("wavelengths", ())
 
     @property
-    def region_headers(self) -> tuple[str, ...]:
-        """Return region headers retained by the original layout recognizer."""
-        return dict(self.attributes).get("region_headers", ())
+    def roi_headers(self) -> tuple[str, ...]:
+        """Return the ROI header lines retained by the original layout recognizer."""
+        return dict(self.attributes).get("roi_headers", ())
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -353,7 +348,7 @@ class Recording:
         return build_observation(self, window, roi_id, readout, excluded=excluded)
 
     def channel_values(self, channel: str, roi_id: str) -> NDArray[np.float64]:
-        """Return the original signal for a named region and channel."""
+        """Return the original signal for a named ROI and channel."""
         for column in self.columns:
             if column.channel == channel and column.roi_id == roi_id:
                 return column.values
@@ -393,7 +388,7 @@ class ReadoutSpec:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ObservationKey:
-    """Identify one recording, window, region and readout."""
+    """Identify one recording, window, ROI and readout."""
 
     recording_id: str
     window_id: str
@@ -407,7 +402,7 @@ class Observation:
 
     key: ObservationKey
     unit: str
-    cadence_s: float | None
+    sampling_interval_s: float | None
     sample_offset: int
     _times: bytes = field(repr=False)
     _values: bytes = field(repr=False)
@@ -420,20 +415,22 @@ class Observation:
         time_s: ArrayLike,
         values: ArrayLike,
         *,
-        cadence_s: float | None,
+        sampling_interval_s: float | None,
         unit: str = "a.u.",
         key: ObservationKey | None = None,
         excluded: ArrayLike | None = None,
         sample_offset: int = 0,
         source: SourceInfo | None = None,
     ) -> Observation:
-        """Copy one window with the cadence determined for the full recording."""
+        """Copy one window and the full recording's sampling interval."""
         times = _time_axis(time_s)
         signal = np.asarray(values, dtype=np.float64)
         if signal.shape != times.shape or np.isinf(signal).any():
             raise DataError("Supply one finite or missing value per sample time.")
-        if cadence_s is not None and (not np.isfinite(cadence_s) or cadence_s <= 0):
-            raise DataError("The recording cadence must be positive and finite.")
+        if sampling_interval_s is not None and (
+            not np.isfinite(sampling_interval_s) or sampling_interval_s <= 0
+        ):
+            raise DataError("The sampling interval must be positive and finite.")
         if type(sample_offset) is not int or sample_offset < 0:
             raise DataError("Supply a nonnegative recording sample offset.")
         if (
@@ -455,7 +452,7 @@ class Observation:
         return cls(
             key=identity,
             unit=unit,
-            cadence_s=cadence_s,
+            sampling_interval_s=sampling_interval_s,
             sample_offset=sample_offset,
             _times=times.tobytes(),
             _values=signal.tobytes(),
@@ -508,7 +505,7 @@ def build_observation(
         values[indices],
         key=key,
         unit=readout.unit,
-        cadence_s=recording.timebase.cadence_s,
+        sampling_interval_s=recording.timebase.sampling_interval_s,
         sample_offset=indices.start,
         excluded=None if mask is None else mask[indices],
         source=recording.source,

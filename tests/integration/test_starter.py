@@ -10,7 +10,7 @@ import pytest
 
 from oscarkit import Status, analyze, create_example, export_results
 from oscarkit.model import Observation
-from oscarkit.settings import AnalysisSettings, SupportSettings
+from oscarkit.settings import ReadoutSettings, SupportSettings
 
 
 def run_starter(folder: Path, filename: str) -> Path:
@@ -88,8 +88,8 @@ def test_export_keeps_a_measured_zero_and_counts_the_skipped_segment(
     tmp_path: Path,
 ) -> None:
     # Three constant samples give zero events. The gap leaves one isolated sample.
-    obs = Observation.from_arrays([0, 1, 2, 8], [4, 4, 4, 9], cadence_s=1)
-    settings = AnalysisSettings(support=SupportSettings(policy="all_segments"))
+    obs = Observation.from_arrays([0, 1, 2, 8], [4, 4, 4, 9], sampling_interval_s=1)
+    settings = ReadoutSettings(support=SupportSettings(policy="all_segments"))
     result = analyze(obs, settings)
     assert result.peak.status is Status.BELOW_MINIMUM_RANGE
     run = export_results(result, tmp_path)
@@ -103,11 +103,11 @@ def test_export_keeps_a_measured_zero_and_counts_the_skipped_segment(
     )
 
 
-def test_failed_snapshot_keeps_previous_run(
+def test_failed_export_keeps_the_previous_export(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = AnalysisSettings()
-    obs = Observation.from_arrays([1, 2, 3], [1, 3, 1], cadence_s=1)
+    settings = ReadoutSettings()
+    obs = Observation.from_arrays([1, 2, 3], [1, 3, 1], sampling_interval_s=1)
     result = analyze(obs, settings)
     first = export_results(result, tmp_path)
     saved = (first / "manifest.json").read_bytes()

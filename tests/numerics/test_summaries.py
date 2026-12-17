@@ -9,9 +9,9 @@ from oscarkit import Status, analyze
 from oscarkit._agreement import event_spectrum_agreement
 from oscarkit.model import Observation
 from oscarkit.settings import (
-    AnalysisSettings,
     DetectorInputSettings,
     PlateauSettings,
+    ReadoutSettings,
     SpectrumSettings,
     SupportSettings,
 )
@@ -22,11 +22,11 @@ def test_sample_levels_use_retained_native_values() -> None:
     obs = Observation.from_arrays(
         [0, 1, 2, 4, 5, 6, 7],
         [2, 4, 6, 100, np.nan, 8, 10],
-        cadence_s=1,
+        sampling_interval_s=1,
         excluded=[False, False, False, True, False, False, False],
     )
     result = analyze(
-        obs, AnalysisSettings(baseline="constant_subtract", step_tolerance_s=0.5)
+        obs, ReadoutSettings(baseline="constant_subtract", step_tolerance_s=0.5)
     )
     s = result.samples
     assert (s.n_missing, s.n_excluded_finite, s.n_observed, s.n_samples) == (1, 1, 5, 7)
@@ -58,8 +58,8 @@ def test_plateau_widths_and_landmarks_have_their_own_denominators() -> None:
     for start, stop in [(1, 3), (5, 8), (11, 13), (19, 22)]:
         x[start:stop] = 2
     r = analyze(
-        Observation.from_arrays(t, x, cadence_s=1),
-        AnalysisSettings(
+        Observation.from_arrays(t, x, sampling_interval_s=1),
+        ReadoutSettings(
             plateau=PlateauSettings(
                 threshold_method="absolute", up_threshold=1, down_threshold=1
             ),
@@ -93,10 +93,10 @@ def test_harmonics_use_the_reference_duration_and_crossings() -> None:
     obs = Observation.from_arrays(
         np.r_[t, t[:33] + 100],
         np.r_[np.cos(2 * np.pi * t / 8), np.cos(2 * np.pi * t[:33] / 4)],
-        cadence_s=1,
+        sampling_interval_s=1,
     )
     result = analyze(
-        obs, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+        obs, ReadoutSettings(support=SupportSettings(policy="all_segments"))
     )
     frequency = 0.25
     ref = replace(
@@ -121,8 +121,8 @@ def test_frequency_qualification_needs_a_nonempty_search_range() -> None:
     # admits fewer than two cycles in the 64 s native span.
     t = np.arange(65.0)
     r = analyze(
-        Observation.from_arrays(t, np.cos(2 * np.pi * t / 8), cadence_s=1),
-        AnalysisSettings(spectrum=SpectrumSettings(target_hz=(0.001, 0.01))),
+        Observation.from_arrays(t, np.cos(2 * np.pi * t / 8), sampling_interval_s=1),
+        ReadoutSettings(spectrum=SpectrumSettings(target_hz=(0.001, 0.01))),
     )
     assert r.peak.timing.frequency_hz == pytest.approx(0.125)
     assert r.spectrum.adaptive.status is Status.EMPTY_SEARCH_RANGE
@@ -135,8 +135,8 @@ def test_failed_filter_time_is_outside_plateau_occupancy_bounds() -> None:
     # cannot supply the filter edges. All 64 analyzed seconds are known high.
     time = np.r_[np.arange(65.0), np.arange(4.0) + 100]
     r = analyze(
-        Observation.from_arrays(time, np.ones_like(time), cadence_s=1),
-        AnalysisSettings(
+        Observation.from_arrays(time, np.ones_like(time), sampling_interval_s=1),
+        ReadoutSettings(
             support=SupportSettings(policy="all_segments"),
             detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.2),
             plateau=PlateauSettings(
@@ -148,6 +148,6 @@ def test_failed_filter_time_is_outside_plateau_occupancy_bounds() -> None:
     assert r.plateau.analyzed_duration_s == states.known_duration_s == 64
     assert states.lower == states.upper == 1
     assert states.unknown_duration_s == 0
-    single = analyze(Observation.from_arrays([0], [1], cadence_s=1))
+    single = analyze(Observation.from_arrays([0], [1], sampling_interval_s=1))
     assert single.samples.n_irregular_steps is None
     assert single.samples.sampling_status is Status.TOO_FEW_SAMPLES

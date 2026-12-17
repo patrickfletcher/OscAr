@@ -262,7 +262,7 @@ class Project:
         state = decode(files)
         return cls(root, Draft(state, state, base_revision=revision))
 
-    def _snapshot(self, draft: Draft, *, include_samples: bool) -> dict[str, bytes]:
+    def _export_copy(self, draft: Draft, *, include_samples: bool) -> dict[str, bytes]:
         """Read the opened revision under its lock before publishing measurements."""
         if draft.dirty or draft.base_revision is None:
             raise ProjectError("Save the project before exporting edits or previews.")
@@ -271,7 +271,7 @@ class Project:
             revision, digests = _read_revision(self.path)
             if draft.base_revision != revision or draft._current != self.draft._saved:
                 raise ProjectConflictError((_REVISION,))
-            snapshot = {}
+            copied = {}
             for name, digest in digests.items():
                 if (
                     name.endswith("/samples.csv") or name == _REVISION
@@ -285,8 +285,8 @@ class Project:
                     raise ProjectConflictError((name,)) from exc
                 if _digest(data) != digest:
                     raise ProjectConflictError((name,))
-                snapshot[name] = data
-        return snapshot
+                copied[name] = data
+        return copied
 
     def export(
         self,

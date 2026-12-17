@@ -331,7 +331,7 @@ with the prototype and MATLAB.
 | OscarKit `upstream_unavailable` | `UPSTREAM_UNAVAILABLE` |
 | `no_spectral_guide` | Detector-input flag: unfiltered, no guide |
 | Prototype support labels `selected_longest_continuous`, `observed_segments_with_explicit_exclusions` | `OK` for the support, with the policy and the excluded-sample count in their own fields |
-| Prototype preparation labels `unfiltered`, `fixed_lowpass`, `spectrum_guided`, `per_segment_spectral_guides` | The smoothing applied to each segment: off, fixed or guided |
+| Prototype preparation labels `unfiltered`, `fixed_lowpass`, `spectrum_guided`, `per_segment_spectral_guides` | The smoothing applied to each segment: `off`, `fixed` or `spectrum_guided`, the values of the setting |
 | `partial` | The peak status describes the measured segments. `n_unanalyzed_segments` counts selected segments omitted when a measurement is available. A usable baseline reports `OK` with counts of unfitted and zero-divisor samples. |
 | `ok`, `success`, `eligible_*`, `measured_*`, `unique_peak` | `OK` |
 

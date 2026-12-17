@@ -65,6 +65,13 @@ inspector that use the same calculation.
   Beside a bridge, a pair that includes an excluded sample supplies no slope.
 - Exports identify the code by the package version and source-control
   revision, and no longer list a version for each calculation rule.
+- Names follow the [glossary](docs/glossary.md): `fit_baseline`,
+  `PolynomialFit`, `AnchoredButterworthFit`, `ReadoutSettings`,
+  `infer_sampling_interval` and `sampling_interval_s`. Settings files name the
+  baseline fit `fit`, and exports name the `spectrum_sampling_interval_s` and
+  `n_unfitted` columns. Export folders start with `export-`, and a segment's
+  applied smoothing reads `spectrum_guided`. Version-1 settings files and
+  projects still open.
 - Settings files from earlier development builds, without a schema version,
   still load. `active_level` reads as `span_level`.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`

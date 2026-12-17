@@ -6,7 +6,7 @@ import pytest
 
 from oscarkit import Draft, Project, ProjectSettings, Recording, Roi
 from oscarkit.model import ProtocolMark, Window
-from oscarkit.settings import AnalysisSettings, BaselineSettings, PolynomialTrend
+from oscarkit.settings import BaselineSettings, PolynomialFit, ReadoutSettings
 
 
 @pytest.fixture
@@ -26,17 +26,15 @@ def manufactured_project(tmp_path: Path) -> Project:
         "west": ("B", "A"),
     }
     axis = np.arange(0, 3601, 15, dtype=float)
-    base = AnalysisSettings(
-        baseline=BaselineSettings(trend=PolynomialTrend(), correction="subtract")
+    base = ReadoutSettings(
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract")
     )
     settings = ProjectSettings.from_readouts(
         {
             "ratio": base,
             "intensity": replace(
                 base,
-                baseline=BaselineSettings(
-                    trend=PolynomialTrend(), correction="fractional"
-                ),
+                baseline=BaselineSettings(fit=PolynomialFit(), correction="fractional"),
             ),
         }
     )

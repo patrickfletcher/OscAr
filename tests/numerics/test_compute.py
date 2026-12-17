@@ -6,15 +6,15 @@ import pytest
 from oscarkit import Status, analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
-    AnalysisSettings,
     DetectorInputSettings,
     PeakSettings,
+    ReadoutSettings,
     SupportSettings,
 )
 
 
 @pytest.mark.parametrize(
-    ("values", "cadence", "status"),
+    ("values", "interval", "status"),
     [
         ([np.nan, np.nan], 1.0, "no_samples"),
         ([1.0], 1.0, "too_few_samples"),
@@ -22,11 +22,13 @@ from oscarkit.settings import (
     ],
 )
 def test_unavailable_counts(
-    values: list[float], cadence: float | None, status: str
+    values: list[float], interval: float | None, status: str
 ) -> None:
     result = analyze(
-        Observation.from_arrays(np.arange(len(values)), values, cadence_s=cadence),
-        AnalysisSettings(),
+        Observation.from_arrays(
+            np.arange(len(values)), values, sampling_interval_s=interval
+        ),
+        ReadoutSettings(),
     ).peak
     assert result.status == status
     assert result.n_events is None
@@ -41,26 +43,28 @@ def test_longest_segment_and_original_indices_respect_missing_samples_and_gaps()
     excluded = np.zeros(len(times), dtype=bool)
     excluded[8] = True
     obs = Observation.from_arrays(
-        times, values, excluded=excluded, cadence_s=1.0, sample_offset=20
+        times, values, excluded=excluded, sampling_interval_s=1.0, sample_offset=20
     )
-    result = analyze(obs, AnalysisSettings())
+    result = analyze(obs, ReadoutSettings())
     assert result.peak.sample_slice == (23, 28)
     assert result.peak.events[1].sample == 24
     assert np.isnan(result.detector_values[8])
-    tie = Observation.from_arrays([0, 1, 5, 6], [0, 2, 0, 2], cadence_s=1)
-    assert analyze(tie, AnalysisSettings()).peak.sample_slice == (0, 2)
+    tie = Observation.from_arrays([0, 1, 5, 6], [0, 2, 0, 2], sampling_interval_s=1)
+    assert analyze(tie, ReadoutSettings()).peak.sample_slice == (0, 2)
 
 
 def test_exact_reversal_does_not_confirm_and_flat_top_keeps_first_maximum() -> None:
-    obs = Observation.from_arrays([0, 1, 2, 3, 4], [0, 1, 2, 2, 0], cadence_s=1)
-    result = analyze(obs, AnalysisSettings(peak=PeakSettings(reversal_fraction=0.5)))
+    obs = Observation.from_arrays(
+        [0, 1, 2, 3, 4], [0, 1, 2, 2, 0], sampling_interval_s=1
+    )
+    result = analyze(obs, ReadoutSettings(peak=PeakSettings(reversal_fraction=0.5)))
     assert [(e.kind, e.sample, e.confirmed_s) for e in result.peak.events] == [
         ("minimum", 0, 2.0),
         ("maximum", 2, 4.0),
         ("minimum", 4, None),
     ]
     flat = analyze(
-        obs, AnalysisSettings(detector_input=DetectorInputSettings(minimum_range=2.0))
+        obs, ReadoutSettings(detector_input=DetectorInputSettings(minimum_range=2.0))
     )
     assert flat.peak.n_events == 0
     assert flat.peak.status == "below_minimum_range"
@@ -71,16 +75,16 @@ def test_literal_zero_and_resolvable_peaks_at_two_signal_scales() -> None:
     pulse = time % 2
     offset = 128.0
     raw = offset + 4 * np.spacing(offset) * pulse
-    obs = Observation.from_arrays(time, raw, cadence_s=1)
+    obs = Observation.from_arrays(time, raw, sampling_interval_s=1)
     assert analyze(obs).peak.n_cycles == 5
-    literal = AnalysisSettings(detector_input=DetectorInputSettings(minimum_range=0.0))
+    literal = ReadoutSettings(detector_input=DetectorInputSettings(minimum_range=0.0))
     assert analyze(obs, literal).peak.n_cycles == 5
     larger = offset + 64 * np.spacing(offset) * pulse
     separated = Observation.from_arrays(
-        np.r_[time, time + 50], np.r_[larger, 1e-24 * pulse], cadence_s=1
+        np.r_[time, time + 50], np.r_[larger, 1e-24 * pulse], sampling_interval_s=1
     )
     result = analyze(
-        separated, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+        separated, ReadoutSettings(support=SupportSettings(policy="all_segments"))
     )
     assert [len(s.cycles) for s in result.peak.segments] == [5, 5]
 
@@ -90,17 +94,17 @@ def test_physical_range_floor_and_reversal_answer_different_questions() -> None:
     # their own criterion if the researcher wants to suppress them.
     time = np.arange(17.0)
     y = np.array([0, 10, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 10, 0])
-    obs = Observation.from_arrays(time, y, cadence_s=1)
+    obs = Observation.from_arrays(time, y, sampling_interval_s=1)
     qualified = analyze(
         obs,
-        AnalysisSettings(
+        ReadoutSettings(
             detector_input=DetectorInputSettings(minimum_range=2),
             peak=PeakSettings(reversal_fraction=0.05),
         ),
     )
     quieter = analyze(
         obs,
-        AnalysisSettings(
+        ReadoutSettings(
             detector_input=DetectorInputSettings(minimum_range=2),
             peak=PeakSettings(reversal_fraction=0.05, minimum_reversal=2),
         ),
@@ -113,8 +117,10 @@ def test_physical_range_floor_and_reversal_answer_different_questions() -> None:
 def test_fixed_lowpass_at_its_cutoff_has_half_amplitude_and_no_phase_shift() -> None:
     t = np.arange(1024.0)
     pulse = 4 * np.cos(2 * np.pi * t / 32)
-    obs = Observation.from_arrays(t, 100 + pulse, cadence_s=1, sample_offset=10)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(
+        t, 100 + pulse, sampling_interval_s=1, sample_offset=10
+    )
+    settings = ReadoutSettings(
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=1 / 32)
     )
     out = analyze(obs, settings)
@@ -137,8 +143,8 @@ def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
     t = np.r_[np.arange(32.0), np.arange(50.0, 57.0)]
     y = 5 + np.sin(t)
     mask = t == 15
-    obs = Observation.from_arrays(t, y, excluded=mask, cadence_s=1)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(t, y, excluded=mask, sampling_interval_s=1)
+    settings = ReadoutSettings(
         bridge_max_s=2,
         support=SupportSettings(policy="all_segments"),
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1),
@@ -162,9 +168,9 @@ def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
 
 def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
     t = np.arange(22.0) * 1.02
-    obs = Observation.from_arrays(t, np.cos(t), cadence_s=1)
+    obs = Observation.from_arrays(t, np.cos(t), sampling_interval_s=1)
     for cutoff in (0.495, 0.5):
-        settings = AnalysisSettings(
+        settings = ReadoutSettings(
             detector_input=DetectorInputSettings(lowpass_cutoff_hz=cutoff)
         )
         out = analyze(obs, settings)
@@ -178,7 +184,7 @@ def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
         assert grid.detail is not None
         assert "Nyquist" in grid.detail
         assert grid.interval_s == pytest.approx(1.02)
-    unknown = Observation.from_arrays(t, np.cos(t), cadence_s=None)
+    unknown = Observation.from_arrays(t, np.cos(t), sampling_interval_s=None)
     assert np.isnan(analyze(unknown, settings).detector_values).all()
     with pytest.raises(ValueError, match="cutoff"):
         DetectorInputSettings(lowpass_cutoff_hz=0)
@@ -187,8 +193,8 @@ def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
 def test_falling_edge_timing_and_sampled_crossings() -> None:
     values = np.tile([0, 1, 2, 3, 5, 7, 4, 1], 6)
     time = np.arange(len(values), dtype=float)
-    obs = Observation.from_arrays(time, values, cadence_s=1)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(time, values, sampling_interval_s=1)
+    settings = ReadoutSettings(
         detector_input=DetectorInputSettings(interpolate_crossings=False)
     )
     peak = analyze(obs, settings).peak
@@ -205,20 +211,22 @@ def test_falling_edge_timing_and_sampled_crossings() -> None:
 
 
 def test_wholly_excluded_observation_has_an_unavailable_count() -> None:
-    obs = Observation.from_arrays([0, 1], [2, 3], excluded=[True, True], cadence_s=1)
-    peak = analyze(obs, AnalysisSettings()).peak
+    obs = Observation.from_arrays(
+        [0, 1], [2, 3], excluded=[True, True], sampling_interval_s=1
+    )
+    peak = analyze(obs, ReadoutSettings()).peak
     assert peak.status == "all_excluded"
     assert peak.n_cycles is None
     assert peak.timing.n_intervals is None
 
 
-def test_each_stretch_chooses_an_edge_and_the_combined_timing_pools_slopes() -> None:
-    # The longer stretch has two fast rises. The shorter one has three fast falls.
+def test_each_segment_chooses_an_edge_and_the_combined_timing_pools_slopes() -> None:
+    # The longer segment has two fast rises. The shorter one has three fast falls.
     first = [6, 0, 6, 4, 2, 0, 6, 4, 2, 0, 6] + [6] * 10
     second = [6, 0, 2, 4, 6, 0, 2, 4, 6, 0, 2, 4, 6, 0, 6]
     times = np.r_[np.arange(len(first)), 30 + np.arange(len(second))]
-    obs = Observation.from_arrays(times, first + second, cadence_s=1)
-    settings = AnalysisSettings(
+    obs = Observation.from_arrays(times, first + second, sampling_interval_s=1)
+    settings = ReadoutSettings(
         support=SupportSettings(policy="all_segments"), minimum_intervals=3
     )
     peak = analyze(obs, settings).peak
@@ -252,17 +260,17 @@ def test_each_stretch_chooses_an_edge_and_the_combined_timing_pools_slopes() -> 
         )
 
 
-def test_missing_and_excluded_samples_isolate_quiet_and_active_stretches() -> None:
+def test_missing_and_excluded_samples_isolate_quiet_and_active_segments() -> None:
     values = [1, np.nan] + [0] * 8 + [999, 4, 0, 4, 0, 4]
     obs = Observation.from_arrays(
         np.arange(16),
         values,
         excluded=np.arange(16) == 10,
-        cadence_s=1,
+        sampling_interval_s=1,
         sample_offset=9,
     )
     peak = analyze(
-        obs, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+        obs, ReadoutSettings(support=SupportSettings(policy="all_segments"))
     ).peak
     assert [
         (s.sample_slice, s.status, s.analyzed_duration_s) for s in peak.segments
@@ -283,9 +291,9 @@ def test_missing_and_excluded_samples_isolate_quiet_and_active_stretches() -> No
 
 
 def test_only_isolated_samples_cannot_supply_a_count_or_duration() -> None:
-    obs = Observation.from_arrays([1, 5, 9], [0, 4, 0], cadence_s=1)
+    obs = Observation.from_arrays([1, 5, 9], [0, 4, 0], sampling_interval_s=1)
     peak = analyze(
-        obs, AnalysisSettings(support=SupportSettings(policy="all_segments"))
+        obs, ReadoutSettings(support=SupportSettings(policy="all_segments"))
     ).peak
     assert [seg.sample_slice for seg in peak.segments] == [(0, 1), (1, 2), (2, 3)]
     assert peak.status == "too_few_samples"
@@ -295,19 +303,19 @@ def test_only_isolated_samples_cannot_supply_a_count_or_duration() -> None:
     assert peak.timing.n_intervals is None
 
 
-def test_bounded_repair_preserves_native_peaks_and_rejects_the_crossing_cycle() -> None:
+def test_bridge_preserves_native_peaks_and_rejects_the_crossing_cycle() -> None:
     times = np.arange(24) * 15.0
     values = np.tile([4.0, 0.0], 12)
     mask = np.arange(24) == 10
     for artifact in (1e4, -9e3):
         values[mask] = artifact
         obs = Observation.from_arrays(
-            times, values, excluded=mask, cadence_s=15, sample_offset=40
+            times, values, excluded=mask, sampling_interval_s=15, sample_offset=40
         )
-        peak = analyze(obs, AnalysisSettings(bridge_max_s=30)).peak
-        (footprint,) = peak.excluded_spans
-        assert (footprint.first_excluded, footprint.last_excluded) == (50, 50)
-        assert (footprint.start_s, footprint.end_s, footprint.bridgeable) == (
+        peak = analyze(obs, ReadoutSettings(bridge_max_s=30)).peak
+        (span,) = peak.excluded_spans
+        assert (span.first_excluded, span.last_excluded) == (50, 50)
+        assert (span.start_s, span.end_s, span.bridgeable) == (
             135,
             165,
             True,
@@ -338,13 +346,13 @@ def test_gap_and_bridge_apply_their_own_time_tolerances() -> None:
     # microsecond) but exceeds the bridge allowance (0.06 microseconds).
     time = [0.0, 1.0, 2.5000005, 3.5000005]
     values = [0, 1, 2, 3]
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         bridge_max_s=3, support=SupportSettings(policy="all_segments")
     )
-    whole = Observation.from_arrays(time, values, cadence_s=1)
+    whole = Observation.from_arrays(time, values, sampling_interval_s=1)
     assert analyze(whole, settings).peak.sample_slice == (0, 4)
     masked = Observation.from_arrays(
-        time, values, cadence_s=1, excluded=[False, True, False, False]
+        time, values, sampling_interval_s=1, excluded=[False, True, False, False]
     )
     peak = analyze(masked, settings).peak
     assert [s.sample_slice for s in peak.segments] == [(0, 1), (2, 4)]
@@ -363,10 +371,10 @@ def test_gap_and_bridge_apply_their_own_time_tolerances() -> None:
 def test_wide_missing_and_delayed_runs_do_not_bridge(
     times: list[float], values: list[float], mask: list[bool], width: float
 ) -> None:
-    obs = Observation.from_arrays(times, values, excluded=mask, cadence_s=1)
+    obs = Observation.from_arrays(times, values, excluded=mask, sampling_interval_s=1)
     peak = analyze(
         obs,
-        AnalysisSettings(
+        ReadoutSettings(
             bridge_max_s=width, support=SupportSettings(policy="all_segments")
         ),
     ).peak
@@ -377,16 +385,16 @@ def test_wide_missing_and_delayed_runs_do_not_bridge(
 @pytest.mark.parametrize(
     ("start", "stop", "support", "peak_indices", "segment_ids"),
     [
-        pytest.param(0, 5, SupportSettings(), [2], [0], id="first-stretch"),
-        pytest.param(5, 10, SupportSettings(), [7], [0], id="second-stretch"),
-        pytest.param(0, 10, SupportSettings(), [2], [0], id="default-longest-stretch"),
+        pytest.param(0, 5, SupportSettings(), [2], [0], id="first-segment"),
+        pytest.param(5, 10, SupportSettings(), [7], [0], id="second-segment"),
+        pytest.param(0, 10, SupportSettings(), [2], [0], id="default-longest-segment"),
         pytest.param(
             0,
             10,
             SupportSettings(policy="all_segments"),
             [2, 7],
             [0, 1],
-            id="all-stretches",
+            id="all-segments",
         ),
     ],
 )
@@ -397,13 +405,16 @@ def test_two_pulses_separated_by_a_gap(
     peak_indices: list[int],
     segment_ids: list[int],
 ) -> None:
-    """Each observed stretch has one complete pulse and one rising crossing."""
+    """Each segment has one complete pulse and one rising crossing."""
     time_s = [0, 15, 30, 45, 60, 150, 165, 180, 195, 210]
     values = [4, 0, 4, 0, 4] * 2
     observation = Observation.from_arrays(
-        time_s[start:stop], values[start:stop], cadence_s=15, sample_offset=start
+        time_s[start:stop],
+        values[start:stop],
+        sampling_interval_s=15,
+        sample_offset=start,
     )
-    settings = AnalysisSettings(
+    settings = ReadoutSettings(
         baseline="constant_subtract",
         detector_input=DetectorInputSettings(minimum_range=0.5),
         support=support,

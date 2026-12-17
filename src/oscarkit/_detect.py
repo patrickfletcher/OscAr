@@ -33,10 +33,10 @@ from oscarkit.results import (
     Status,
 )
 from oscarkit.settings import (
-    AnalysisSettings,
     DetectorInputSettings,
     PeakSettings,
     PlateauSettings,
+    ReadoutSettings,
 )
 
 type Floats = NDArray[np.float64]
@@ -57,7 +57,7 @@ class PreparedDetectorInput:
         return self.support.observation
 
     @property
-    def settings(self) -> AnalysisSettings:
+    def settings(self) -> ReadoutSettings:
         return self.support.settings
 
     @property
@@ -79,7 +79,7 @@ class PreparedDetectorInput:
 
 
 def prepare_detector_input(
-    observation: Observation | AnalysisSupport, settings: AnalysisSettings | None = None
+    observation: Observation | AnalysisSupport, settings: ReadoutSettings | None = None
 ) -> PreparedDetectorInput:
     """Prepare the selected samples once for both detectors and threshold changes."""
     if isinstance(observation, AnalysisSupport):
@@ -87,17 +87,17 @@ def prepare_detector_input(
         if settings is not None and settings != support.settings:
             raise ValueError("Use the settings attached to the selected support.")
     else:
-        support = find_support(observation, settings or AnalysisSettings())
+        support = find_support(observation, settings or ReadoutSettings())
     spectrum = estimate_spectrum(support)
     obs = support.observation
     spec = support.settings.detector_input
-    interval = obs.cadence_s
+    interval = obs.sampling_interval_s
     corrected = support.baseline.corrected
     prepared = []
     values = np.full_like(corrected, np.nan)
     for i, selected in enumerate(support.segments):
-        block = selected.indices(obs.sample_offset)
-        t, x = obs.time_s[block], corrected[block]
+        part = selected.indices(obs.sample_offset)
+        t, x = obs.time_s[part], corrected[part]
         grid = None
         cutoff = spec.lowpass_cutoff_hz
         guide_status = Status.NOT_REQUESTED
@@ -133,11 +133,11 @@ def prepare_detector_input(
             grid, filtered = fixed_lowpass(t, x, interval, cutoff)
             status = grid.status
             if filtered is not None:
-                values[block] = filtered
+                values[part] = filtered
         elif len(t) < 2:
             status = Status.TOO_FEW_SAMPLES
         else:
-            values[block] = x
+            values[part] = x
         prepared.append(
             PreparedSegment(
                 segment=i,
@@ -512,7 +512,7 @@ def _measure_segment(
     prepared: PreparedDetectorInput,
     source: PreparedSegment,
     spec: PeakSettings | PlateauSettings,
-    settings: AnalysisSettings,
+    settings: ReadoutSettings,
 ) -> DetectorSegment:
     segment = DetectorSegment(
         segment=source.segment,
@@ -568,7 +568,7 @@ def _qualify_timing(
 
 def _detect(
     data: PreparedDetectorInput | Observation,
-    settings: AnalysisSettings | None,
+    settings: ReadoutSettings | None,
     detector: Detector,
 ) -> DetectorResult:
     if isinstance(data, Observation):
@@ -633,7 +633,7 @@ def _detect(
         detector=detector,
         key=prepared.observation.key,
         unit=prepared.baseline.unit,
-        sampling_interval_s=prepared.observation.cadence_s,
+        sampling_interval_s=prepared.observation.sampling_interval_s,
         settings=settings,
         status=status,
         segments=segments,
@@ -647,7 +647,7 @@ def _detect(
 
 def detect_peaks(
     data: PreparedDetectorInput | Observation,
-    settings: AnalysisSettings | None = None,
+    settings: ReadoutSettings | None = None,
 ) -> DetectorResult:
     """Measure peak reversals and trough-bounded cycles on native detector input.
 
@@ -659,7 +659,7 @@ def detect_peaks(
 
 def detect_plateaus(
     data: PreparedDetectorInput | Observation,
-    settings: AnalysisSettings | None = None,
+    settings: ReadoutSettings | None = None,
 ) -> DetectorResult:
     """Measure threshold crossings, high and low states, and rise-bounded cycles.
 

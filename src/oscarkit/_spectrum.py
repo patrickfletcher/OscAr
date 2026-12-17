@@ -1,4 +1,4 @@
-"""A one-sided Hann power spectral density on one retained stretch."""
+"""A one-sided Hann power spectral density on one segment."""
 
 from dataclasses import dataclass, field, replace
 from math import isfinite
@@ -16,11 +16,11 @@ from oscarkit._rules import (
 )
 from oscarkit.model import Observation, ObservationKey
 from oscarkit.results import Status
-from oscarkit.settings import AnalysisSettings, SpectrumSettings
+from oscarkit.settings import ReadoutSettings, SpectrumSettings
 
 type Floats = NDArray[np.float64]
 type Detrend = Literal["none", "constant", "linear"]
-_DEFAULT_SETTINGS = AnalysisSettings()
+_DEFAULT_SETTINGS = ReadoutSettings()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -63,11 +63,11 @@ class BandPower:
 
 @dataclass(frozen=True, slots=True)
 class SpectrumResult:
-    """Hann density on the selected stretch, with its native and grid support."""
+    """Hann density on the selected segment, with its native and grid support."""
 
     key: ObservationKey
     unit: str
-    cadence_s: float | None
+    sampling_interval_s: float | None
     detrend: Detrend
     status: Status
     segment: int | None = None
@@ -115,9 +115,9 @@ class SpectrumResult:
     @property
     def bin_spacing_hz(self) -> float | None:
         """Return the spacing of the evaluated frequency bins."""
-        if self.nfft is None or self.cadence_s is None:
+        if self.nfft is None or self.sampling_interval_s is None:
             return None
-        return (1 / self.cadence_s) / self.nfft
+        return (1 / self.sampling_interval_s) / self.nfft
 
     @property
     def resolution_hz(self) -> float | None:
@@ -152,16 +152,16 @@ class SpectrumResult:
         if (
             self.status != Status.OK
             or self.support_duration_s is None
-            or self.cadence_s is None
+            or self.sampling_interval_s is None
         ):
             return result
         cycles = self.support_duration_s * low_hz
         result = replace(
             result,
             cycles_at_lower_edge=cycles,
-            samples_per_cycle_at_upper_edge=(1 / self.cadence_s) / high_hz,
+            samples_per_cycle_at_upper_edge=(1 / self.sampling_interval_s) / high_hz,
         )
-        if high_hz > 0.5 / self.cadence_s or (
+        if high_hz > 0.5 / self.sampling_interval_s or (
             self.target_high_hz is not None and high_hz > self.target_high_hz
         ):
             return replace(result, status=Status.BAND_EXCEEDS_NYQUIST)
@@ -199,7 +199,7 @@ def _detrended(values: Floats, mode: Detrend) -> Floats:
 
 def estimate_spectrum(
     observation: Observation | AnalysisSupport,
-    settings: AnalysisSettings | None = None,
+    settings: ReadoutSettings | None = None,
     *,
     detrend: Detrend | None = None,
     segment: int | None = None,
@@ -238,9 +238,9 @@ def _estimate(
 
     observation = support.observation
     values = support.baseline.corrected
-    cadence = observation.cadence_s
+    interval = observation.sampling_interval_s
     result = SpectrumResult(
-        observation.key, support.baseline.unit, cadence, detrend, support.status
+        observation.key, support.baseline.unit, interval, detrend, support.status
     )
     if selected is None:
         return replace(result, detail=support.baseline.status.description)
@@ -255,16 +255,16 @@ def _estimate(
         observed_slices=segment.runs,
         native_duration_s=segment.end_s - segment.start_s,
     )
-    if cadence is None:
+    if interval is None:
         return replace(result, status=Status.UNKNOWN_SAMPLING_INTERVAL)
     if len(indices) < 10:
         return replace(result, status=Status.TOO_FEW_SAMPLES)
     elapsed = times[indices] - times[indices[0]]
     with np.errstate(over="ignore"):
-        intervals = elapsed[-1] / cadence
+        intervals = elapsed[-1] / interval
     if intervals >= np.iinfo(np.intp).max // np.dtype(
         np.float64
-    ).itemsize or not np.isfinite(1 / cadence):
+    ).itemsize or not np.isfinite(1 / interval):
         return replace(
             result,
             status=Status.NUMERICAL_LIMIT,
@@ -278,13 +278,13 @@ def _estimate(
             status=Status.TOO_FEW_SAMPLES,
             detail=f"The spectral grid has {n_grid} points and needs 10.",
         )
-    grid = np.arange(n_grid, dtype=float) * cadence
+    grid = np.arange(n_grid, dtype=float) * interval
     resampled = np.interp(grid, elapsed, values[indices])
     right = np.searchsorted(elapsed, grid).clip(0, len(elapsed) - 1)
     left = np.maximum(right - 1, 0)
     nearest = np.minimum(np.abs(grid - elapsed[left]), np.abs(grid - elapsed[right]))
-    n_resampled = int(np.count_nonzero(nearest > sampling_tolerance_s(cadence)))
-    n_inserted = int(np.maximum(0, np.rint(np.diff(elapsed) / cadence) - 1).sum())
+    n_resampled = int(np.count_nonzero(nearest > sampling_tolerance_s(interval)))
+    n_inserted = int(np.maximum(0, np.rint(np.diff(elapsed) / interval) - 1).sum())
     window_duration = float(times[-1] - times[0])
     nfft = max(2048, 1 << (n_grid - 1).bit_length())
     result = replace(
@@ -301,7 +301,7 @@ def _estimate(
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         frequencies, density = periodogram(
             _detrended(resampled, detrend),
-            fs=1 / cadence,
+            fs=1 / interval,
             window="hann",
             detrend=False,
             nfft=nfft,
@@ -353,7 +353,7 @@ def _peak(
 def _profile(
     spectrum: SpectrumResult, spec: SpectrumSettings, half_cells: float
 ) -> SpectrumResult:
-    interval = spectrum.cadence_s
+    interval = spectrum.sampling_interval_s
     target = spec.target_hz
     target_high = target[1] if target else (0.5 / interval if interval else 0.0)
     spectrum = replace(spectrum, target_high_hz=target[1] if target else None)

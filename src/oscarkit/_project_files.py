@@ -39,6 +39,7 @@ from oscarkit.settings import _toml, parse_settings, settings_text
 PROJECT = "project.toml"
 SETTINGS = "settings.toml"
 RECORDINGS = "recordings.csv"
+PROJECT_SCHEMA_VERSION = 2
 ROOT_FILES = (PROJECT, SETTINGS, RECORDINGS)
 RECORDING_FILES = (
     "recording.toml",
@@ -180,7 +181,7 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
         {
             "elapsed_zero_s": axis.elapsed_zero_s,
             "origin": axis.origin,
-            "cadence_s": axis.cadence_s,
+            "sampling_interval_s": axis.sampling_interval_s,
             "declared_interval_s": axis.declared_interval_s,
         }
     )
@@ -221,7 +222,7 @@ def encode(state: _State, *, include_source: bool = True) -> dict[str, bytes]:
     project = _toml_fields(
         {
             "schema": "oscarkit.project",
-            "schema_version": 1,
+            "schema_version": PROJECT_SCHEMA_VERSION,
             "project_id": state.project_id,
             "metadata_fields": state.metadata_fields,
         }
@@ -270,11 +271,14 @@ def encode(state: _State, *, include_source: bool = True) -> dict[str, bytes]:
     return files
 
 
-def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
+def _decode_recording(files: dict[str, bytes], key: str, version: int) -> Recording:
     metadata = tomllib.loads(files["recording.toml"].decode("utf8"))
     fields = metadata["source"]
     fields["sample_rows"] = tuple(fields["sample_rows"])
-    fields["attributes"] = tuple((k, tuple(v)) for k, v in fields["attributes"])
+    renamed = {"region_headers": "roi_headers"} if version == 1 else {}
+    fields["attributes"] = tuple(
+        (renamed.get(k, k), tuple(v)) for k, v in fields["attributes"]
+    )
     selection = fields.pop("selection")
     for name in ("aliases", "dialect", "row_roles"):
         selection[name] = tuple(tuple(item) for item in selection[name])
@@ -312,7 +316,8 @@ def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
             metadata["elapsed_zero_s"] if metadata["origin"] == "clock_reset" else None
         ),
     )
-    if axis.cadence_s != metadata.get("cadence_s"):
+    interval = "cadence_s" if version == 1 else "sampling_interval_s"
+    if axis.sampling_interval_s != metadata.get(interval):
         raise ValueError("Saved samples do not match their sampling interval.")
     return Recording(
         recording_id=key,
@@ -354,10 +359,11 @@ def _rule(row: dict[str, str]) -> SampleExclusion:
 def decode(files: dict[str, bytes]) -> _State:
     """Read every recording and verify curation against native samples."""
     project = tomllib.loads(files[PROJECT].decode("utf8"))
+    version = project.get("schema_version")
     if (
         project.get("schema") != "oscarkit.project"
-        or type(project.get("schema_version")) is not int
-        or project["schema_version"] != 1
+        or type(version) is not int
+        or version not in (1, PROJECT_SCHEMA_VERSION)
     ):
         raise ProjectError("This version of OscarKit cannot open that project format.")
     fields = tuple(project["metadata_fields"])
@@ -377,7 +383,7 @@ def decode(files: dict[str, bytes]) -> _State:
         prefix = "recordings/" + key + "/"
         group = {name: files[prefix + name] for name in RECORDING_FILES}
         covered.update(prefix + name for name in group)
-        recording = _decode_recording(group, key)
+        recording = _decode_recording(group, key, version)
         if recording.source.filename != row["source_file"]:
             raise ProjectError(
                 "The source filename does not match the recording table."
