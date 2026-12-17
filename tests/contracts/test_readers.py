@@ -4,13 +4,29 @@ import hashlib
 import json
 import pickle
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pytest
 from tests.workbooks import write_book
 
-from oscarkit import build_observation, read_csv, read_workbook
-from oscarkit.io import AmbiguousRowsError, ColumnMapping, MetaFluorOptions, ReaderError
+from oscarkit import (
+    Draft,
+    LayoutOptions,
+    Project,
+    Recording,
+    build_observation,
+    read_csv,
+    read_workbook,
+)
+from oscarkit.io import (
+    AmbiguousRowsError,
+    ColumnMapping,
+    MetaFluorOptions,
+    ReaderError,
+    classify_row,
+    column_mapping,
+)
 from oscarkit.model import FromChannel, ReadoutSpec
 
 
@@ -233,3 +249,107 @@ def test_positional_mapping_records_the_limits_of_region_identity(
     }
     np.testing.assert_array_equal(original.channel_values("ratio", "R2"), [8, 9])
     np.testing.assert_array_equal(changed.channel_values("ratio", "R2"), [1, 2])
+
+
+def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) -> None:
+    # The observed steps are 2 s and 4 s. Their tied mode has no inferred interval.
+    path = tmp_path / "trace.csv"
+    path.write_text("time,light\n10,3\n12,4\n16,8\n", encoding="utf8")
+    mapping = ColumnMapping(
+        header=True,
+        time_column="time",
+        time_unit="s",
+        channels={"light": {"R1": "light"}},
+    )
+    mapped = read_csv(
+        path, mapping, recording_id="table", sampling_interval_s=2.5
+    ).recording
+    array = Recording.from_arrays(
+        [10, 12, 16],
+        {"light": {"R1": [3, 4, 8]}},
+        recording_id="array",
+        sampling_interval_s=cast(float, np.float32(2.5)),
+    )
+    inferred = read_csv(path, mapping, recording_id="table").recording
+    draft = Draft.start(mapped)
+    assert (
+        draft.reimport_recording(inferred).recording.timebase.sampling_interval_s == 2.5
+    )
+    assert (
+        draft.reimport_recording(
+            inferred, use_inferred_interval=True, region_mapping={"R1": "R1"}
+        ).recording.timebase.sampling_interval_s
+        is None
+    )
+    with pytest.raises(ValueError, match="declared sampling interval"):
+        Recording.from_arrays(
+            [0, 1],
+            {"c": {"R": [0, 1]}},
+            recording_id="bad",
+            sampling_interval_s=cast(float, np.bool_(True)),
+        )
+    for rec in (mapped, array):
+        assert rec.timebase.sampling_interval_s == 2.5
+        assert rec.timebase.declared_interval_s == 2.5
+        assert rec.observation("R1", "light", window=(11, 16)).values.tolist() == [4, 8]
+        saved = Project.create(tmp_path / rec.recording_id, Draft.start(rec))
+        assert Project.open(saved.path).draft.recording == rec
+    assert array.source.sample_rows == ()
+    (choice,) = mapped.source.selection.columns
+    assert (mapped.source.selection.time_column, choice.requested, choice.column) == (
+        "time",
+        "light",
+        2,
+    )
+    assert mapped.source.sample_rows == (2, 3, 4)
+
+
+def test_row_roles_use_explicit_choice_before_sheet_conventions() -> None:
+    # Row 8 overrides the sheet convention for a numeric mark.
+    opts = LayoutOptions(
+        time_only="sample", numeric_marker="mark", row_roles={8: "sample"}
+    )
+    assert (
+        classify_row(opts, 8, [1], coincides=False, marker_column=True, numeric=True)
+        == "sample"
+    )
+    assert (
+        classify_row(opts, 9, [1], coincides=False, marker_column=True, numeric=True)
+        == "mark"
+    )
+    assert (
+        classify_row(opts, 10, [], coincides=True, marker_column=True, numeric=False)
+        == "mark"
+    )
+
+
+def test_recognized_csv_replays_as_an_explicit_mapping(tmp_path: Path) -> None:
+    path = tmp_path / "named.csv"
+    path.write_text("Time (s),R2 R1\n2,7\n5,10\n", encoding="utf8")
+    auto = read_csv(
+        path, LayoutOptions(channel_keys={"R1": "ratio"}), recording_id="table"
+    ).recording
+    explicit = read_csv(path, column_mapping(auto), recording_id="table").recording
+    assert explicit.columns == auto.columns
+    assert explicit.source.sample_rows == (2, 3)
+    assert explicit.channel_values("ratio", "R2").tolist() == [7, 10]
+
+
+def test_coincident_text_mark_and_ambiguous_clock_header(tmp_path: Path) -> None:
+    # Row 3 is a text mark. The blank row at 1 s is the only sample at that time.
+    path = tmp_path / "rows.csv"
+    path.write_text(
+        "Time (s),R1 W1,R2 W1,Time (s)\n0,1,2,\n1,phase,,\n1,,,\n2,3,4,\n",
+        encoding="utf8",
+    )
+    auto = read_csv(
+        path,
+        LayoutOptions(time_only="sample", numeric_marker="sample"),
+        recording_id="table",
+    ).recording
+    assert auto.source.sample_rows == (2, 4, 5)
+    assert [(m.source_row, m.label) for m in auto.marks] == [(3, "phase")]
+    assert column_mapping(auto).time_column == 1
+    other = read_csv(path, column_mapping(auto), recording_id="table").recording
+    assert other.columns == auto.columns
+    assert other.marks == auto.marks

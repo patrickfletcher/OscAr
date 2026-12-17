@@ -355,6 +355,8 @@ results may change.
 | Odd trailing sample; mark at time zero | Sample removed; mark dropped | Both kept and reported |
 | Two nearby protocol marks | Can be grouped into one saved time | Both source rows kept; a suggested common boundary refers to those rows |
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
+| A text mark and a time-only row on the same clock tick | The row convention can depend on the acquisition layout. | Only a sample establishes coincidence. With a text mark and a single blank measurement at 1 s, [both source rows survive](../../tests/contracts/test_readers.py). |
+| Declared sampling interval | The prototype infers an interval from the full time axis. | A declared interval overrides inference. [Steps of 2 and 4 s](../../tests/contracts/test_readers.py) give a tied mode, while declaring 2.5 s preserves that value on reopening. |
 | Saved settings | The prototype reads its own project configuration. | Versioned TOML resolves each readout with shared sampling and support. Notes and labels do not change the settings identity. The [two-readout check](../../tests/contracts/test_settings.py) gives subtraction and fractional change from the same trace. |
 | Detector-input fields | Stored per detector | One shared field; conversion requires the two copies to agree |
 | Timing for segments other than the reference | Not reported | Reported |

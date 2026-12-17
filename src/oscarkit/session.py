@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -254,8 +253,23 @@ class Draft:
             exclusion_reason=self.exclusion_reason(window_id, roi_id),
         )
 
-    def preview_reimport(self, recording: Recording) -> ReimportPlan:
+    def _reimport_interval(self, recording: Recording) -> Recording:
+        declared = self.recording.timebase.declared_interval_s
+        if declared is None or recording.timebase.declared_interval_s is not None:
+            return recording
+        return replace(
+            recording,
+            timebase=replace(
+                recording.timebase, cadence_s=declared, declared_interval_s=declared
+            ),
+        )
+
+    def preview_reimport(
+        self, recording: Recording, *, use_inferred_interval: bool = False
+    ) -> ReimportPlan:
         """Compare identifiers without transferring any decisions."""
+        if not use_inferred_interval:
+            recording = self._reimport_interval(recording)
         old = {c.roi_id for c in self.recording.columns}
         new = {c.roi_id for c in recording.columns}
         identical = self.recording == replace(
@@ -268,7 +282,7 @@ class Draft:
             ambiguous=() if identical else tuple(sorted((old & new) - named)),
             row_roles_need_confirmation=(
                 self.recording.source.sha256 != recording.source.sha256
-                and bool(json.loads(recording.source.options_json).get("row_roles"))
+                and bool(recording.source.selection.row_roles)
             ),
         )
 
@@ -278,6 +292,7 @@ class Draft:
         *,
         region_mapping: Mapping[str, str | None] | None = None,
         confirm_row_roles: bool = False,
+        use_inferred_interval: bool = False,
     ) -> Draft:
         """Stage a replacement source using confirmed old-to-new region matches.
 
@@ -285,7 +300,11 @@ class Draft:
         removal of a region that has no exclusion. Read row overrides from the
         replacement import and confirm them if the source digest changed.
         """
-        plan = self.preview_reimport(recording)
+        if not use_inferred_interval:
+            recording = self._reimport_interval(recording)
+        plan = self.preview_reimport(
+            recording, use_inferred_interval=use_inferred_interval
+        )
         old = {c.roi_id for c in self.recording.columns}
         new = {c.roi_id for c in recording.columns}
         supplied = dict(region_mapping or {})

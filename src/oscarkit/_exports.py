@@ -105,7 +105,9 @@ def export_results(
         )
         for event in peak.events:
             source_row = (
-                None if obs.source is None else obs.source.sample_rows[event.sample]
+                None
+                if obs.source is None or not obs.source.sample_rows
+                else obs.source.sample_rows[event.sample]
             )
             events.append(
                 {

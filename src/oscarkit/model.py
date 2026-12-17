@@ -2,20 +2,37 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from numbers import Real
 from typing import Literal
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from oscarkit.errors import DataError
+
 
 def _time_axis(time_s: ArrayLike) -> NDArray[np.float64]:
     times = np.asarray(time_s, dtype=np.float64)
     if times.ndim != 1 or not np.all(np.isfinite(times)):
-        raise ValueError("Recording times must form a finite one-dimensional array.")
+        raise DataError("Recording times must form a finite one-dimensional array.")
     if not np.all(times[1:] > times[:-1]):
-        raise ValueError("Recording times must be strictly increasing.")
+        raise DataError("Recording times must be strictly increasing.")
     return times
+
+
+def _declared_interval(value: object) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, Real)
+        or not np.isfinite(float(value))
+        or value <= 0
+    ):
+        raise DataError("Supply a positive, finite declared sampling interval.")
+    return float(value)
 
 
 def infer_cadence(time_s: ArrayLike) -> float | None:
@@ -44,13 +61,13 @@ def window_slice(time_s: ArrayLike, start_s: float, end_s: float) -> slice:
     """
     times = _time_axis(time_s)
     if not np.isfinite(start_s) or not np.isfinite(end_s) or start_s >= end_s:
-        raise ValueError("Window bounds must be finite and start before they end.")
+        raise DataError("Window bounds must be finite and start before they end.")
     if times.size == 0 or start_s < times[0] or end_s > times[-1]:
-        raise ValueError("Window bounds must lie inside the recording.")
+        raise DataError("Window bounds must lie inside the recording.")
     first = int(np.searchsorted(times, start_s, side="left"))
     stop = int(np.searchsorted(times, end_s, side="right"))
     if first == stop:
-        raise ValueError("The window contains no recorded sample.")
+        raise DataError("The window contains no recorded sample.")
     return slice(first, stop)
 
 
@@ -62,18 +79,33 @@ class TimeBase:
     elapsed_zero_s: float
     origin: Literal["first_sample", "clock_reset"]
     cadence_s: float | None
+    declared_interval_s: float | None = None
+
+    @property
+    def sampling_interval_s(self) -> float | None:
+        """Return the declared or inferred interval on the recording clock."""
+        return self.cadence_s
 
     @classmethod
     def from_seconds(
-        cls, times: ArrayLike, *, reset_s: float | None = None
+        cls,
+        times: ArrayLike,
+        *,
+        reset_s: float | None = None,
+        sampling_interval_s: float | None = None,
     ) -> TimeBase:
         """Retain the source clock, including a nonzero first sample."""
         axis = _time_axis(times)
         if not axis.size:
-            raise ValueError("A recording needs at least one sample.")
+            raise DataError("A recording needs at least one sample.")
+        if sampling_interval_s is not None:
+            sampling_interval_s = _declared_interval(sampling_interval_s)
         return cls(
             _samples=axis.tobytes(),
-            cadence_s=infer_cadence(axis),
+            cadence_s=sampling_interval_s
+            if sampling_interval_s is not None
+            else infer_cadence(axis),
+            declared_interval_s=sampling_interval_s,
             elapsed_zero_s=float(axis[0]) if reset_s is None else reset_s,
             origin="first_sample" if reset_s is None else "clock_reset",
         )
@@ -115,6 +147,34 @@ class ProtocolMark:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SelectedColumn:
+    """Requested source name or position and its resolved one-based address."""
+
+    channel: str
+    roi_id: str
+    column: int
+    requested: str | int
+    unit: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SourceSelection:
+    """Typed column and row choices used to import a table."""
+
+    layout: str
+    header: bool
+    time_column: str | int
+    columns: tuple[SelectedColumn, ...]
+    aliases: tuple[tuple[str, str], ...] = ()
+    local_roi_ids: tuple[str, ...] = ()
+    time_only: Literal["ask", "sample", "mark"] = "ask"
+    numeric_marker: Literal["ask", "sample", "mark"] = "ask"
+    row_roles: tuple[tuple[int, Literal["sample", "mark"]], ...] = ()
+    missing_values: tuple[str, ...] = ()
+    dialect: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SourceInfo:
     """Decoder, resolved sheet mapping and row provenance for a recording."""
 
@@ -128,9 +188,54 @@ class SourceInfo:
     time_unit: str
     reset_row: int | None
     sample_rows: tuple[int, ...]
-    options_json: str
-    wavelengths: tuple[str, ...]
-    region_headers: tuple[str, ...]
+    selection: SourceSelection
+    attributes: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    @property
+    def options_json(self) -> str:
+        """Return the original options representation for earlier clients."""
+        choice = self.selection
+        requested: dict[str, dict[str, str | int]] = {}
+        resolved: dict[str, dict[str, int]] = {}
+        for col in choice.columns:
+            requested.setdefault(col.channel, {})[col.roi_id] = col.requested
+            resolved.setdefault(col.channel, {})[col.roi_id] = col.column
+        if choice.layout == "explicit":
+            selection: dict[str, object] = {
+                "mode": "explicit",
+                "time_column": choice.time_column,
+                "channels": requested,
+            }
+        else:
+            selection = {
+                "mode": choice.layout,
+                "channel_keys": dict(choice.aliases),
+                "local_roi_ids": list(choice.local_roi_ids),
+            }
+        options = {
+            "header": choice.header,
+            "time_column": self.time_column,
+            "time_unit": self.time_unit,
+            "column_selection": selection,
+            "channels": resolved,
+            "units": {c.channel: c.unit for c in choice.columns},
+            "time_only": choice.time_only,
+            "numeric_marker": choice.numeric_marker,
+            "row_roles": dict(choice.row_roles),
+            "missing_values": choice.missing_values,
+            **dict(choice.dialect),
+        }
+        return json.dumps(options, sort_keys=True)
+
+    @property
+    def wavelengths(self) -> tuple[str, ...]:
+        """Return wavelength names retained by the original layout recognizer."""
+        return dict(self.attributes).get("wavelengths", ())
+
+    @property
+    def region_headers(self) -> tuple[str, ...]:
+        """Return region headers retained by the original layout recognizer."""
+        return dict(self.attributes).get("region_headers", ())
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -142,6 +247,110 @@ class Recording:
     columns: tuple[SignalColumn, ...]
     marks: tuple[ProtocolMark, ...]
     source: SourceInfo
+
+    @classmethod
+    def from_arrays(
+        cls,
+        time_s: ArrayLike,
+        signals: Mapping[str, Mapping[str, ArrayLike]],
+        *,
+        recording_id: str,
+        units: Mapping[str, str] | None = None,
+        sampling_interval_s: float | None = None,
+        marks: tuple[ProtocolMark, ...] = (),
+    ) -> Recording:
+        """Create a recording from native time and channel-by-ROI arrays."""
+        axis = TimeBase.from_seconds(time_s, sampling_interval_s=sampling_interval_s)
+        columns: list[SignalColumn] = []
+        choices: list[SelectedColumn] = []
+        digest = hashlib.sha256(axis.time_s.tobytes())
+        for channel, rois in signals.items():
+            for roi, values in rois.items():
+                array = np.asarray(values, dtype=np.float64)
+                if (
+                    not channel.strip()
+                    or not roi.strip()
+                    or array.shape != axis.time_s.shape
+                    or np.isinf(array).any()
+                ):
+                    raise DataError("Supply one finite or missing value per sample.")
+                number = len(columns) + 2
+                unit = (units or {}).get(channel, "unknown")
+                digest.update(json.dumps([channel, roi, unit]).encode())
+                digest.update(array.tobytes())
+                columns.append(
+                    SignalColumn(
+                        channel=channel,
+                        roi_id=roi,
+                        source_column=number,
+                        label=roi,
+                        unit=unit,
+                        _samples=array.tobytes(),
+                    )
+                )
+                choices.append(
+                    SelectedColumn(
+                        channel=channel,
+                        roi_id=roi,
+                        column=number,
+                        requested=roi,
+                        unit=unit,
+                    )
+                )
+        if not columns or not recording_id.strip():
+            raise DataError("Supply a recording ID and at least one signal column.")
+        source = SourceInfo(
+            filename="",
+            sha256=digest.hexdigest(),
+            reader="arrays",
+            reader_version="1",
+            sheet=None,
+            header_row=None,
+            time_column=1,
+            time_unit="s",
+            reset_row=None,
+            sample_rows=(),
+            selection=SourceSelection(
+                layout="arrays", header=False, time_column=1, columns=tuple(choices)
+            ),
+        )
+        return cls(
+            recording_id=recording_id,
+            timebase=axis,
+            columns=tuple(columns),
+            marks=marks,
+            source=source,
+        )
+
+    def observation(
+        self,
+        roi_id: str,
+        readout: str | ReadoutSpec,
+        *,
+        window: Window | tuple[float, float] | None = None,
+        excluded: ArrayLike | None = None,
+    ) -> Observation:
+        """Select one readout, optionally between closed bounds in seconds."""
+        if isinstance(readout, str):
+            col = next(
+                (
+                    c
+                    for c in self.columns
+                    if c.channel == readout and c.roi_id == roi_id
+                ),
+                None,
+            )
+            if col is None:
+                raise KeyError((readout, roi_id))
+            readout = ReadoutSpec(
+                key=readout,
+                label=col.label,
+                expr=FromChannel(col.channel),
+                unit=col.unit,
+            )
+        if isinstance(window, tuple):
+            window = Window(window_id="window", start_s=window[0], end_s=window[1])
+        return build_observation(self, window, roi_id, readout, excluded=excluded)
 
     def channel_values(self, channel: str, roi_id: str) -> NDArray[np.float64]:
         """Return the original signal for a named region and channel."""
@@ -221,23 +430,27 @@ class Observation:
         times = _time_axis(time_s)
         signal = np.asarray(values, dtype=np.float64)
         if signal.shape != times.shape or np.isinf(signal).any():
-            raise ValueError("Supply one finite or missing value per sample time.")
+            raise DataError("Supply one finite or missing value per sample time.")
         if cadence_s is not None and (not np.isfinite(cadence_s) or cadence_s <= 0):
-            raise ValueError("The recording cadence must be positive and finite.")
+            raise DataError("The recording cadence must be positive and finite.")
         if type(sample_offset) is not int or sample_offset < 0:
-            raise ValueError("Supply a nonnegative recording sample offset.")
-        if source is not None and sample_offset + times.size > len(source.sample_rows):
-            raise ValueError("The observation extends beyond the source rows.")
+            raise DataError("Supply a nonnegative recording sample offset.")
+        if (
+            source is not None
+            and source.sample_rows
+            and sample_offset + times.size > len(source.sample_rows)
+        ):
+            raise DataError("The observation extends beyond the source rows.")
         mask = (
             np.zeros(times.size, dtype=bool)
             if excluded is None
             else np.asarray(excluded)
         )
         if mask.shape != times.shape or mask.dtype != np.bool_:
-            raise ValueError("Supply a boolean exclusion per sample.")
+            raise DataError("Supply a boolean exclusion per sample.")
         if exclusion_reason is not None:
             if not exclusion_reason.strip():
-                raise ValueError("An excluded observation needs a reason.")
+                raise DataError("An excluded observation needs a reason.")
             mask = np.ones(times.size, dtype=bool)
         identity = key or ObservationKey(
             recording_id="adhoc", window_id="all", roi_id="trace", readout="signal"
@@ -288,7 +501,7 @@ def build_observation(
     values = recording.channel_values(readout.expr.channel, roi_id)
     mask = None if excluded is None else np.asarray(excluded)
     if mask is not None and (mask.shape != values.shape or mask.dtype != np.bool_):
-        raise ValueError("Supply a boolean exclusion per full-recording sample.")
+        raise DataError("Supply a boolean exclusion per full-recording sample.")
     key = ObservationKey(
         recording_id=recording.recording_id,
         window_id="full" if window is None else window.window_id,

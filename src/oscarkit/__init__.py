@@ -24,8 +24,14 @@ from oscarkit.errors import (
     ProjectError,
     SettingsError,
 )
-from oscarkit.io import read_csv, read_workbook
-from oscarkit.model import build_observation, infer_cadence
+from oscarkit.io import (
+    ColumnMapping,
+    LayoutOptions,
+    ReaderError,
+    read_csv,
+    read_workbook,
+)
+from oscarkit.model import Recording, SourceSelection, build_observation, infer_cadence
 from oscarkit.project import Project, ProjectConflictError
 from oscarkit.results import Status
 from oscarkit.session import Draft
@@ -44,16 +50,21 @@ __version__ = version("oscarkit")
 
 __all__ = [
     "SETTING_FIELDS",
+    "ColumnMapping",
     "DataError",
     "Draft",
+    "LayoutOptions",
     "OscarKitError",
     "OscarKitWarning",
     "Project",
     "ProjectConflictError",
     "ProjectError",
     "ProjectSettings",
+    "ReaderError",
     "ReadoutSettings",
+    "Recording",
     "SettingsError",
+    "SourceSelection",
     "Status",
     "__version__",
     "analyze",

@@ -5,34 +5,32 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-import json
 import math
-import re
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from itertools import pairwise
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 
-from oscarkit.errors import OscarKitError
-from oscarkit.model import ProtocolMark, Recording, SignalColumn, SourceInfo, TimeBase
+from oscarkit import _metafluor
+from oscarkit._reader_layout import Column, Role, Row, Table, _cell, _Layout, _text
+from oscarkit._reader_layout import ReaderError as ReaderError
+from oscarkit.model import (
+    ProtocolMark,
+    Recording,
+    SelectedColumn,
+    SignalColumn,
+    SourceInfo,
+    SourceSelection,
+    TimeBase,
+)
 from oscarkit.settings import load_settings as load_settings
 
-type Row = Sequence[object]
-type Table = Sequence[Row]
-type Role = Literal["sample", "mark"]
-type Column = int | str
-_TIME = re.compile(r"time\s*(?:\((min|s|ms)\)|\[(min|s|ms)\]|_(min|s|ms))", re.I)
-_SIGNAL = re.compile(r"(R\d+)\s+(.+)", re.I)
 _UNITS = {"min": 60.0, "s": 1.0, "ms": 0.001}
-
-
-class ReaderError(OscarKitError):
-    """The selected sheet or row cannot be interpreted using this mapping."""
 
 
 class SheetSelectionError(ReaderError):
@@ -83,7 +81,7 @@ class RowOptions:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class MetaFluorOptions(RowOptions):
+class LayoutOptions(RowOptions):
     """Recognize region-column headers and optionally rename exported channels."""
 
     channel_keys: Mapping[str, str] = field(default_factory=dict)
@@ -118,23 +116,6 @@ class ImportResult:
     issues: tuple[ImportIssue, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class _Layout:
-    header: int | None  # zero-based internally
-    time: int
-    unit: str
-    signals: tuple[tuple[str, str, int, str], ...]
-    acquisition: bool
-
-
-def _text(value: object) -> str:
-    return "" if value is None else str(value).strip()
-
-
-def _cell(row: Row, column: int) -> object:
-    return row[column] if column < len(row) else None
-
-
 def _number(value: object, decimal: str = ".") -> float | None:
     if isinstance(value, bool):
         return None
@@ -154,20 +135,8 @@ def _column(column: Column, labels: list[str]) -> int:
     )
 
 
-def _acquisition(rows: Table, header: int | None) -> bool:
-    if header is None:
-        return False
-    return any(
-        re.match(r"R\d+\s+W\d+\b", _text(cell), re.I) for cell in rows[header]
-    ) or any(
-        _text(cell).lower().startswith(("region ", "wavelength names:", "file: ddelog"))
-        for row in rows[:header]
-        for cell in row
-    )
-
-
 def _layout(
-    rows: Table, mapping: ColumnMapping | MetaFluorOptions, decimal: str
+    rows: Table, mapping: ColumnMapping | LayoutOptions, decimal: str
 ) -> _Layout | None:
     if isinstance(mapping, ColumnMapping):
         refs = [
@@ -218,46 +187,35 @@ def _layout(
             time,
             mapping.time_unit,
             signals,
-            time == 0 and _acquisition(rows, header),
+            time == 0 and _metafluor._acquisition(rows, header),
         )
 
-    for i, row in enumerate(rows):
-        clock = _TIME.fullmatch(_text(_cell(row, 0)))
-        signals_by_roi = [
-            (col, match)
-            for col, cell in enumerate(row[1:], 1)
-            if (match := _SIGNAL.fullmatch(_text(cell)))
-        ]
-        if clock and signals_by_roi:
-            unit = next(v.lower() for v in clock.groups() if v)
-            signals = tuple(
-                (
-                    mapping.channel_keys.get(m[2], m[2]),
-                    m[1],
-                    col,
-                    "ratio" if re.fullmatch(r"R\d+", m[2], re.I) else "unknown",
-                )
-                for col, m in signals_by_roi
-            )
-            if len({(key, roi) for key, roi, _, _ in signals}) != len(signals):
-                raise ReaderError(
-                    "A channel and region identify more than one source column."
-                )
-            return _Layout(i, 0, unit, signals, _acquisition(rows, i))
-        if (
-            clock
-            and _text(_cell(row, 1)).casefold() in {"ratio", "calcium ratio"}
-            and not any(_text(cell) for cell in row[2:])
-        ):
-            unit = next(v.lower() for v in clock.groups() if v)
-            return _Layout(i, 0, unit, (("ratio", "R1", 1, "ratio"),), False)
-    return None
+    return _metafluor.recognize(rows, mapping.channel_keys)
+
+
+def classify_row(
+    options: RowOptions,
+    source_row: int,
+    occupied: Sequence[int],
+    *,
+    coincides: bool,
+    marker_column: bool,
+    numeric: bool,
+) -> str:
+    """Resolve an original row from its overrides, occupancy and mark convention."""
+    if source_row in options.row_roles:
+        return options.row_roles[source_row]
+    if not occupied:
+        return "mark" if coincides else options.time_only
+    if marker_column and list(occupied) == [1]:
+        return options.numeric_marker if numeric else "mark"
+    return "sample"
 
 
 def _read_rows(
     rows: Table,
     layout: _Layout,
-    options: ColumnMapping | MetaFluorOptions,
+    options: ColumnMapping | LayoutOptions,
     *,
     path: Path,
     digest: str,
@@ -266,6 +224,7 @@ def _read_rows(
     reader_version: str,
     recording_id: str,
     decimal: str = ".",
+    sampling_interval_s: float | None = None,
     dialect: Mapping[str, str] | None = None,
 ) -> ImportResult:
     if not recording_id.strip():
@@ -284,9 +243,9 @@ def _read_rows(
     issues: list[ImportIssue] = []
     marker_column = layout.acquisition and sum(bool(label) for label in labels) > 2
     assigned_roi = (
-        isinstance(options, MetaFluorOptions)
+        isinstance(options, LayoutOptions)
         and len(layout.signals) == 1
-        and not _SIGNAL.fullmatch(labels[layout.signals[0][2]])
+        and not _metafluor.source_names(labels[layout.signals[0][2]])
     )
     if assigned_roi:
         issues.append(
@@ -301,7 +260,7 @@ def _read_rows(
     reset_s = None
     if layout.acquisition:
         for i in range(first, len(rows)):
-            if "clock reset" in _text(_cell(rows[i], 1)).lower():
+            if _metafluor.is_reset(_cell(rows[i], 1)):
                 reset = _number(_cell(rows[i], layout.time), decimal)
                 if reset is None or not math.isfinite(reset):
                     raise ReaderError(f"Invalid reset time at row {i + 1}.")
@@ -331,11 +290,17 @@ def _read_rows(
             if j != layout.time and _text(v).casefold() not in missing
         ]
         timed.append((i, t * scale, row, occupied))
-        numeric_sample = options.row_roles.get(i, options.numeric_marker) == "sample"
         if (
             occupied
-            and options.row_roles.get(i) != "mark"
-            and (occupied != [1] or not marker_column or numeric_sample)
+            and classify_row(
+                options,
+                i,
+                occupied,
+                coincides=False,
+                marker_column=marker_column,
+                numeric=len(row) > 1 and _number(row[1], decimal) is not None,
+            )
+            == "sample"
         ):
             times_with_signal.add(t * scale)
     if unknown := set(options.row_roles) - {i for i, *_ in timed}:
@@ -346,22 +311,14 @@ def _read_rows(
     samples: list[tuple[int, float, Row]] = []
     marks: list[ProtocolMark] = []
     for i, time_s, row, occupied in timed:
-        role: str = options.row_roles.get(i, "")
-        if not role:
-            if not occupied:
-                role = (
-                    "mark"
-                    if layout.acquisition and time_s in times_with_signal
-                    else options.time_only
-                )
-            elif marker_column and occupied == [1]:
-                role = (
-                    options.numeric_marker
-                    if _number(row[1], decimal) is not None
-                    else "mark"
-                )
-            else:
-                role = "sample"
+        role = classify_row(
+            options,
+            i,
+            occupied,
+            coincides=layout.acquisition and time_s in times_with_signal,
+            marker_column=marker_column,
+            numeric=len(row) > 1 and _number(row[1], decimal) is not None,
+        )
         if role == "ask":
             candidates.append(
                 CandidateRow(
@@ -392,7 +349,11 @@ def _read_rows(
     for left, right in pairwise(samples):
         if right[1] <= left[1]:
             raise ReaderError(f"Sample time does not increase at row {right[0]}.")
-    axis = TimeBase.from_seconds([t for _, t, _ in samples], reset_s=reset_s)
+    axis = TimeBase.from_seconds(
+        [t for _, t, _ in samples],
+        reset_s=reset_s,
+        sampling_interval_s=sampling_interval_s,
+    )
     if axis.cadence_s and len(samples) >= 3:
         step = samples[-1][1] - samples[-2][1]
         if step < 0.5 * axis.cadence_s or step > 1.5 * axis.cadence_s:
@@ -425,44 +386,36 @@ def _read_rows(
                 _samples=np.asarray(values, dtype=np.float64).tobytes(),
             )
         )
-    preamble = [
-        _text(cell) for row in rows[: header or 0] for cell in row if _text(cell)
-    ]
-    wavelengths = tuple(
-        v
-        for line in preamble
-        if line.lower().startswith("wavelength names:")
-        for v in line.split(":", 1)[1].strip().split("\t")
-        if v
+    selections = tuple(
+        SelectedColumn(
+            channel=c.channel,
+            roi_id=c.roi_id,
+            column=c.source_column,
+            requested=options.channels[c.channel][c.roi_id]
+            if isinstance(options, ColumnMapping)
+            else c.label,
+            unit=c.unit,
+        )
+        for c in columns
     )
-    channels: dict[str, dict[str, int]] = {}
-    for column in columns:
-        channels.setdefault(column.channel, {})[column.roi_id] = column.source_column
-    selection: dict[str, object]
-    if isinstance(options, ColumnMapping):
-        selection = {
-            "mode": "explicit",
-            "time_column": options.time_column,
-            "channels": {key: dict(rois) for key, rois in options.channels.items()},
-        }
-    else:
-        selection = {
-            "mode": "metafluor",
-            "channel_keys": dict(options.channel_keys),
-            "local_roi_ids": ["R1"] if assigned_roi else [],
-        }
-    saved_options = dict(
+    selection = SourceSelection(
+        layout="explicit" if isinstance(options, ColumnMapping) else "metafluor",
         header=header is not None,
-        column_selection=selection,
-        time_column=layout.time + 1,
-        time_unit=layout.unit,
-        channels=channels,
-        units={c.channel: c.unit for c in columns},
+        time_column=options.time_column
+        if isinstance(options, ColumnMapping)
+        else labels[layout.time]
+        if labels.count(labels[layout.time]) == 1
+        else layout.time + 1,
+        columns=selections,
+        aliases=tuple(options.channel_keys.items())
+        if isinstance(options, LayoutOptions)
+        else (),
+        local_roi_ids=("R1",) if assigned_roi else (),
         time_only=options.time_only,
         numeric_marker=options.numeric_marker,
-        row_roles=dict(options.row_roles),
+        row_roles=tuple(sorted(options.row_roles.items())),
         missing_values=options.missing_values,
-        **(dialect or {}),
+        dialect=tuple((dialect or {}).items()),
     )
     source = SourceInfo(
         filename=path.name,
@@ -475,9 +428,8 @@ def _read_rows(
         header_row=None if header is None else header + 1,
         reset_row=reset_row,
         sample_rows=tuple(i for i, _, _ in samples),
-        options_json=json.dumps(saved_options, sort_keys=True),
-        wavelengths=wavelengths,
-        region_headers=tuple(s for s in preamble if re.match(r"Region \d+:", s, re.I)),
+        selection=selection,
+        attributes=_metafluor.attributes(rows, header),
     )
     return ImportResult(
         Recording(
@@ -493,10 +445,11 @@ def _read_rows(
 
 def read_workbook(
     path: Path | str,
-    mapping: ColumnMapping | MetaFluorOptions | None = None,
+    mapping: ColumnMapping | LayoutOptions | None = None,
     *,
     sheet: str | None = None,
     recording_id: str,
+    sampling_interval_s: float | None = None,
 ) -> ImportResult:
     """Read binary Excel or Office Open XML, recognizing the table from its cells.
 
@@ -505,7 +458,7 @@ def read_workbook(
     """
     path = Path(path)
     data = path.read_bytes()
-    options = mapping if mapping is not None else MetaFluorOptions()
+    options = mapping if mapping is not None else LayoutOptions()
     tables: dict[str, Table] = {}
     try:
         if data.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
@@ -574,14 +527,16 @@ def read_workbook(
         reader=reader,
         reader_version=version(reader),
         recording_id=recording_id,
+        sampling_interval_s=sampling_interval_s,
     )
 
 
 def read_csv(
     path: Path | str,
-    mapping: ColumnMapping,
+    mapping: ColumnMapping | LayoutOptions | None = None,
     *,
     recording_id: str,
+    sampling_interval_s: float | None = None,
     delimiter: str = ",",
     decimal: str = ".",
     encoding: str = "utf-8-sig",
@@ -594,21 +549,45 @@ def read_csv(
     rows = list(
         csv.reader(io.StringIO(data.decode(encoding), newline=""), delimiter=delimiter)
     )
-    layout = _layout(rows, mapping, decimal)
+    options = mapping or LayoutOptions()
+    layout = _layout(rows, options, decimal)
     if layout is None:
         raise ReaderError("The CSV does not match the supplied column mapping.")
     return _read_rows(
         rows,
         layout,
-        mapping,
+        options,
         path=path,
         digest=hashlib.sha256(data).hexdigest(),
         sheet=None,
         reader="csv",
         reader_version="1",
         recording_id=recording_id,
+        sampling_interval_s=sampling_interval_s,
         decimal=decimal,
         dialect={"delimiter": delimiter, "decimal": decimal, "encoding": encoding},
+    )
+
+
+def column_mapping(recording: Recording) -> ColumnMapping:
+    """Express a resolved file layout as an explicit mapping with the same row rules."""
+    source = recording.source
+    selection = source.selection
+    if source.reader == "arrays":
+        raise ReaderError("An array recording has no source table.")
+    channels: dict[str, dict[str, Column]] = {}
+    for col in selection.columns:
+        channels.setdefault(col.channel, {})[col.roi_id] = col.requested
+    return ColumnMapping(
+        header=selection.header,
+        time_column=selection.time_column,
+        time_unit=cast(Literal["s", "min", "ms"], source.time_unit),
+        channels=channels,
+        units={c.channel: c.unit for c in selection.columns},
+        time_only=selection.time_only,
+        numeric_marker=selection.numeric_marker,
+        row_roles=dict(selection.row_roles),
+        missing_values=selection.missing_values,
     )
 
 
@@ -622,22 +601,18 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
 
 def _named_regions(recording: Recording) -> set[str]:
     """Find regions whose source labels establish identity across imports."""
-    selection = json.loads(recording.source.options_json).get("column_selection", {})
+    selection = recording.source.selection
     named, uncertain = set(), set()
-    for column in recording.columns:
-        label = _SIGNAL.fullmatch(column.label)
-        ref = (
-            selection.get("channels", {}).get(column.channel, {}).get(column.roi_id)
-            if selection.get("mode") == "explicit"
-            else column.label
-            if selection.get("mode") == "metafluor"
-            else None
+    for column in selection.columns:
+        label = next(
+            c.label for c in recording.columns if c.source_column == column.column
         )
-        source_name = label[1] if label else column.label
+        names = _metafluor.source_names(label)
+        source_name = names[0] if names else label
         if (
-            isinstance(ref, str)
+            isinstance(column.requested, str)
             and source_name.casefold() == column.roi_id.casefold()
-            and source_name.casefold() not in {"ratio", "calcium ratio"}
+            and not _metafluor.is_local_label(source_name)
         ):
             named.add(column.roi_id)
         else:
@@ -649,6 +624,29 @@ def _reimport_channels(recording: Recording) -> dict[str, str]:
     """Keep unambiguous channel names when rereading named acquisition columns."""
     aliases: dict[str, set[str]] = {}
     for column in recording.columns:
-        if match := _SIGNAL.fullmatch(column.label):
-            aliases.setdefault(match[2], set()).add(column.channel)
+        if match := _metafluor.source_names(column.label):
+            aliases.setdefault(match[1], set()).add(column.channel)
     return {name: next(iter(keys)) for name, keys in aliases.items() if len(keys) == 1}
+
+
+MetaFluorOptions = LayoutOptions
+
+__all__ = [
+    "AmbiguousRowsError",
+    "CandidateRow",
+    "ColumnMapping",
+    "ImportIssue",
+    "ImportResult",
+    "LayoutOptions",
+    "MappingRequiredError",
+    "MetaFluorOptions",
+    "ReaderError",
+    "RowOptions",
+    "SheetSelectionError",
+    "classify_row",
+    "column_mapping",
+    "load_column_mapping",
+    "load_settings",
+    "read_csv",
+    "read_workbook",
+]

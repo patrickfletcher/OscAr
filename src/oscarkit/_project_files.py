@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import tomllib
 from collections.abc import Iterable
 from dataclasses import asdict
@@ -15,13 +14,15 @@ import numpy as np
 from oscarkit.model import (
     ProtocolMark,
     Recording,
+    SelectedColumn,
     SignalColumn,
     SourceInfo,
+    SourceSelection,
     TimeBase,
     Window,
 )
 from oscarkit.session import Exclusion, _State
-from oscarkit.settings import parse_settings, settings_text
+from oscarkit.settings import _toml, parse_settings, settings_text
 
 PROJECT = "project.toml"
 SETTINGS = "settings.toml"
@@ -35,9 +36,7 @@ MANAGED = (PROJECT, SETTINGS, RECORDING, SAMPLES, MARKS, WINDOWS, EXCLUSIONS)
 
 def _toml_fields(values: dict[str, object]) -> str:
     return "".join(
-        f"{key} = "
-        + json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
-        + "\n"
+        f"{key} = " + _toml(value) + "\n"
         for key, value in values.items()
         if value is not None
     )
@@ -93,6 +92,7 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
             "elapsed_zero_s": axis.elapsed_zero_s,
             "origin": axis.origin,
             "cadence_s": axis.cadence_s,
+            "declared_interval_s": axis.declared_interval_s,
         }
     )
     metadata += "\n[source]\n" + _toml_fields(asdict(rec.source))
@@ -137,8 +137,15 @@ def decode(files: dict[str, bytes]) -> _State:
         raise ValueError("This version of OscarKit cannot open that project format.")
     metadata = tomllib.loads(files[RECORDING].decode("utf-8"))
     fields = metadata["source"]
-    for name in ("sample_rows", "wavelengths", "region_headers"):
-        fields[name] = tuple(fields[name])
+    fields["sample_rows"] = tuple(fields["sample_rows"])
+    fields["attributes"] = tuple((k, tuple(v)) for k, v in fields["attributes"])
+    selection = fields.pop("selection")
+    for name in ("aliases", "dialect", "row_roles"):
+        selection[name] = tuple(tuple(item) for item in selection[name])
+    for name in ("local_roi_ids", "missing_values"):
+        selection[name] = tuple(selection[name])
+    selection["columns"] = tuple(SelectedColumn(**c) for c in selection["columns"])
+    fields["selection"] = SourceSelection(**selection)
     for name in ("sheet", "header_row", "reset_row"):
         fields.setdefault(name, None)
     source = SourceInfo(**fields)
@@ -148,7 +155,11 @@ def decode(files: dict[str, bytes]) -> _State:
         [[float(value) if value else np.nan for value in row] for row in samples],
         dtype=np.float64,
     )
-    if data.shape != (len(source.sample_rows), len(metadata["columns"]) + 1):
+    if (
+        data.ndim != 2
+        or data.shape[1] != len(metadata["columns"]) + 1
+        or (source.sample_rows and data.shape[0] != len(source.sample_rows))
+    ):
         raise ValueError("Saved samples do not match their source mapping.")
     if np.isinf(data).any():
         raise ValueError("Saved samples contain an infinite value.")
@@ -160,6 +171,7 @@ def decode(files: dict[str, bytes]) -> _State:
         raise ValueError("Saved sample columns do not match their source mapping.")
     axis = TimeBase.from_seconds(
         data[:, 0],
+        sampling_interval_s=metadata.get("declared_interval_s"),
         reset_s=(
             metadata["elapsed_zero_s"] if metadata["origin"] == "clock_reset" else None
         ),

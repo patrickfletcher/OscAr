@@ -55,7 +55,7 @@ its first caller exists.
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
 | `_rules` | Rule versions and named numerical tolerances | Both detectors and the peak export use the registry. |
 | `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
-| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. Saved formats moves MetaFluor recognition into `_metafluor`. |
+| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
 | `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
 | `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for one recording. Saved formats makes it multi-recording. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working as one widget class. The desktop frame rebuilds it. |
@@ -79,7 +79,7 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 | --- | --- | --- |
 | `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working, with `cadence_s` until core records |
 | `Recording` | Recording ID, time base, one signal column per channel and ROI, protocol marks with source rows, and source provenance | Working |
-| `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. Saved formats replaces `options_json` with a typed selection and moves MetaFluor fields out. |
+| `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. A typed selection retains requested and resolved column addresses and source row conventions. |
 | `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Next (saved formats) |
 | `Window` | Window ID, closed bounds in seconds, condition label, boundary note, and permission to cross a protocol mark | Working without `condition`, which saved formats adds |
 | `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. | Working. Ratios computed from two channels are deferred. |
@@ -291,12 +291,10 @@ column mapping. The [import guide](../../docs/import.md) describes their use.
   re-import can then match ROIs by name. It asks for an explicit match when
   names are absent or the source changed.
 
-Next (saved formats): the reader stays generic, and public names carry no
+The reader is generic. Public names carry no
 acquisition program's name. A layout recognizer turns a known export, such as
 MetaFluor's, into the same `ColumnMapping` a user could type. MetaFluor
-recognition moves to `_metafluor`, and `MetaFluorOptions` becomes the generic
-row and layout options. The generic reader holds no acquisition vocabulary,
-and row classification becomes its own tested function.
+recognition lives in `_metafluor`. `LayoutOptions` holds generic row and layout options. Row classification has an independent test.
 `Recording.from_arrays` serves Python users. A recognizer for another program
 is added when its files arrive, with a verified mapping and manufactured
 example files.
@@ -420,7 +418,7 @@ the saved-formats slice.
 ```python
 import oscarkit as ok
 
-rec = ok.read_workbook("recording.xlsx", recording_id="rec01")
+rec = ok.read_workbook("recording.xlsx", recording_id="rec01").recording
 obs = rec.observation("R1", "ratio", window=(15.0, 555.0))
 result = ok.analyze(obs, ok.load_settings("settings.toml").for_readout("ratio"))
 print(result.features())

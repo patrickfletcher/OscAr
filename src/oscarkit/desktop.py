@@ -29,8 +29,8 @@ from oscarkit.io import (
     AmbiguousRowsError,
     ColumnMapping,
     ImportResult,
+    LayoutOptions,
     MappingRequiredError,
-    MetaFluorOptions,
     SheetSelectionError,
     _reimport_channels,
     load_column_mapping,
@@ -47,7 +47,7 @@ from oscarkit.settings import (
     ProjectSettings,
 )
 
-type MappingOptions = ColumnMapping | MetaFluorOptions
+type MappingOptions = ColumnMapping | LayoutOptions
 
 
 def _column_dialog(parent: W.QWidget) -> ColumnMapping | None:
@@ -333,7 +333,7 @@ class Inspector(W.QMainWindow):
                 if mapping is None:
                     return None
             except AmbiguousRowsError as exc:
-                mapping = _roles_dialog(self, exc, mapping or MetaFluorOptions())
+                mapping = _roles_dialog(self, exc, mapping or LayoutOptions())
                 if mapping is None:
                     return None
             except (ValueError, OSError, ImportError) as exc:
@@ -546,7 +546,7 @@ class Inspector(W.QMainWindow):
         if not path:
             return
         # Carry channel labels forward. Resolve columns and rows on the new file.
-        options = MetaFluorOptions(channel_keys=_reimport_channels(draft.recording))
+        options = LayoutOptions(channel_keys=_reimport_channels(draft.recording))
         imported = self._read_path(Path(path), options, None)
         if imported is not None:
             changed = reconcile_source(self, draft, imported.recording)
