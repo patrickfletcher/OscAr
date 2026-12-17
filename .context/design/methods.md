@@ -217,12 +217,17 @@ a peak cycle it ends at the next adjacent accepted cycle's rise. Its own
 status explains a missing crossing, break, exclusion or final cycle.
 
 **Invariance is limited.** A map `x -> a x + b` with `a > 0` leaves events,
-cycles and statuses unchanged, up to rounding at exact ties, in these cases:
+cycle bounds, crossing times and statuses unchanged, up to rounding at exact
+ties, in these cases:
 
 - the peak detector, when `minimum_reversal = 0` and `minimum_range = 0`;
 - the `relative_range`, `mean_offset` and `median_offset` plateau modes, when
   `minimum_range = 0`.
 
+Values, levels and amplitudes follow the map. A plateau cycle's levels include
+values interpolated at its crossings, so they follow it within rounding. A
+plateau cycle whose maximum lies only at its two crossings has an exact tie,
+and rounding can move its peak time from one crossing to the other.
 `median_absolute` is invariant to offsets only, and `absolute` to neither.
 Positive floors break scale invariance.
 
@@ -410,9 +415,14 @@ documents it.
 ## Invariants for property tests
 
 These properties verify the implementation against its definitions,
-independently of the prototype. Start with the first four, in the numerics
-layer. Add another only when a bug shows that it is needed. Add Hypothesis to
-the test group with the first one.
+independently of the prototype. The first four run as property tests on
+signals that Hypothesis generates, in
+[test_invariants.py](../../tests/numerics/test_invariants.py). The tests of
+invariants 1 and 2 compare the code with independent implementations of the
+window, segment, excluded-span and summary definitions. The tests of
+invariants 3 and 4 compare the code with itself after a change that must not
+matter. Each test fails on a deliberate defect in the rule it checks. Add
+another only when a bug shows that it is needed.
 
 1. Window membership equals `start_s <= t <= end_s`, and no sample belongs to
    two validated windows.
@@ -421,9 +431,10 @@ the test group with the first one.
    intervals and clipped states stay on their own side. Bridge width is
    measured between retained neighbours.
 3. Changing the values of excluded samples changes no measurement.
-4. Affine invariance holds exactly in the [listed cases](#detectors), with
-   exactly representable maps: power-of-two scales and integer offsets on
-   integer-valued signals.
+4. Affine invariance holds in the [listed cases](#detectors), with exactly
+   representable maps: power-of-two scales and integer offsets on
+   integer-valued signals, and dyadic plateau thresholds. Peak-cycle values
+   map exactly, and plateau-cycle levels within rounding.
 5. Shifting sample times and window bounds together by a whole number of
    steps on an integer time grid shifts landmark and confirmation times by the
    same amount. Sample indices, amplitudes, durations and intervals within a

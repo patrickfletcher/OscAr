@@ -6,9 +6,9 @@ Update when: a slice, a step of one or a work-stream item lands (delete it, and 
 
 The calculation and the saved formats are ported: every
 [coverage](design/reproduction.md#coverage) row is Done, Deferred or Adopter.
-The remaining work settles the library with property tests and the audit
-fixes, rebuilds the desktop around the prototype's working parts, then checks
-reproduction on a full project and prepares the release. Each slice follows the
+The remaining work settles the library with the audit fixes, rebuilds the
+desktop around the prototype's working parts, then checks reproduction on a
+full project and prepares the release. Each slice follows the
 [three port steps](design/reproduction.md#how-a-port-is-done). No slice waits
 for a lab session or for an open decision.
 
@@ -94,7 +94,6 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Property tests | Hypothesis in the test group, and the first four [invariants](design/methods.md#invariants-for-property-tests) as property tests in the numerics layer, on generated signals with gaps, missing samples, exclusions and bridges | Each property passes on at least 100 generated cases, and the numerics layer stays fast. A failure shrinks to a manufactured case, which is fixed or recorded as an intended difference. |
 | Library audit fixes | Fixes for the findings of the two library audits that still hold, and the user's decisions on the rest | Each fix has a regression test built from the finding's manufactured trigger. The guides and the glossary describe every changed name. |
 
 ## Desktop

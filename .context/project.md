@@ -53,7 +53,10 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 [Getting started](../docs/getting-started.md)
 
 **How it is checked**: Known-answer tests check each method against its
-definition. The manufactured references check both detectors. Comparisons
+definition. Property tests check four of the
+[method contract's invariants](design/methods.md#invariants-for-property-tests)
+on generated signals. The manufactured references check both detectors.
+Comparisons
 with the prototype matched workbook import, window membership, baselines,
 spectra, detector smoothing, landmark summaries, harmonic agreement and saved project decisions. Every row of the [coverage table](design/reproduction.md#coverage) is Done, Deferred or Adopter.
 The full-project comparison waits for the
