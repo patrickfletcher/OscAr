@@ -48,6 +48,37 @@ folders under `tests/`.
 - Use manufactured data only. Keep the numerics layer fast enough to run on
   every change, for example with `uv run pytest tests/numerics`.
 
+## Design
+
+These are guidelines, not rules. Each serves a purpose. Depart from one when
+the code is clearer for it, and say why in a comment or the commit message, as
+[PEP 8](https://peps.python.org/pep-0008/#a-foolish-consistency-is-the-hobgoblin-of-little-minds)
+advises for its own guidance. The
+[architecture's principles](.context/design/architecture.md#principles) are
+the system-level rules these serve.
+
+- **Calculations are pure functions.** A numerical step takes its inputs and
+  settings and returns a new record. It keeps no state and does no reading,
+  writing or drawing. A result then depends only on what was passed, a test
+  needs no setup, and the desktop can run the step in a worker thread.
+- **Split by concern.** Split a function or class when it mixes concerns that
+  change for different reasons, such as a numerical rule, its bookkeeping and
+  its presentation, or when a stage needs its own name or test. A long
+  function that reads top to bottom as one algorithm can stay whole.
+- **Prefer deep functions.** A function should hide more than it exposes.
+  Avoid wrappers that only rename or forward their arguments, and keep public
+  signatures small.
+- **One place for each rule.** A tolerance, rule version, setting or export
+  column is defined once, in `_rules` or a catalog, and other code refers to it.
+- **Records, not loose dictionaries.** Pass results between modules as frozen
+  dataclasses with named fields, so that a reader and the type checker can see
+  what a value holds.
+- **Checkable against the method contract.** Prefer the plain form of a
+  calculation, which a scientist can compare with its definition. Use a faster
+  or cleverer form only for a measured need, and test it against the plain one.
+- **Comments say why.** Explain a choice, a source or a trap. The code shows
+  what it does.
+
 ## Conventions
 
 - Keep the package in `src/oscarkit/` and tests in the [layers](#tests) under `tests/`.

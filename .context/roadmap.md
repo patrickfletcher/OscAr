@@ -64,8 +64,8 @@ feel.
 ### Prompt for an implementation agent
 
 > Implement the *name* slice in `.context/roadmap.md`, step by step. Read
-> `AGENTS.md`, `.context/project.md`, the slice row, the architecture and
-> method-contract sections it names, and the port map in
+> `AGENTS.md`, `CONTRIBUTING.md`, `.context/project.md`, the slice row, the
+> architecture and method-contract sections it names, and the port map in
 > `.local/reference.md`. Work on `main`. Meet the definition of done for each
 > step, including the harness run from the prototype, before starting the
 > next. Then stop, and report what changed, the tests added, every difference
