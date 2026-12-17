@@ -4,16 +4,30 @@ Purpose: list the choices still open, with options, a recommendation and a due p
 Read when: before a slice that a listed decision affects, when naming anything, or when resolving a decision.
 Update when: the user resolves, reverses or defers a decision; move the result into the architecture, the method contract, the roadmap or the glossary, and delete the entry.
 
-One choice remains open: installation. It does not block the next slice.
-Feature inspection, sensitivity evidence and readers for other software are
-scoped later, at the points named below. The [glossary](../../docs/glossary.md)
-holds the resolved terms.
+Two sets of choices remain open. The library audit choices come before the
+[Foundation slices](../roadmap.md#foundation). Installation does not block the
+next slice. Feature inspection, sensitivity evidence and readers for other
+software are scoped later, at the points named below. The
+[glossary](../../docs/glossary.md) holds the resolved terms.
 
 ## Open decisions
 
 | Decision | Options | Recommendation | Due |
 | --- | --- | --- | --- |
+| [Library audit choices](#library-audit-choices) | Five choices: a later recording in another unit, the count flag's name, spectrum tables in an export, text that starts like a formula, and settings files without a schema version | One for each, below | Before the Foundation slices |
 | [Installation](#installation) | (a) Wheels on PyPI, installed with `uv tool install`. (b) conda-forge. (c) A bundled installer for each platform. | (a); add (c) if the lab session shows a need | Before the lab session |
+
+### Library audit choices
+
+A recheck of two library audits, after the renames, left these choices.
+
+| Choice | Options | Recommendation |
+| --- | --- | --- |
+| A later recording in another unit. A project gives every recording its readout's unit, taken from the first recording, without conversion. | (a) Refuse a recording whose known unit differs from its readout's unit. (b) Convert between units of one quantity, such as nM and µM. | (a). Add (b) when a lab must mix units. A column without a unit keeps the readout's unit. |
+| The count flag `period_supported`. It is true when the longest run of adjacent intervals reaches the minimum, and white noise can set it. | (a) Keep the name; the glossary defines it as a count. (b) Rename it for what it counts, such as `enough_adjacent_intervals`. | (b), while the formats are open. A noise reference from the same trace, such as time-shifted copies, waits for the sensitivity evidence. |
+| Spectrum tables in an export. Each observation adds a row for every frequency bin, at least 1,025 whatever the settings, and these rows make up most of an export's size. | (a) Off by default, with every bin on request. (b) Only the bins in the search range. (c) A compact binary file beside the tables. | (a) |
+| Text that starts like a formula. A note such as "+drug at 300 s" reaches the CSV files unchanged, and a spreadsheet can read it as a formula. | (a) Prefix text cells that start with `=`, `+`, `-` or `@` with an apostrophe, and say so in the dictionary. (b) An `.xlsx` feature table with typed cells. (c) Write the text unchanged, and say so in the dictionary. | (a), for text cells only. Scripts then see the prefix. |
+| Settings files without a schema version. A legacy path migrates earlier keys and a single-readout shorthand, and the inspector opens settings through it. | (a) Remove the path, so the inspector opens versioned files only. (b) Keep a documented single-readout shorthand without the migrations. | (a) |
 
 ### Installation
 

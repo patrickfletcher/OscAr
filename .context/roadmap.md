@@ -10,7 +10,8 @@ The remaining work settles the library with the audit fixes, rebuilds the
 desktop around the prototype's working parts, then checks reproduction on a
 full project and prepares the release. Each slice follows the
 [three port steps](design/reproduction.md#how-a-port-is-done). No slice waits
-for a lab session or for an open decision.
+for a lab session. The Foundation slices need the user's
+[audit choices](design/decisions.md#library-audit-choices) first.
 
 ## Working rules
 
@@ -92,17 +93,37 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 ## Foundation
 
+Two library audits were rechecked after the renames. The findings that still
+hold are below. Each fix gets a regression test built from the finding's
+manufactured trigger, which fails before the fix. Five findings wait for the
+user's [choices](design/decisions.md#library-audit-choices).
+
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Library audit fixes | Fixes for the findings of the two library audits that still hold, and the user's decisions on the rest | Each fix has a regression test built from the finding's manufactured trigger. The guides and the glossary describe every changed name. |
+| Measurement fixes | Fixes for the [measurement findings](#measurement-findings), with the user's unit choice | Each finding's check after the fix. The clock-reset rule and the adaptive status of a search range without bin centers are [intended differences](design/methods.md#intended-differences-from-the-prototype) with their manufactured cases, and the adaptive peak's statuses in the method contract gain `NO_FREQUENCIES_IN_BAND`. |
+| Interface and format cleanup | `analyze`, the step functions and `settings_identity` accept project settings and resolve them by the observation's readout. `Draft.settings` and `detector_values` are removed, and each setting is declared once. Curation errors name the recording, window or ROI. Each table that can exclude something has a `reason` column, and `notes` holds free text. Each error has one name, and `save_settings` takes the settings first. The occupancy bounds become `plateau_high_state_occupancy_lower` and `_upper`. The column dictionary defines the top-level `status`, and its wording follows the glossary. The manifest lists source rows once per recording. The user's choices on the count flag, spectrum tables, formula-like text and unversioned settings files. A contract test rejects the glossary's earlier names in export headers, settings keys, field labels and help texts, with listed exceptions for other senses, such as the filter's `transition_hz`. The inspector keeps its labels until the desktop rebuild. | Version-1 files still open. The guides, the glossary and the changelog describe every changed name. |
+
+### Measurement findings
+
+| Finding | Manufactured trigger | Check after the fix |
+| --- | --- | --- |
+| Any mark that contains "clock reset" is read as a clock reset | Six samples at 0–5 s with the mark "No clock reset" at 2 s: the import keeps four samples from 2 s and loses the mark | Only a mark that starts with "Clock reset to" resets the clock. All six samples and the mark remain, and "Clock reset to 0" still resets it. |
+| A later recording takes the readout's unit without conversion | A first recording at 1,000 nM and a second at 1 µM export as 1000.0 nM and 1.0 nM | The second recording follows the unit choice |
+| The request key ignores which native samples and source rows a window holds | One CSV imported twice, with a time-only row before an 8–31 s window read first as a sample, then as a mark. The window's times and values match, its maximum moves from native sample 10 to 9, and the keys match. A CSV with a duplicated 2 s row, imported twice with a different copy marked each time, gives sample 2 from source row 4, then 5, under one key. | Both pairs of keys differ, and an identical import keeps its key |
+| An after-gap rule is skipped when the sampling interval is unknown | Samples at 0, 1 and 11 s with values 0, 0 and 90 a.u. have no unique step. A rule excluding one sample after each gap excludes nothing, and the raw mean is 30 a.u. | The rule is refused while the interval is unknown, and a saved one gives `unknown_sampling_interval`. With a declared 1 s interval the raw mean is 0 a.u. |
+| Settings accept an empty primary band name that the project file rejects | `SpectrumSettings(primary_band="")` is saved, and the project then fails to reopen | The constructor refuses the empty name |
+| A settings note is lost | A note-only edit in the per-readout form, `Draft.set_settings(ReadoutSettings, readout=...)`, leaves the draft clean. A value edit with a new note in that form saves the old note and `based_on`. | Both edits reopen with the new note |
+| An excluded observation whose ROI lacks the readout's channel has no request key | `Draft.request_key` raises `KeyError` for it, while measuring and exporting report it as excluded | It returns a key, and an included observation keeps its missing-input diagnostic |
+| A search range without bin centers reports `zero_power` | A unit 0.1 Hz sine sampled at 1 s, with the range 0.09998–0.1 Hz, has positive power and no bin center. The fixed band reports `no_frequencies_in_band`, and the adaptive peak `zero_power`. | Both report `no_frequencies_in_band`, and a zero signal in a range that holds bin centers still reports `zero_power` |
+| A channel alias on a sole ratio column has no effect | The alias `ratio → signal` is saved, and the channel stays `ratio` | The channel is `signal`, also after re-import |
 
 ## Desktop
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Desktop frame | A Qt-free view model: selection, background jobs, a result cache keyed by the request, and stale-result rejection. Navigation across recordings, windows and ROIs. Raw, corrected and detector panels for each readout on linked time axes, and an overlay of two readouts. Event points with tooltips, and display preferences. Lift the prototype's trace helpers, plot bundles, overlay, event-point dialog and job pattern. | The prototype's generic desktop tests, ported. A stale result is never drawn. Plotted samples match a script for two readouts. The adapted benchmark meets the [budgets](design/architecture.md#performance-budgets) on a named machine. |
+| Desktop frame | A Qt-free view model: selection, background jobs, a result cache keyed by the request, and stale-result rejection. Navigation across recordings, windows and ROIs. Raw, corrected and detector panels for each readout on linked time axes, and an overlay of two readouts. Event points with tooltips, and display preferences. Lift the prototype's trace helpers, plot bundles, overlay, event-point dialog and job pattern. Before the view model consumes the records, `analyze` composes its steps explicitly, and the public record types move into `results`. Each segment keeps its search range, taken from its duration and sampling interval, and its spectrum is estimated only when guidance or display needs it. | The prototype's generic desktop tests, ported. A stale result is never drawn. Plotted samples match a script for two readouts. The adapted benchmark meets the [budgets](design/architecture.md#performance-budgets) on a named machine. |
 | Desktop settings | A settings editor generated from field metadata, with [live preview](design/desktop.md#settings-preview), **Save** and **Revert**, for the baseline, detector input, detectors and spectrum | A changed setting redraws the selected observation within the budget. One shared value changed for two readouts appears in both detector inputs and in the exported settings. |
-| Desktop curation | Draggable bounds with a wide hit area, one-sample steps and numeric entry. Windows proposed from marks and accepted explicitly. Inclusion at four scopes with reasons, notes, undo, redo and **Save project**. | Trim, undo, redo, save and reopen give Python's native indices. Other windows keep their events. Affected markers clear at once. |
+| Desktop curation | Draggable bounds with a wide hit area, one-sample steps and numeric entry. Windows proposed from marks and accepted explicitly. Inclusion at four scopes with reasons, notes, undo, redo and **Save project**. | Trim, undo, redo, save and reopen give Python's native indices. Other windows keep their events. Affected markers clear at once. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 | Desktop spectra and availability | A spectrum panel with bands and the search range. Plateau states, segments, bridges and excluded spans. Blanks explained in place. Export from the desktop. | Each drawn element matches its exported record. Pending, failed, excluded, unavailable and zero-event states look different. The desktop responds at least as quickly as the prototype on a project of similar size. |
 
 ## After the desktop
