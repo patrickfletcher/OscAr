@@ -6,6 +6,7 @@ scripts and batch jobs run without Qt installed.
 
 from importlib.metadata import version
 
+from oscarkit._curation import AfterGap, ExcludedTimeSpan, Roi, WindowRoi
 from oscarkit._example import create_example
 from oscarkit._exports import export_results
 from oscarkit.compute import (
@@ -32,9 +33,9 @@ from oscarkit.io import (
     read_workbook,
 )
 from oscarkit.model import Recording, SourceSelection, build_observation, infer_cadence
-from oscarkit.project import Project, ProjectConflictError
+from oscarkit.project import ConflictError, Project, ProjectConflictError
 from oscarkit.results import Status
-from oscarkit.session import Draft
+from oscarkit.session import Draft, ProjectMeasurement, RequestKey
 from oscarkit.settings import (
     SETTING_FIELDS,
     ProjectSettings,
@@ -50,22 +51,29 @@ __version__ = version("oscarkit")
 
 __all__ = [
     "SETTING_FIELDS",
+    "AfterGap",
     "ColumnMapping",
+    "ConflictError",
     "DataError",
     "Draft",
+    "ExcludedTimeSpan",
     "LayoutOptions",
     "OscarKitError",
     "OscarKitWarning",
     "Project",
     "ProjectConflictError",
     "ProjectError",
+    "ProjectMeasurement",
     "ProjectSettings",
     "ReaderError",
     "ReadoutSettings",
     "Recording",
+    "RequestKey",
+    "Roi",
     "SettingsError",
     "SourceSelection",
     "Status",
+    "WindowRoi",
     "__version__",
     "analyze",
     "build_observation",

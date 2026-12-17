@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- One project save now covers every recording, including readout settings, metadata, ROI parents, window conditions, inclusion decisions, notes and sample exclusions. Undo and recovery cover added recordings.
+
 - Recordings accept a declared sampling interval, native arrays or mapped tables. Source provenance records the requested and resolved columns. MetaFluor is a recognized layout.
 
 - Settings files now store shared and per-readout choices, preserve section notes, and give each resolved recipe a reproducible identity. Scripts can load the demo preset and check settings against a sampling interval.

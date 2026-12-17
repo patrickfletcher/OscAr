@@ -86,7 +86,7 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Saved formats | A multi-recording project with ROI parents, inclusion at four scopes, notes, sample exclusions and the after-gap rule, saved with one **Save project**. Recording metadata fields that the project declares, such as an animal, a date or a culture day, and window conditions, copied into every export row. Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. The prototype's manufactured project, ported as a test fixture. Export columns use the [landmark measures](design/decisions.md#landmark-measures). | Project round trips. An interrupted save recovers, also inside a synced folder such as OneDrive on Windows. Two readouts with different corrections reopen identically. Script and inspector exports agree byte for byte. Every column has a dictionary entry. The harness covers the remaining core columns: identity, declared metadata and export fields. |
+| Saved formats | Exports built from a column catalog, with a data dictionary, a spectrum table and a copy of the project. Copy declared recording metadata and window conditions into every observation's exported rows. Export columns use the [landmark measures](design/decisions.md#landmark-measures). | Script and inspector exports agree byte for byte. Every column has a dictionary entry. The harness covers the remaining export fields. |
 
 ## Desktop
 

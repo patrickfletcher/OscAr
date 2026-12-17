@@ -124,10 +124,6 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
     band = short_grid.band_power(0.1, 0.2)
     assert band.status is short_grid.status
     assert band.detail == short_grid.detail
-    assert (
-        status(Observation.from_arrays(t, t, cadence_s=1, exclusion_reason="movement"))
-        == "excluded"
-    )
     settings = AnalysisSettings(
         baseline=BaselineSettings(trend=PolynomialTrend(), correction="fractional")
     )

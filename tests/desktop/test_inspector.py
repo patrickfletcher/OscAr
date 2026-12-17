@@ -1,6 +1,7 @@
 """Exercise the inspector's mapping dialogs and saved curation controls."""
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -77,6 +78,11 @@ def test_save_close_reopen_and_reimport_through_inspector(
     source = folder / "recording.xlsx"
     project_path = tmp_path / "practice"
     view = Inspector()
+
+    def check_excluded() -> None:
+        assert view.result is None
+        assert "Movement." in view.summary.text()
+
     errors: list[str] = []
     monkeypatch.setattr(
         W.QMessageBox,
@@ -134,15 +140,12 @@ def test_save_close_reopen_and_reimport_through_inspector(
             W.QInputDialog, "getText", lambda *_, **__: ("Movement.", True)
         )
         view.exclude_button.click()
-        assert view.result is not None
-        assert view.result.peak.status == "excluded"
-        assert "Movement." in view.summary.text()
+        check_excluded()
         view.undo_action.trigger()
         assert view.result is not None
         assert view.result.peak.status == "below_minimum_range"
         view.redo_action.trigger()
-        assert view.result is not None
-        assert view.result.peak.status == "excluded"
+        check_excluded()
 
         answers = W.QMessageBox.StandardButton
         monkeypatch.setattr(W.QMessageBox, "question", lambda *_: answers.Cancel)
@@ -198,3 +201,35 @@ def test_save_close_reopen_and_reimport_through_inspector(
         )
         view.close()
         reopened.close()
+
+
+def test_edit_bounds_preserves_window_condition_and_exclusion(
+    manufactured_project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("PySide6")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit._session_dialogs import edit_window
+
+    app = W.QApplication.instance() or W.QApplication([])
+    parent = W.QWidget()
+    draft = manufactured_project.draft.select_recording("west")
+    original = draft.windows[0]
+
+    def trim(dialog: W.QDialog) -> int:
+        dialog.findChildren(W.QLineEdit)[1].setText(str(original.start_s + 15))
+        return int(W.QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(W.QDialog, "exec", trim)
+    edited = edit_window(parent, draft, original)
+    assert edited is not None
+    manufactured_project.save(edited[0])
+    actual = (
+        Project.open(manufactured_project.path)
+        .draft.select_recording("west")
+        .windows[0]
+    )
+    assert actual == replace(original, start_s=original.start_s + 15)
+    assert not actual.include
+    parent.close()
+    app.processEvents()

@@ -1,30 +1,61 @@
-"""Undoable decisions for one imported recording."""
+"""One undoable draft for the settings and curation of every recording."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import hashlib
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 
-from oscarkit.errors import SettingsError
+from oscarkit._curation import (
+    RecordingDecisions,
+    Roi,
+    SampleExclusion,
+    WindowRoi,
+    natural_id,
+)
+from oscarkit.compute import ObservationResult, analyze
+from oscarkit.errors import ProjectError, SettingsError
 from oscarkit.io import _named_regions
 from oscarkit.model import (
     FromChannel,
     Observation,
+    ObservationKey,
     ReadoutSpec,
     Recording,
     Window,
     build_observation,
 )
-from oscarkit.settings import AnalysisSettings, ProjectSettings
+from oscarkit.results import Status
+from oscarkit.settings import AnalysisSettings, ProjectSettings, settings_identity
+
+Exclusion = WindowRoi
 
 
-@dataclass(frozen=True, slots=True)
-class Exclusion:
-    """Exclude one region in one window across all its channels."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RequestKey:
+    """Identify a measurement across edits, including native support and source data."""
 
-    window_id: str
-    roi_id: str
-    reason: str
+    observation: ObservationKey
+    bounds_s: tuple[float, float]
+    settings_id: str
+    source_digest: str
+    sampling_interval_s: float | None
+    exclusion_digest: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProjectMeasurement:
+    """A planned observation, its curation and its result when included."""
+
+    key: ObservationKey
+    observation: Observation | None
+    scopes: tuple[tuple[str, str], ...]
+    result: ObservationResult | None
+
+    @property
+    def status(self) -> Status:
+        """Return the inclusion outcome or the calculation's support status."""
+        return Status.EXCLUDED if self.result is None else self.result.support.status
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,39 +70,39 @@ class ReimportPlan:
 
 @dataclass(frozen=True, slots=True)
 class _State:
-    recording: Recording
+    project_id: str
+    recordings: tuple[RecordingDecisions, ...]
     settings: ProjectSettings
-    windows: tuple[Window, ...] = ()
-    exclusions: tuple[Exclusion, ...] = ()
+    readouts: tuple[ReadoutSpec, ...]
+    metadata_fields: tuple[str, ...] = ()
 
     def validate(self) -> None:
-        seen = set()
-        previous_stop = 0
-        for window in sorted(self.windows, key=lambda w: w.start_s):
-            if not window.window_id.strip() or window.window_id in seen:
-                raise ValueError("Give each window a distinct name.")
-            seen.add(window.window_id)
-            samples = self.recording.timebase.index_range(window.start_s, window.end_s)
-            if samples.start < previous_stop:
-                raise ValueError("A sample cannot belong to two windows.")
-            previous_stop = samples.stop
-            crosses = any(
-                window.start_s < mark.time_s < window.end_s
-                for mark in self.recording.marks
+        ids = {d.recording.recording_id.casefold() for d in self.recordings}
+        if not self.project_id.strip() or not ids or len(ids) != len(self.recordings):
+            raise ProjectError("Give the project and each distinct recording an ID.")
+        keys = {r.key for r in self.readouts}
+        if len(keys) != len(self.readouts) or keys != {
+            r.key for r in self.settings.readouts
+        }:
+            raise ProjectError(
+                "Readout declarations and settings must name the same unique keys."
             )
-            if crosses and not (window.allow_mark_crossing and window.note.strip()):
-                raise ValueError("Allow crossing the protocol mark and enter a note.")
-        rois = {column.roi_id for column in self.recording.columns}
-        scopes = set()
-        for exclusion in self.exclusions:
-            scope = (exclusion.window_id, exclusion.roi_id)
-            if scope in scopes or scope[0] not in seen or scope[1] not in rois:
-                raise ValueError(
-                    "Each exclusion must identify a distinct window and region."
-                )
-            if not exclusion.reason.strip():
-                raise ValueError("Enter a reason for the exclusion.")
-            scopes.add(scope)
+        if any(
+            not all(
+                (r.key.strip(), r.label.strip(), r.expr.channel.strip(), r.unit.strip())
+            )
+            for r in self.readouts
+        ):
+            raise ProjectError("Each readout needs a key, label, channel and unit.")
+        fields = set(self.metadata_fields)
+        if len(fields) != len(self.metadata_fields) or any(
+            not k.isidentifier() for k in fields
+        ):
+            raise ProjectError(
+                "Declare each metadata field with a distinct identifier."
+            )
+        for entry in self.recordings:
+            entry.validate(keys, fields)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,25 +118,132 @@ class Draft:
     base_revision: str | None = None
     _undo: tuple[_State, ...] = ()
     _redo: tuple[_State, ...] = ()
+    _selected: str | None = None
 
     @classmethod
     def start(
         cls,
         recording: Recording,
-        settings: ProjectSettings | AnalysisSettings | None = None,
+        settings: AnalysisSettings | ProjectSettings | None = None,
+        *,
+        project_id: str | None = None,
+        readouts: tuple[ReadoutSpec, ...] | None = None,
+        metadata_fields: tuple[str, ...] = (),
     ) -> Draft:
-        """Start an in-memory session with the full recording available to browse."""
+        """Start a project with one recording and its readouts."""
+        if readouts is None:
+            channels = {c.channel: c.unit for c in recording.columns}
+            keys = (
+                tuple(r.key for r in settings.readouts)
+                if isinstance(settings, ProjectSettings)
+                else tuple(channels)
+            )
+            if set(keys) - channels.keys():
+                raise ProjectError(
+                    "Map each declared readout to an available source channel."
+                )
+            readouts = tuple(
+                ReadoutSpec(key=k, label=k, expr=FromChannel(k), unit=channels[k])
+                for k in keys
+            )
         if not isinstance(settings, ProjectSettings):
             settings = ProjectSettings.from_readouts(
-                {c.channel: settings or AnalysisSettings() for c in recording.columns}
+                {r.key: settings or AnalysisSettings() for r in readouts}
             )
-        state = _State(recording, settings)
+        state = _State(
+            project_id or recording.recording_id,
+            (RecordingDecisions.start(recording),),
+            settings,
+            readouts,
+            metadata_fields,
+        )
+        state.validate()
         return cls(state, state)
 
     @property
+    def project_id(self) -> str:
+        """Return the saved project identifier."""
+        return self._current.project_id
+
+    @property
+    def readouts(self) -> tuple[ReadoutSpec, ...]:
+        """Return the declared readout keys, source channels and units."""
+        return self._current.readouts
+
+    @property
+    def metadata_fields(self) -> tuple[str, ...]:
+        """Return the declared recording metadata columns."""
+        return self._current.metadata_fields
+
+    @property
+    def recordings(self) -> tuple[RecordingDecisions, ...]:
+        """Return all imported recordings with their curation."""
+        return self._current.recordings
+
+    @property
+    def current(self) -> RecordingDecisions:
+        """Return the selected recording and its curation."""
+        return next(
+            (r for r in self.recordings if r.recording.recording_id == self._selected),
+            self.recordings[0],
+        )
+
+    @property
     def recording(self) -> Recording:
-        """Return the source currently used by the draft."""
-        return self._current.recording
+        """Return the selected native recording."""
+        return self.current.recording
+
+    def select_recording(self, recording_id: str) -> Draft:
+        """Select a recording without changing the saved work or undo history."""
+        if not any(r.recording.recording_id == recording_id for r in self.recordings):
+            raise KeyError(recording_id)
+        return replace(self, _selected=recording_id)
+
+    def add_recording(
+        self, recording: Recording, *, metadata: Mapping[str, str] | None = None
+    ) -> Draft:
+        """Add one recording with a new ID to this project."""
+        entry = replace(
+            RecordingDecisions.start(recording),
+            metadata=tuple((metadata or {}).items()),
+        )
+        return self._edit(replace(self._current, recordings=(*self.recordings, entry)))
+
+    def _edit_recording(self, updated: RecordingDecisions) -> Draft:
+        return self._edit(
+            replace(
+                self._current,
+                recordings=tuple(
+                    updated if r is self.current else r for r in self.recordings
+                ),
+            )
+        )
+
+    def set_recording(
+        self, *, include: bool, notes: str, metadata: Mapping[str, str] | None = None
+    ) -> Draft:
+        """Set inclusion and notes and optionally replace declared metadata values."""
+        values = self.current.metadata if metadata is None else tuple(metadata.items())
+        return self._edit_recording(
+            replace(self.current, include=include, notes=notes, metadata=values)
+        )
+
+    def set_roi(self, roi: Roi) -> Draft:
+        """Edit a source ROI's label, parent, inclusion and notes."""
+        if roi.roi_id not in {r.roi_id for r in self.current.rois}:
+            raise ProjectError("Choose an existing source ROI.")
+        return self._edit_recording(
+            replace(
+                self.current,
+                rois=tuple(
+                    roi if r.roi_id == roi.roi_id else r for r in self.current.rois
+                ),
+            )
+        )
+
+    def set_sample_exclusions(self, rules: tuple[SampleExclusion, ...]) -> Draft:
+        """Replace this recording's explicit full-clock sample rules."""
+        return self._edit_recording(replace(self.current, sample_exclusions=rules))
 
     @property
     def settings(self) -> AnalysisSettings:
@@ -130,12 +268,12 @@ class Draft:
     @property
     def windows(self) -> tuple[Window, ...]:
         """Return the decision windows in chronological order."""
-        return self._current.windows
+        return self.current.windows
 
     @property
     def exclusions(self) -> tuple[Exclusion, ...]:
         """Return the current exclusions with their reasons."""
-        return self._current.exclusions
+        return tuple(r for r in self.current.window_rois if not r.include)
 
     @property
     def dirty(self) -> bool:
@@ -187,7 +325,7 @@ class Draft:
         windows = [w for w in self.windows if w.window_id != window.window_id]
         windows.append(window)
         windows.sort(key=lambda w: w.start_s)
-        return self._edit(replace(self._current, windows=tuple(windows)))
+        return self._edit_recording(replace(self.current, windows=tuple(windows)))
 
     def set_settings(
         self,
@@ -206,52 +344,104 @@ class Draft:
 
     def exclude(self, window_id: str, roi_id: str, reason: str) -> Draft:
         """Exclude a region in the named window, or update its reason."""
-        exclusions = {(e.window_id, e.roi_id): e for e in self.exclusions}
-        exclusions[window_id, roi_id] = Exclusion(window_id, roi_id, reason.strip())
-        return self._edit(replace(self._current, exclusions=tuple(exclusions.values())))
+        return self.set_window_roi(WindowRoi(window_id, roi_id, reason.strip()))
+
+    def set_window_roi(self, decision: WindowRoi) -> Draft:
+        """Set the inclusion, reason and notes for an ROI in a window."""
+        rows = {(r.window_id, r.roi_id): r for r in self.current.window_rois}
+        rows[decision.window_id, decision.roi_id] = decision
+        return self._edit_recording(
+            replace(self.current, window_rois=tuple(rows.values()))
+        )
+
+    def _window(self, key: str | None) -> Window | None:
+        if key is None:
+            return None
+        for window in self.windows:
+            if window.window_id == key:
+                return window
+        raise KeyError(key)
 
     def exclusion_reason(self, window_id: str | None, roi_id: str) -> str | None:
-        """Return the specific reason for excluding this region in this window."""
-        return next(
-            (
-                e.reason
-                for e in self.exclusions
-                if (e.window_id, e.roi_id) == (window_id, roi_id)
-            ),
-            None,
-        )
+        """Return all applicable reasons in broad-to-narrow order."""
+        scopes = self.current.exclusion_scopes(self._window(window_id), roi_id)
+        return "; ".join(reason for _, reason in scopes) or None
 
     def observation(
         self, window_id: str | None, roi_id: str, channel: str
     ) -> Observation:
-        """Build a native observation for a saved window or the full trace."""
-        window = None
-        if window_id is not None:
-            window = next((w for w in self.windows if w.window_id == window_id), None)
-            if window is None:
-                raise KeyError(window_id)
-        column = next(
-            (
-                c
-                for c in self.recording.columns
-                if (c.roi_id, c.channel) == (roi_id, channel)
-            ),
-            None,
-        )
-        if column is None:
-            raise KeyError((channel, roi_id))
+        """Select native data and the sample mask for a declared readout."""
+        spec = next((r for r in self.readouts if r.key == channel), None)
+        if spec is None:
+            raise KeyError(channel)
         return build_observation(
             self.recording,
-            window,
+            self._window(window_id),
             roi_id,
-            ReadoutSpec(
-                key=channel,
-                label=column.label,
-                expr=FromChannel(channel),
-                unit=column.unit,
-            ),
-            exclusion_reason=self.exclusion_reason(window_id, roi_id),
+            spec,
+            excluded=self.current.sample_mask(channel, roi_id),
         )
+
+    def measure(
+        self, window_id: str | None, roi_id: str, readout: str
+    ) -> ProjectMeasurement:
+        """Apply curation before measuring an included observation."""
+        scopes = self.current.exclusion_scopes(self._window(window_id), roi_id)
+        if readout not in {r.key for r in self.readouts}:
+            raise KeyError(readout)
+        try:
+            obs = self.observation(window_id, roi_id, readout)
+        except KeyError:
+            if not scopes:
+                raise
+            key = ObservationKey(
+                recording_id=self.recording.recording_id,
+                window_id=window_id or "full",
+                roi_id=roi_id,
+                readout=readout,
+            )
+            return ProjectMeasurement(
+                key=key, observation=None, scopes=scopes, result=None
+            )
+        result = None if scopes else analyze(obs, self.settings_for(readout))
+        return ProjectMeasurement(
+            key=obs.key, observation=obs, scopes=scopes, result=result
+        )
+
+    def request_key(
+        self, window_id: str | None, roi_id: str, readout: str
+    ) -> RequestKey:
+        """Identify the source, bounds, settings and exclusions of a request."""
+        obs = self.observation(window_id, roi_id, readout)
+        window = self._window(window_id)
+        bounds = (
+            (window.start_s, window.end_s)
+            if window
+            else (float(obs.time_s[0]), float(obs.time_s[-1]))
+        )
+        digest = hashlib.sha256(obs.excluded.tobytes())
+        digest.update(bytes([bool(self.current.exclusion_scopes(window, roi_id))]))
+        source = hashlib.sha256(self.recording.source.sha256.encode())
+        source.update(obs.time_s.tobytes())
+        source.update(obs.values.tobytes())
+        source.update(obs.unit.encode())
+        return RequestKey(
+            observation=obs.key,
+            bounds_s=bounds,
+            settings_id=settings_identity(self.settings_for(readout)),
+            sampling_interval_s=obs.cadence_s,
+            source_digest=source.hexdigest(),
+            exclusion_digest=digest.hexdigest(),
+        )
+
+    def planned(self) -> Iterator[tuple[Draft, Window, Roi, ReadoutSpec]]:
+        """Iterate the recording, window, ROI and readout combinations."""
+        for entry in self.recordings:
+            selected = self.select_recording(entry.recording.recording_id)
+            for window in entry.windows:
+                for roi in entry.rois:
+                    for readout in self.readouts:
+                        yield selected, window, roi, readout
 
     def _reimport_interval(self, recording: Recording) -> Recording:
         declared = self.recording.timebase.declared_interval_s
@@ -322,18 +512,46 @@ class Draft:
         targets = [roi for roi in mapping.values() if roi is not None]
         if set(targets) - new or len(set(targets)) != len(targets):
             raise ValueError("Choose a distinct replacement region for each match.")
-        exclusions = []
-        for exclusion in self.exclusions:
-            target = mapping[exclusion.roi_id]
+
+        def transfer(roi_id: str) -> str:
+            target = mapping[roi_id]
             if target is None:
-                raise ValueError(
-                    f"Map {exclusion.roi_id} to a replacement to keep its exclusion."
+                raise ProjectError(
+                    f"Map {roi_id} to a replacement to keep its decision."
                 )
-            exclusions.append(replace(exclusion, roi_id=target))
-        return self._edit(
+            return target
+
+        rois = {r.roi_id: r for r in RecordingDecisions.start(recording).rois}
+        for roi in self.current.rois:
+            target = mapping[roi.roi_id]
+            if target is None:
+                if (
+                    roi.parent_id
+                    or not roi.include
+                    or roi.notes
+                    or roi.label != roi.roi_id
+                ):
+                    transfer(roi.roi_id)
+                continue
+            rois[target] = replace(
+                roi,
+                roi_id=target,
+                label=target if roi.label == roi.roi_id else roi.label,
+                parent_id=transfer(roi.parent_id) if roi.parent_id else None,
+            )
+        rows = tuple(
+            replace(r, roi_id=transfer(r.roi_id)) for r in self.current.window_rois
+        )
+        rules = tuple(
+            replace(r, roi_id=transfer(r.roi_id)) if r.roi_id is not None else r
+            for r in self.current.sample_exclusions
+        )
+        return self._edit_recording(
             replace(
-                self._current,
+                self.current,
                 recording=replace(recording, recording_id=self.recording.recording_id),
-                exclusions=tuple(exclusions),
+                rois=tuple(rois[key] for key in sorted(rois, key=natural_id)),
+                window_rois=rows,
+                sample_exclusions=rules,
             )
         )

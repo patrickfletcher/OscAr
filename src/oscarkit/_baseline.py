@@ -228,9 +228,7 @@ def fit_trend(
     unit = "1" if baseline.correction == "fractional" else observation.unit
     status = Status.OK
     if not indices.size:
-        if observation.exclusion_reason:
-            status = Status.EXCLUDED
-        elif signal.size and observation.excluded.all():
+        if signal.size and observation.excluded.all():
             status = Status.ALL_EXCLUDED
         else:
             status = Status.NO_SAMPLES

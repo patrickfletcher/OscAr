@@ -8,12 +8,23 @@ import subprocess
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 import pytest
 
-from oscarkit import Draft, Project, ProjectConflictError, analyze, create_example
+from oscarkit import (
+    AfterGap,
+    Draft,
+    ExcludedTimeSpan,
+    Project,
+    ProjectConflictError,
+    ProjectError,
+    Recording,
+    Roi,
+    analyze,
+    create_example,
+)
 from oscarkit.io import (
     ColumnMapping,
     load_column_mapping,
@@ -110,8 +121,8 @@ print(json.dumps({
     "bounds": asdict(draft.windows[0]),
     "indices": list(range(first.sample_offset, stop)),
     "peak": asdict(analyze(first, draft.settings).peak),
-    "reason": control.exclusion_reason,
-    "status": analyze(control, draft.settings).peak.status,
+    "reason": draft.exclusion_reason("First","R2"),
+    "status": draft.measure("First","R2","ratio").status,
     "other": {
         roi: asdict(analyze(obs, draft.settings).peak) for roi, obs in second.items()
     },
@@ -167,9 +178,9 @@ project.save(draft)
         project.path,
     )
     assert result.returncode == 19, result.stderr
-    recording = project.path / "recordings" / "recording"
-    assert float(_csv_rows(recording / "windows.csv")[0]["start_s"]) == 30
-    assert _csv_rows(recording / "exclusions.csv") == []
+    recording = project.path / "recordings" / "starter"
+    assert float(_csv_rows(recording / "windows.csv")[0]["start_s"]) == 15
+    assert _csv_rows(recording / "window_rois.csv")[0]["reason"] == "Interruption test."
     reopened = Project.open(project.path).draft
     assert reopened.windows[0].start_s == 30
     assert reopened.exclusion_reason("First", "R2") == "Interruption test."
@@ -185,7 +196,7 @@ def _csv_rows(path: Path) -> list[dict[str, str]]:
 
 def _excel_edit(path: Path) -> bytes:
     rows = _csv_rows(path)
-    rows[0]["note"] = "Entered in Excel"
+    rows[0]["notes"] = "Entered in Excel"
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=tuple(rows[0]))
         writer.writeheader()
@@ -196,7 +207,7 @@ def _excel_edit(path: Path) -> bytes:
 def test_external_csv_edit_preserves_file_and_draft(tmp_path: Path) -> None:
     _, draft = _starter(tmp_path)
     project = Project.create(tmp_path / "saved", draft)
-    windows = project.path / "recordings" / "recording" / "windows.csv"
+    windows = project.path / "recordings" / "starter" / "windows.csv"
     original = windows.read_bytes()
     pending = _trim(project.draft).exclude("First", "R2", _REASON)
     edited = _excel_edit(windows)
@@ -278,14 +289,14 @@ def test_recovery_preserves_external_edit_and_journal(
         patch.setattr(files, "_replace_file", stop)
         with pytest.raises(OSError, match="interrupted"):
             project.save(pending)
-    recording = project.path / "recordings" / "recording"
+    recording = project.path / "recordings" / "starter"
     windows = recording / "windows.csv"
     recoverable = windows.read_bytes()
     edited = _excel_edit(windows)
     with pytest.raises(ProjectConflictError, match=r"windows\.csv"):
         Project.open(project.path)
     assert windows.read_bytes() == edited
-    assert _csv_rows(recording / "exclusions.csv") == []
+    assert _csv_rows(recording / "window_rois.csv")[0]["reason"] == _REASON
     assert (project.path / ".oscarkit" / "pending" / "changes.json").is_file()
     windows.write_bytes(recoverable)
     assert not project.save(pending).dirty
@@ -367,3 +378,174 @@ def test_rejects_shared_sample_and_unexplained_mark_crossing(tmp_path: Path) -> 
         )
     )
     assert accepted.windows[1].start_s == 190
+
+
+def test_multi_recording_scopes_and_two_readout_round_trip(
+    manufactured_project: Project,
+) -> None:
+    saved = Project.open(manufactured_project.path)
+    draft = saved.draft.select_recording("east")
+    assert len(draft.recordings) == 4
+    assert [(r.roi_id, r.parent_id) for r in draft.current.rois[2:]] == [
+        ("R3", "R1"),
+        ("R4", "R1"),
+        ("R5", "R2"),
+    ]
+    assert dict(draft.current.metadata)["animal"] == "B"
+    assert draft.windows[0].condition == "A"
+    assert (
+        draft.select_recording("west").measure("w1", "R1", "ratio").status == "excluded"
+    )
+    for readout, unit in (("ratio", "ratio"), ("intensity", "1")):
+        measured = draft.measure("w1", "R1", readout).result
+        assert measured is not None
+        assert measured.baseline.unit == unit
+        assert (
+            measured
+            == manufactured_project.draft.select_recording("east")
+            .measure("w1", "R1", readout)
+            .result
+        )
+    changed = (
+        draft.set_recording(include=False, notes="Movement.")
+        .set_roi(
+            Roi(
+                roi_id="R3", label="child", parent_id="R1", include=False, notes="Blur."
+            )
+        )
+        .exclude("w1", "R3", "Bleaching.")
+    )
+    changed = changed.set_window(
+        replace(changed.windows[0], include=False, reason="Transition.")
+    )
+    assert [scope for scope, _ in changed.measure("w1", "R3", "ratio").scopes] == [
+        "recording",
+        "window",
+        "roi",
+        "window_roi",
+    ]
+    assert changed.measure("w1", "R3", "intensity").result is None
+    with pytest.raises(ProjectError, match="forest"):
+        changed.set_roi(Roi(roi_id="R1", label="root", parent_id="R3"))
+    with pytest.raises(ProjectError, match="distinct recording"):
+        changed.add_recording(draft.recording)
+    saved.save(changed)
+    reopened = Project.open(saved.path).draft
+    assert reopened.recordings == changed.recordings
+    assert reopened.select_recording("south").current.include
+
+
+def test_full_clock_exclusions_survive_window_edits_and_recording_undo(
+    tmp_path: Path,
+) -> None:
+    # The gap starts the count at index 3. At 8 s one excluded sample remains.
+    rec = Recording.from_arrays(
+        [0, 1, 2, 7, 8, 9, 10],
+        {"light": {"R1": [1] * 7, "R2": [2] * 7}},
+        recording_id="alpha",
+        sampling_interval_s=1,
+    )
+    win = Window(window_id="view", start_s=7, end_s=10)
+    draft = Draft.start(rec).set_window(win)
+    rules = (
+        AfterGap(readout="light", roi_id="R1", n_samples=2, reason="Allow settling."),
+        ExcludedTimeSpan(
+            readout="light", roi_id="R2", start_s=9, end_s=9, reason="Marked sample."
+        ),
+    )
+    changed = draft.set_sample_exclusions(rules).set_window(replace(win, start_s=8))
+    assert changed.observation("view", "R1", "light").excluded.tolist() == [
+        True,
+        False,
+        False,
+    ]
+    assert changed.observation("view", "R2", "light").excluded.tolist() == [
+        False,
+        True,
+        False,
+    ]
+    assert changed.request_key("view", "R1", "light") != draft.request_key(
+        "view", "R1", "light"
+    )
+    project = Project.create(tmp_path / "saved", changed)
+    other = replace(rec, recording_id="beta")
+    added = project.save(project.draft.add_recording(other))
+    assert (
+        Project.open(project.path)
+        .draft.select_recording("alpha")
+        .current.sample_exclusions
+        == rules
+    )
+    project.save(added.undo())
+    assert not (project.path / "recordings" / "beta" / "samples.csv").exists()
+    assert len(Project.open(project.path).draft.recordings) == 1
+
+
+def test_span_precision_and_missing_excluded_readout(tmp_path: Path) -> None:
+    # float32 0.1 lies just above binary64 0.1. The second sample stays retained.
+    rec = Recording.from_arrays(
+        [0, 0.1, 0.2, 0.3], {"a": {"root": [0, 1, 2, 3]}}, recording_id="first"
+    )
+    span = ExcludedTimeSpan(
+        readout="a", start_s=cast(float, np.float32(0.1)), end_s=0.2, reason="Marked."
+    )
+    draft = Draft.start(rec).set_sample_exclusions((span,))
+    saved = Project.create(tmp_path / "project", draft)
+    assert Project.open(saved.path).draft.observation(
+        None, "root", "a"
+    ).excluded.tolist() == [False, False, True, False]
+    with pytest.raises(ProjectError, match="gap_intervals"):
+        AfterGap(readout="a", n_samples=1, reason="Marked.", gap_intervals=1)
+    with pytest.raises(ProjectError, match="gap_intervals"):
+        AfterGap(readout="a", n_samples=1, reason="Marked.", gap_intervals=True)
+    other = Recording.from_arrays(
+        [0, 0.1], {"b": {"root": [1, 2]}}, recording_id="other"
+    )
+    omitted = (
+        draft.add_recording(other)
+        .select_recording("other")
+        .set_recording(include=False, notes="Excluded source.")
+    )
+    assert omitted.measure(None, "root", "a").status == "excluded"
+    assert omitted.measure(None, "root", "a").observation is None
+
+
+def test_interrupted_new_recording_recovers_complete_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oscarkit import project as files
+
+    rec = Recording.from_arrays(
+        [1, 2, 3], {"light": {"R": [1, 2, 1]}}, recording_id="first"
+    )
+    saved = Project.create(tmp_path / "project", Draft.start(rec))
+    changed = saved.draft.add_recording(replace(rec, recording_id="second"))
+    original = files._replace_file
+
+    def stop(root: Path, name: str, payload: bytes) -> None:
+        original(root, name, payload)
+        if name.startswith("recordings/second/"):
+            raise OSError("interrupted new recording")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(files, "_replace_file", stop)
+        with pytest.raises(OSError, match="interrupted new recording"):
+            saved.save(changed)
+    reopened = Project.open(saved.path)
+    assert reopened.draft.recordings == changed.recordings
+    assert not saved.save(changed).dirty
+
+
+def test_roi_order_breaks_numeric_and_case_ties() -> None:
+    ids = ("R10", "r1", "R2", "R1", "R01", "R")
+    rec = Recording.from_arrays(
+        [0, 1], {"light": {key: [1, 2] for key in ids}}, recording_id="table"
+    )
+    assert [r.roi_id for r in Draft.start(rec).current.rois] == [
+        "R",
+        "R01",
+        "R1",
+        "r1",
+        "R2",
+        "R10",
+    ]

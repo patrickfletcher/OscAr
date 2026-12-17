@@ -1,4 +1,4 @@
-"""Encode the first single-recording project schema."""
+"""Encode and validate the versioned project tables and normalized source files."""
 
 from __future__ import annotations
 
@@ -11,8 +11,20 @@ from itertools import chain
 
 import numpy as np
 
+from oscarkit._curation import (
+    AfterGap,
+    ExcludedTimeSpan,
+    RecordingDecisions,
+    Roi,
+    SampleExclusion,
+    WindowRoi,
+    recording_folder,
+)
+from oscarkit.errors import ProjectError
 from oscarkit.model import (
+    FromChannel,
     ProtocolMark,
+    ReadoutSpec,
     Recording,
     SelectedColumn,
     SignalColumn,
@@ -21,17 +33,49 @@ from oscarkit.model import (
     TimeBase,
     Window,
 )
-from oscarkit.session import Exclusion, _State
+from oscarkit.session import _State
 from oscarkit.settings import _toml, parse_settings, settings_text
 
 PROJECT = "project.toml"
 SETTINGS = "settings.toml"
-RECORDING = "recordings/recording/recording.toml"
-SAMPLES = "recordings/recording/samples.csv"
-MARKS = "recordings/recording/marks.csv"
-WINDOWS = "recordings/recording/windows.csv"
-EXCLUSIONS = "recordings/recording/exclusions.csv"
-MANAGED = (PROJECT, SETTINGS, RECORDING, SAMPLES, MARKS, WINDOWS, EXCLUSIONS)
+RECORDINGS = "recordings.csv"
+ROOT_FILES = (PROJECT, SETTINGS, RECORDINGS)
+RECORDING_FILES = (
+    "recording.toml",
+    "samples.csv",
+    "marks.csv",
+    "windows.csv",
+    "rois.csv",
+    "window_rois.csv",
+    "sample_exclusions.csv",
+)
+
+
+def valid_layout(names: set[str]) -> bool:
+    """Require complete tables for each recording and portable directory names."""
+    ids = set()
+    for name in names - set(ROOT_FILES):
+        parts = name.split("/")
+        if (
+            len(parts) != 3
+            or parts[0] != "recordings"
+            or parts[2] not in RECORDING_FILES
+        ):
+            return False
+        ids.add(recording_folder(parts[1]))
+    return (
+        bool(ids)
+        and len({i.casefold() for i in ids}) == len(ids)
+        and names
+        == set(ROOT_FILES)
+        | {f"recordings/{k}/{f}" for k in ids for f in RECORDING_FILES}
+    )
+
+
+def _flag(text: str) -> bool:
+    if text not in ("true", "false"):
+        raise ProjectError("Use true or false for project inclusion.")
+    return text == "true"
 
 
 def _toml_fields(values: dict[str, object]) -> str:
@@ -61,30 +105,75 @@ def _signal_header(column: SignalColumn) -> str:
     )
 
 
-def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
-    """Serialize decisions and, on import, the original normalized samples."""
+def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
     files = {
-        SETTINGS: settings_text(state.settings).encode("utf-8"),
-        WINDOWS: _table(
-            ("window_id", "start_s", "end_s", "note", "allow_mark_crossing"),
+        "windows.csv": _table(
+            (
+                "window_id",
+                "condition",
+                "start_s",
+                "end_s",
+                "include",
+                "notes",
+                "reason",
+                "allow_mark_crossing",
+            ),
             (
                 (
                     w.window_id,
+                    w.condition,
                     float(w.start_s),
                     float(w.end_s),
+                    str(w.include).lower(),
                     w.note,
-                    int(w.allow_mark_crossing),
+                    w.reason,
+                    str(w.allow_mark_crossing).lower(),
                 )
                 for w in state.windows
             ),
         ),
-        EXCLUSIONS: _table(
-            ("window_id", "roi_id", "reason"),
-            ((e.window_id, e.roi_id, e.reason) for e in state.exclusions),
+        "rois.csv": _table(
+            ("roi_id", "label", "parent_id", "include", "notes"),
+            (
+                (r.roi_id, r.label, r.parent_id, str(r.include).lower(), r.notes)
+                for r in state.rois
+            ),
+        ),
+        "window_rois.csv": _table(
+            ("window_id", "roi_id", "include", "reason", "notes"),
+            (
+                (r.window_id, r.roi_id, str(r.include).lower(), r.reason, r.notes)
+                for r in state.window_rois
+            ),
+        ),
+        "sample_exclusions.csv": _table(
+            (
+                "kind",
+                "readout",
+                "roi_id",
+                "start_s",
+                "end_s",
+                "n_samples",
+                "gap_intervals",
+                "reason",
+            ),
+            (
+                ("span", r.readout, r.roi_id, r.start_s, r.end_s, None, None, r.reason)
+                if isinstance(r, ExcludedTimeSpan)
+                else (
+                    "after_gap",
+                    r.readout,
+                    r.roi_id,
+                    None,
+                    None,
+                    r.n_samples,
+                    r.gap_intervals,
+                    r.reason,
+                )
+                for r in state.sample_exclusions
+            ),
         ),
     }
-    if not include_source:
-        return files
     rec = state.recording
     axis = rec.timebase
     metadata = _toml_fields(
@@ -108,11 +197,8 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
         )
     files.update(
         {
-            PROJECT: _toml_fields(
-                {"schema_version": 1, "recording_id": rec.recording_id}
-            ).encode("utf-8"),
-            RECORDING: metadata.encode("utf-8"),
-            SAMPLES: _table(
+            "recording.toml": metadata.encode("utf-8"),
+            "samples.csv": _table(
                 chain(("time_s",), map(_signal_header, rec.columns)),
                 (
                     ("" if np.isnan(value) else float(value) for value in row)
@@ -121,7 +207,7 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
                     )
                 ),
             ),
-            MARKS: _table(
+            "marks.csv": _table(
                 ("source_row", "time_s", "label"),
                 ((m.source_row, m.time_s, m.label) for m in rec.marks),
             ),
@@ -130,12 +216,62 @@ def encode(state: _State, *, include_source: bool) -> dict[str, bytes]:
     return files
 
 
-def decode(files: dict[str, bytes]) -> _State:
-    """Read and validate one complete saved state."""
-    project = tomllib.loads(files[PROJECT].decode("utf-8"))
-    if project["schema_version"] != 1:
-        raise ValueError("This version of OscarKit cannot open that project format.")
-    metadata = tomllib.loads(files[RECORDING].decode("utf-8"))
+def encode(state: _State, *, include_source: bool = True) -> dict[str, bytes]:
+    """Serialize one complete project, optionally omitting normalized samples."""
+    project = _toml_fields(
+        {
+            "schema": "oscarkit.project",
+            "schema_version": 1,
+            "project_id": state.project_id,
+            "metadata_fields": state.metadata_fields,
+        }
+    )
+    for readout in state.readouts:
+        project += "\n[[readouts]]\n" + _toml_fields(
+            {
+                "key": readout.key,
+                "label": readout.label,
+                "channel": readout.expr.channel,
+                "unit": readout.unit,
+            }
+        )
+    files = {
+        PROJECT: project.encode("utf8"),
+        SETTINGS: settings_text(state.settings).encode("utf8"),
+        RECORDINGS: _table(
+            (
+                "recording_id",
+                "source_file",
+                "include",
+                "notes",
+                *("metadata." + k for k in state.metadata_fields),
+            ),
+            (
+                (
+                    d.recording.recording_id,
+                    d.recording.source.filename,
+                    str(d.include).lower(),
+                    d.notes,
+                    *(dict(d.metadata).get(k, "") for k in state.metadata_fields),
+                )
+                for d in state.recordings
+            ),
+        ),
+    }
+    for entry in state.recordings:
+        prefix = "recordings/" + recording_folder(entry.recording.recording_id) + "/"
+        files.update(
+            {
+                prefix + name: data
+                for name, data in _recording_files(entry).items()
+                if include_source or name != "samples.csv"
+            }
+        )
+    return files
+
+
+def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
+    metadata = tomllib.loads(files["recording.toml"].decode("utf8"))
     fields = metadata["source"]
     fields["sample_rows"] = tuple(fields["sample_rows"])
     fields["attributes"] = tuple((k, tuple(v)) for k, v in fields["attributes"])
@@ -149,7 +285,7 @@ def decode(files: dict[str, bytes]) -> _State:
     for name in ("sheet", "header_row", "reset_row"):
         fields.setdefault(name, None)
     source = SourceInfo(**fields)
-    samples = csv.reader(io.StringIO(files[SAMPLES].decode("utf-8"), newline=""))
+    samples = csv.reader(io.StringIO(files["samples.csv"].decode("utf-8"), newline=""))
     header = next(samples)
     data = np.array(
         [[float(value) if value else np.nan for value in row] for row in samples],
@@ -178,8 +314,8 @@ def decode(files: dict[str, bytes]) -> _State:
     )
     if axis.cadence_s != metadata.get("cadence_s"):
         raise ValueError("Saved samples do not match their sampling interval.")
-    recording = Recording(
-        recording_id=project["recording_id"],
+    return Recording(
+        recording_id=key,
         timebase=axis,
         columns=columns,
         marks=tuple(
@@ -188,27 +324,118 @@ def decode(files: dict[str, bytes]) -> _State:
                 time_s=float(m["time_s"]),
                 label=m["label"],
             )
-            for m in _rows(files[MARKS])
+            for m in _rows(files["marks.csv"])
         ),
         source=source,
     )
-    state = _State(
-        recording,
-        parse_settings(
-            files[SETTINGS].decode("utf-8"),
-            legacy_readout=tuple(dict.fromkeys(c.channel for c in columns)),
-        ),
-        tuple(
-            Window(
-                window_id=w["window_id"],
-                start_s=float(w["start_s"]),
-                end_s=float(w["end_s"]),
-                note=w["note"],
-                allow_mark_crossing=bool(int(w["allow_mark_crossing"])),
+
+
+def _rule(row: dict[str, str]) -> SampleExclusion:
+    roi = row["roi_id"] or None
+    if row["kind"] == "span":
+        return ExcludedTimeSpan(
+            readout=row["readout"],
+            roi_id=roi,
+            reason=row["reason"],
+            start_s=float(row["start_s"]),
+            end_s=float(row["end_s"]),
+        )
+    if row["kind"] == "after_gap":
+        return AfterGap(
+            readout=row["readout"],
+            roi_id=roi,
+            reason=row["reason"],
+            n_samples=int(row["n_samples"]),
+            gap_intervals=float(row["gap_intervals"]),
+        )
+    raise ProjectError("Unknown sample exclusion kind.")
+
+
+def decode(files: dict[str, bytes]) -> _State:
+    """Read every recording and verify curation against native samples."""
+    project = tomllib.loads(files[PROJECT].decode("utf8"))
+    if (
+        project.get("schema") != "oscarkit.project"
+        or type(project.get("schema_version")) is not int
+        or project["schema_version"] != 1
+    ):
+        raise ProjectError("This version of OscarKit cannot open that project format.")
+    fields = tuple(project["metadata_fields"])
+    readouts = tuple(
+        ReadoutSpec(
+            key=r["key"],
+            label=r["label"],
+            expr=FromChannel(r["channel"]),
+            unit=r["unit"],
+        )
+        for r in project["readouts"]
+    )
+    entries = []
+    covered = set(ROOT_FILES)
+    for row in _rows(files[RECORDINGS]):
+        key = recording_folder(row["recording_id"])
+        prefix = "recordings/" + key + "/"
+        group = {name: files[prefix + name] for name in RECORDING_FILES}
+        covered.update(prefix + name for name in group)
+        recording = _decode_recording(group, key)
+        if recording.source.filename != row["source_file"]:
+            raise ProjectError(
+                "The source filename does not match the recording table."
             )
-            for w in _rows(files[WINDOWS])
-        ),
-        tuple(Exclusion(**e) for e in _rows(files[EXCLUSIONS])),
+        entries.append(
+            RecordingDecisions(
+                recording=recording,
+                include=_flag(row["include"]),
+                notes=row["notes"],
+                metadata=tuple(
+                    (k, row["metadata." + k]) for k in fields if row["metadata." + k]
+                ),
+                rois=tuple(
+                    Roi(
+                        roi_id=r["roi_id"],
+                        label=r["label"],
+                        parent_id=r["parent_id"] or None,
+                        include=_flag(r["include"]),
+                        notes=r["notes"],
+                    )
+                    for r in _rows(group["rois.csv"])
+                ),
+                windows=tuple(
+                    Window(
+                        window_id=w["window_id"],
+                        condition=w["condition"],
+                        start_s=float(w["start_s"]),
+                        end_s=float(w["end_s"]),
+                        include=_flag(w["include"]),
+                        note=w["notes"],
+                        reason=w["reason"],
+                        allow_mark_crossing=_flag(w["allow_mark_crossing"]),
+                    )
+                    for w in _rows(group["windows.csv"])
+                ),
+                window_rois=tuple(
+                    WindowRoi(
+                        r["window_id"],
+                        r["roi_id"],
+                        r["reason"],
+                        _flag(r["include"]),
+                        r["notes"],
+                    )
+                    for r in _rows(group["window_rois.csv"])
+                ),
+                sample_exclusions=tuple(
+                    _rule(r) for r in _rows(group["sample_exclusions.csv"])
+                ),
+            )
+        )
+    if covered != files.keys():
+        raise ProjectError("The recording table and project folders disagree.")
+    state = _State(
+        project["project_id"],
+        tuple(entries),
+        parse_settings(files[SETTINGS].decode("utf8")),
+        readouts,
+        fields,
     )
     state.validate()
     return state

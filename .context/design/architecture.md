@@ -49,7 +49,7 @@ its first caller exists.
 
 | Module | Responsibility | Status |
 | --- | --- | --- |
-| `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Saved formats removes curation fields from `Observation` and adds ROI parents. |
+| `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Curation stays on the recording and window tables. |
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The versioned reader and writer share a field catalog and resolve settings per readout. |
 | `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
@@ -57,7 +57,7 @@ its first caller exists.
 | `_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
 | `export` | Column catalog, feature, event, cycle and spectrum tables, data dictionary and manifest | Working as `_exports`. Saved formats adds the catalog and the schema. |
-| `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for one recording. Saved formats makes it multi-recording. |
+| `project` | Project folder, curation, draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working as one widget class. The desktop frame rebuilds it. |
 
 Dependencies point down this table. The desktop uses only the public API.
@@ -80,11 +80,11 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 | `TimeBase` | Source sample times in seconds on the acquisition clock, the elapsed-time origin (first sample or clock reset) and the recording's sampling interval | Working, with `cadence_s` until core records |
 | `Recording` | Recording ID, time base, one signal column per channel and ROI, protocol marks with source rows, and source provenance | Working |
 | `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. A typed selection retains requested and resolved column addresses and source row conventions. |
-| `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Next (saved formats) |
-| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, and permission to cross a protocol mark | Working without `condition`, which saved formats adds |
+| `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Working |
+| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, and permission to cross a protocol mark | Working |
 | `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. | Working. Ratios computed from two channels are deferred. |
 | `ObservationKey` | Recording, window, ROI and readout | Working |
-| `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working with extra curation fields, which saved formats removes |
+| `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working |
 
 **Sampling interval.** The interval belongs to the recording. The library
 infers it once from the full time axis with the prototype's rule
@@ -232,9 +232,9 @@ shape the core.
 | Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Core records, core summaries |
 | Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Core records |
 | Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Core records, desktop frame |
-| Reuse and discard results correctly | A request key for each result: the observation key, the window bounds, the settings identity and the recording's exclusion version. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Saved formats, desktop frame |
-| Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Saved formats |
-| Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Saved formats |
+| Reuse and discard results correctly | A request key for each measurement: the observation key, the window bounds, the settings identity and the recording's exclusion version. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Saved formats, desktop frame |
+| Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Working |
+| Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Working |
 
 ## Results
 
@@ -307,9 +307,7 @@ atomically: windows, inclusion decisions, sample exclusions, notes and
 settings. Generated outputs, such as exports, are reproducible from the other
 two and are never read back as inputs.
 
-**Layout** (saved formats). It follows the prototype's tables, which are in
-daily use, with seconds and OscarKit's names. A single fixed recording folder
-works now.
+**Working layout.** Project tables use seconds and OscarKit's names.
 
 ```text
 <project>/
@@ -334,11 +332,11 @@ in the user's configuration folder, keyed by project.
 
 | Decision | Saved in | Rule | Status |
 | --- | --- | --- | --- |
-| Recording inclusion | `recordings.csv` | Excluding a recording needs a reason in its notes | Saved formats |
-| Window bounds, condition and inclusion | `windows.csv` | The bounds apply to all ROIs. The note says why the bounds are where they are. Excluding a window needs a reason. | Bounds and note working; the rest in saved formats |
-| ROI parent and inclusion | `rois.csv` | Excluding an ROI excludes it in every window of the recording, with a reason | Saved formats |
-| ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason | Working, as `exclusions.csv` |
-| Sample exclusion | `sample_exclusions.csv` | A closed time span, or a number of samples after every acquisition gap, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | Saved formats |
+| Recording inclusion | `recordings.csv` | Excluding a recording needs a reason in its notes | Working |
+| Window bounds, condition and inclusion | `windows.csv` | The bounds apply to all ROIs. The note says why the bounds are where they are. Excluding a window needs a reason. | Working |
+| ROI parent and inclusion | `rois.csv` | Excluding an ROI excludes it in every window of the recording, with a reason | Working |
+| ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason | Working |
+| Sample exclusion | `sample_exclusions.csv` | A closed time span, or a number of samples after every acquisition gap, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | Working |
 
 An observation is included when its recording, window, ROI and ROI in that
 window are all included. Inclusion is the same for every readout. A narrower
@@ -354,8 +352,7 @@ recovers an interrupted save. A file changed outside OscarKit since opening is
 a conflict. The external bytes and the draft are both kept, and the draft can
 be saved to a new folder. Closing with unsaved edits offers Save, Discard and
 Cancel, and a failed save keeps the draft. Creating a project refuses an
-existing folder, and adding a recording refuses an existing recording ID. This
-works for one recording, and the
+existing folder, and adding a recording refuses an existing recording ID. The
 [project tests](../../tests/contracts/test_project.py) exercise interruptions and
 conflicts.
 
@@ -408,7 +405,7 @@ the view model and workbook engines stay private until a script needs them.
 | `StrEnum` with upper-case members and snake_case values | `Status.TOO_FEW_INTERVALS == "too_few_intervals"` |
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
-| Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Saved formats. Readers and projects raise `ValueError` subclasses now. |
+| Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
 | Semantic versioning for the package, an integer schema version for each file type, and a version for each numerical rule | Rule versions working for both detectors |
 | Deprecated names keep working for two minor releases | |
 

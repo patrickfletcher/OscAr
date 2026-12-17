@@ -14,7 +14,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from oscarkit._project_files import MANAGED, decode, encode
+from oscarkit._files import rename_new
+from oscarkit._project_files import decode, encode, valid_layout
+from oscarkit.errors import ProjectError
 from oscarkit.session import Draft
 
 _CONTROL = ".oscarkit"
@@ -22,7 +24,7 @@ _REVISION = f"{_CONTROL}/revision.json"
 _PENDING = f"{_CONTROL}/pending"
 
 
-class ProjectConflictError(ValueError):
+class ProjectConflictError(ProjectError):
     """The files changed since the saved revision or during recovery."""
 
     def __init__(self, files: tuple[str, ...]) -> None:
@@ -88,8 +90,8 @@ def _lock(root: Path) -> Iterator[None]:
 @dataclass(frozen=True, slots=True)
 class _Change:
     file: str
-    before: str
-    after: str
+    before: str | None
+    after: str | None
 
 
 def _replace_file(root: Path, file: str, payload: bytes) -> None:
@@ -97,6 +99,9 @@ def _replace_file(root: Path, file: str, payload: bytes) -> None:
     stage = root / _PENDING / "replacement"
     _write(stage, payload)
     target = root / file
+    if not target.parent.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _sync_directory(target.parent.parent)
     stage.replace(target)
     _sync_directory(target.parent)
 
@@ -109,8 +114,16 @@ def _recover(root: Path) -> None:
         _Change(**entry)
         for entry in json.loads((pending / "changes.json").read_bytes())
     ]
-    if tuple(c.file for c in changes) != (*MANAGED, _REVISION):
-        raise ValueError("The pending save journal has an unexpected file list.")
+    names = [c.file for c in changes]
+    if (
+        not names
+        or names[-1] != _REVISION
+        or len(names) != len(set(names))
+        or not valid_layout({c.file for c in changes[:-1] if c.before is not None})
+        or not valid_layout({c.file for c in changes[:-1] if c.after is not None})
+        or any((root / f).resolve() != root / f for f in names)
+    ):
+        raise ProjectError("The pending save journal has an unexpected file list.")
     found = [_file_digest(root / c.file) for c in changes]
     conflicts = tuple(
         c.file
@@ -119,46 +132,55 @@ def _recover(root: Path) -> None:
     )
     if conflicts:
         raise ProjectConflictError(conflicts)
-    replacements = []
+    replacements: list[tuple[_Change, bytes | None]] = []
     for i, (change, digest) in enumerate(zip(changes, found, strict=True)):
         if digest != change.after:
+            if change.after is None:
+                replacements.append((change, None))
+                continue
             payload = (pending / f"{i}.after").read_bytes()
             if _digest(payload) != change.after:
-                raise ValueError(f"The pending data for {change.file} are incomplete.")
+                raise ProjectError(
+                    f"The pending data for {change.file} are incomplete."
+                )
             replacements.append((change, payload))
-    for change, payload in replacements:
+    for change, staged in replacements:
         if _file_digest(root / change.file) != change.before:
             raise ProjectConflictError((change.file,))
-        _replace_file(root, change.file, payload)
+        if staged is None:
+            (root / change.file).unlink()
+            _sync_directory((root / change.file).parent)
+        else:
+            _replace_file(root, change.file, staged)
     conflicts = tuple(c.file for c in changes if _file_digest(root / c.file) != c.after)
     if conflicts:
         raise ProjectConflictError(conflicts)
     # A crash during cleanup must leave either a complete journal or none.
     complete = pending.with_name(f"complete-{uuid4().hex}")
-    pending.rename(complete)
+    rename_new(pending, complete)
     _sync_directory(pending.parent)
     shutil.rmtree(complete, ignore_errors=True)
 
 
 def _commit(root: Path, previous: dict[str, str], updates: dict[str, bytes]) -> str:
     revision = uuid4().hex
-    after = previous | {name: _digest(data) for name, data in updates.items()}
-    updates[_REVISION] = _json(
-        {"revision": revision, "files": {name: after[name] for name in MANAGED}}
-    )
+    after = {name: _digest(data) for name, data in updates.items()}
+    updates[_REVISION] = _json({"revision": revision, "files": after.copy()})
     after[_REVISION] = _digest(updates[_REVISION])
     pending = root / _PENDING
     with TemporaryDirectory(dir=pending.parent, prefix="stage-") as directory:
         stage = Path(directory) / "journal"
         stage.mkdir()
         changes = []
-        for i, name in enumerate((*MANAGED, _REVISION)):
-            changes.append(_Change(name, previous[name], after[name]))
-            if after[name] != previous[name]:
+        # The revision is replaced after adding or removing files.
+        names = (*sorted((previous.keys() | after.keys()) - {_REVISION}), _REVISION)
+        for i, name in enumerate(names):
+            changes.append(_Change(name, previous.get(name), after.get(name)))
+            if name in after and after[name] != previous.get(name):
                 _write(stage / f"{i}.after", updates[name])
         _write(stage / "changes.json", _json([asdict(c) for c in changes]))
         _sync_directory(stage)
-        stage.rename(pending)
+        rename_new(stage, pending)
         _sync_directory(pending.parent)
     _recover(root)
     return revision
@@ -168,15 +190,19 @@ def _read_revision(root: Path) -> tuple[str, dict[str, str]]:
     data = (root / _REVISION).read_bytes()
     payload = json.loads(data)
     digests: dict[str, str] = payload["files"]
-    if digests.keys() != set(MANAGED) or not isinstance(payload["revision"], str):
-        raise ValueError(
+    if (
+        not valid_layout(set(digests))
+        or not isinstance(payload["revision"], str)
+        or any((root / name).resolve() != root / name for name in digests)
+    ):
+        raise ProjectError(
             "The project revision has an unexpected file list or identifier."
         )
     return payload["revision"], digests | {_REVISION: _digest(data)}
 
 
 class Project:
-    """A saved session with one recording and a content-checked revision."""
+    """A saved multi-recording project with a content-checked revision."""
 
     def __init__(self, path: Path, draft: Draft) -> None:
         """Pair a folder with the last draft successfully opened or saved."""
@@ -209,7 +235,7 @@ class Project:
             for directory in sorted({(stage / f).parent for f in files}, reverse=True):
                 _sync_directory(directory)
             _sync_directory(stage / "recordings")
-            stage.rename(root)
+            rename_new(stage, root)
             _sync_directory(root.parent)
         return cls(root, replace(draft, _saved=draft._current, base_revision=revision))
 
@@ -222,7 +248,7 @@ class Project:
             revision, digests = _read_revision(root)
             files = {}
             conflicts = []
-            for name in MANAGED:
+            for name in digests.keys() - {_REVISION}:
                 try:
                     data = (root / name).read_bytes()
                 except FileNotFoundError:
@@ -242,9 +268,7 @@ class Project:
         A conflict raises ProjectConflictError. The caller still owns its draft.
         """
         draft._current.validate()
-        updates = encode(
-            draft._current, include_source=draft.recording != draft._saved.recording
-        )
+        updates = encode(draft._current)
         with _lock(self.path):
             _recover(self.path)
             revision, digests = _read_revision(self.path)
@@ -255,14 +279,25 @@ class Project:
             )
             if conflicts:
                 raise ProjectConflictError(conflicts)
-            if revision != draft.base_revision:
-                # A retry after recovery can rebase if the intended state is on disk.
-                intended = encode(draft._current, include_source=True)
-                if any(
-                    _digest(data) != digests[name] for name, data in intended.items()
-                ):
-                    raise ProjectConflictError((_REVISION,))
-            elif any(_digest(data) != digests[name] for name, data in updates.items()):
+            previous = {
+                key: value for key, value in digests.items() if key != _REVISION
+            }
+            intended = {name: _digest(data) for name, data in updates.items()}
+            new_conflicts = tuple(
+                name
+                for name in intended.keys() - previous.keys()
+                if (self.path / name).exists()
+            )
+            if new_conflicts:
+                raise ProjectConflictError(new_conflicts)
+            if revision != draft.base_revision and intended != previous:
+                raise ProjectConflictError((_REVISION,))
+            if intended != previous:
                 revision = _commit(self.path, digests, updates)
         self.draft = replace(draft, _saved=draft._current, base_revision=revision)
         return self.draft
+
+
+ConflictError = ProjectConflictError
+
+__all__ = ["ConflictError", "Project", "ProjectConflictError"]

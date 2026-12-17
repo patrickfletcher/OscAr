@@ -143,7 +143,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         def fail(*args: object, **kwargs: object) -> None:
             raise ValueError("test rerun failed")
 
-        monkeypatch.setattr("oscarkit.desktop.analyze", fail)
+        monkeypatch.setattr("oscarkit.session.analyze", fail)
         view.baseline.setCurrentIndex(1)
         assert view.result is None
         assert len(view.markers.points()) == 0

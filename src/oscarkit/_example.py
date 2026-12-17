@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from oscarkit._files import rename_new
+
 
 def create_example(destination: Path | str) -> Path:
     """Create matching Excel and CSV files with a runnable measurement script."""
@@ -47,5 +49,5 @@ def create_example(destination: Path | str) -> Path:
         resources = files("oscarkit").joinpath("example")
         for name in ("mapping.toml", "settings.toml", "measure.py"):
             (stage / name).write_bytes(resources.joinpath(name).read_bytes())
-        stage.rename(dest)
+        rename_new(stage, dest)
     return dest

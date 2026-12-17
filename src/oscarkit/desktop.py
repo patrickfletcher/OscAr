@@ -19,7 +19,6 @@ from oscarkit import (
     Draft,
     Project,
     ProjectConflictError,
-    analyze,
     create_example,
     export_results,
 )
@@ -346,9 +345,8 @@ class Inspector(W.QMainWindow):
         return None if self.draft is None else self.draft.recording
 
     def _column(self) -> SignalColumn | None:
-        recording = self.recording
-        index = self.columns.currentIndex()
-        return None if recording is None or index < 0 else recording.columns[index]
+        value = self.columns.currentData()
+        return value if isinstance(value, SignalColumn) else None
 
     def _window_id(self) -> str | None:
         value = self.windows.currentData()
@@ -369,10 +367,15 @@ class Inspector(W.QMainWindow):
         self.draft = draft
         self.columns.blockSignals(True)
         self.columns.clear()
-        for i, c in enumerate(draft.recording.columns):
-            self.columns.addItem(f"{c.roi_id} · {c.channel}")
-            if (c.roi_id, c.channel) == region_channel:
-                self.columns.setCurrentIndex(i)
+        for column in draft.recording.columns:
+            for spec in draft.readouts:
+                if column.channel == spec.expr.channel:
+                    self.columns.addItem(
+                        f"{column.roi_id} · {spec.key}",
+                        replace(column, channel=spec.key, unit=spec.unit),
+                    )
+                    if (column.roi_id, spec.key) == region_channel:
+                        self.columns.setCurrentIndex(self.columns.count() - 1)
         self.columns.blockSignals(False)
         self.windows.blockSignals(True)
         self.windows.clear()
@@ -595,7 +598,10 @@ class Inspector(W.QMainWindow):
             if name and name not in {w.window_id for w in self.draft.windows}:
                 return
             if (roi, channel) in {
-                (c.roi_id, c.channel) for c in self.draft.recording.columns
+                (c.roi_id, r.key)
+                for c in self.draft.recording.columns
+                for r in self.draft.readouts
+                if c.channel == r.expr.channel
             }:
                 self._show_draft(self.draft, name or None, (roi, channel))
                 try:
@@ -628,12 +634,26 @@ class Inspector(W.QMainWindow):
             self.draw_result()
             return
         try:
-            observation = self.draft.observation(
+            measured = self.draft.measure(
                 self._window_id(), column.roi_id, column.channel
             )
-            settings = self.draft.settings_file.for_readout(column.channel)
+            settings = self.draft.settings_for(column.channel)
             self._show_baseline(settings.resolved_baseline)
-            self.result = analyze(observation, settings)
+            if measured.scopes:
+                self.plot.clear()
+                if measured.observation is not None:
+                    self.plot.plot(
+                        measured.observation.time_s,
+                        measured.observation.values,
+                        pen="k",
+                    )
+                self.events.clear()
+                self.detail.clear()
+                self.summary.setText(
+                    "Excluded · " + "; ".join(reason for _, reason in measured.scopes)
+                )
+                return
+            self.result = measured.result
         except (ValueError, ArithmeticError) as exc:
             self.draw_result()
             self.summary.setText(f"Measurement unavailable · {exc}")
@@ -707,9 +727,6 @@ class Inspector(W.QMainWindow):
         if result is None:
             return
         peak, obs = result.peak, result.observation
-        if obs.exclusion_reason is not None:
-            self.summary.setText(f"Excluded · {obs.exclusion_reason}")
-            return
         detector_values = result.prepared.values
         for segment in peak.segments:
             for left, right in segment.runs:

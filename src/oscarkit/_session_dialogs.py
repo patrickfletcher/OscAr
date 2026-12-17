@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import json
+from dataclasses import replace
 
 from PySide6 import QtWidgets as W
 
@@ -54,9 +54,12 @@ def edit_window(
                 start_s, end_s = float(start.text()), float(end.text())
             except ValueError as exc:
                 raise ValueError("Enter the start and end in seconds.") from exc
+            original = window or Window(
+                window_id=window_id, start_s=start_s, end_s=end_s
+            )
             edited = draft.set_window(
-                Window(
-                    window_id=window_id,
+                replace(
+                    original,
                     start_s=start_s,
                     end_s=end_s,
                     note=note.text().strip(),
@@ -98,7 +101,7 @@ def reconcile_source(
         choices[roi] = choice
         form.addRow(f"Match {roi} to", choice)
     if plan.row_roles_need_confirmation:
-        roles = json.loads(recording.source.options_json)["row_roles"]
+        roles = dict(recording.source.selection.row_roles)
         summary = ", ".join(f"{row} ({role})" for row, role in roles.items())
         form.addRow(W.QLabel("Accept the row overrides for this file: " + summary))
     form.addRow(dialog_buttons(dialog))

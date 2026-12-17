@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from oscarkit._files import rename_new
 from oscarkit._rules import RULE_VERSIONS
 from oscarkit.compute import ObservationResult
 
@@ -83,7 +84,7 @@ def export_results(
         features.append(
             {
                 **label,
-                "exclusion_reason": obs.exclusion_reason,
+                "exclusion_reason": None,
                 "status": peak.status,
                 "n_events": peak.n_events,
                 "n_cycles": peak.n_cycles,
@@ -169,7 +170,7 @@ def export_results(
                     }
                     for i, segment in enumerate(peak.segments)
                 ],
-                "exclusion_reason": obs.exclusion_reason,
+                "exclusion_reason": None,
                 "settings": asdict(result.settings),
                 "baseline_level": result.baseline_level,
                 "baseline": {
@@ -200,5 +201,5 @@ def export_results(
         (stage / "manifest.json").write_text(
             json.dumps(info, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
-        stage.rename(destination)
+        rename_new(stage, destination)
     return destination
