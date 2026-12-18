@@ -116,10 +116,6 @@ def test_unavailable_spectrum_and_fractional_units() -> None:
         return out.status
 
     assert (
-        status(Observation.from_arrays(t, t, sampling_interval_s=None))
-        == "unknown_sampling_interval"
-    )
-    assert (
         status(Observation.from_arrays(t[:9], t[:9], sampling_interval_s=1))
         == "too_few_samples"
     )
@@ -283,6 +279,23 @@ def test_named_bands_and_guidance_use_the_unsmoothed_segment() -> None:
     )
     assert [s.smoothing for s in both.peak.segments] == ["spectrum_guided", "off"]
     assert both.peak.segments[1].guide_status is Status.ZERO_POWER
+
+
+def test_a_range_between_bin_centers_has_no_frequencies() -> None:
+    # Bins lie every 1/2048 Hz, at 0.09961 and 0.10010 Hz around this range.
+    # The range still holds part of the sine's power in the second bin's cell.
+    t = np.arange(256.0)
+    band = FrequencyBand(name="narrow", low_hz=0.09998, high_hz=0.1)
+    spectrum = SpectrumSettings(
+        target_hz=(0.09998, 0.1), bands=(band,), primary_band="narrow"
+    )
+    obs = Observation.from_arrays(t, np.sin(2 * np.pi * 0.1 * t), sampling_interval_s=1)
+    result = estimate_spectrum(obs, ReadoutSettings(spectrum=spectrum))
+    assert result.adaptive.status is Status.NO_FREQUENCIES_IN_BAND
+    assert result.bands[0].peak is not None
+    assert result.bands[0].peak.status is Status.NO_FREQUENCIES_IN_BAND
+    assert result.adaptive.power is not None
+    assert result.adaptive.power > 0
 
 
 def test_noise_can_supply_a_spectral_guide() -> None:

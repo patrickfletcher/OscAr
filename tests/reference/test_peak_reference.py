@@ -42,6 +42,8 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
         minimum_intervals=configured["minimum_intervals"],
     )
     time = np.asarray(REFERENCE["time_s"])
+    interval = infer_sampling_interval(time)
+    assert interval is not None
     for case in REFERENCE["cases"]:
         expected = case["expected"]
         signal = REFERENCE["signals"][case["signal"]]
@@ -50,7 +52,7 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
         obs = Observation.from_arrays(
             time[selected],
             values[selected],
-            sampling_interval_s=infer_sampling_interval(time),
+            sampling_interval_s=interval,
             sample_offset=selected.start,
             unit=REFERENCE["signal_unit"],
         )

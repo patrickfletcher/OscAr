@@ -14,20 +14,12 @@ from oscarkit.settings import (
 
 
 @pytest.mark.parametrize(
-    ("values", "interval", "status"),
-    [
-        ([np.nan, np.nan], 1.0, "no_samples"),
-        ([1.0], 1.0, "too_few_samples"),
-        ([1.0, 2.0], None, "unknown_sampling_interval"),
-    ],
+    ("values", "status"),
+    [([np.nan, np.nan], "no_samples"), ([1.0], "too_few_samples")],
 )
-def test_unavailable_counts(
-    values: list[float], interval: float | None, status: str
-) -> None:
+def test_unavailable_counts(values: list[float], status: str) -> None:
     result = analyze(
-        Observation.from_arrays(
-            np.arange(len(values)), values, sampling_interval_s=interval
-        ),
+        Observation.from_arrays(np.arange(len(values)), values, sampling_interval_s=1),
         ReadoutSettings(),
     ).peak
     assert result.status == status
@@ -48,7 +40,7 @@ def test_longest_segment_and_original_indices_respect_missing_samples_and_gaps()
     result = analyze(obs, ReadoutSettings())
     assert result.peak.sample_slice == (23, 28)
     assert result.peak.events[1].sample == 24
-    assert np.isnan(result.detector_values[8])
+    assert np.isnan(result.prepared.values[8])
     tie = Observation.from_arrays([0, 1, 5, 6], [0, 2, 0, 2], sampling_interval_s=1)
     assert analyze(tie, ReadoutSettings()).peak.sample_slice == (0, 2)
 
@@ -127,7 +119,7 @@ def test_fixed_lowpass_at_its_cutoff_has_half_amplitude_and_no_phase_shift() -> 
     # Compare steady-state gain after the finite-record edge transient decays.
     interior = slice(256, 768)
     np.testing.assert_allclose(
-        out.detector_values[interior], 100 + pulse[interior] / 2, atol=1e-10, rtol=0
+        out.prepared.values[interior], 100 + pulse[interior] / 2, atol=1e-10, rtol=0
     )
     maxima = [
         e for e in out.peak.events if e.kind == "maximum" and 256 <= e.time_s < 768
@@ -154,13 +146,13 @@ def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
     assert first.runs == ((0, 15), (16, 32))
     assert first.filter_grid is not None
     assert (first.filter_grid.n_grid, first.filter_grid.interval_s) == (32, 1)
-    assert np.isnan(out.detector_values[15])
-    assert np.isfinite(out.detector_values[16:32]).all()
+    assert np.isnan(out.prepared.values[15])
+    assert np.isfinite(out.prepared.values[16:32]).all()
     assert short.filter_grid is not None
     assert short.filter_grid.status is Status.FILTER_UNSUPPORTED
     assert short.filter_grid.detail is not None
     assert "7 points" in short.filter_grid.detail
-    assert np.isnan(out.detector_values[32:]).all()
+    assert np.isnan(out.prepared.values[32:]).all()
     # Only the first segment supplied detector input.
     assert out.peak.status is first.status
     assert out.peak.n_unanalyzed_segments == 1
@@ -177,15 +169,13 @@ def test_cutoff_checks_both_the_recording_and_endpoint_grid_nyquist() -> None:
         assert out.peak.status == "filter_unsupported"
         assert out.peak.n_cycles is None
         assert out.peak.timing.crossing_to_crossing_mean_s is None
-        assert np.isnan(out.detector_values).all()
+        assert np.isnan(out.prepared.values).all()
         grid = out.peak.segments[0].filter_grid
         assert grid is not None
         assert grid.status is Status.FILTER_UNSUPPORTED
         assert grid.detail is not None
         assert "Nyquist" in grid.detail
         assert grid.interval_s == pytest.approx(1.02)
-    unknown = Observation.from_arrays(t, np.cos(t), sampling_interval_s=None)
-    assert np.isnan(analyze(unknown, settings).detector_values).all()
     with pytest.raises(ValueError, match="cutoff"):
         DetectorInputSettings(lowpass_cutoff_hz=0)
 

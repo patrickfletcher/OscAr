@@ -22,6 +22,7 @@ from oscarkit import (
     ProjectConflictError,
     ProjectError,
     Recording,
+    RequestKey,
     Roi,
     analyze,
     create_example,
@@ -546,6 +547,60 @@ def test_roi_order_breaks_numeric_and_case_ties() -> None:
         "R2",
         "R10",
     ]
+
+
+def test_recordings_share_each_readouts_unit() -> None:
+    def recording(key: str, unit: str) -> Recording:
+        return Recording.from_arrays(
+            [0, 1, 2],
+            {"calcium": {"R1": [1, 2, 3]}},
+            recording_id=key,
+            units={"calcium": unit},
+        )
+
+    draft = Draft.start(recording("first", "nM"))
+    with pytest.raises(ProjectError, match="readout calcium uses nM"):
+        draft.add_recording(recording("second", "µM"))
+    assert len(draft.add_recording(recording("third", "unknown")).recordings) == 2
+
+
+def test_request_key_follows_native_samples_and_source_rows(tmp_path: Path) -> None:
+    # In each pair the window holds the same times and values. Its native
+    # offset, or the source row of one sample, differs.
+    path = tmp_path / "table.csv"
+    base = ColumnMapping(
+        header=True, time_column="time", time_unit="s", channels={"ratio": {"R1": "R1"}}
+    )
+
+    def key(text: str, window: str | None, mapping: ColumnMapping) -> RequestKey:
+        path.write_text(text, encoding="utf8")
+        draft = Draft.start(read_csv(path, mapping, recording_id="t").recording)
+        if window is not None:
+            draft = draft.set_window(Window(window_id=window, start_s=2, end_s=5))
+        return draft.request_key(window, "R1", "ratio")
+
+    gap = "time,R1\n0,1\n1,\n2,3\n3,4\n4,5\n5,6\n"
+    sample, mark = replace(base, time_only="sample"), replace(base, time_only="mark")
+    assert key(gap, "w", sample) != key(gap, "w", mark)
+    assert key(gap, "w", mark) == key(gap, "w", mark)
+    twice = "time,R1\n0,1\n1,2\n1,2\n2,3\n3,4\n4,5\n5,6\n"
+    first, second = (replace(base, row_roles={row: "mark"}) for row in (4, 3))
+    assert key(twice, None, first) != key(twice, None, second)
+
+
+def test_excluded_roi_without_the_readout_channel_has_a_request_key() -> None:
+    rec = Recording.from_arrays(
+        [0, 1, 2],
+        {"ratio": {"R1": [1, 2, 3]}, "light": {"R2": [4, 5, 6]}},
+        recording_id="r",
+    )
+    draft = Draft.start(rec)
+    with pytest.raises(KeyError):
+        draft.request_key(None, "R2", "ratio")
+    roi = next(r for r in draft.current.rois if r.roi_id == "R2")
+    excluded = draft.set_roi(replace(roi, include=False, notes="Out of focus."))
+    assert excluded.measure(None, "R2", "ratio").status == "excluded"
+    assert excluded.request_key(None, "R2", "ratio").observation.roi_id == "R2"
 
 
 def test_version_one_project_reopens_and_saves_as_version_two(

@@ -67,7 +67,7 @@ class SpectrumResult:
 
     key: ObservationKey
     unit: str
-    sampling_interval_s: float | None
+    sampling_interval_s: float
     detrend: Detrend
     status: Status
     segment: int | None = None
@@ -115,7 +115,7 @@ class SpectrumResult:
     @property
     def bin_spacing_hz(self) -> float | None:
         """Return the spacing of the evaluated frequency bins."""
-        if self.nfft is None or self.sampling_interval_s is None:
+        if self.nfft is None:
             return None
         return (1 / self.sampling_interval_s) / self.nfft
 
@@ -149,11 +149,7 @@ class SpectrumResult:
         result = BandPower(
             low_hz, high_hz, minimum_cycles, unit, self.status, detail=self.detail
         )
-        if (
-            self.status != Status.OK
-            or self.support_duration_s is None
-            or self.sampling_interval_s is None
-        ):
+        if self.status != Status.OK or self.support_duration_s is None:
             return result
         cycles = self.support_duration_s * low_hz
         result = replace(
@@ -255,8 +251,6 @@ def _estimate(
         observed_slices=segment.runs,
         native_duration_s=segment.end_s - segment.start_s,
     )
-    if interval is None:
-        return replace(result, status=Status.UNKNOWN_SAMPLING_INTERVAL)
     if len(indices) < 10:
         return replace(result, status=Status.TOO_FEW_SAMPLES)
     elapsed = times[indices] - times[indices[0]]
@@ -322,9 +316,7 @@ def _estimate(
     )
 
 
-def _peak(
-    spectrum: SpectrumResult, low: float, high: float, *, adaptive: bool = False
-) -> SpectralPeak:
+def _peak(spectrum: SpectrumResult, low: float, high: float) -> SpectralPeak:
     result = SpectralPeak(status=Status.OK, low_hz=low, high_hz=high)
     if low >= high:
         return replace(result, status=Status.EMPTY_SEARCH_RANGE)
@@ -333,10 +325,7 @@ def _peak(
     density = spectrum.psd[mask]
     result = replace(result, power=spectrum._integral(low, high))
     if not density.size:
-        return replace(
-            result,
-            status=Status.ZERO_POWER if adaptive else Status.NO_FREQUENCIES_IN_BAND,
-        )
+        return replace(result, status=Status.NO_FREQUENCIES_IN_BAND)
     if density.sum() <= PEAK_DENSITY_ATOL:
         return replace(result, status=Status.ZERO_POWER)
     if np.allclose(density, density[0], rtol=PEAK_DENSITY_RTOL, atol=PEAK_DENSITY_ATOL):
@@ -355,17 +344,16 @@ def _profile(
 ) -> SpectrumResult:
     interval = spectrum.sampling_interval_s
     target = spec.target_hz
-    target_high = target[1] if target else (0.5 / interval if interval else 0.0)
+    target_high = target[1] if target else 0.5 / interval
     spectrum = replace(spectrum, target_high_hz=target[1] if target else None)
     peak = SpectralPeak(status=spectrum.status)
     if spectrum.status == Status.OK:
         assert spectrum.support_duration_s is not None
         assert spectrum.native_duration_s is not None
-        assert interval is not None
         duration = min(spectrum.support_duration_s, spectrum.native_duration_s)
         low = max(target[0] if target else 0.0, spec.minimum_cycles / duration)
         high = min(target_high, 1 / (spec.minimum_samples_per_cycle * interval))
-        peak = _peak(spectrum, low, high, adaptive=True)
+        peak = _peak(spectrum, low, high)
         if peak.frequency_hz is not None:
             peak = replace(
                 peak,

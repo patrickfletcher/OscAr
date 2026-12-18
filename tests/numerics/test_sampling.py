@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from oscarkit import infer_sampling_interval
+from oscarkit import DataError, Recording, infer_sampling_interval
 from oscarkit.model import window_slice
 
 
@@ -17,6 +17,17 @@ def test_sampling_interval_counts_steps_at_the_acquisition_precision() -> None:
 @pytest.mark.parametrize("times", [[], [7.0], [0.0, 0.001], [1.0, 16.0, 46.0]])
 def test_unknown_sampling_interval(times: list[float]) -> None:
     assert infer_sampling_interval(times) is None
+
+
+def test_a_recording_needs_a_known_sampling_interval() -> None:
+    # Steps of 15 s and 30 s occur once each, so no step is most common.
+    times = [1.0, 16.0, 46.0]
+    with pytest.raises(DataError, match="Declare the sampling interval"):
+        Recording.from_arrays(times, {"ratio": {"R1": [1, 2, 3]}}, recording_id="r")
+    declared = Recording.from_arrays(
+        times, {"ratio": {"R1": [1, 2, 3]}}, recording_id="r", sampling_interval_s=15
+    )
+    assert declared.timebase.sampling_interval_s == 15.0
 
 
 def test_adjacent_windows_and_last_sample() -> None:

@@ -55,7 +55,7 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
             if isinstance(item, pg.PlotDataItem)
         ]
         np.testing.assert_array_equal(lines[0], direct.baseline.corrected)
-        np.testing.assert_allclose(lines[1], direct.detector_values)
+        np.testing.assert_allclose(lines[1], direct.prepared.values)
         assert not np.allclose(lines[0], lines[1])
         output = export_results(direct, tmp_path / "export")
         row = json.loads((output / "manifest.json").read_bytes())["observations"][0]

@@ -257,7 +257,7 @@ class RecordingDecisions:
                 continue
             if isinstance(rule, ExcludedTimeSpan):
                 mask |= (time >= rule.start_s) & (time <= rule.end_s)
-            elif rule.n_samples and axis.sampling_interval_s is not None:
+            elif rule.n_samples:
                 starts = (
                     np.flatnonzero(
                         np.diff(time)

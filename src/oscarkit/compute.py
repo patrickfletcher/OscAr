@@ -2,9 +2,6 @@
 
 from dataclasses import dataclass
 
-import numpy as np
-from numpy.typing import NDArray
-
 from oscarkit._agreement import Agreement, event_spectrum_agreement
 from oscarkit._analysis_support import AnalysisSupport
 from oscarkit._analysis_support import find_support as find_support
@@ -84,19 +81,6 @@ class ObservationResult:
         if len(pieces) == 1 and len(pieces[0].coefficients) == 1:
             return pieces[0].coefficients[0]
         return None
-
-    @property
-    def detector_values(self) -> NDArray[np.float64]:
-        """Return the corrected trace when unsmoothed, or the selected filter output.
-
-        The prepared input exposes exactly the samples supplied to both detectors.
-        """
-        if (
-            self.settings.detector_input.lowpass_cutoff_hz is None
-            and not self.settings.detector_input.spectrum_guided
-        ):
-            return self.baseline.corrected.copy()
-        return self.prepared.values.copy()
 
 
 def analyze(

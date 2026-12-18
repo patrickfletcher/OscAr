@@ -11,6 +11,7 @@ import pytest
 from tests.workbooks import write_book
 
 from oscarkit import (
+    DataError,
     Draft,
     LayoutOptions,
     Project,
@@ -22,7 +23,9 @@ from oscarkit import (
 from oscarkit.io import (
     AmbiguousRowsError,
     ColumnMapping,
+    ImportResult,
     ReaderError,
+    _reimport_channels,
     classify_row,
     column_mapping,
 )
@@ -99,6 +102,62 @@ def test_binary_acquisition_source_rows_ambiguity_and_reset(tmp_path: Path) -> N
             array.setflags(write=True)
 
 
+def test_channel_alias_renames_a_sole_ratio_column(tmp_path: Path) -> None:
+    path = tmp_path / "solo.csv"
+    path.write_text("Time (s),Ratio\n0,1\n1,2\n2,3\n", encoding="utf8")
+    options = LayoutOptions(channel_keys={"ratio": "signal"})
+    rec = read_csv(path, options, recording_id="solo").recording
+    assert [c.channel for c in rec.columns] == ["signal"]
+    assert _reimport_channels(rec) == {"ratio": "signal"}
+
+
+def test_clock_reset_follows_the_time_column(tmp_path: Path) -> None:
+    # Expected rows follow from the time column alone. A fall to near zero
+    # restarts the clock, and a note that mentions a reset is only a mark.
+    path = tmp_path / "acquisition.csv"
+
+    def read(
+        *rows: tuple[object, ...],
+        header: tuple[str, ...] = ("Time (s)", "R1 W1", "R2 W1"),
+    ) -> ImportResult:
+        table = [header, *rows]
+        path.write_text("\n".join(",".join(map(str, r)) for r in table) + "\n")
+        return read_csv(path, LayoutOptions(), recording_id="trial")
+
+    head = ((0, 8, 9), (1, 9, 10), (2, 10, 11))
+    note = read(*head, (2, "No clock reset", ""), (3, 9, 9), (4, 9, 9), (5, 9, 9))
+    np.testing.assert_array_equal(note.recording.timebase.time_s, [0, 1, 2, 3, 4, 5])
+    assert [(m.time_s, m.label) for m in note.recording.marks] == [
+        (2, "No clock reset")
+    ]
+    assert note.recording.source.reset_row is None
+    assert "clock_reset" not in {i.kind for i in note.issues}
+    after = ((0.5, 9, 9), (1.5, 9, 9), (2.5, 9, 9))
+    for rows in ((*head, (0, "Clock reset to 0", ""), *after), (*head, *after)):
+        restarted = read(*rows)
+        rec = restarted.recording
+        np.testing.assert_array_equal(rec.timebase.time_s, [0.5, 1.5, 2.5])
+        assert rec.source.reset_row == 5
+        assert rec.marks == ()
+        assert "clock_reset" in {i.kind for i in restarted.issues}
+    # A one-signal log reads text as a missing value. Its restart row still
+    # records the reset, and a row at the fall with a value is still asked about.
+    single = read(
+        (0, 8),
+        (1, 9),
+        (0, "Clock reset to 0"),
+        (0.5, 9),
+        (1.5, 9),
+        header=("Time (s)", "R1 W1"),
+    ).recording
+    np.testing.assert_array_equal(single.timebase.time_s, [0.5, 1.5])
+    with pytest.raises(AmbiguousRowsError) as asked:
+        read(*head, (0.5, 7, ""), (1.5, 9, 9))
+    assert [r.row for r in asked.value.candidates] == [5]
+    with pytest.raises(ReaderError, match="decreases at row 6"):
+        read(*head, (3, 10, 11), (2.5, 9, 9))
+
+
 @pytest.mark.parametrize("header", [True, False])
 def test_edited_ratio_and_csv_keep_first_frame_and_marks(
     tmp_path: Path, *, header: bool
@@ -127,9 +186,17 @@ def test_edited_ratio_and_csv_keep_first_frame_and_marks(
     csv_path.write_text(
         "\n".join(";".join(str(c).replace(".", ",") for c in row) for row in rows)
     )
+    # The kept samples have no most common step, so the test declares 15 s.
     for result in (
-        read_workbook(path, mapping, recording_id="trial"),
-        read_csv(csv_path, mapping, decimal=",", delimiter=";", recording_id="trial"),
+        read_workbook(path, mapping, recording_id="trial", sampling_interval_s=15),
+        read_csv(
+            csv_path,
+            mapping,
+            decimal=",",
+            delimiter=";",
+            recording_id="trial",
+            sampling_interval_s=15,
+        ),
     ):
         rec = result.recording
         np.testing.assert_allclose(rec.timebase.time_s, [15, 30, 33, 45])
@@ -251,7 +318,7 @@ def test_positional_mapping_records_the_limits_of_roi_identity(
 
 
 def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) -> None:
-    # The observed steps are 2 s and 4 s. Their tied mode has no inferred interval.
+    # The observed steps are 2 s and 4 s. No step is most common.
     path = tmp_path / "trace.csv"
     path.write_text("time,light\n10,3\n12,4\n16,8\n", encoding="utf8")
     mapping = ColumnMapping(
@@ -269,17 +336,18 @@ def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) 
         recording_id="array",
         sampling_interval_s=cast(float, np.float32(2.5)),
     )
-    inferred = read_csv(path, mapping, recording_id="table").recording
+    with pytest.raises(DataError, match="Declare the sampling interval"):
+        read_csv(path, mapping, recording_id="table")
+    regular = tmp_path / "regular.csv"
+    regular.write_text("time,light\n10,3\n12,4\n14,8\n", encoding="utf8")
+    inferred = read_csv(regular, mapping, recording_id="table").recording
     draft = Draft.start(mapped)
-    assert (
-        draft.reimport_recording(inferred).recording.timebase.sampling_interval_s == 2.5
-    )
-    assert (
-        draft.reimport_recording(
-            inferred, use_inferred_interval=True, roi_mapping={"R1": "R1"}
-        ).recording.timebase.sampling_interval_s
-        is None
-    )
+    # Inference counts steps at 0.0001 min, so 2 s steps give 0.0333 min.
+    for use_inferred, interval in ((False, 2.5), (True, 0.0333 * 60)):
+        replaced = draft.reimport_recording(
+            inferred, use_inferred_interval=use_inferred, roi_mapping={"R1": "R1"}
+        )
+        assert replaced.recording.timebase.sampling_interval_s == interval
     with pytest.raises(ValueError, match="declared sampling interval"):
         Recording.from_arrays(
             [0, 1],

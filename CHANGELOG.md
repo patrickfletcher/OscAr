@@ -74,8 +74,29 @@ inspector that use the same calculation.
   projects still open.
 - Settings files from earlier development builds, without a schema version,
   still load. `active_level` reads as `span_level`.
+- A clock reset is read from the time column: a fall back to near zero. The
+  text of a mark, such as "No clock reset", no longer drops rows. Any other
+  fall in the time column stops the import. [Import guide](docs/import.md)
+- A recording needs a known sampling interval. One without a single most
+  common step opens only with a declared interval, so every observation has
+  one, and the `unknown_sampling_interval` status is gone.
+- A project refuses a recording whose unit for a readout differs from the
+  readout's unit. Earlier, a second recording's µM values were labeled nM.
+- An adaptive search range that holds no frequency bin reports
+  `no_frequencies_in_band`, as a fixed band does.
+- `ObservationResult.detector_values` is removed. Use `prepared.values` for
+  the detector input, or `baseline.corrected` for the corrected signal.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
   marks its last commit at the repository root.
+
+### Fixed
+
+- A request key covers the window's native samples and source rows, so two
+  imports that place a window differently no longer share a key. An excluded
+  ROI without the readout's channel also has a key.
+- `SpectrumSettings` refuses an empty primary band name, which a saved project
+  could not reopen.
+- A channel alias renames a sole ratio column.
 
 ## [0.1.0] - 2023-04-03
 

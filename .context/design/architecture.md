@@ -82,15 +82,17 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 | `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. A typed selection retains requested and resolved column addresses and source row conventions. |
 | `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Working |
 | `Window` | Window ID, closed bounds in seconds, condition label, boundary note, permission to cross a protocol mark, and its inclusion with a reason | Working |
-| `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. | Working. Ratios computed from two channels are deferred. |
+| `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. Every recording in a project uses one unit for each readout: a project refuses a recording whose known unit differs, and converts nothing. | Working. Ratios computed from two channels are deferred. |
 | `ObservationKey` | Recording, window, ROI and readout | Working |
 | `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working |
 
-**Sampling interval.** The interval belongs to the recording. The library
-infers it once from the full time axis with the prototype's rule
-([method contract](methods.md#rules)). A declared value can override it at
-import. It is never a setting. The source clock is preserved, including a
-nonzero first sample. The elapsed origin supports an elapsed-time display.
+**Sampling interval.** The interval belongs to the recording, and every
+recording and observation has one. The library infers it once from the full
+time axis with the prototype's rule ([method contract](methods.md#rules)). A
+declared value can override it at import, and a recording without a single
+most common step needs one. It is never a setting. The source clock is
+preserved, including a nonzero first sample. The elapsed origin supports an
+elapsed-time display.
 
 **Windows.** A window is a curated closed interval shared by every ROI in its
 recording. A sample belongs when `start_s <= t <= end_s`, compared exactly.
@@ -233,7 +235,7 @@ shape the core.
 | Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Working |
 | Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Working |
 | Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Working in the library; measured with the desktop frame |
-| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, the source digest, the sampling interval and a digest of the sample exclusions and inclusion. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library, but two imports that place a window's samples differently can share a key until the [measurement fixes](../roadmap.md#foundation); the desktop frame caches by it |
+| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library; the desktop frame caches by it |
 | Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Working |
 | Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Working |
 
@@ -272,14 +274,22 @@ Working: `read_workbook` opens original MetaFluor `.xls` and edited `.xlsx`
 files without Excel, using `xlrd` and `openpyxl`. `read_csv` applies the same
 column mapping. The [import guide](../../docs/import.md) describes their use.
 
-- Readers never drop, sort, fill or move samples. A trailing sample with an
-  odd step stays and is reported. Times must be finite and strictly
-  increasing; otherwise `ReaderError` names the row. A non-numeric signal
-  cell becomes `NaN` and is reported. An infinite value raises an error.
+- Readers never drop, sort, fill or move samples, except the rows before a
+  clock reset. A trailing sample with an odd step stays and is reported. Times
+  must be finite and increasing. They may fall only where the clock restarts
+  near zero, within 1.5 median steps between rows. The rows before the last
+  restart are left out, a restart row without values records the reset, and
+  the import reports it. A reset row before the first sample causes no fall,
+  so it is read like any other row. Any other fall raises `ReaderError` with
+  the row. A non-numeric signal cell becomes `NaN` and is reported. An
+  infinite value raises an error.
 - The source time unit is declared or recognized from a header, never
   guessed. Marks keep their source row, time and label on the sample clock. A
   mark at the time of a sample keeps its own row, and nearby marks stay
   distinct. A clock reset supplies the elapsed origin.
+- A recording's sampling interval is declared, or inferred as the most common
+  step. A recording without a single most common step needs a declared
+  interval and does not import without one.
 - `ColumnMapping` takes header names or one-based positions, a header flag,
   the time unit, channel and ROI columns, units and missing-value text. A sole
   ratio without an ROI label receives the local ID `R1`, and the import reports

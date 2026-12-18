@@ -16,6 +16,7 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QCloseEvent, QKeySequence
 
 from oscarkit import (
+    DataError,
     Draft,
     Project,
     ProjectConflictError,
@@ -304,7 +305,11 @@ class Inspector(W.QMainWindow):
         return True
 
     def _read_path(
-        self, path: Path, mapping: MappingOptions | None, sheet: str | None
+        self,
+        path: Path,
+        mapping: MappingOptions | None,
+        sheet: str | None,
+        interval: float | None = None,
     ) -> ImportResult | None:
         while True:
             try:
@@ -313,8 +318,19 @@ class Inspector(W.QMainWindow):
                         mapping = _column_dialog(self)
                         if mapping is None:
                             return None
-                    return read_csv(path, mapping, recording_id=path.stem)
-                return read_workbook(path, mapping, sheet=sheet, recording_id=path.stem)
+                    return read_csv(
+                        path,
+                        mapping,
+                        recording_id=path.stem,
+                        sampling_interval_s=interval,
+                    )
+                return read_workbook(
+                    path,
+                    mapping,
+                    sheet=sheet,
+                    recording_id=path.stem,
+                    sampling_interval_s=interval,
+                )
             except SheetSelectionError as exc:
                 sheet, ok = W.QInputDialog.getItem(
                     self, "Choose a sheet", "Sheet", list(exc.sheets), 0, False
@@ -334,6 +350,15 @@ class Inspector(W.QMainWindow):
             except AmbiguousRowsError as exc:
                 mapping = _roles_dialog(self, exc, mapping or LayoutOptions())
                 if mapping is None:
+                    return None
+            except DataError as exc:
+                if interval is not None:
+                    W.QMessageBox.warning(self, "Could not open recording", str(exc))
+                    return None
+                interval, ok = W.QInputDialog.getDouble(
+                    self, "Sampling interval", f"{exc}\n\nSeconds", 1.0, 1e-6, 1e9, 6
+                )
+                if not ok:
                     return None
             except (ValueError, OSError, ImportError) as exc:
                 W.QMessageBox.warning(self, "Could not open recording", str(exc))
@@ -553,9 +578,12 @@ class Inspector(W.QMainWindow):
         )
         if not path:
             return
-        # Carry channel labels forward. Resolve columns and rows on the new file.
+        # Carry channel labels and a declared interval forward. Resolve columns
+        # and rows on the new file.
         options = LayoutOptions(channel_keys=_reimport_channels(draft.recording))
-        imported = self._read_path(Path(path), options, None)
+        imported = self._read_path(
+            Path(path), options, None, draft.recording.timebase.declared_interval_s
+        )
         if imported is not None:
             changed = reconcile_source(self, draft, imported.recording)
             if changed is not None:

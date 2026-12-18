@@ -164,6 +164,8 @@ class SpectrumSettings:
 
     def __post_init__(self) -> None:
         """Validate frequency ranges and duration requirements."""
+        if not self.primary_band.isidentifier():
+            raise SettingsError("primary_band: name the band with an identifier.")
         _numbers(
             self,
             "minimum_cycles",

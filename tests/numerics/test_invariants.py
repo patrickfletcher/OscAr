@@ -91,7 +91,10 @@ def test_windows_select_the_closed_interval_and_never_share_a_sample(
             with pytest.raises(DataError):
                 window_slice(times, start, end)
     signal = {"signal": {"R1": np.zeros(len(times))}}
-    draft = Draft.start(Recording.from_arrays(times, signal, recording_id="clock"))
+    recording = Recording.from_arrays(
+        times, signal, recording_id="clock", sampling_interval_s=1.0
+    )
+    draft = Draft.start(recording)
     try:
         for name, (start, end) in zip(("a", "b"), windows, strict=True):
             draft = draft.set_window(Window(window_id=name, start_s=start, end_s=end))

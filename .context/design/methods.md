@@ -50,8 +50,8 @@ Read the prototype before implementing it
 ## Sampling interval, windows and segments
 
 - The sampling interval is inferred on the full recording, never on a window.
-  A declared value overrides it. An unknown interval makes each step that
-  needs it report `UNKNOWN_SAMPLING_INTERVAL`.
+  A declared value overrides it. A recording without a single most common
+  step needs a declared interval, so every observation has one.
 - Window membership is exact and closed. Two windows of one recording cannot
   share a sample.
 - A segment ends at a missing sample, at a step above the gap limit, or at an
@@ -116,10 +116,10 @@ smoothing.
 
 | Branch | Available when | Unavailable statuses | Qualifications |
 | --- | --- | --- | --- |
-| Regular grid | At least 10 retained samples, a positive span, no gap above the limit and at least 10 grid points | `TOO_FEW_SAMPLES`, `GAP_EXCEEDS_LIMIT`, `UNKNOWN_SAMPLING_INTERVAL` | Filled count and unused tail |
+| Regular grid | At least 10 retained samples, a positive span, no gap above the limit and at least 10 grid points | `TOO_FEW_SAMPLES`, `GAP_EXCEEDS_LIMIT` | Filled count and unused tail |
 | Fixed band power, per band | The spectrum is available. The upper edge is at most the Nyquist frequency and at most the target's upper edge. The support duration times the lower edge reaches `minimum_cycles`. | `BAND_EXCEEDS_NYQUIST`, `INSUFFICIENT_DURATION` | Support tier: cycles at the lower edge. Samples per cycle at the upper edge are reported only. |
 | Fixed-band peak | The band power is available, the band holds bins, and its maximum is nonzero, not flat and unique | `NO_FREQUENCIES_IN_BAND`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | |
-| Adaptive peak | The search range `[max(target.low, minimum_cycles / D), min(target.high, 1 / (minimum_samples_per_cycle × interval))]` is not empty, and its maximum is unique | `EMPTY_SEARCH_RANGE`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | Near an edge |
+| Adaptive peak | The search range `[max(target.low, minimum_cycles / D), min(target.high, 1 / (minimum_samples_per_cycle × interval))]` is not empty, holds bins, and its maximum is nonzero, not flat and unique | `EMPTY_SEARCH_RANGE`, `NO_FREQUENCIES_IN_BAND`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | Near an edge |
 | Relative primary power | The primary band is available, and the denominator `[primary.low, target.high]` is supported and positive | `INSUFFICIENT_DURATION`, `BAND_EXCEEDS_NYQUIST`, `ZERO_DENOMINATOR`, `NOT_APPLICABLE` | |
 
 `D` is the smallest of the reference segment's native duration, the spectral
@@ -290,7 +290,7 @@ the sample standard deviation.
 | --- | --- | --- |
 | `OK` | ok | Value available |
 | `NO_SAMPLES`, `TOO_FEW_SAMPLES`, `MISSING_INPUT`, `ALL_EXCLUDED` | input | Too few usable samples, or a channel absent for the ROI |
-| `UNKNOWN_SAMPLING_INTERVAL`, `GAP_EXCEEDS_LIMIT` | input | No sampling interval, or a gap that a regular grid may not fill |
+| `GAP_EXCEEDS_LIMIT` | input | A gap that a regular grid may not fill |
 | `INSUFFICIENT_DURATION`, `BAND_EXCEEDS_NYQUIST`, `EMPTY_SEARCH_RANGE`, `NO_FREQUENCIES_IN_BAND` | support | Duration or sampling cannot support this band or search |
 | `FLAT_SPECTRUM`, `ZERO_POWER`, `TIED_MAXIMUM` | signal | No unique spectral maximum |
 | `BELOW_MINIMUM_RANGE` | signal | Segment range at or below the minimum range. Counts stay available. |
@@ -312,14 +312,14 @@ with the prototype and MATLAB.
 | --- | --- |
 | Prototype `no_finite_samples`, `no_finite_segment`; MATLAB `emptySegment`; OscarKit `no_samples` | `NO_SAMPLES` |
 | `insufficient_samples`, `insufficient_finite_points`, `insufficient_regularized_points`; MATLAB `tooFewSamples`; OscarKit `too_few_samples`, `too_few_grid_samples` | `TOO_FEW_SAMPLES` |
-| `unknown_sampling_interval`, `invalid_or_nonunique_recording_modal_interval` | `UNKNOWN_SAMPLING_INTERVAL` |
+| `unknown_sampling_interval`, `invalid_or_nonunique_recording_modal_interval` | None. The recording needs a declared interval before it imports. |
 | `observed_gap_exceeds_interpolation_limit`; OscarKit `gap_exceeds_limit` | `GAP_EXCEEDS_LIMIT` |
 | `fewer_than_exploratory_minimum_cycles_at_fixed_lower_edge`, `insufficient_finite_duration`; OscarKit `insufficient_duration` | `INSUFFICIENT_DURATION` |
 | `band_exceeds_quantitative_or_nyquist_limit`; OscarKit `band_exceeds_nyquist` | `BAND_EXCEEDS_NYQUIST` |
 | `unsupported_band` (adaptive search) | `EMPTY_SEARCH_RANGE` |
 | `no_bin_centers_in_fixed_search_band`; MATLAB `noFrequenciesInBand` | `NO_FREQUENCIES_IN_BAND` |
 | `flat_search_band_spectrum`, `flat_spectrum`; MATLAB `flatSignal` | `FLAT_SPECTRUM` |
-| `zero_or_near_zero_search_band_power`, `zero_or_unavailable_power` | `ZERO_POWER` |
+| `zero_or_near_zero_search_band_power`, `zero_or_unavailable_power` | `ZERO_POWER`, or `NO_FREQUENCIES_IN_BAND` for an adaptive range that holds no bin |
 | `tied_search_band_maximum`, `tied_peak` | `TIED_MAXIMUM` |
 | `below_minimum_amplitude`; MATLAB `lowAmplitude`; OscarKit `below_minimum_range` | `BELOW_MINIMUM_RANGE` |
 | `no_complete_cycles`; MATLAB `tooFewPeriods`, `thresholdNotCrossed` | `NO_COMPLETE_CYCLES` |
@@ -362,7 +362,9 @@ results may change.
 | Two nearby protocol marks | Can be grouped into one saved time | Both source rows kept; a suggested common boundary refers to those rows |
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
 | A text mark and a time-only row on the same clock tick | The row convention can depend on the acquisition layout. | Only a sample establishes coincidence. With a text mark and a single blank measurement at 1 s, [both source rows survive](../../tests/contracts/test_readers.py). |
-| Declared sampling interval | The prototype infers an interval from the full time axis. | A declared interval overrides inference. [Steps of 2 and 4 s](../../tests/contracts/test_readers.py) give a tied mode, while declaring 2.5 s preserves that value on reopening. |
+| Declared sampling interval | The prototype infers an interval from the full time axis. | A declared interval overrides inference. [Steps of 2 and 4 s](../../tests/contracts/test_readers.py) have no most common step, so that recording imports only with a declared interval. A declared 2.5 s survives reopening and re-import. |
+| Clock reset | A mark whose text contains "clock reset" resets the clock, and the rows before it are dropped. A note such as "No clock reset" also drops them. | The time column decides. A fall to within 1.5 median steps of zero restarts the clock, and a restart row without values records the reset. A note stays a mark, and any other fall is an error. [Reader check](../../tests/contracts/test_readers.py) |
+| Adaptive range without bin centers | Zero or unavailable power | `NO_FREQUENCIES_IN_BAND`, as for a fixed band. A [0.09998–0.1 Hz range](../../tests/numerics/test_spectrum.py) around a 0.1 Hz sine holds power but no bin. |
 | Project exports | The prototype uses a study feature table and combined detector record tables. | Version-one tables use seconds, hertz and landmark names. They retain rejected cycles with their status, keep plateau states and supplementary extrema in separate tables, and carry the observation key, declared metadata and settings identity. Excluded observations keep their reasons and have empty measurements. [Export checks](../../tests/integration/test_project_export.py) |
 | Project decisions and after-gap rules | The prototype stores recovery counts in its analysis configuration and curates recording folders. | OscarKit saves counts, readout and ROI scope, gap threshold and reason with each recording. On a [2-to-7 s gap](../../tests/contracts/test_project.py), a two-sample rule still excludes the sample at 8 s after moving the window start. Curation stays outside the numerical observation. |
 | Saved settings | The prototype reads its own project configuration. | Versioned TOML resolves each readout with shared sampling and support. Notes and labels do not change the settings identity. The [two-readout check](../../tests/contracts/test_settings.py) gives subtraction and fractional change from the same trace. |
@@ -378,7 +380,6 @@ results may change.
 | Segment count under longest-segment support with exclusions | The exclusion path counts segments after selection. | Count all available segments in the window. For [25 samples with one central exclusion](../../tests/numerics/test_spectrum.py), the window has two segments and the detector measures the earlier one. |
 | Spectral availability details | A missing peak has a false edge flag. A fixed peak can have a generic unsupported-band status. | The edge flag is unavailable with its peak. A fixed peak carries its band’s specific reason. [Manufactured captures](../../tests/reference/test_detector_records.py) |
 | Support label | `observed_segments_with_explicit_exclusions` for any support with several segments, even with no excluded sample | The support status, with the policy and the excluded-sample count as separate fields |
-| Unknown sampling interval under all-segments support | Comparing gaps with an unknown interval can split contiguous samples into singletons. | Known finite runs keep their bounds. On [0, 1 and 3 s](../../tests/numerics/test_detectors.py) both policies report one segment with `UNKNOWN_SAMPLING_INTERVAL` and unavailable counts. |
 | Preparation label | `per_segment_spectral_guides` for any preparation with several segments, even with smoothing off | The smoothing applied to each segment |
 | Relative primary power column | `primary_fraction_of_0p2_2_cpm`, named for 0.2–2 cycles/min whatever the configured bands | Relative primary power, with its denominator band in the data dictionary and the manifest. Values are unchanged. |
 

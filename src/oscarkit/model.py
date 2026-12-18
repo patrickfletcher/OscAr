@@ -78,7 +78,7 @@ class TimeBase:
     _samples: bytes = field(repr=False)
     elapsed_zero_s: float
     origin: Literal["first_sample", "clock_reset"]
-    sampling_interval_s: float | None
+    sampling_interval_s: float
     declared_interval_s: float | None = None
 
     @classmethod
@@ -89,17 +89,28 @@ class TimeBase:
         reset_s: float | None = None,
         sampling_interval_s: float | None = None,
     ) -> TimeBase:
-        """Retain the source clock, including a nonzero first sample."""
+        """Retain the source clock, including a nonzero first sample.
+
+        Without a declared interval, the most common step supplies it.
+        """
         axis = _time_axis(times)
         if not axis.size:
             raise DataError("A recording needs at least one sample.")
         if sampling_interval_s is not None:
             sampling_interval_s = _declared_interval(sampling_interval_s)
+        interval = (
+            sampling_interval_s
+            if sampling_interval_s is not None
+            else infer_sampling_interval(axis)
+        )
+        if interval is None:
+            raise DataError(
+                "Declare the sampling interval. The recording has no single "
+                "most common step between samples."
+            )
         return cls(
             _samples=axis.tobytes(),
-            sampling_interval_s=sampling_interval_s
-            if sampling_interval_s is not None
-            else infer_sampling_interval(axis),
+            sampling_interval_s=interval,
             declared_interval_s=sampling_interval_s,
             elapsed_zero_s=float(axis[0]) if reset_s is None else reset_s,
             origin="first_sample" if reset_s is None else "clock_reset",
@@ -402,7 +413,7 @@ class Observation:
 
     key: ObservationKey
     unit: str
-    sampling_interval_s: float | None
+    sampling_interval_s: float
     sample_offset: int
     _times: bytes = field(repr=False)
     _values: bytes = field(repr=False)
@@ -415,7 +426,7 @@ class Observation:
         time_s: ArrayLike,
         values: ArrayLike,
         *,
-        sampling_interval_s: float | None,
+        sampling_interval_s: float,
         unit: str = "a.u.",
         key: ObservationKey | None = None,
         excluded: ArrayLike | None = None,
@@ -427,10 +438,7 @@ class Observation:
         signal = np.asarray(values, dtype=np.float64)
         if signal.shape != times.shape or np.isinf(signal).any():
             raise DataError("Supply one finite or missing value per sample time.")
-        if sampling_interval_s is not None and (
-            not np.isfinite(sampling_interval_s) or sampling_interval_s <= 0
-        ):
-            raise DataError("The sampling interval must be positive and finite.")
+        sampling_interval_s = _declared_interval(sampling_interval_s)
         if type(sample_offset) is not int or sample_offset < 0:
             raise DataError("Supply a nonnegative recording sample offset.")
         if (
@@ -474,6 +482,14 @@ class Observation:
     def excluded(self) -> NDArray[np.bool_]:
         """Return samples explicitly excluded from this measurement."""
         return np.frombuffer(self._excluded, dtype=np.bool_)
+
+    @property
+    def source_rows(self) -> tuple[int, ...]:
+        """Return the one-based source rows of these samples, or nothing for arrays."""
+        if self.source is None or not self.source.sample_rows:
+            return ()
+        stop = self.sample_offset + self.time_s.size
+        return self.source.sample_rows[self.sample_offset : stop]
 
 
 def build_observation(

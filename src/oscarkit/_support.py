@@ -88,7 +88,6 @@ def split_segments(
         left, right = max(0, first - 1), min(len(time) - 1, last + 1)
         bridgeable = bool(
             bridge_max_s > 0
-            and interval is not None
             and retained[left]
             and retained[right]
             and time[right] - time[left] <= bridge_max_s + GAP_ATOL_S
@@ -110,8 +109,7 @@ def split_segments(
     if not finite.size:
         return [], tuple(spans)
     breaks = np.diff(finite) > 1
-    if interval is not None:
-        limit = interval * max_gap_intervals + sampling_tolerance_s(interval)
-        breaks |= np.diff(time[finite]) > limit
+    limit = interval * max_gap_intervals + sampling_tolerance_s(interval)
+    breaks |= np.diff(time[finite]) > limit
     breaks &= ~joined[finite[1:]]
     return np.split(finite, np.flatnonzero(breaks) + 1), tuple(spans)

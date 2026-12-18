@@ -46,10 +46,6 @@ class Status(StrEnum):
     TOO_FEW_SAMPLES = "too_few_samples", "Too few samples support this calculation."
     MISSING_INPUT = "missing_input", "A required input is missing."
     ALL_EXCLUDED = "all_excluded", "Sample exclusions cover the whole window."
-    UNKNOWN_SAMPLING_INTERVAL = (
-        "unknown_sampling_interval",
-        "The recording's sampling interval is unknown.",
-    )
     GAP_EXCEEDS_LIMIT = "gap_exceeds_limit", "A gap exceeds the interpolation limit."
     INSUFFICIENT_DURATION = (
         "insufficient_duration",
@@ -62,7 +58,7 @@ class Status(StrEnum):
     EMPTY_SEARCH_RANGE = "empty_search_range", "No supported frequency range remains."
     NO_FREQUENCIES_IN_BAND = (
         "no_frequencies_in_band",
-        "No frequency bin lies in the band.",
+        "No frequency bin lies in the band or search range.",
     )
     FLAT_SPECTRUM = "flat_spectrum", "Power is flat across the search range."
     ZERO_POWER = "zero_power", "Power in the search range is zero or negligible."

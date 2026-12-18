@@ -212,6 +212,27 @@ def classify_row(
     return "sample"
 
 
+def _clock_reset(times: list[tuple[int, float]]) -> tuple[int | None, float | None]:
+    """Return the row and time of the last restart of the source clock.
+
+    The time column may fall only where the acquisition clock restarts near
+    zero, within 1.5 median steps between rows. Any other fall is an error.
+    """
+    falls = [k for k in range(1, len(times)) if times[k][1] < times[k - 1][1]]
+    if not falls:
+        return None, None
+    steps = [b - a for (_, a), (_, b) in pairwise(times) if b > a]
+    limit = 1.5 * float(np.median(steps)) if steps else 0.0
+    for k in falls:
+        row, time_s = times[k]
+        if abs(time_s) > limit:
+            raise ReaderError(
+                f"Time decreases at row {row} without restarting near zero. "
+                "Check the time column."
+            )
+    return times[falls[-1]]
+
+
 def _read_rows(
     rows: Table,
     layout: _Layout,
@@ -256,31 +277,34 @@ def _read_rows(
         if label and col not in mapped:
             issues.append(ImportIssue("unmapped_column", label, first, col + 1))
     scale = _UNITS[layout.unit]
-    reset_row = None
-    reset_s = None
-    if layout.acquisition:
-        for i in range(first, len(rows)):
-            if _metafluor.is_reset(_cell(rows[i], 1)):
-                reset = _number(_cell(rows[i], layout.time), decimal)
-                if reset is None or not math.isfinite(reset):
-                    raise ReaderError(f"Invalid reset time at row {i + 1}.")
-                reset_row, reset_s = i + 1, reset * scale
-        if reset_row is not None:
-            issues.append(
-                ImportIssue(
-                    "clock_reset",
-                    f"Post-reset data start at row {reset_row + 1}.",
-                    reset_row,
-                )
+    filled = [
+        (i, row, _number(_cell(row, layout.time), decimal))
+        for i, row in enumerate(rows[first:], first + 1)
+        if any(_text(v) for v in row)
+    ]
+    reset_row, reset_s = _clock_reset(
+        [(i, t * scale) for i, _, t in filled if t is not None and math.isfinite(t)]
+    )
+    if reset_row is not None:
+        issues.append(
+            ImportIssue(
+                "clock_reset",
+                f"The clock restarts at row {reset_row}. Earlier rows are left out.",
+                reset_row,
             )
-            first = reset_row
+        )
+        filled = [item for item in filled if item[0] >= reset_row]
+        restart = filled[0][1]
+        cells = [
+            _number(_cell(restart, col), decimal) for _, _, col, _ in layout.signals
+        ]
+        if all(value is None for value in cells):
+            # A restart row without signal values records the reset itself.
+            filled = filled[1:]
     missing = {v.casefold() for v in options.missing_values} | {""}
     timed: list[tuple[int, float, Row, list[int]]] = []
     times_with_signal: set[float] = set()
-    for i, row in enumerate(rows[first:], first + 1):
-        if not any(_text(v) for v in row):
-            continue
-        t = _number(_cell(row, layout.time), decimal)
+    for i, row, t in filled:
         if t is None or not math.isfinite(t * scale):
             raise ReaderError(f"Invalid time at row {i}, column {layout.time + 1}.")
         # Use every source column before any channel selection.
@@ -624,8 +648,8 @@ def _named_rois(recording: Recording) -> set[str]:
 
 
 def _reimport_channels(recording: Recording) -> dict[str, str]:
-    """Keep unambiguous channel names when rereading named acquisition columns."""
-    aliases: dict[str, set[str]] = {}
+    """Keep saved aliases and unambiguous channel names when rereading a file."""
+    aliases = {name: {key} for name, key in recording.source.selection.aliases}
     for column in recording.columns:
         if match := _metafluor.source_names(column.label):
             aliases.setdefault(match[1], set()).add(column.channel)

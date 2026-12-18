@@ -1,4 +1,4 @@
-"""Recognize MetaFluor source headers and clock marks."""
+"""Recognize MetaFluor source headers."""
 
 import re
 from collections.abc import Mapping
@@ -52,7 +52,8 @@ def recognize(rows: Table, channel_keys: Mapping[str, str]) -> _Layout | None:
             and not any(_text(cell) for cell in row[2:])
         ):
             unit = next(v.lower() for v in clock.groups() if v)
-            return _Layout(i, 0, unit, (("ratio", "R1", 1, "ratio"),), False)
+            key = channel_keys.get("ratio", "ratio")
+            return _Layout(i, 0, unit, ((key, "R1", 1, "ratio"),), False)
     return None
 
 
@@ -82,11 +83,6 @@ def source_names(label: str) -> tuple[str, str] | None:
     """Resolve source ROI and channel labels from a recognized header."""
     match = _SIGNAL.fullmatch(label)
     return (match[1], match[2]) if match else None
-
-
-def is_reset(value: object) -> bool:
-    """Recognize the acquisition clock-reset row."""
-    return "clock reset" in _text(value).lower()
 
 
 def is_local_label(label: str) -> bool:

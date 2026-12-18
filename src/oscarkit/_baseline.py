@@ -127,7 +127,7 @@ def _fit_anchored(
     time: Floats,
     signal: Floats,
     settings: AnchoredButterworthFit,
-    interval: float | None,
+    interval: float,
     bounds: tuple[int, int],
 ) -> tuple[BaselinePiece, Floats | None]:
     required = max(5, 2 * settings.order + 1)
@@ -137,8 +137,6 @@ def _fit_anchored(
     )
     if n < required:
         return BaselinePiece(bounds, n, Status.TOO_FEW_SAMPLES), None
-    if step is None:
-        return BaselinePiece(bounds, n, Status.UNKNOWN_SAMPLING_INTERVAL), None
     if settings.transition_hz >= 0.5 / step:
         return BaselinePiece(
             bounds,
@@ -244,14 +242,7 @@ def fit_baseline(
         baseline.split == "when_excluded" and observation.excluded.any()
     )
     if split and indices.size:
-        if observation.sampling_interval_s is None:
-            # A sample clock is needed to distinguish a delay from an ordinary step.
-            parts = []
-            status = Status.UNKNOWN_SAMPLING_INTERVAL
-        else:
-            parts, _ = split_segments(
-                observation, signal, max_gap_intervals, bridge_max_s
-            )
+        parts, _ = split_segments(observation, signal, max_gap_intervals, bridge_max_s)
     for part in parts:
         bounds = (
             observation.sample_offset + int(part[0]),
@@ -275,7 +266,6 @@ def fit_baseline(
             reason = pieces[0].status
             if reason in (
                 Status.GAP_EXCEEDS_LIMIT,
-                Status.UNKNOWN_SAMPLING_INTERVAL,
                 Status.FILTER_UNSUPPORTED,
                 Status.NUMERICAL_LIMIT,
             ):

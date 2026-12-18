@@ -306,10 +306,7 @@ def test_threshold_changes_reuse_prepared_samples(
 
 @pytest.mark.parametrize(
     ("times", "status"),
-    [
-        ([0, 1, 3], Status.UNKNOWN_SAMPLING_INTERVAL),
-        ([9], Status.TOO_FEW_SAMPLES),
-    ],
+    [([9], Status.TOO_FEW_SAMPLES)],
 )
 @pytest.mark.parametrize(
     "support", [SupportSettings(), SupportSettings(policy="all_segments")]
@@ -317,9 +314,8 @@ def test_threshold_changes_reuse_prepared_samples(
 def test_unavailable_segments_keep_their_native_bounds(
     times: list[int], status: Status, support: SupportSettings
 ) -> None:
-    # Having the native indices does not require knowing the sampling interval.
     obs = Observation.from_arrays(
-        times, np.arange(len(times)), sample_offset=10, sampling_interval_s=None
+        times, np.arange(len(times)), sample_offset=10, sampling_interval_s=1
     )
     result = analyze(obs, ReadoutSettings(support=support))
     assert np.isnan(result.prepared.values).all()

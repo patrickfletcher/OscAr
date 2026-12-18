@@ -6,6 +6,8 @@ import hashlib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 
+import numpy as np
+
 from oscarkit._curation import (
     RecordingDecisions,
     Roi,
@@ -29,6 +31,7 @@ from oscarkit.results import Status
 from oscarkit.settings import ProjectSettings, ReadoutSettings, settings_identity
 
 Exclusion = WindowRoi
+_UNKNOWN_UNITS = ("", "unknown")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,7 +42,7 @@ class RequestKey:
     bounds_s: tuple[float, float]
     settings_id: str
     source_digest: str
-    sampling_interval_s: float | None
+    sampling_interval_s: float
     exclusion_digest: str
 
 
@@ -106,6 +109,20 @@ class _State:
             )
         for entry in self.recordings:
             entry.validate(keys, fields)
+            for readout in self.readouts:
+                for column in entry.recording.columns:
+                    if (
+                        column.channel == readout.expr.channel
+                        and column.unit != readout.unit
+                        and column.unit not in _UNKNOWN_UNITS
+                        and readout.unit not in _UNKNOWN_UNITS
+                    ):
+                        raise ProjectError(
+                            f"Recording {entry.recording.recording_id} gives "
+                            f"{column.channel} in {column.unit}, but readout "
+                            f"{readout.key} uses {readout.unit}. Every recording "
+                            "in a project uses one unit for each readout."
+                        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -432,25 +449,43 @@ class Draft:
     def request_key(
         self, window_id: str | None, roi_id: str, readout: str
     ) -> RequestKey:
-        """Identify the source, bounds, settings and exclusions of a request."""
-        obs = self.observation(window_id, roi_id, readout)
+        """Identify the samples, source rows, bounds, settings and exclusions."""
         window = self._window(window_id)
+        scopes = self.current.exclusion_scopes(window, roi_id)
+        axis = self.recording.timebase
         bounds = (
             (window.start_s, window.end_s)
             if window
-            else (float(obs.time_s[0]), float(obs.time_s[-1]))
+            else (float(axis.time_s[0]), float(axis.time_s[-1]))
         )
-        digest = hashlib.sha256(obs.excluded.tobytes())
-        digest.update(bytes([bool(self.current.exclusion_scopes(window, roi_id))]))
         source = hashlib.sha256(self.recording.source.sha256.encode())
-        source.update(obs.time_s.tobytes())
-        source.update(obs.values.tobytes())
-        source.update(obs.unit.encode())
+        digest = hashlib.sha256(repr(scopes).encode())
+        try:
+            obs = self.observation(window_id, roi_id, readout)
+        except KeyError:
+            # An excluded ROI may lack the readout's channel. It has no samples.
+            if not scopes:
+                raise
+            key = ObservationKey(
+                recording_id=self.recording.recording_id,
+                window_id=window_id or "full",
+                roi_id=roi_id,
+                readout=readout,
+            )
+        else:
+            key = obs.key
+            stop = obs.sample_offset + obs.time_s.size
+            source.update(np.array([obs.sample_offset, stop]).tobytes())
+            source.update(np.asarray(obs.source_rows, dtype=np.int64).tobytes())
+            source.update(obs.time_s.tobytes())
+            source.update(obs.values.tobytes())
+            source.update(obs.unit.encode())
+            digest.update(obs.excluded.tobytes())
         return RequestKey(
-            observation=obs.key,
+            observation=key,
             bounds_s=bounds,
             settings_id=settings_identity(self.settings_for(readout)),
-            sampling_interval_s=obs.sampling_interval_s,
+            sampling_interval_s=axis.sampling_interval_s,
             source_digest=source.hexdigest(),
             exclusion_digest=digest.hexdigest(),
         )

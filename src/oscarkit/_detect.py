@@ -117,19 +117,13 @@ def prepare_detector_input(
         if spec.spectrum_guided:
             guide_status = peak.status
             frequency = peak.frequency_hz
-            if frequency is not None and interval is not None:
+            if frequency is not None:
                 cutoff = min(
                     spec.guide_multiplier * frequency,
                     spec.guide_nyquist_fraction * 0.5 / interval,
                 )
         status = Status.OK
-        if interval is None:
-            status = (
-                Status.TOO_FEW_SAMPLES
-                if len(t) < 2
-                else Status.UNKNOWN_SAMPLING_INTERVAL
-            )
-        elif cutoff is not None:
+        if cutoff is not None:
             grid, filtered = fixed_lowpass(t, x, interval, cutoff)
             status = grid.status
             if filtered is not None:

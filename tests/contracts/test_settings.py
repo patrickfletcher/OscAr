@@ -45,6 +45,12 @@ def test_filter_rejects_invalid_settings() -> None:
         AnchoredButterworthFit(transition_hz=0.1, max_interpolation_gap_s=1, order=0)
 
 
+def test_primary_band_needs_an_identifier() -> None:
+    # A file written with an empty name would not open again.
+    with pytest.raises(SettingsError, match="primary_band"):
+        SpectrumSettings(primary_band="")
+
+
 def test_plateau_threshold_domains() -> None:
     # Fractions of a range include the endpoints. Absolute levels can be negative.
     assert PlateauSettings(up_threshold=1, down_threshold=0).down_threshold == 0

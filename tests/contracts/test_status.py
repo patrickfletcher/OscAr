@@ -12,7 +12,6 @@ def test_status_codes_and_descriptions() -> None:
         "too_few_samples",
         "missing_input",
         "all_excluded",
-        "unknown_sampling_interval",
         "gap_exceeds_limit",
         "insufficient_duration",
         "band_exceeds_nyquist",

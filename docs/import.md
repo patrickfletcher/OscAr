@@ -80,5 +80,21 @@ and pass the same column mapping. It also accepts `delimiter`, `decimal`
 and `encoding`.
 
 OscarKit takes the sampling interval from the most common step between
-samples. If no single step is most common, pass `sampling_interval_s` to
-either reader to declare the interval in seconds.
+samples. If no single step is most common, the recording does not open until
+you declare the interval: pass `sampling_interval_s` to either reader, in
+seconds.
+
+## Clock resets
+
+If the acquisition clock was reset during the recording, the time column falls
+back to near zero. OscarKit keeps the rows from the last reset on and reports
+the reset. A reset must return to within 1.5 typical steps of zero. Any other
+fall in the time column stops the import and names the row. The text of a mark,
+such as "No clock reset", never resets the clock.
+
+## One unit for each readout
+
+Every recording in a project uses the same unit for each readout. OscarKit
+refuses a recording whose unit for that readout's channel differs, such as µM
+where the project uses nM. It converts no units. A column without a stated
+unit is accepted.

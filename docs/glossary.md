@@ -14,7 +14,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Sample | One measurement time in the acquisition. Its `sample_index` counts from zero in the imported recording. Its `source_row` gives the original worksheet or CSV row, counting from one. | |
 | Source time | The time on the acquisition clock, in seconds. An edited file can start after zero. | |
 | Protocol mark | An annotation at a time in the recording, such as a solution change. A dashed line shows the mark on the trace. | Time mark; source mark, in the inspector's status bar |
-| Sampling interval | The usual time between consecutive samples, in seconds. OscarKit uses the most frequent step in the whole recording, unless you declare the interval. Its reciprocal is the sampling frequency. | Cadence |
+| Sampling interval | The usual time between consecutive samples, in seconds. OscarKit uses the most frequent step in the whole recording, unless you declare the interval. A recording without a single most frequent step needs a declared interval. Its reciprocal is the sampling frequency. | Cadence |
 | Channel | A signal column in the source file, such as an acquired intensity or a ratio calculated by the instrument. | |
 | Readout | A signal measured for every region of interest. Each readout reads one channel and has its own units and processing settings. | |
 | Region of interest (ROI) | The part of an image you outlined for measurement. | Region, in the inspector's labels and dialogs, such as **Region and channel** and **Exclude region…** |

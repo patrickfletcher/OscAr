@@ -8,7 +8,41 @@ import numpy as np
 import pytest
 
 from oscarkit import Project, create_example, load_settings
-from oscarkit.io import load_column_mapping
+from oscarkit.io import ColumnMapping, load_column_mapping
+
+
+def test_inspector_asks_for_an_undeclared_sampling_interval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Steps of 2 s and 4 s have no most common step, so the file needs one.
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop import Inspector
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    W.QApplication.instance() or W.QApplication([])
+    path = tmp_path / "irregular.csv"
+    path.write_text("time,ratio\n10,3\n12,4\n16,8\n", encoding="utf8")
+    mapping = ColumnMapping(
+        header=True, time_column="time", time_unit="s", channels={"ratio": {"R1": 2}}
+    )
+    asked: list[object] = []
+
+    def answer(*args: object) -> tuple[float, bool]:
+        asked.append(args)
+        return 2.5, True
+
+    monkeypatch.setattr(W.QInputDialog, "getDouble", answer)
+    view = Inspector()
+    try:
+        assert view.open_path(path, mapping)
+        assert view.recording is not None
+        assert view.recording.timebase.sampling_interval_s == 2.5
+        assert len(asked) == 1
+    finally:
+        view.close()
 
 
 def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
@@ -48,14 +82,15 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         assert [m.time_s for m in labeled.marks] == [195.0]
         book = openpyxl.Workbook()
         book.active.append([0.25, 4])
+        book.active.append([0.5, 6])
         book.save(folder / "unnamed.xlsx")
         book.close()
         QTimer.singleShot(0, map_columns)
         assert view.open_path(folder / "unnamed.xlsx")
-        single = view.result
-        assert single is not None
-        assert single.observation.time_s.tolist() == [15.0]
-        assert single.peak.status == "too_few_samples"
+        headerless = view.result
+        assert headerless is not None
+        assert headerless.observation.time_s.tolist() == [15.0, 30.0]
+        assert headerless.observation.values.tolist() == [4, 6]
         app.processEvents()
     finally:
         view.close()

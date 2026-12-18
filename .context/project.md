@@ -75,9 +75,9 @@ from the prototype's working code
 **Next task**: the first remaining item of each
 [work stream](roadmap.md#work-streams) in the roadmap.
 
-**Open decisions**: the
-[library audit choices](design/decisions.md#library-audit-choices), due before
-the Foundation slices, and installation, which does not block the next task.
+**Open decision**: installation
+([decision register](design/decisions.md#open-decisions)). It does not block
+the next task.
 
 **Milestone**: the study's [collaborator handoff](roadmap.md#after-the-desktop).
 
@@ -107,7 +107,6 @@ thresholds, events, cycles, plateau states and supplementary extrema.
 **Current findings and limits**: the methods work as defined, and none is
 validated for a scientific use.
 
-- A recheck of two library audits found defects that can change a value or its meaning without warning: a mark misread as a clock reset, a later recording's unit, a request key shared by different samples, and an after-gap exclusion skipped when the sampling interval is unknown. The [measurement fixes](roadmap.md#foundation) correct them.
 - One complete pulse has a measurable amplitude, but no interval between same-direction crossings.
 - Spectrum-guided smoothing can find a unique spectral maximum in pure noise, so it stays an explicit option ([evidence](design/decisions.md#questions-with-a-later-trigger)).
 - Tests verify implementation behavior. No preset has been validated for a scientific use.
