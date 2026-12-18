@@ -27,11 +27,10 @@ for a lab session or for an open decision.
   [glossary's terms](../docs/glossary.md) at once. Earlier names leave with
   the code that used them. The inspector keeps its labels until the desktop
   rebuild. The guides quote them, and the glossary lists them as other names.
-- **Formats once.** Settings, project files and export columns change only
-  with an explicit schema change. Version 2 of each format stays open to the
-  [Foundation](#foundation) slices, and becomes a contract when they land.
-  OscarKit reads version-1 settings files and projects. Earlier projects are
-  disposable.
+- **No format versions yet.** Settings, project and export files carry no
+  format version until users need one. The changelog lists each change to a
+  file. Files from earlier development builds are disposable, and OscarKit
+  reads none of their earlier forms.
 - **Guides follow public changes.** The guides describe the current inspector
   and library. A slice that changes a public name, setting, export column or
   documented behavior updates the affected guides and glossary entries in the
@@ -100,8 +99,7 @@ test built from the finding's manufactured trigger, which fails before the fix.
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Settings | Settings files carry no `schema` or `schema_version`, and OscarKit reads no earlier form. Each setting is declared once: `ReadoutSettings` holds the `sampling` section, `support` holds `minimum_intervals`, and the baseline has no string shorthand. `analyze` accepts project settings and resolves them by the observation's readout. The other steps and `settings_identity` say to use `for_readout` when given project settings. `Draft.settings` is removed, and `save_settings` takes the settings first. A settings edit for one readout keeps its new note and `based_on`: today a note-only edit through `Draft.set_settings(ReadoutSettings, readout=...)` leaves the draft clean, and a value edit with a new note saves the old note. | Both edits reopen with the new note. The guides, the glossary and the changelog describe every changed name. |
-| Formats and names | Project files and the export manifest carry no format version, and OscarKit reads no earlier form. The manifest lists each recording's source once. `period_supported` becomes `enough_adjacent_intervals`, and the occupancy bounds become `plateau_high_state_occupancy_lower` and `_upper`. Each table that can exclude something has a `reason` column, `notes` holds free text, and `Window.note` becomes `notes`. Curation errors name the recording, window or ROI. Spectrum tables leave exports unless requested. A text cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe. `ConflictError` is removed. The column dictionary defines the top-level `status`, and its wording follows the glossary. A contract test rejects the glossary's earlier names in export headers, settings keys, field labels and help texts, with listed exceptions for other senses, such as the filter's `transition_hz`. The inspector keeps its labels until the desktop rebuild. | The harness adapter reads the new names, and the comparison shows no unexplained difference. The guides, the glossary and the changelog describe every changed name. |
+| Formats and names | The manifest lists each recording's source once. `period_supported` becomes `enough_adjacent_intervals`, and the occupancy bounds become `plateau_high_state_occupancy_lower` and `_upper`. Each table that can exclude something has a `reason` column, `notes` holds free text, and `Window.note` becomes `notes`. Curation errors name the recording, window or ROI. Spectrum tables leave exports unless requested. A text cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe. `ConflictError` is removed. The column dictionary defines the top-level `status`, and its wording follows the glossary. A contract test rejects the glossary's earlier names in export headers, settings keys, field labels and help texts, with listed exceptions for other senses, such as the filter's `transition_hz`. The inspector keeps its labels until the desktop rebuild. | The harness adapter reads the new names, and the comparison shows no unexplained difference. The guides, the glossary and the changelog describe every changed name. |
 | Structure | The feature projection moves from `export` to `_columns`, so computation never imports export code. The project state moves to `_curation`, so the file codec never imports the session. The public record types move into `results`. | No reproduced value changes. |
 
 ## Desktop

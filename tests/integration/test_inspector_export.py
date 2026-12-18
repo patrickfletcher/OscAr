@@ -33,9 +33,10 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
     folder = create_example(tmp_path / "starter")
     settings_file = tmp_path / "fixed.toml"
     settings_file.write_text(
-        "[detector_input]\nlowpass_cutoff_hz = 0.01\n", encoding="utf-8"
+        "[readouts.ratio.detector_input]\nlowpass_cutoff_hz = 0.01\n",
+        encoding="utf-8",
     )
-    settings = load_settings(settings_file, legacy_readout="ratio")
+    settings = load_settings(settings_file)
     app = QApplication.instance() or QApplication([])
     view = Inspector()
     try:
@@ -195,16 +196,16 @@ def test_reopened_project_draws_and_exports_the_two_segments(
     )
     rec = read_csv(csv_path, mapping, recording_id="pulses").recording
     settings_file = tmp_path / "settings.toml"
-    settings_text = '[support]\npolicy = "all_segments"\n'
-    if fractional:
-        settings_text += (
-            '[baseline]\ntrend = {method="polynomial", degree=0}\n'
-            'correction="fractional"\n'
-        )
+    settings_text = '[project.support]\npolicy = "all_segments"\n'
+    settings_text += "[readouts.ratio.baseline]\n" + (
+        'fit = {method="polynomial", degree=0}\ncorrection="fractional"\n'
+        if fractional
+        else 'correction = "none"\n'
+    )
     settings_file.write_text(settings_text, encoding="utf-8")
     project = Project.create(
         tmp_path / "saved",
-        Draft.start(rec, load_settings(settings_file, legacy_readout="ratio")),
+        Draft.start(rec, load_settings(settings_file)),
     )
     app = QApplication.instance() or QApplication([])
     view = Inspector()
@@ -223,9 +224,7 @@ def test_reopened_project_draws_and_exports_the_two_segments(
             expected = (np.array([4, 0, 4, 0, 4]) - 2.4) / 2.4
             assert (
                 view.baseline.currentData()
-                == load_settings(settings_file, legacy_readout="ratio")
-                .for_readout("ratio")
-                .baseline
+                == load_settings(settings_file).for_readout("ratio").baseline
             )
             assert view.plot.getAxis("left").labelText.endswith("(1)")
             np.testing.assert_allclose(lines[0][1], np.tile(expected, 2))

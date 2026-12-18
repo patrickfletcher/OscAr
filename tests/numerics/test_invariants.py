@@ -29,6 +29,7 @@ from oscarkit.settings import (
     PlateauSettings,
     PolynomialFit,
     ReadoutSettings,
+    SamplingSettings,
     SupportSettings,
 )
 
@@ -259,7 +260,8 @@ def test_segments_partition_retained_samples_and_exclusions_stay_apart(
     # Invariant 2, with the segment, excluded-span, bridge and summary rules.
     obs, bridge = case
     settings = ReadoutSettings(
-        bridge_max_s=bridge, support=SupportSettings(policy="all_segments")
+        sampling=SamplingSettings(bridge_max_s=bridge),
+        support=SupportSettings(policy="all_segments"),
     )
     support = find_support(obs, settings)
     found = [
@@ -317,7 +319,7 @@ SETTINGS_CHOICES = st.builds(
             BaselineSettings(fit=PolynomialFit(degree=1), correction="subtract"),
         ]
     ),
-    bridge_max_s=st.sampled_from([0.0, 2.0, 4.0]),
+    sampling=st.sampled_from([SamplingSettings(bridge_max_s=b) for b in (0, 2, 4)]),
     detector_input=st.sampled_from(
         [DetectorInputSettings(), DetectorInputSettings(lowpass_cutoff_hz=0.2)]
     ),

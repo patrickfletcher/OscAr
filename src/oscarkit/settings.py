@@ -346,91 +346,17 @@ class DetectorInputSettings:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SupportSettings:
-    """Choose which segments supply detector measurements."""
+    """Choose which segments supply detector measurements, and qualify timing."""
 
     policy: Literal["longest_segment", "all_segments"] = "longest_segment"
+    minimum_intervals: int = 2
 
     def __post_init__(self) -> None:
-        """Reject unknown policies when loading settings."""
+        """Reject unknown policies and counts when loading settings."""
         if self.policy not in {"longest_segment", "all_segments"}:
             raise SettingsError("Choose longest_segment or all_segments for support.")
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReadoutSettings:
-    """Resolved settings for one readout: shared project and readout sections."""
-
-    baseline: Literal["none", "constant_subtract"] | BaselineSettings = "none"
-    max_gap_intervals: float = 1.5
-    bridge_max_s: float = 0.0
-    step_tolerance_s: float = 1.2
-    minimum_intervals: int = 2
-    detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
-    peak: PeakSettings = field(default_factory=PeakSettings)
-    plateau: PlateauSettings = field(default_factory=PlateauSettings)
-    support: SupportSettings = field(default_factory=SupportSettings)
-    spectrum: SpectrumSettings = field(default_factory=SpectrumSettings)
-    agreement: AgreementSettings = field(default_factory=AgreementSettings)
-
-    section_notes: tuple[SectionNote, ...] = field(
-        default=(), compare=False, repr=False
-    )
-    based_on: str | None = field(default=None, compare=False, repr=False)
-
-    def __post_init__(self) -> None:
-        """Check the settings sections and the sampling and timing limits."""
-        _numbers(self, "max_gap_intervals", "bridge_max_s", "step_tolerance_s")
-        for name, section, expected in (
-            ("spectrum", self.spectrum, SpectrumSettings),
-            ("agreement", self.agreement, AgreementSettings),
-            ("peak", self.peak, PeakSettings),
-            ("plateau", self.plateau, PlateauSettings),
-            ("detector_input", self.detector_input, DetectorInputSettings),
-            ("support", self.support, SupportSettings),
-        ):
-            if not isinstance(section, expected):
-                raise SettingsError(f"Supply {expected.__name__} for {name}.")
-        if not isinstance(self.baseline, BaselineSettings) and self.baseline not in (
-            "none",
-            "constant_subtract",
-        ):
-            raise SettingsError(
-                "Supply baseline settings or a supported baseline name."
-            )
-        object.__setattr__(self, "baseline", self.resolved_baseline)
-        validate_sampling(self.max_gap_intervals, self.bridge_max_s)
-        if (
-            isinstance(self.step_tolerance_s, bool)
-            or not isfinite(self.step_tolerance_s)
-            or self.step_tolerance_s < 0
-        ):
-            raise SettingsError(
-                "sampling.step_tolerance_s: use a finite nonnegative tolerance."
-            )
         if type(self.minimum_intervals) is not int or self.minimum_intervals < 1:
             raise SettingsError("support.minimum_intervals: use a positive integer.")
-
-    @property
-    def resolved_baseline(self) -> BaselineSettings:
-        """Return the canonical baseline, including for the shorthand names."""
-        if isinstance(self.baseline, BaselineSettings):
-            return self.baseline
-        if self.baseline == "constant_subtract":
-            return BaselineSettings(fit=PolynomialFit(), correction="subtract")
-        return BaselineSettings()
-
-
-SETTINGS_SCHEMA_VERSION = 2
-_SHARED = ("sampling", "support", "spectrum", "agreement")
-_LOCAL = ("baseline", "detector_input", "peak", "plateau")
-_INTEGER = {
-    "schema_version",
-    "degree",
-    "order",
-    "anchor_degree",
-    "minimum_intervals",
-    "harmonics",
-}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -440,6 +366,68 @@ class SamplingSettings:
     max_gap_intervals: float = 1.5
     bridge_max_s: float = 0.0
     step_tolerance_s: float = 1.2
+
+    def __post_init__(self) -> None:
+        """Check the gap and bridge limits and the clock tolerance."""
+        _numbers(self, "max_gap_intervals", "bridge_max_s", "step_tolerance_s")
+        validate_sampling(self.max_gap_intervals, self.bridge_max_s)
+        if not isfinite(self.step_tolerance_s) or self.step_tolerance_s < 0:
+            raise SettingsError(
+                "sampling.step_tolerance_s: use a finite nonnegative tolerance."
+            )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadoutSettings:
+    """Resolved settings for one readout: shared project and readout sections."""
+
+    baseline: BaselineSettings = field(default_factory=BaselineSettings)
+    sampling: SamplingSettings = field(default_factory=SamplingSettings)
+    support: SupportSettings = field(default_factory=SupportSettings)
+    detector_input: DetectorInputSettings = field(default_factory=DetectorInputSettings)
+    peak: PeakSettings = field(default_factory=PeakSettings)
+    plateau: PlateauSettings = field(default_factory=PlateauSettings)
+    spectrum: SpectrumSettings = field(default_factory=SpectrumSettings)
+    agreement: AgreementSettings = field(default_factory=AgreementSettings)
+
+    section_notes: tuple[SectionNote, ...] = field(
+        default=(), compare=False, repr=False
+    )
+    based_on: str | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        """Require one settings object of the right type for each section."""
+        for name, section, expected in (
+            ("baseline", self.baseline, BaselineSettings),
+            ("sampling", self.sampling, SamplingSettings),
+            ("support", self.support, SupportSettings),
+            ("detector_input", self.detector_input, DetectorInputSettings),
+            ("peak", self.peak, PeakSettings),
+            ("plateau", self.plateau, PlateauSettings),
+            ("spectrum", self.spectrum, SpectrumSettings),
+            ("agreement", self.agreement, AgreementSettings),
+        ):
+            if not isinstance(section, expected):
+                raise SettingsError(f"Supply {expected.__name__} for {name}.")
+
+
+def require_readout(settings: object) -> None:
+    """Refuse project settings where one readout's settings are needed."""
+    if isinstance(settings, ProjectSettings):
+        raise SettingsError(
+            "readouts: pass settings.for_readout(key), the settings of one readout."
+        )
+
+
+_SHARED = ("sampling", "support", "spectrum", "agreement")
+_LOCAL = ("baseline", "detector_input", "peak", "plateau")
+_INTEGER = {
+    "degree",
+    "order",
+    "anchor_degree",
+    "minimum_intervals",
+    "harmonics",
+}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -464,12 +452,11 @@ class SectionNote:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProjectSettings:
-    """Versioned shared settings and independent processing choices for each readout."""
+    """Shared settings and independent processing choices for each readout."""
 
     readouts: tuple[ReadoutConfig, ...]
     sampling: SamplingSettings = field(default_factory=SamplingSettings)
     support: SupportSettings = field(default_factory=SupportSettings)
-    minimum_intervals: int = 2
     spectrum: SpectrumSettings = field(default_factory=SpectrumSettings)
     agreement: AgreementSettings = field(default_factory=AgreementSettings)
     notes: tuple[SectionNote, ...] = ()
@@ -516,15 +503,14 @@ class ProjectSettings:
                     detector_input=local.detector_input,
                     peak=local.peak,
                     plateau=local.plateau,
+                    sampling=self.sampling,
                     support=self.support,
-                    minimum_intervals=self.minimum_intervals,
                     spectrum=self.spectrum,
                     agreement=self.agreement,
                     section_notes=tuple(
                         n for n in self.notes if n.readout in (None, key)
                     ),
                     based_on=self.based_on,
-                    **asdict(self.sampling),
                 )
         raise SettingsError(f"readouts: unknown readout {key!r}.")
 
@@ -560,26 +546,32 @@ class ProjectSettings:
         )
 
     def with_readout(self, key: str, value: ReadoutSettings) -> ProjectSettings:
-        """Apply shared fields project-wide and local fields to this readout."""
+        """Apply one readout's settings, notes and preset name.
+
+        Shared sections and their notes change for the whole project, local
+        sections and notes for this readout only.
+        """
         self.for_readout(key)
+        kept = tuple(n for n in self.notes if n.readout not in (None, key))
+        notes = tuple(
+            replace(n, readout=None if n.readout is None else key)
+            for n in value.section_notes
+        )
         return replace(
             self,
             **_project_parts(value),
             readouts=tuple(
                 _local(key, value) if r.key == key else r for r in self.readouts
             ),
+            notes=kept + notes,
+            based_on=value.based_on,
         )
 
 
 def _project_parts(value: ReadoutSettings) -> dict[str, Any]:
     return {
-        "sampling": SamplingSettings(
-            max_gap_intervals=value.max_gap_intervals,
-            bridge_max_s=value.bridge_max_s,
-            step_tolerance_s=value.step_tolerance_s,
-        ),
+        "sampling": value.sampling,
         "support": value.support,
-        "minimum_intervals": value.minimum_intervals,
         "spectrum": value.spectrum,
         "agreement": value.agreement,
     }
@@ -588,7 +580,7 @@ def _project_parts(value: ReadoutSettings) -> dict[str, Any]:
 def _local(key: str, value: ReadoutSettings) -> ReadoutConfig:
     return ReadoutConfig(
         key=key,
-        baseline=value.resolved_baseline,
+        baseline=value.baseline,
         detector_input=value.detector_input,
         peak=value.peak,
         plateau=value.plateau,
@@ -604,14 +596,11 @@ def _sections(settings: ReadoutSettings) -> dict[str, dict[str, Any]]:
         else ("fixed" if det["lowpass_cutoff_hz"] is not None else "off")
     )
     return {
-        "sampling": asdict(_project_parts(settings)["sampling"]),
-        "support": {
-            **asdict(settings.support),
-            "minimum_intervals": settings.minimum_intervals,
-        },
+        "sampling": asdict(settings.sampling),
+        "support": asdict(settings.support),
         "spectrum": {"estimator": "hann", **asdict(settings.spectrum)},
         "agreement": asdict(settings.agreement),
-        "baseline": asdict(settings.resolved_baseline),
+        "baseline": asdict(settings.baseline),
         "detector_input": det,
         "peak": asdict(settings.peak),
         "plateau": asdict(settings.plateau),
@@ -629,10 +618,13 @@ def _canonical(value: Any, name: str = "") -> Any:
 
 
 def settings_identity(settings: ReadoutSettings) -> str:
-    """Hash the canonical, versioned settings of one readout."""
-    payload = {"schema_version": SETTINGS_SCHEMA_VERSION, **_sections(settings)}
+    """Hash the canonical settings of one readout."""
+    require_readout(settings)
     data = json.dumps(
-        _canonical(payload), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        _canonical(_sections(settings)),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
     )
     return "s1:" + hashlib.sha256(data.encode("utf-8")).hexdigest()
 
@@ -654,11 +646,8 @@ def _toml(value: Any) -> str:
 
 
 def settings_text(settings: ProjectSettings) -> str:
-    """Write the current TOML schema, including section notes and preset provenance."""
-    lines = [
-        'schema = "oscarkit.settings"',
-        f"schema_version = {SETTINGS_SCHEMA_VERSION}",
-    ]
+    """Write the TOML sections, including section notes and preset provenance."""
+    lines = []
     if settings.based_on is not None:
         lines.append("based_on = " + _toml(settings.based_on))
     notes = {(n.readout, n.section): n.text for n in settings.notes}
@@ -675,10 +664,10 @@ def settings_text(settings: ProjectSettings) -> str:
             note = notes.get((None if shared else readout.key, name))
             if note is not None:
                 lines.append("note = " + _toml(note))
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines).lstrip("\n") + "\n"
 
 
-def save_settings(path: Path | str, settings: ProjectSettings) -> None:
+def save_settings(settings: ProjectSettings, path: Path | str) -> None:
     """Write shared and per-readout settings to a UTF-8 TOML file."""
     Path(path).write_text(settings_text(settings), encoding="utf-8", newline="\n")
 
@@ -786,52 +775,10 @@ def _read_section(name: str, data: dict[str, Any]) -> Any:
             return PeakSettings(**data)
         return PlateauSettings(**data)
     except (TypeError, ValueError) as exc:
+        if str(exc).startswith(f"{name}."):
+            raise SettingsError(str(exc)) from exc
         fields_text = ", ".join(f"{name}.{key}" for key in data) or name
         raise SettingsError(f"{fields_text}: {exc}") from exc
-
-
-def _migrate_fit(baseline: object, path: str) -> None:
-    """Read the baseline fit's earlier key, `trend`, as `fit`."""
-    if isinstance(baseline, dict) and "trend" in baseline:
-        if "fit" in baseline:
-            raise SettingsError(f"{path}.fit: specify the baseline fit once.")
-        baseline["fit"] = baseline.pop("trend")
-
-
-def _legacy(data: dict[str, Any], key: str | tuple[str, ...]) -> ProjectSettings:
-    baseline = data.get("baseline")
-    if isinstance(baseline, str):
-        data["baseline"] = asdict(ReadoutSettings(baseline=baseline).resolved_baseline)  # type: ignore[arg-type]
-    _migrate_fit(data.get("baseline"), "baseline")
-    sampling = {k: data.pop(k) for k in asdict(SamplingSettings()) if k in data}
-    support = _table(data.pop("support", {}), "support")
-    if "minimum_intervals" in data:
-        support["minimum_intervals"] = data.pop("minimum_intervals")
-    peak = _table(data.pop("peak", {}), "peak")
-    if "active_level" in peak:
-        if "span_level" in peak:
-            raise SettingsError("peak.span_level: specify the span level once.")
-        peak["span_level"] = peak.pop("active_level")
-    data["peak"] = peak
-    detector = _table(data.get("detector_input", {}), "detector_input")
-    guided = detector.pop("spectrum_guided", False)
-    if type(guided) is not bool:
-        raise SettingsError("detector_input.spectrum_guided: expected a boolean.")
-    detector.setdefault(
-        "smoothing",
-        "spectrum_guided"
-        if guided
-        else "fixed"
-        if detector.get("lowpass_cutoff_hz") is not None
-        else "off",
-    )
-    data["detector_input"] = detector
-    shared = {k: data.pop(k, {}) for k in ("spectrum", "agreement")}
-    return _parse_sections(
-        {"sampling": sampling, "support": support, **shared},
-        dict.fromkeys((key,) if isinstance(key, str) else key, data),
-        None,
-    )
 
 
 def _parse_sections(
@@ -855,8 +802,6 @@ def _parse_sections(
                 _check_file_fields(values, name)
             except SettingsError as exc:
                 raise SettingsError(f"{prefix}.{exc}") from exc
-            if name == "support":
-                result["minimum_intervals"] = values.pop("minimum_intervals", 2)
             try:
                 result[name] = _read_section(name, values)
             except SettingsError as exc:
@@ -873,50 +818,29 @@ def _parse_sections(
     )
 
 
-def parse_settings(
-    text: str, *, legacy_readout: str | tuple[str, ...] = "signal"
-) -> ProjectSettings:
-    """Read a settings document, migrating earlier schema versions."""
+def parse_settings(text: str) -> ProjectSettings:
+    """Read a settings document."""
     try:
         data = tomllib.loads(text)
-        version = data.pop("schema_version", 0)
-        if type(version) is not int or version not in (0, 1, SETTINGS_SCHEMA_VERSION):
-            raise SettingsError(
-                f"schema_version: unsupported settings version {version!r}."
-            )
-        schema = data.pop("schema", None)
-        if schema != "oscarkit.settings" and (version or schema is not None):
-            raise SettingsError("schema: expected oscarkit.settings.")
-        if not version:
-            return _legacy(data, legacy_readout)
         _known(data, ("project", "readouts", "based_on"), "settings")
         if "based_on" in data and not isinstance(data["based_on"], str):
             raise SettingsError("based_on: expected a preset name.")
-        readouts = _table(data.get("readouts", {}), "readouts")
-        if version == 1:
-            for name, table in readouts.items():
-                if isinstance(table, dict):
-                    _migrate_fit(table.get("baseline"), f"readouts.{name}.baseline")
         return _parse_sections(
             _table(data.get("project", {}), "project"),
-            readouts,
+            _table(data.get("readouts", {}), "readouts"),
             data.get("based_on"),
         )
     except (ValueError, TypeError) as exc:
         raise SettingsError(str(exc)) from exc
 
 
-def load_settings(
-    path: Path | str, *, legacy_readout: str | tuple[str, ...] = "signal"
-) -> ProjectSettings:
+def load_settings(path: Path | str) -> ProjectSettings:
     """Load project and readout sections from a settings file."""
-    return parse_settings(
-        Path(path).read_text(encoding="utf-8-sig"), legacy_readout=legacy_readout
-    )
+    return parse_settings(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def load_preset(name: str) -> ProjectSettings:
-    """Load a named, versioned settings file shipped with OscarKit."""
+    """Load a named settings file shipped with OscarKit."""
     if name != "demo":
         raise SettingsError(f"preset: unknown preset {name!r}.")
     return parse_settings(
@@ -941,7 +865,7 @@ def check_settings(
     cutoff = settings.detector_input.lowpass_cutoff_hz
     if cutoff is not None:
         checks.append(("detector_input.lowpass_cutoff_hz", cutoff, True))
-    fit = settings.resolved_baseline.fit
+    fit = settings.baseline.fit
     if isinstance(fit, AnchoredButterworthFit) and fit.grid_interval_s is None:
         checks.append(("baseline.fit.transition_hz", fit.transition_hz, True))
     target = settings.spectrum.target_hz

@@ -6,9 +6,12 @@ import pytest
 from oscarkit import Status, analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
+    BaselineSettings,
     DetectorInputSettings,
     PeakSettings,
+    PolynomialFit,
     ReadoutSettings,
+    SamplingSettings,
     SupportSettings,
 )
 
@@ -137,7 +140,7 @@ def test_detector_filtering_keeps_native_gaps_and_partial_results() -> None:
     mask = t == 15
     obs = Observation.from_arrays(t, y, excluded=mask, sampling_interval_s=1)
     settings = ReadoutSettings(
-        bridge_max_s=2,
+        sampling=SamplingSettings(bridge_max_s=2),
         support=SupportSettings(policy="all_segments"),
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1),
     )
@@ -217,7 +220,7 @@ def test_each_segment_chooses_an_edge_and_the_combined_timing_pools_slopes() -> 
     times = np.r_[np.arange(len(first)), 30 + np.arange(len(second))]
     obs = Observation.from_arrays(times, first + second, sampling_interval_s=1)
     settings = ReadoutSettings(
-        support=SupportSettings(policy="all_segments"), minimum_intervals=3
+        support=SupportSettings(policy="all_segments", minimum_intervals=3)
     )
     peak = analyze(obs, settings).peak
     assert peak.reference_segment == 0
@@ -302,7 +305,9 @@ def test_bridge_preserves_native_peaks_and_rejects_the_crossing_cycle() -> None:
         obs = Observation.from_arrays(
             times, values, excluded=mask, sampling_interval_s=15, sample_offset=40
         )
-        peak = analyze(obs, ReadoutSettings(bridge_max_s=30)).peak
+        peak = analyze(
+            obs, ReadoutSettings(sampling=SamplingSettings(bridge_max_s=30))
+        ).peak
         (span,) = peak.excluded_spans
         assert (span.first_excluded, span.last_excluded) == (50, 50)
         assert (span.start_s, span.end_s, span.bridgeable) == (
@@ -337,7 +342,8 @@ def test_gap_and_bridge_apply_their_own_time_tolerances() -> None:
     time = [0.0, 1.0, 2.5000005, 3.5000005]
     values = [0, 1, 2, 3]
     settings = ReadoutSettings(
-        bridge_max_s=3, support=SupportSettings(policy="all_segments")
+        sampling=SamplingSettings(bridge_max_s=3),
+        support=SupportSettings(policy="all_segments"),
     )
     whole = Observation.from_arrays(time, values, sampling_interval_s=1)
     assert analyze(whole, settings).peak.sample_slice == (0, 4)
@@ -365,7 +371,8 @@ def test_wide_missing_and_delayed_runs_do_not_bridge(
     peak = analyze(
         obs,
         ReadoutSettings(
-            bridge_max_s=width, support=SupportSettings(policy="all_segments")
+            sampling=SamplingSettings(bridge_max_s=width),
+            support=SupportSettings(policy="all_segments"),
         ),
     ).peak
     assert len(peak.segments) == 2
@@ -405,7 +412,7 @@ def test_two_pulses_separated_by_a_gap(
         sample_offset=start,
     )
     settings = ReadoutSettings(
-        baseline="constant_subtract",
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         detector_input=DetectorInputSettings(minimum_range=0.5),
         support=support,
     )

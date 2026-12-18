@@ -37,15 +37,16 @@ inspector that use the same calculation.
   variation and agreement between detector timing and the adaptive peak.
   [Glossary](docs/glossary.md)
 - `oscarkit.Status` gives the reason for every unavailable value.
-- Versioned settings files with shared project sections, processing sections
-  for each readout, section notes, a reproducible settings identity, the
-  `demo` preset and `check_settings`.
+- Settings files with shared project sections, processing sections for each
+  readout, section notes, a reproducible settings identity, the `demo` preset
+  and `check_settings`. `analyze` accepts a project's settings and uses its
+  observation's readout.
 - Projects of many recordings in one folder: readouts, metadata, ROI parents,
   window conditions, inclusion at four scopes with reasons, notes and sample
   exclusions. Edits can be undone. Saves are atomic, recover after an
   interruption and detect files changed outside OscarKit. Re-import matches
   ROIs by name and asks about the rest.
-- Versioned exports of features, events, cycles, segments, states,
+- Exports of features, events, cycles, segments, states,
   supplementary points, timing intervals and spectra. Each carries a data
   dictionary, and a manifest with the package version and source-control
   revision. A project export adds an inventory, a copy of the project's
@@ -70,10 +71,15 @@ inspector that use the same calculation.
   `infer_sampling_interval` and `sampling_interval_s`. Settings files name the
   baseline fit `fit`, and exports name the `spectrum_sampling_interval_s` and
   `n_unfitted` columns. Export folders start with `export-`, and a segment's
-  applied smoothing reads `spectrum_guided`. Version-1 settings files and
-  projects still open.
-- Settings files from earlier development builds, without a schema version,
-  still load. `active_level` reads as `span_level`.
+  applied smoothing reads `spectrum_guided`.
+- Settings, project and export files carry no format version. OscarKit reads
+  none of the forms written by earlier development builds, and an unknown key
+  in a settings file is an error that names it.
+- `ReadoutSettings` declares each setting once: the `sampling` section holds
+  the gap, bridge and step limits, `support` holds `minimum_intervals`, and
+  the baseline takes `BaselineSettings` only. `save_settings` takes the
+  settings first, and `Draft.settings` is gone; use `Draft.settings_for` or
+  `Draft.settings_file`.
 - A clock reset is read from the time column: a fall back to near zero. The
   text of a mark, such as "No clock reset", no longer drops rows. Any other
   fall in the time column stops the import. [Import guide](docs/import.md)
@@ -97,6 +103,7 @@ inspector that use the same calculation.
 - `SpectrumSettings` refuses an empty primary band name, which a saved project
   could not reopen.
 - A channel alias renames a sole ratio column.
+- A settings edit for one readout keeps its new notes and `based_on`.
 
 ## [0.1.0] - 2023-04-03
 

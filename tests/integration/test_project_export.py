@@ -41,7 +41,6 @@ def test_project_copy_and_dictionary_cover_every_table(
     project = manufactured_project
     folder = project.export(tmp_path / "outputs", include_samples=True)
     manifest = json.loads((folder / "manifest.json").read_bytes())
-    assert manifest["schema_version"] == 2
     assert manifest["package_version"]
     assert manifest["source_control"]["revision"]
     assert manifest["project_revision"] == project.draft.base_revision
@@ -236,7 +235,7 @@ def test_export_retains_pooled_timing_break_and_each_segments_direction(
     result = analyze(
         obs,
         ReadoutSettings(
-            support=SupportSettings(policy="all_segments"), minimum_intervals=3
+            support=SupportSettings(policy="all_segments", minimum_intervals=3)
         ),
     )
     folder = export_results(result, tmp_path)

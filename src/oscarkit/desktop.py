@@ -292,10 +292,7 @@ class Inspector(W.QMainWindow):
         self.project = None
         self.plot.enableAutoRange()
         if isinstance(settings, Path):
-            channels = tuple(
-                dict.fromkeys(c.channel for c in imported.recording.columns)
-            )
-            settings = load_settings(settings, legacy_readout=channels)
+            settings = load_settings(settings)
         self._show_draft(Draft.start(imported.recording, settings))
         issues = ", ".join(sorted({i.kind for i in imported.issues}))
         self.statusBar().showMessage(
@@ -671,7 +668,7 @@ class Inspector(W.QMainWindow):
                 self._window_id(), column.roi_id, column.channel
             )
             settings = self.draft.settings_for(column.channel)
-            self._show_baseline(settings.resolved_baseline)
+            self._show_baseline(settings.baseline)
             if measured.scopes:
                 self.export_action.setEnabled(
                     self.project is not None and not self.draft.dirty
@@ -717,15 +714,12 @@ class Inspector(W.QMainWindow):
         result = self.result
         times = rec.timebase.time_s
         values, unit, scale = column.values, column.unit, ""
-        if (
-            result is not None
-            and result.settings.resolved_baseline.correction != "none"
-        ):
+        if result is not None and result.settings.baseline.correction != "none":
             times = result.observation.time_s
             values, unit = result.baseline.corrected, result.baseline.unit
             scale = (
                 " fractional change"
-                if result.settings.resolved_baseline.correction == "fractional"
+                if result.settings.baseline.correction == "fractional"
                 else " - baseline"
             )
         self.plot.setLabel("left", f"{column.channel}{scale} ({unit})")

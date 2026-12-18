@@ -16,7 +16,7 @@ from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
 from oscarkit._summaries import SampleSummary, summarize_samples
 from oscarkit.model import Observation
 from oscarkit.results import DetectorResult
-from oscarkit.settings import ReadoutSettings
+from oscarkit.settings import ProjectSettings, ReadoutSettings
 
 __all__ = [
     "ObservationResult",
@@ -84,9 +84,14 @@ class ObservationResult:
 
 
 def analyze(
-    observation: Observation, settings: ReadoutSettings | None = None
+    observation: Observation, settings: ReadoutSettings | ProjectSettings | None = None
 ) -> ObservationResult:
-    """Prepare the selected segments once and measure both detectors on them."""
+    """Prepare the selected segments once and measure both detectors on them.
+
+    Project settings resolve to the observation's readout.
+    """
+    if isinstance(settings, ProjectSettings):
+        settings = settings.for_readout(observation.key.readout)
     prepared = prepare_detector_input(observation, settings)
     peak, plateau = detect_peaks(prepared), detect_plateaus(prepared)
     peak_hz, plateau_hz = peak.timing.frequency_hz, plateau.timing.frequency_hz

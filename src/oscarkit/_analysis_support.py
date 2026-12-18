@@ -14,7 +14,7 @@ from oscarkit._support import (
 )
 from oscarkit.model import Observation
 from oscarkit.results import Status
-from oscarkit.settings import ReadoutSettings
+from oscarkit.settings import ReadoutSettings, require_readout
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -61,19 +61,21 @@ def find_support(
     observation: Observation, settings: ReadoutSettings | None = None
 ) -> AnalysisSupport:
     """Fit the requested baseline and select segments once, on the native clock."""
+    require_readout(settings)
     settings = settings or ReadoutSettings()
+    sampling = settings.sampling
     baseline = fit_baseline(
         observation,
-        settings.resolved_baseline,
-        max_gap_intervals=settings.max_gap_intervals,
-        bridge_max_s=settings.bridge_max_s,
+        settings.baseline,
+        max_gap_intervals=sampling.max_gap_intervals,
+        bridge_max_s=sampling.bridge_max_s,
     )
     t = observation.time_s
     parts, spans = split_segments(
         observation,
         baseline.corrected,
-        settings.max_gap_intervals,
-        settings.bridge_max_s,
+        sampling.max_gap_intervals,
+        sampling.bridge_max_s,
     )
     n_segments, n_usable = len(parts), sum(map(len, parts))
     reference = None

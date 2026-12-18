@@ -1,4 +1,4 @@
-"""Export versioned measurement tables, provenance and saved project decisions."""
+"""Export measurement tables, provenance and saved project decisions."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import csv
 import hashlib
 import json
 import subprocess
-import tomllib
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
@@ -28,7 +27,6 @@ from oscarkit.errors import ProjectError
 from oscarkit.model import Observation, ObservationKey, ReadoutSpec, SourceInfo, Window
 from oscarkit.results import DetectorEvent, EdgeTiming, Status
 from oscarkit.settings import (
-    SETTINGS_SCHEMA_VERSION,
     ProjectSettings,
     ReadoutSettings,
     _sections,
@@ -38,8 +36,6 @@ from oscarkit.settings import (
 if TYPE_CHECKING:
     from oscarkit.project import Project
     from oscarkit.session import Draft
-
-EXPORT_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,11 +53,7 @@ class _Entry:
 
 def _base(entry: _Entry) -> dict[str, Cell]:
     key = entry.key
-    unit = (
-        "1"
-        if entry.settings.resolved_baseline.correction == "fractional"
-        else entry.raw_unit
-    )
+    unit = "1" if entry.settings.baseline.correction == "fractional" else entry.raw_unit
     return {
         "recording_id": key.recording_id,
         "window_id": key.window_id,
@@ -322,14 +314,6 @@ def _table(
     return writer
 
 
-def _project_schema(files: Mapping[str, bytes] | None) -> int | None:
-    """Return the schema version of the copied project files."""
-    if files is None:
-        return None
-    project = tomllib.loads(files["project.toml"].decode("utf-8"))
-    return int(project["schema_version"])
-
-
 def _write(
     directory: Path | str,
     entries: Iterable[_Entry],
@@ -425,13 +409,9 @@ def _write(
                 }
             )
         manifest = {
-            "schema": "oscarkit.export",
-            "schema_version": EXPORT_SCHEMA_VERSION,
-            "settings_schema_version": SETTINGS_SCHEMA_VERSION,
-            "project_schema_version": _project_schema(project_copy),
-            "project_revision": revision,
             "package_version": version("oscarkit"),
             "source_control": _provenance(),
+            "project_revision": revision,
             "project_files": {
                 k: hashlib.sha256(v).hexdigest()
                 for k, v in (project_copy or {}).items()
@@ -575,7 +555,6 @@ def export_project(
 
 
 __all__ = [
-    "EXPORT_SCHEMA_VERSION",
     "Column",
     "column_catalog",
     "export_project",

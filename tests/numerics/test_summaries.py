@@ -9,9 +9,12 @@ from oscarkit import Status, analyze
 from oscarkit._agreement import event_spectrum_agreement
 from oscarkit.model import Observation
 from oscarkit.settings import (
+    BaselineSettings,
     DetectorInputSettings,
     PlateauSettings,
+    PolynomialFit,
     ReadoutSettings,
+    SamplingSettings,
     SpectrumSettings,
     SupportSettings,
 )
@@ -26,7 +29,11 @@ def test_sample_levels_use_retained_native_values() -> None:
         excluded=[False, False, False, True, False, False, False],
     )
     result = analyze(
-        obs, ReadoutSettings(baseline="constant_subtract", step_tolerance_s=0.5)
+        obs,
+        ReadoutSettings(
+            baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract"),
+            sampling=SamplingSettings(step_tolerance_s=0.5),
+        ),
     )
     s = result.samples
     assert (s.n_missing, s.n_excluded_finite, s.n_observed, s.n_samples) == (1, 1, 5, 7)

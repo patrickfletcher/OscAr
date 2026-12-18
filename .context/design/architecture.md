@@ -50,7 +50,7 @@ its first caller exists.
 | Module | Responsibility | Status |
 | --- | --- | --- |
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Curation stays on the recording and window tables. |
-| `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The versioned reader and writer share a field catalog and resolve settings per readout. |
+| `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The reader and writer share a field catalog and resolve settings per readout. |
 | `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
 | `_rules` | Named numerical tolerances | Working |
@@ -139,29 +139,28 @@ Working. The file stores shared sections under `project` and one set of processi
   subtract its baseline while an intensity uses fractional change, and a
   detector floor is in the detector signal's units. A settings file holds the
   project sections once and one set of readout sections for each declared
-  readout. `analyze` takes one resolved `ReadoutSettings`, and resolution
-  merges nothing, because no field appears in both scopes. The prototype uses
-  the same split.
+  readout. `ReadoutSettings` holds the same sections for one readout, so each
+  field is declared once. `analyze` takes it, or project settings, which it
+  resolves by the observation's readout. Resolution merges nothing, because no
+  field appears in both scopes. The prototype uses the same split.
 - **Notes.** Each section can carry a short `note` that says why its values
   were chosen. The settings editor shows it beside the section, and exports
   copy it. A note replaces a comment in a hand-edited file, which the desktop
   would not preserve.
-- **One canonical type per choice.** The TOML reader accepts the earlier
-  shorthand names, such as `baseline = "constant_subtract"`, and normalizes
-  them. Python code sees one type. Reading and writing live together in
-  `settings`, with a round-trip test for every section.
+- **One canonical type per choice.** Each section has one type, and the
+  file has one form. Reading and writing live together in `settings`, with a
+  round-trip test for every section.
 - **Seconds and hertz in files.** The desktop can display minutes and cycles
   per minute. Entry units and exact decimal parsing wait until people edit
   settings files by hand in minutes.
-- **Schema and identity.** Each settings file declares
-  `schema = "oscarkit.settings"` and an integer `schema_version`, now 2. A
-  newer version is an error. An older one migrates in memory: version 1 names
-  the baseline fit `trend`. Writing always uses the current version. The
-  settings identity is `s1:` followed by the SHA-256 of
-  canonical JSON for one readout's resolved settings. Canonical JSON sorts
-  keys, tags variants, writes floats with `float.hex()` and includes the
-  schema version, and leaves out notes. Exports record the identity for each
-  readout, so a reader can group results by settings.
+- **No format version, and an identity.** A settings file holds its sections
+  and an optional `based_on`, with no format version. An unknown key is an
+  error that names it, so a file from an earlier development build fails
+  clearly. Users track their own versions with Git or the section notes. The
+  settings identity is `s1:` followed by the SHA-256 of canonical JSON for one
+  readout's resolved settings. Canonical JSON sorts keys, tags variants,
+  writes floats with `float.hex()` and leaves out notes. Exports record the
+  identity for each readout, so a reader can group results by settings.
 - **Field metadata.** Each field carries a label, unit, range, help text and
   an advanced flag. The settings editor, the loader's error messages and the
   settings reference in the guides use it.
@@ -171,7 +170,7 @@ Working. The file stores shared sections under `project` and one set of processi
   signal's units. Automatic noise-based thresholds and cohort-wide threshold
   policies are deferred. The prototype's settings values stay with the
   prototype. The settings must still express them exactly.
-- **Presets** are named, versioned settings files shipped as package data and
+- **Presets** are named settings files shipped as package data and
   loaded by name, such as `demo` for the starter. A file may record
   `based_on` for provenance.
 - **Validation.** A problem in the settings alone raises `SettingsError`
@@ -317,15 +316,13 @@ atomically: windows, inclusion decisions, sample exclusions, notes and
 settings. Generated outputs, such as exports, are reproducible from the other
 two and are never read back as inputs.
 
-**Working layout.** Project tables use seconds and OscarKit's names. Project
-schema version 2 is current. OscarKit opens a version-1 project, whose
-`recording.toml` names the sampling interval `cadence_s`, and saves it as
-version 2. An export copies the project files as saved, and its manifest
-gives their version.
+**Working layout.** Project tables use seconds and OscarKit's names. They
+carry no format version, and a project from an earlier development build is
+disposable. An export copies the project files as saved.
 
 ```text
 <project>/
-    project.toml              identity, schema version, readout declarations, metadata fields
+    project.toml              identity, readout declarations, metadata fields
     settings.toml             project sections, and one set of readout sections per readout
     recordings.csv            one row per recording: ID, source file, include, notes, declared metadata
     recordings/<recording_id>/
@@ -383,7 +380,7 @@ reasons are not enough.
 
 ## Exports
 
-Export schema version 2 is working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. A recording without curated windows contributes its full trace. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
+Exports are working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. A recording without curated windows contributes its full trace. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
 
 | File | One row per | Content |
 | --- | --- | --- |
@@ -395,7 +392,7 @@ Export schema version 2 is working. `export_results` writes returned measurement
 | `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
 | `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
-| `manifest.json` | Export | Schema versions, package version and source-control revision, settings, identities and notes per readout, source digests, sample ranges and excluded spans per observation, row counts |
+| `manifest.json` | Export | Package version and source-control revision, settings, identities and notes per readout, source digests, sample ranges and excluded spans per observation, row counts |
 
 Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
 for unavailable values and `true` or `false`. Frequency bins stream into the spectrum table. An export rejects a repeated observation key. A project export
@@ -416,7 +413,7 @@ the view model and workbook engines stay private until a script needs them.
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
 | Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
-| Semantic versioning for the package, and an integer schema version for each file type | Working for settings, projects and exports |
+| Semantic versioning for the package. Files carry no format version until users need one; the package version and source-control revision in an export identify the code that wrote it. | Working for settings, projects and exports |
 | From version 1.0, deprecated names keep working for two minor releases | Nothing is released, so a rename before 1.0 keeps no alias |
 
 A script should read as directly as the desktop works. The source selection and per-readout settings use the same public entry points. This script measures the starter from its folder.
@@ -428,7 +425,7 @@ from oscarkit.io import load_column_mapping
 mapping = load_column_mapping("mapping.toml")
 rec = ok.read_workbook("recording.xlsx", mapping, recording_id="rec01").recording
 obs = rec.observation("R1", "ratio", window=(15.0, 555.0))
-result = ok.analyze(obs, ok.load_settings("settings.toml").for_readout("ratio"))
+result = ok.analyze(obs, ok.load_settings("settings.toml"))
 print(result.features())
 ```
 

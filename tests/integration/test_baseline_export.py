@@ -14,14 +14,14 @@ from oscarkit.model import Observation
 def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) -> None:
     settings_file = tmp_path / "settings.toml"
     settings_file.write_text(
-        '[baseline]\ntrend = { method = "polynomial", degree = 0 }\n'
+        '[readouts.signal.baseline]\nfit = { method = "polynomial", degree = 0 }\n'
         'correction = "fractional"\n',
         encoding="utf-8",
     )
     obs = Observation.from_arrays(
         np.arange(5.0), [120, 80, 120, 80, 120], unit="counts", sampling_interval_s=1
     )
-    result = analyze(obs, load_settings(settings_file).for_readout("signal"))
+    result = analyze(obs, load_settings(settings_file))
     run = export_results(result, tmp_path)
     manifest = json.loads((run / "manifest.json").read_bytes())["observations"][0]
     assert (manifest["raw_unit"], manifest["unit"]) == ("counts", "1")
@@ -39,7 +39,8 @@ def test_fractional_export_keeps_source_and_measurement_units(tmp_path: Path) ->
 def test_filtered_baseline_and_grid_diagnostics_in_exports(tmp_path: Path) -> None:
     path = tmp_path / "settings.toml"
     path.write_text(
-        '[baseline]\ncorrection = "subtract"\n[baseline.trend]\n'
+        '[readouts.signal.baseline]\ncorrection = "subtract"\n'
+        "[readouts.signal.baseline.fit]\n"
         'method = "anchored_butterworth"\ntransition_hz = 0.1\n'
         "grid_interval_s = 1.0\nmax_interpolation_gap_s = 2\n",
         encoding="utf-8",

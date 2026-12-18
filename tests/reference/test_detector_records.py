@@ -22,6 +22,7 @@ from oscarkit.settings import (
     PlateauSettings,
     PolynomialFit,
     ReadoutSettings,
+    SamplingSettings,
     SpectrumSettings,
     SupportSettings,
 )
@@ -241,13 +242,17 @@ def test_captured_detector_records(case: str) -> None:
                 "minimum_samples_per_cycle"
             ],
         ),
-        max_gap_intervals=prep["maximum_gap_intervals"],
-        bridge_max_s=config["maximum_processing_bridge_s"],
-        minimum_intervals=config["oscillation"]["minimum_intervals"],
-        support={
-            "longest_continuous": SupportSettings(policy="longest_segment"),
-            "all_observed_segments": SupportSettings(policy="all_segments"),
-        }[config["oscillation"]["support_policy"]],
+        sampling=SamplingSettings(
+            max_gap_intervals=prep["maximum_gap_intervals"],
+            bridge_max_s=config["maximum_processing_bridge_s"],
+        ),
+        support=replace(
+            {
+                "longest_continuous": SupportSettings(policy="longest_segment"),
+                "all_observed_segments": SupportSettings(policy="all_segments"),
+            }[config["oscillation"]["support_policy"]],
+            minimum_intervals=config["oscillation"]["minimum_intervals"],
+        ),
         detector_input=_shared(peak),
         peak=PeakSettings(
             reversal_fraction=peak["reversal_fraction"],

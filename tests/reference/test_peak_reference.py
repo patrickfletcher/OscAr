@@ -9,9 +9,13 @@ import pytest
 from oscarkit import analyze, infer_sampling_interval
 from oscarkit.model import Observation, window_slice
 from oscarkit.settings import (
+    BaselineSettings,
     DetectorInputSettings,
     PeakSettings,
+    PolynomialFit,
     ReadoutSettings,
+    SamplingSettings,
+    SupportSettings,
 )
 
 REFERENCE = json.loads(
@@ -31,15 +35,17 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
     }
     assert configured["support"] == "longest_continuous"
     settings = ReadoutSettings(
-        baseline="constant_subtract",
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         peak=PeakSettings(
             reversal_fraction=configured["peak"]["reversal_fraction"],
             minimum_reversal=configured["peak"]["minimum_reversal"],
             span_level=configured["peak"]["active_level"],
         ),
         detector_input=DetectorInputSettings(**detector),
-        max_gap_intervals=configured["maximum_gap_intervals"],
-        minimum_intervals=configured["minimum_intervals"],
+        sampling=SamplingSettings(
+            max_gap_intervals=configured["maximum_gap_intervals"]
+        ),
+        support=SupportSettings(minimum_intervals=configured["minimum_intervals"]),
     )
     time = np.asarray(REFERENCE["time_s"])
     interval = infer_sampling_interval(time)

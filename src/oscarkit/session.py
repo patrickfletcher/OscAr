@@ -265,17 +265,6 @@ class Draft:
         """Replace this recording's explicit full-clock sample rules."""
         return self._edit_recording(replace(self.current, sample_exclusions=rules))
 
-    @property
-    def settings(self) -> ReadoutSettings:
-        """Return the settings shared by every readout."""
-        readouts = self.settings_file.readouts
-        first = self.settings_for(readouts[0].key)
-        if any(self.settings_for(r.key) != first for r in readouts[1:]):
-            raise SettingsError(
-                "readouts: the readouts' settings differ; use settings_for."
-            )
-        return first
-
     def settings_for(self, readout: str) -> ReadoutSettings:
         """Resolve shared and local settings for this observation's readout."""
         return self.settings_file.for_readout(readout)

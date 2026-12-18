@@ -168,7 +168,7 @@ rec = read_workbook("recording.xlsx", mapping, recording_id="recording").recordi
 ratio = ReadoutSpec(key="ratio", label="Ratio", expr=FromChannel("ratio"), unit="ratio")
 window = Window(window_id="example", start_s=15.0, end_s=555.0)
 obs = build_observation(rec, window, "R1", ratio)
-settings = load_settings("settings.toml").for_readout("ratio")
+settings = load_settings("settings.toml")
 result = analyze(obs, settings)
 print(result.peak.n_cycles, result.peak.timing.crossing_to_crossing_mean_s)  # 3, 120.0 seconds
 ```

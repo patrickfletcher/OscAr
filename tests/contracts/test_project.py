@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import subprocess
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Literal, cast
+from typing import cast
 
 import numpy as np
 import pytest
@@ -38,7 +37,10 @@ from oscarkit.model import Observation, ObservationKey, Window
 from oscarkit.settings import (
     AnchoredButterworthFit,
     BaselineSettings,
+    PeakSettings,
     PlateauSettings,
+    PolynomialFit,
+    SectionNote,
 )
 
 
@@ -78,7 +80,9 @@ def test_fresh_process_reproduces_trimmed_samples_and_scoped_exclusion(
 ) -> None:
     folder, draft = _starter(tmp_path)
     other = {
-        roi: analyze(draft.observation("Second", roi, "ratio"), draft.settings).peak
+        roi: analyze(
+            draft.observation("Second", roi, "ratio"), draft.settings_file
+        ).peak
         for roi in ("R1", "R2")
     }
     trimmed = _trim(draft)
@@ -101,7 +105,7 @@ def test_fresh_process_reproduces_trimmed_samples_and_scoped_exclusion(
                 recording_id="starter", window_id="First", roi_id="R1", readout="ratio"
             ),
         ),
-        draft.settings,
+        draft.settings_file,
     ).peak
     project = Project.create(tmp_path / "saved", excluded.undo().redo())
     assert not project.draft.dirty
@@ -122,11 +126,12 @@ second = {roi: draft.observation("Second", roi, "ratio") for roi in ("R1", "R2")
 print(json.dumps({
     "bounds": asdict(draft.windows[0]),
     "indices": list(range(first.sample_offset, stop)),
-    "peak": asdict(analyze(first, draft.settings).peak),
+    "peak": asdict(analyze(first, draft.settings_file).peak),
     "reason": draft.exclusion_reason("First","R2"),
     "status": draft.measure("First","R2","ratio").status,
     "other": {
-        roi: asdict(analyze(obs, draft.settings).peak) for roi, obs in second.items()
+        roi: asdict(analyze(obs, draft.settings_file).peak)
+        for roi, obs in second.items()
     },
 }))
 """,
@@ -230,7 +235,7 @@ def test_external_csv_edit_preserves_file_and_draft(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "baseline",
     [
-        "constant_subtract",
+        BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         BaselineSettings(
             fit=AnchoredButterworthFit(transition_hz=0.005, max_interpolation_gap_s=30),
             correction="fractional",
@@ -238,29 +243,34 @@ def test_external_csv_edit_preserves_file_and_draft(tmp_path: Path) -> None:
     ],
 )
 def test_settings_save_and_stale_editor(
-    tmp_path: Path, baseline: BaselineSettings | Literal["constant_subtract"]
+    tmp_path: Path, baseline: BaselineSettings
 ) -> None:
     _, draft = _starter(tmp_path)
     project = Project.create(tmp_path / "saved", draft)
     stale = Project.open(project.path)
     changed = project.draft.set_settings(
         replace(
-            project.draft.settings,
+            project.draft.settings_for("ratio"),
             baseline=baseline,
             plateau=PlateauSettings(
                 threshold_method="absolute", up_threshold=0.2, down_threshold=-0.1
             ),
             detector_input=replace(
-                project.draft.settings.detector_input, lowpass_cutoff_hz=0.01
+                project.draft.settings_for("ratio").detector_input,
+                lowpass_cutoff_hz=0.01,
             ),
         )
     )
     saved = project.save(changed)
     assert saved.base_revision != changed.base_revision
     reopened = Project.open(project.path).draft
-    assert reopened.settings == changed.settings
-    before = analyze(changed.observation("Second", "R2", "ratio"), changed.settings)
-    after = analyze(reopened.observation("Second", "R2", "ratio"), reopened.settings)
+    assert reopened.settings_file == changed.settings_file
+    before = analyze(
+        changed.observation("Second", "R2", "ratio"), changed.settings_file
+    )
+    after = analyze(
+        reopened.observation("Second", "R2", "ratio"), reopened.settings_file
+    )
     assert before == after
     assert after.baseline.status == "ok"
     grid = after.peak.segments[0].filter_grid
@@ -268,7 +278,9 @@ def test_settings_save_and_stale_editor(
     assert grid.status == "ok"
     with pytest.raises(ProjectConflictError, match="revision"):
         stale.save(_trim(stale.draft))
-    assert project.save(saved.undo()).settings.resolved_baseline == BaselineSettings()
+    assert (
+        project.save(saved.undo()).settings_for("ratio").baseline == BaselineSettings()
+    )
 
 
 def test_recovery_preserves_external_edit_and_journal(
@@ -603,45 +615,25 @@ def test_excluded_roi_without_the_readout_channel_has_a_request_key() -> None:
     assert excluded.request_key(None, "R2", "ratio").observation.roi_id == "R2"
 
 
-def test_version_one_project_reopens_and_saves_as_version_two(
-    manufactured_project: Project, tmp_path: Path
-) -> None:
-    # Rewrite the saved files with the version-one names, then update their digests.
-    root = manufactured_project.path
-    control = root / ".oscarkit" / "revision.json"
-    revision = json.loads(control.read_bytes())
-    earlier = {
-        "project.toml": [("schema_version = 2", "schema_version = 1")],
-        "settings.toml": [
-            ("schema_version = 2", "schema_version = 1"),
-            ("fit = ", "trend = "),
-        ],
-    }
-    for name in revision["files"]:
-        if name.endswith("recording.toml"):
-            pairs = [("sampling_interval_s = ", "cadence_s = ")]
-        else:
-            pairs = earlier.get(name, [])
-        text = (root / name).read_text(encoding="utf-8")
-        for old, new in pairs:
-            assert text.count(old) >= 1, (name, old)
-            text = text.replace(old, new)
-        data = text.encode("utf-8")
-        (root / name).write_bytes(data)
-        revision["files"][name] = hashlib.sha256(data).hexdigest()
-    control.write_bytes((json.dumps(revision, indent=2) + "\n").encode("utf-8"))
-    reopened = Project.open(root)
-    assert reopened.draft.recordings == manufactured_project.draft.recordings
-    assert reopened.draft.settings_file == manufactured_project.draft.settings_file
-    export = reopened.export(tmp_path / "exports", include_spectra=False)
-    assert (
-        json.loads((export / "manifest.json").read_bytes())["project_schema_version"]
-        == 1
+def test_a_settings_edit_for_one_readout_keeps_its_note(tmp_path: Path) -> None:
+    rec = Recording.from_arrays(
+        [0, 1, 2],
+        {"ratio": {"R1": [1, 2, 3]}, "light": {"R1": [4, 5, 6]}},
+        recording_id="r",
     )
-    reopened.save(reopened.draft)
-    assert "schema_version = 2" in (root / "project.toml").read_text(encoding="utf-8")
-    assert not any(
-        "cadence_s" in path.read_text(encoding="utf-8")
-        for path in root.glob("recordings/*/recording.toml")
+    draft = Draft.start(rec)
+    note = SectionNote(section="peak", readout="ratio", text="Shorter pulses.")
+    resolved = draft.settings_for("ratio")
+    noted = draft.set_settings(
+        replace(resolved, section_notes=(note,)), readout="ratio"
     )
-    assert Project.open(root).draft.recordings == manufactured_project.draft.recordings
+    assert noted.dirty
+    edited = replace(
+        noted.settings_for("ratio"), peak=PeakSettings(span_level=0.3), based_on="lab"
+    )
+    changed = noted.set_settings(edited, readout="ratio")
+    saved = Project.open(Project.create(tmp_path / "p", changed).path).draft
+    assert saved.settings_file.notes == (note,)
+    assert saved.settings_file.based_on == "lab"
+    assert saved.settings_for("ratio").peak.span_level == 0.3
+    assert saved.settings_for("light").peak == PeakSettings()

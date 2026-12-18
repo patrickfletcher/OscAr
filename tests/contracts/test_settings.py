@@ -21,6 +21,7 @@ from oscarkit.settings import (
     PolynomialFit,
     ProjectSettings,
     ReadoutSettings,
+    SamplingSettings,
     SectionNote,
     SpectrumSettings,
     SupportSettings,
@@ -75,14 +76,12 @@ def test_two_readout_file_round_trip_and_identity(tmp_path: Path) -> None:
     base = ReadoutSettings(
         baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         support=SupportSettings(policy="all_segments"),
-        max_gap_intervals=2,
+        sampling=SamplingSettings(max_gap_intervals=2),
         spectrum=SpectrumSettings(
             bands=(FrequencyBand(name="slow", low_hz=0.01, high_hz=0.1),)
         ),
     )
-    fractional = replace(
-        base, baseline=replace(base.resolved_baseline, correction="fractional")
-    )
+    fractional = replace(base, baseline=replace(base.baseline, correction="fractional"))
     file = replace(
         ProjectSettings.from_readouts({"ratio": base, "intensity.1": fractional}),
         notes=(
@@ -95,7 +94,7 @@ def test_two_readout_file_round_trip_and_identity(tmp_path: Path) -> None:
         ),
     )
     path = tmp_path / "settings.toml"
-    save_settings(path, file)
+    save_settings(file, path)
     saved = load_settings(path)
     assert saved == file
     obs = Observation.from_arrays([0, 1, 2], [2, 4, 6], sampling_interval_s=1)
@@ -106,53 +105,44 @@ def test_two_readout_file_round_trip_and_identity(tmp_path: Path) -> None:
         analyze(obs, saved.for_readout("intensity.1")).baseline.corrected,
         [-0.5, 0, 0.5],
     )
+    # Project settings resolve to the observation's readout.
+    keyed = replace(obs, key=replace(obs.key, readout="ratio"))
+    assert analyze(keyed, saved) == analyze(keyed, saved.for_readout("ratio"))
+    with pytest.raises(SettingsError, match="unknown readout"):
+        analyze(obs, saved)
     assert settings_identity(base) != settings_identity(fractional)
     other = replace(file, notes=(), based_on="trial").for_readout("ratio")
     assert settings_identity(other) == settings_identity(
-        replace(base, max_gap_intervals=2.0)
+        replace(base, sampling=SamplingSettings(max_gap_intervals=2.0))
     )
-    changed = file.with_readout("ratio", replace(base, bridge_max_s=3))
-    assert changed.for_readout("intensity.1") == replace(fractional, bridge_max_s=3)
+    wider = SamplingSettings(max_gap_intervals=2, bridge_max_s=3)
+    changed = file.with_readout("ratio", replace(base, sampling=wider))
+    assert changed.for_readout("intensity.1") == replace(fractional, sampling=wider)
     assert "intensity.1" in path.read_text(encoding="utf8")
 
 
-def test_preset_identity_and_legacy_normalization() -> None:
+def test_preset_identity_and_file_errors() -> None:
     # The shipped demo's identity is a cross-platform file contract.
-    demo = load_preset("demo").for_readout("ratio")
+    demo = load_preset("demo")
     assert (
-        settings_identity(demo)
-        == "s1:b0d8c5aacd641cbeca896a3dbfadea5f3115b943c1a8e2cb47263261d052e762"
+        settings_identity(demo.for_readout("ratio"))
+        == "s1:918ee8f0fd09bd164f0adb5cdcfdbc416cf3a14a4169428c0a48994e0c789240"
     )
-    legacy = parse_settings(
-        'baseline = "constant_subtract"\n[peak]\nactive_level = 0.25'
-    )
-    canonical = parse_settings(settings_text(legacy)).for_readout("signal")
-    assert canonical.resolved_baseline == BaselineSettings(
-        fit=PolynomialFit(), correction="subtract"
-    )
-    assert canonical.peak.span_level == 0.25
-    assert settings_identity(canonical) == settings_identity(
-        legacy.for_readout("signal")
-    )
-    with pytest.raises(SettingsError, match="schema_version"):
-        parse_settings('schema = "oscarkit.settings"\nschema_version = 3')
-    with pytest.raises(SettingsError, match=r"peak\.minimum_reversal"):
-        parse_settings("[peak]\nminimum_reversal = true")
+    for text, match in (
+        ("schema_version = 2\n[project.sampling]\nbridge_max_s = 0", "schema_version"),
+        ('[readouts.a.baseline]\ntrend = { method = "polynomial" }', "baseline.trend"),
+        ("[readouts.a.peak]\nminimum_reversal = true", "a.peak.minimum_reversal"),
+        (
+            "[project.sampling]\nmax_gap_intervals = 0.5",
+            "^project.sampling.max_gap_intervals: supply",
+        ),
+    ):
+        with pytest.raises(SettingsError, match=match.replace(".", r"\.")):
+            parse_settings(text)
     with pytest.raises(SettingsError, match="unknown readout"):
-        legacy.for_readout("missing")
-
-
-def test_version_one_settings_read_the_earlier_baseline_key() -> None:
-    fractional = BaselineSettings(fit=PolynomialFit(degree=1), correction="fractional")
-    current = ProjectSettings.from_readouts(
-        {"ratio": ReadoutSettings(baseline=fractional)}
-    )
-    text = settings_text(current)
-    assert text.count("schema_version = 2") == text.count("fit = ") == 1
-    earlier = text.replace("schema_version = 2", "schema_version = 1")
-    assert parse_settings(earlier.replace("fit = ", "trend = ")) == current
-    with pytest.raises(SettingsError, match="unknown settings field"):
-        parse_settings(text.replace("fit = ", "trend = "))
+        demo.for_readout("missing")
+    with pytest.raises(SettingsError, match="for_readout"):
+        settings_identity(demo)  # type: ignore[arg-type]
 
 
 def test_catalog_and_observation_warnings() -> None:
@@ -182,17 +172,14 @@ def test_catalog_and_observation_warnings() -> None:
                 assert all((info.label, info.unit, info.domain, info.help))
 
 
-def test_native_number_and_legacy_readout_binding() -> None:
+def test_native_numbers_keep_the_identity() -> None:
     # 1.75 is exactly representable both in file TOML and a NumPy scalar.
-    resolved = ReadoutSettings(max_gap_intervals=cast(float, np.float32(1.75)))
+    native = SamplingSettings(max_gap_intervals=cast(float, np.float32(1.75)))
+    resolved = ReadoutSettings(sampling=native)
     file = ProjectSettings.from_readouts({"a": resolved})
     assert settings_identity(
         parse_settings(settings_text(file)).for_readout("a")
     ) == settings_identity(resolved)
     with pytest.raises(SettingsError, match="max_gap_intervals"):
-        ReadoutSettings(max_gap_intervals=True)
-    legacy = parse_settings('baseline = "constant_subtract"', legacy_readout=("a", "b"))
-    assert legacy.for_readout("a") == legacy.for_readout("b")
-    with pytest.raises(SettingsError, match=r"sampling\.max_gap_intervals"):
-        parse_settings("max_gap_intervals = 0.5")
+        SamplingSettings(max_gap_intervals=True)
     assert SETTING_FIELDS["baseline.note"].unit == "text"

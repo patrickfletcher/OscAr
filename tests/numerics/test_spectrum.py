@@ -12,6 +12,7 @@ from oscarkit.settings import (
     FrequencyBand,
     PolynomialFit,
     ReadoutSettings,
+    SamplingSettings,
     SpectrumSettings,
     SupportSettings,
 )
@@ -71,12 +72,16 @@ def test_no_join_across_gaps_and_no_spurious_observations_in_a_bridge() -> None:
     assert ref.segment == analyze(obs, settings).peak.reference_segment == 1
     assert ref.sample_slice == (55, 72)
     assert estimate_spectrum(obs, settings, segment=0).sample_slice == (40, 54)
-    bridged = estimate_spectrum(obs, ReadoutSettings(bridge_max_s=2))
+    bridged = estimate_spectrum(
+        obs, ReadoutSettings(sampling=SamplingSettings(bridge_max_s=2))
+    )
     assert bridged.observed_slices == ((40, 54), (55, 72))
     assert (bridged.n_filled, bridged.n_native, bridged.n_grid) == (1, 31, 32)
     y[14] = np.nan
     missing = Observation.from_arrays(t, y, sampling_interval_s=1, sample_offset=40)
-    assert estimate_spectrum(missing, ReadoutSettings(bridge_max_s=2)).sample_slice == (
+    assert estimate_spectrum(
+        missing, ReadoutSettings(sampling=SamplingSettings(bridge_max_s=2))
+    ).sample_slice == (
         55,
         72,
     )
@@ -183,7 +188,7 @@ def test_unrepresentable_grid_reports_the_same_limit_at_each_step() -> None:
     time = np.arange(12.0)
     obs = Observation.from_arrays(time, time, sampling_interval_s=1e-19)
     settings = ReadoutSettings(
-        max_gap_intervals=2e19,
+        sampling=SamplingSettings(max_gap_intervals=2e19),
         detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.1),
     )
     spectrum = estimate_spectrum(obs, settings)
@@ -200,7 +205,12 @@ def test_unrepresentable_grid_reports_the_same_limit_at_each_step() -> None:
         fit=AnchoredButterworthFit(transition_hz=0.1, max_interpolation_gap_s=1),
         correction="subtract",
     )
-    result = analyze(obs, ReadoutSettings(baseline=baseline, max_gap_intervals=2e19))
+    result = analyze(
+        obs,
+        ReadoutSettings(
+            baseline=baseline, sampling=SamplingSettings(max_gap_intervals=2e19)
+        ),
+    )
     assert result.baseline.status is Status.NUMERICAL_LIMIT
     assert result.baseline.pieces[0].status is Status.NUMERICAL_LIMIT
     assert result.peak.status is Status.UPSTREAM_UNAVAILABLE

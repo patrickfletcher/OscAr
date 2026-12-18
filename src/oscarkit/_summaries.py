@@ -241,7 +241,9 @@ def summarize_samples(support: AnalysisSupport) -> SampleSummary:
         median_step_s=median_step,
         largest_step_s=float(steps.max()) if steps.size else None,
         max_step_deviation_s=float(deviations.max()) if steps.size else None,
-        n_irregular_steps=int((deviations > support.settings.step_tolerance_s).sum())
+        n_irregular_steps=int(
+            (deviations > support.settings.sampling.step_tolerance_s).sum()
+        )
         if steps.size
         else None,
         raw_start=float(raw[0]) if raw.size else None,

@@ -17,6 +17,7 @@ from oscarkit.settings import (
     DetectorInputSettings,
     PlateauSettings,
     ReadoutSettings,
+    SamplingSettings,
     SupportSettings,
 )
 
@@ -178,7 +179,9 @@ def test_bridge_clips_high_state_and_rejects_its_cycle() -> None:
         sampling_interval_s=1,
         excluded=[False] * 4 + [True] * 2 + [False] * 5,
     )
-    result = detect_plateaus(obs, ReadoutSettings(bridge_max_s=3))
+    result = detect_plateaus(
+        obs, ReadoutSettings(sampling=SamplingSettings(bridge_max_s=3))
+    )
     (segment,) = result.segments
     assert segment.runs == ((0, 4), (6, 11))
     high = [s for s in result.states if s.state == "high"]
@@ -231,7 +234,7 @@ def test_crossing_at_bridge_edge_needs_a_native_slope_pair() -> None:
     plateau = detect_plateaus(
         obs,
         ReadoutSettings(
-            bridge_max_s=2,
+            sampling=SamplingSettings(bridge_max_s=2),
             plateau=PlateauSettings(
                 threshold_method="absolute", up_threshold=2, down_threshold=1
             ),

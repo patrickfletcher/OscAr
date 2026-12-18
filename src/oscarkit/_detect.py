@@ -37,6 +37,7 @@ from oscarkit.settings import (
     PeakSettings,
     PlateauSettings,
     ReadoutSettings,
+    require_readout,
 )
 
 type Floats = NDArray[np.float64]
@@ -545,7 +546,7 @@ def _measure_segment(
         prepared.observation.time_s[window],
         prepared.values[window],
         segment.cycles,
-        settings.minimum_intervals,
+        settings.support.minimum_intervals,
         spans,
     )
     return replace(segment, timing=_qualify_timing(timing, source.search_range_hz))
@@ -565,6 +566,7 @@ def _detect(
     settings: ReadoutSettings | None,
     detector: Detector,
 ) -> DetectorResult:
+    require_readout(settings)
     if isinstance(data, Observation):
         prepared = prepare_detector_input(data, settings)
     else:
@@ -573,10 +575,10 @@ def _detect(
     if settings is None:
         settings = original
     elif settings is not original and (
-        settings.resolved_baseline != original.resolved_baseline
-        or settings.support != original.support
-        or settings.max_gap_intervals != original.max_gap_intervals
-        or settings.bridge_max_s != original.bridge_max_s
+        settings.baseline != original.baseline
+        or settings.support.policy != original.support.policy
+        or settings.sampling.max_gap_intervals != original.sampling.max_gap_intervals
+        or settings.sampling.bridge_max_s != original.sampling.bridge_max_s
         or settings.spectrum != original.spectrum
         or settings.agreement.half_cells != original.agreement.half_cells
         or settings.detector_input.spectrum_guided
@@ -615,7 +617,7 @@ def _detect(
             prepared.observation.time_s,
             prepared.values,
             cycles,
-            settings.minimum_intervals,
+            settings.support.minimum_intervals,
             prepared.excluded_spans,
         )
         if prepared.reference_segment is not None:
