@@ -44,7 +44,7 @@ SETTING_FIELDS = {
         "Minimum adjacent intervals",
         "intervals",
         "integer >= 1",
-        "Set period support when this many adjacent intervals occur in a row.",
+        "Count a timing as having enough adjacent intervals at this run length.",
     ),
     "spectrum.estimator": FieldInfo(
         "Estimator", "1", "hann", "Use a Hann periodogram on the reference segment."

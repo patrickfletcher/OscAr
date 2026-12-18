@@ -373,7 +373,7 @@ class Window:
     window_id: str
     start_s: float
     end_s: float
-    note: str = ""
+    notes: str = ""
     allow_mark_crossing: bool = False
     condition: str = ""
     include: bool = True

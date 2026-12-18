@@ -36,7 +36,7 @@ def edit_window(
     name.setReadOnly(window is not None)
     start = W.QLineEdit(str(float(times[0]) if window is None else window.start_s))
     end = W.QLineEdit(str(float(times[-1]) if window is None else window.end_s))
-    note = W.QLineEdit("" if window is None else window.note)
+    note = W.QLineEdit("" if window is None else window.notes)
     allow_crossing = W.QCheckBox("Allow crossing a protocol mark")
     allow_crossing.setChecked(window is not None and window.allow_mark_crossing)
     form.addRow("Window name", name)
@@ -62,7 +62,7 @@ def edit_window(
                     original,
                     start_s=start_s,
                     end_s=end_s,
-                    note=note.text().strip(),
+                    notes=note.text().strip(),
                     allow_mark_crossing=allow_crossing.isChecked(),
                 )
             )

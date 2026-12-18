@@ -77,7 +77,7 @@ class Status(StrEnum):
         "too_few_intervals",
         "Too few intervals support this measurement.",
     )
-    NO_STATE_SUPPORT = "no_state_support", "There is no known high or low duration."
+    NO_STATE_SUPPORT = "no_state_support", "No time lies in a known high or low state."
     NO_COMPLETE_STATES = (
         "no_complete_states",
         "There are no complete states of this kind.",
@@ -245,7 +245,7 @@ class EdgeTiming:
     n_intervals: int | None = None
     longest_run: int | None = None
     crossing_to_crossing_mean_s: float | None = None
-    period_supported: bool | None = None
+    enough_adjacent_intervals: bool | None = None
     intervals: tuple[TimingInterval, ...] = ()
 
     up_to_up: IntervalStatistics | None = None

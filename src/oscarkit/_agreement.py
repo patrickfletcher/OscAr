@@ -30,7 +30,7 @@ class Agreement:
 def event_spectrum_agreement(
     detector: DetectorResult, spectrum: SpectrumResult
 ) -> Agreement:
-    """Compare the reference segment's timing, independent of pooled period support."""
+    """Compare the reference segment's timing, whatever the pooled interval count."""
     if detector.reference_segment is None:
         return Agreement(status=detector.status)
     segment = detector.segments[detector.reference_segment]

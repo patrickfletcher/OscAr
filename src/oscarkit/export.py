@@ -186,7 +186,7 @@ def _records(
                     "record_type": "segment",
                     "timing_crossing": seg.timing.crossing,
                     "timing_status": seg.timing.status,
-                    "period_supported": seg.timing.period_supported,
+                    "enough_adjacent_intervals": seg.timing.enough_adjacent_intervals,
                     "runs": json.dumps(seg.runs, separators=(",", ":")),
                     "search_low_hz": seg.search_range_hz[0]
                     if seg.search_range_hz
@@ -237,9 +237,12 @@ def _records(
             )
 
 
+def _source(entry: _Entry) -> SourceInfo | None:
+    return entry.observation.source if entry.observation is not None else entry.source
+
+
 def _manifest_entry(entry: _Entry) -> dict[str, object]:
     obs, result = entry.observation, entry.result
-    source = obs.source if obs is not None else entry.source
     data: dict[str, object] = {
         "observation": {
             "recording_id": entry.key.recording_id,
@@ -254,9 +257,6 @@ def _manifest_entry(entry: _Entry) -> dict[str, object]:
         "unit": _base(entry)["unit"],
         "exclusion_reason": entry.inventory.get("exclusion_reason"),
         "sample_slice": None,
-        "source": None
-        if source is None
-        else {**asdict(source), "attributes": dict(source.attributes)},
         "sampling_interval_s": None,
         "excluded_spans": None,
         "excluded_sample_ranges": None,
@@ -335,6 +335,7 @@ def _write(
         spectra=spectra,
     )
     info = []
+    sources: dict[str, dict[str, object]] = {}
     seen = set()
     counts = dict.fromkeys(catalog, 0)
     with TemporaryDirectory(dir=parent, prefix=".pending-") as temp:
@@ -375,6 +376,11 @@ def _write(
                     for table, row in _records(entry.result, spectra):
                         write(table, {**base, **row})
                 info.append(_manifest_entry(entry))
+                source = _source(entry)
+                if source is not None:
+                    found = {**asdict(source), "attributes": dict(source.attributes)}
+                    if sources.setdefault(entry.key.recording_id, found) != found:
+                        raise ValueError("Give each recording ID one source.")
         if not seen:
             raise ValueError("Supply at least one observation.")
         for name, data in (project_copy or {}).items():
@@ -419,6 +425,7 @@ def _write(
             "readouts": readouts,
             "settings_based_on": settings.based_on if settings else None,
             "row_counts": counts,
+            "sources": sources,
             "observations": info,
         }
         (stage / "manifest.json").write_text(
@@ -434,9 +441,9 @@ def export_results(
     results: ObservationResult | Iterable[ObservationResult],
     directory: Path | str,
     *,
-    include_spectra: bool = True,
+    include_spectra: bool = False,
 ) -> Path:
-    """Export stored results and optional frequency bins into a new directory."""
+    """Export stored results, and frequency bins on request, into a new directory."""
     items = (results,) if isinstance(results, ObservationResult) else tuple(results)
     readout_settings: dict[tuple[str, str], ReadoutSettings] = {}
     for result in items:
@@ -487,7 +494,7 @@ def _project_entry(
         "roi_label": roi.label,
         "parent_id": roi.parent_id,
         "recording_notes": entry.notes,
-        "window_notes": window.note if window else None,
+        "window_notes": window.notes if window else None,
         "roi_notes": roi.notes,
         "window_roi_notes": local.notes if local else None,
     }
@@ -509,7 +516,7 @@ def export_project(
     directory: Path | str,
     *,
     draft: Draft | None = None,
-    include_spectra: bool = True,
+    include_spectra: bool = False,
     include_samples: bool = False,
 ) -> Path:
     """Export saved measurements, metadata, curation and a project copy."""

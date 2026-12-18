@@ -125,7 +125,7 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
                     float(w.start_s),
                     float(w.end_s),
                     str(w.include).lower(),
-                    w.note,
+                    w.notes,
                     w.reason,
                     str(w.allow_mark_crossing).lower(),
                 )
@@ -133,9 +133,16 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
             ),
         ),
         "rois.csv": _table(
-            ("roi_id", "label", "parent_id", "include", "notes"),
+            ("roi_id", "label", "parent_id", "include", "reason", "notes"),
             (
-                (r.roi_id, r.label, r.parent_id, str(r.include).lower(), r.notes)
+                (
+                    r.roi_id,
+                    r.label,
+                    r.parent_id,
+                    str(r.include).lower(),
+                    r.reason,
+                    r.notes,
+                )
                 for r in state.rois
             ),
         ),
@@ -241,6 +248,7 @@ def encode(state: _State, *, include_source: bool = True) -> dict[str, bytes]:
                 "recording_id",
                 "source_file",
                 "include",
+                "reason",
                 "notes",
                 *("metadata." + k for k in state.metadata_fields),
             ),
@@ -249,6 +257,7 @@ def encode(state: _State, *, include_source: bool = True) -> dict[str, bytes]:
                     d.recording.recording_id,
                     d.recording.source.filename,
                     str(d.include).lower(),
+                    d.reason,
                     d.notes,
                     *(dict(d.metadata).get(k, "") for k in state.metadata_fields),
                 )
@@ -378,6 +387,7 @@ def decode(files: dict[str, bytes]) -> _State:
             RecordingDecisions(
                 recording=recording,
                 include=_flag(row["include"]),
+                reason=row["reason"],
                 notes=row["notes"],
                 metadata=tuple(
                     (k, row["metadata." + k]) for k in fields if row["metadata." + k]
@@ -388,6 +398,7 @@ def decode(files: dict[str, bytes]) -> _State:
                         label=r["label"],
                         parent_id=r["parent_id"] or None,
                         include=_flag(r["include"]),
+                        reason=r["reason"],
                         notes=r["notes"],
                     )
                     for r in _rows(group["rois.csv"])
@@ -399,7 +410,7 @@ def decode(files: dict[str, bytes]) -> _State:
                         start_s=float(w["start_s"]),
                         end_s=float(w["end_s"]),
                         include=_flag(w["include"]),
-                        note=w["notes"],
+                        notes=w["notes"],
                         reason=w["reason"],
                         allow_mark_crossing=_flag(w["allow_mark_crossing"]),
                     )

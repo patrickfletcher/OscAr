@@ -46,7 +46,7 @@ installer depends on what stops a colleague from installing the wheel.
 | --- | --- | --- |
 | Project | Readout declarations with source channels, labels and units; settings for each readout; declared metadata fields | **Project setup** defines these once. An acquired intensity and a derived readout can have different sources and units. For example, show a ratio of two excitation channels and a single-channel reporter with their recorded source identities. |
 | Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The project's recording table edits common metadata in bulk and shows missing values. Selecting a recording shows its actual exposure order and raw channels. |
-| Window | One interval of a recording, with its condition, inclusive bounds and boundary note | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
+| Window | One interval of a recording, with its condition, inclusive bounds and notes | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
 | ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | One ROI list throughout the inspector. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
 | Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show the selected readout's trace, events, segments and the reasons for unavailable values. Keep a readout's sample exclusions visible at their own scope. |
 | Export | A table of observations from the saved project, with the inclusion and reasons of every planned observation | Filter and compare in the cohort view. Carry each observation's identity back to its trace. Show the export population even when the view is filtered. |
@@ -139,7 +139,7 @@ rules can still leave a value unavailable.
 | --- | --- |
 | While dragging | Tentative bounds, the number of native samples, interruptions and the span of usable data for each readout. Label estimates as previews. A long gap can split one long window into two short segments. |
 | On release | Updated totals for full, partial and unavailable period coverage. Recalculate the affected observations in the background with the same segment, gap, sampling and exclusion rules as the calculation. Show the difference from the saved project. |
-| After calculation | Which features have values. Distinguish cycle amplitude, crossing intervals and period support: a trace can supply an amplitude but too few intervals for a period. Keep excluded, pending, failed and measured-but-unsupported cases distinguishable. |
+| After calculation | Which features have values. Distinguish cycle amplitude, crossing intervals and enough adjacent intervals: a trace can supply an amplitude but too few intervals for a period. Keep excluded, pending, failed and measured-but-unsupported cases distinguishable. |
 
 At project scale, show the denominator and the readout with each count. Offer
 condition and biological-unit breakdowns when metadata exist. Selecting a

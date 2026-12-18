@@ -34,7 +34,7 @@ terms.
 | Native samples are the record | Steps never sort, drop, move or fill observed samples. Regular-grid steps interpolate within bounded limits and count what they filled. Filled values are never reported as observations. |
 | Immutable values | Frozen, keyword-only dataclasses. Arrays are stored as bytes and exposed as read-only views. Edits return new values. |
 | Unavailable is not zero | Each value belongs to a group with a `Status`. Unavailable scalars are `None`, array elements `NaN` and table cells empty. A count can be a measured zero. |
-| Qualification differs from availability | Support flags describe a value and never remove it. Examples are period support, band tiers, edge flags and censoring. |
+| Qualification differs from availability | Support flags describe a value and never remove it. Examples are `enough_adjacent_intervals`, band tiers, edge flags and censoring. |
 | Curation is data | Windows, inclusion decisions, sample exclusions and notes are saved records with a scope and a reason. Settings hold no recording identities. |
 | Record why | A window note, an exclusion reason and a settings note say why a choice was made. Exports carry them. |
 | Methods stay separate | Spectra and detectors are separate evidence. Their agreement is descriptive and never a gate. |
@@ -81,7 +81,7 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 | `Recording` | Recording ID, time base, one signal column per channel and ROI, protocol marks with source rows, and source provenance | Working |
 | `SourceInfo` | File name and SHA-256, reader and version, sheet, the requested and resolved column selection, time unit, and the source row of every sample | Working. A typed selection retains requested and resolved column addresses and source row conventions. |
 | `Roi` | ROI ID and label from the source columns, and an optional parent from the project's ROI table | Working |
-| `Window` | Window ID, closed bounds in seconds, condition label, boundary note, permission to cross a protocol mark, and its inclusion with a reason | Working |
+| `Window` | Window ID, closed bounds in seconds, condition label, notes, permission to cross a protocol mark, and its inclusion with a reason | Working |
 | `ReadoutSpec` | Readout key, label, source channel and unit. A ratio exported by the instrument is a channel. Recomputing it from intensities can give different values. Every recording in a project uses one unit for each readout: a project refuses a recording whose known unit differs, and converts nothing. | Working. Ratios computed from two channels are deferred. |
 | `ObservationKey` | Recording, window, ROI and readout | Working |
 | `Observation` | The key, the window's sample times and values, a sample-exclusion mask, the recording's sampling interval, the unit and the native index of the first sample | Working |
@@ -125,7 +125,7 @@ Working. The file stores shared sections under `project` and one set of processi
 | Section | Scope | Holds | Default |
 | --- | --- | --- | --- |
 | `sampling` | Project | Gap limit in sampling intervals; widest bridge in seconds; tolerance for counting irregular steps | 1.5 intervals; no bridges; 1.2 s |
-| `support` | Project | Which segments the detectors measure (`longest_segment` or `all_segments`); adjacent intervals needed for period support | longest segment; 2 |
+| `support` | Project | Which segments the detectors measure (`longest_segment` or `all_segments`); adjacent intervals needed for `enough_adjacent_intervals` | longest segment; 2 |
 | `spectrum` | Project | Estimator; detrending; target range, named fixed bands and the primary band; cycles at a band's lower edge for the minimum, limited and strong support tiers; minimum samples per cycle for the adaptive search | Hann periodogram; mean removed; no target, no bands, `primary`; 2, 3 and 5; 5 |
 | `agreement` | Project | Harmonics compared; tolerance in resolution cells | 1, 2, 3; 0.5 |
 | `baseline` | Readout | Method and its parameters (`polynomial`, `anchored_butterworth`); correction (`none`, `subtract`, `fractional`); where fits split | no baseline; no correction; never split |
@@ -324,14 +324,14 @@ disposable. An export copies the project files as saved.
 <project>/
     project.toml              identity, readout declarations, metadata fields
     settings.toml             project sections, and one set of readout sections per readout
-    recordings.csv            one row per recording: ID, source file, include, notes, declared metadata
+    recordings.csv            one row per recording: ID, source file, include, reason, notes, declared metadata
     recordings/<recording_id>/
         recording.toml        source provenance, time origin, sampling interval, column mapping
         samples.csv           normalized samples: time_s, then one <channel>|<roi> column per signal
         marks.csv             protocol marks with their source rows
-        windows.csv           window_id, condition, start_s, end_s, include, notes
-        rois.csv              roi_id, label, parent_id, include, notes
-        window_rois.csv       window_id, roi_id, include, reason
+        windows.csv           window_id, condition, start_s, end_s, include, notes, reason, allow_mark_crossing
+        rois.csv              roi_id, label, parent_id, include, reason, notes
+        window_rois.csv       window_id, roi_id, include, reason, notes
         sample_exclusions.csv spans and after-gap rules for named readouts and ROIs, with reasons
     .oscarkit/                lock, revision and save journal
 ```
@@ -343,8 +343,8 @@ in the user's configuration folder, keyed by project.
 
 | Decision | Saved in | Rule | Status |
 | --- | --- | --- | --- |
-| Recording inclusion | `recordings.csv` | Excluding a recording needs a reason in its notes | Working |
-| Window bounds, condition and inclusion | `windows.csv` | The bounds apply to all ROIs. The note says why the bounds are where they are. Excluding a window needs a reason. | Working |
+| Recording inclusion | `recordings.csv` | Excluding a recording needs a reason | Working |
+| Window bounds, condition and inclusion | `windows.csv` | The bounds apply to all ROIs. The notes say why the bounds are where they are. Excluding a window needs a reason. | Working |
 | ROI parent and inclusion | `rois.csv` | Excluding an ROI excludes it in every window of the recording, with a reason | Working |
 | ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason | Working |
 | Sample exclusion | `sample_exclusions.csv` | A closed time span, or a number of samples after every acquisition gap, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | Working |
@@ -387,15 +387,17 @@ Exports are working. `export_results` writes returned measurements. `Project.exp
 | `features.csv` | Observation | Key, units, settings identity, a status for each group, and the values. An excluded observation appears with its reason and no values. |
 | `events.csv` | Event | Key, detector, kind, segment, native index, source row, time, value, confirmation time, censoring, cycle |
 | `cycles.csv` | Cycle | Key, detector, segment, bounds, amplitude, crossings, durations and status. Rejected cycles are included. |
-| `spectra.csv` | Frequency bin, when requested | Key, estimator, frequency in hertz, density and its unit |
+| `spectra.csv` | Frequency bin, only when requested | Key, estimator, frequency in hertz, density and its unit. Scripts that reanalyze the reference spectrum request it; it is not needed to read the features. |
 | `segments.csv`, `states.csv`, `points.csv`, `timing_intervals.csv` | Returned segment, plateau state, supplementary extremum or adjacent crossing interval at segment and pooled scope | Native addresses, landmark measures and statuses |
 | `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
 | `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
-| `manifest.json` | Export | Package version and source-control revision, settings, identities and notes per readout, source digests, sample ranges and excluded spans per observation, row counts |
+| `manifest.json` | Export | Package version and source-control revision, settings, identities and notes per readout, each recording's source once, sample ranges and excluded spans per observation, row counts |
 
 Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
-for unavailable values and `true` or `false`. Frequency bins stream into the spectrum table. An export rejects a repeated observation key. A project export
+for unavailable values and `true` or `false`. Text cells hold the saved text
+exactly, so a script, the manifest and the project copy agree. Frequency bins
+stream into the spectrum table. An export rejects a repeated observation key. A project export
 refuses unsaved edits and previews. A folder is written under a temporary
 name and renamed when complete. Folder names are never reused. Exports are
 the storage format for results; in-memory result objects are not.
@@ -412,7 +414,7 @@ the view model and workbook engines stay private until a script needs them.
 | `StrEnum` with upper-case members and snake_case values | `Status.TOO_FEW_INTERVALS == "too_few_intervals"` |
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
-| Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
+| Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ProjectConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
 | Semantic versioning for the package. Files carry no format version until users need one; the package version and source-control revision in an export identify the code that wrote it. | Working for settings, projects and exports |
 | From version 1.0, deprecated names keep working for two minor releases | Nothing is released, so a rename before 1.0 keeps no alias |
 

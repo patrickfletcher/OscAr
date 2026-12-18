@@ -141,7 +141,7 @@ detector. `data_dictionary.csv` in the same folder defines every column.
 
 One complete pulse can have a measurable amplitude. It takes a second adjacent
 cycle to get one interval between matching crossings. At the default setting,
-two adjacent intervals are needed for `peak_timing_period_supported` to be true.
+two adjacent intervals are needed for `peak_timing_enough_adjacent_intervals` to be true.
 A blank interval means the detector could not measure that interval. On the
 practice control, the range falls below the chosen minimum, the count is
 zero, and `peak_timing_status` is `no_crossings`. These results describe the

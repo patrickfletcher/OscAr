@@ -90,7 +90,7 @@ def test_standalone_features_spectra_and_duplicate_keys(tmp_path: Path) -> None:
         )
     )
     result = analyze(obs, settings)
-    folder = export_results(result, tmp_path)
+    folder = export_results(result, tmp_path, include_spectra=True)
     (feature,) = rows(folder / "features.csv")
     assert {
         k: ("" if v is None else str(v).lower() if isinstance(v, bool) else str(v))
@@ -129,17 +129,20 @@ def test_export_requires_saved_inputs_and_reports_missing_columns(
     assert not (tmp_path / "output").exists()
     project.save(
         project.draft.select_recording("second").set_recording(
-            include=False, notes="Other method."
+            include=False, reason="Other method.", notes="+drug at 300 s"
         )
     )
-    folder = project.export(tmp_path / "output", include_spectra=False)
+    folder = project.export(tmp_path / "output")
     assert not (folder / "spectra.csv").exists()
+    # Text is exported exactly as saved, as in the project copy.
+    assert rows(folder / "inventory.csv")[1]["recording_notes"] == "+drug at 300 s"
+    assert rows(folder / "project" / "recordings.csv")[1]["notes"] == "+drug at 300 s"
     assert not list((folder / "project").rglob("samples.csv"))
     first_row, second_row = rows(folder / "features.csv")
     assert first_row["n_samples"] == "3"
     assert second_row["exclusion_reason"] == "Other method."
     manifest = json.loads((folder / "manifest.json").read_bytes())
-    assert manifest["observations"][1]["source"]["sha256"] == other.source.sha256
+    assert manifest["sources"]["second"]["sha256"] == other.source.sha256
     assert manifest["observations"][1]["excluded_sample_ranges"] is None
 
 
@@ -217,11 +220,11 @@ def test_batch_retains_failure_and_sample_exclusions_then_continues(
     failed = json.loads((folder / "manifest.json").read_bytes())["observations"][0]
     assert failed["excluded_sample_ranges"] == [[1, 3]]
     assert failed["excluded_spans"] is None
-    proj.save(proj.draft.set_recording(include=False, notes="Masked recording."))
+    proj.save(proj.draft.set_recording(include=False, reason="Masked recording."))
     folder = proj.export(tmp_path / "out")
-    excluded = json.loads((folder / "manifest.json").read_bytes())["observations"][0]
-    assert excluded["excluded_sample_ranges"] == [[1, 3]]
-    assert excluded["source"]["sha256"] == rec.source.sha256
+    manifest = json.loads((folder / "manifest.json").read_bytes())
+    assert manifest["observations"][0]["excluded_sample_ranges"] == [[1, 3]]
+    assert manifest["sources"][rec.recording_id]["sha256"] == rec.source.sha256
 
 
 def test_export_retains_pooled_timing_break_and_each_segments_direction(
@@ -241,7 +244,7 @@ def test_export_retains_pooled_timing_break_and_each_segments_direction(
     folder = export_results(result, tmp_path)
     segments = [r for r in rows(folder / "segments.csv") if r["detector"] == "peak"]
     assert [
-        (r["timing_crossing"], r["timing_status"], r["period_supported"])
+        (r["timing_crossing"], r["timing_status"], r["enough_adjacent_intervals"])
         for r in segments
     ] == [("up", "ok", "false"), ("down", "ok", "false")]
     intervals = [

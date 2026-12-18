@@ -228,7 +228,7 @@ def test_each_segment_chooses_an_edge_and_the_combined_timing_pools_slopes() -> 
     assert peak.timing.crossing == "down"
     assert peak.timing.n_intervals == 3
     assert peak.timing.longest_run == 2
-    assert peak.timing.period_supported is False
+    assert peak.timing.enough_adjacent_intervals is False
     assert peak.timing.crossing_to_crossing_mean_s == 4.0
     supported = [i for i in peak.timing.intervals if i.status is Status.OK]
     assert [(i.segment, i.first_cycle, i.second_cycle) for i in supported] == [

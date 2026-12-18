@@ -240,16 +240,29 @@ class Draft:
         )
 
     def set_recording(
-        self, *, include: bool, notes: str, metadata: Mapping[str, str] | None = None
+        self,
+        *,
+        include: bool,
+        reason: str = "",
+        notes: str | None = None,
+        metadata: Mapping[str, str] | None = None,
     ) -> Draft:
-        """Set inclusion and notes and optionally replace declared metadata values."""
-        values = self.current.metadata if metadata is None else tuple(metadata.items())
+        """Set inclusion and its reason, and optionally notes and declared metadata."""
+        current = self.current
         return self._edit_recording(
-            replace(self.current, include=include, notes=notes, metadata=values)
+            replace(
+                current,
+                include=include,
+                reason=reason,
+                notes=current.notes if notes is None else notes,
+                metadata=current.metadata
+                if metadata is None
+                else tuple(metadata.items()),
+            )
         )
 
     def set_roi(self, roi: Roi) -> Draft:
-        """Edit a source ROI's label, parent, inclusion and notes."""
+        """Edit a source ROI's label, parent, inclusion, reason and notes."""
         if roi.roi_id not in {r.roi_id for r in self.current.rois}:
             raise ProjectError("Choose an existing source ROI.")
         return self._edit_recording(

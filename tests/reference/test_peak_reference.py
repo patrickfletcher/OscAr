@@ -82,7 +82,7 @@ def test_analyze_reproduces_every_saved_peak_field() -> None:
             ("n_intervals", peak.timing.n_intervals),
             ("longest_run", peak.timing.longest_run),
             ("status", peak.timing.status),
-            ("cadence_supported", peak.timing.period_supported),
+            ("cadence_supported", peak.timing.enough_adjacent_intervals),
         ):
             assert timing_field == timing[key]
         for key, measured, atol in (

@@ -92,6 +92,15 @@ inspector that use the same calculation.
   `no_frequencies_in_band`, as a fixed band does.
 - `ObservationResult.detector_values` is removed. Use `prepared.values` for
   the detector input, or `baseline.corrected` for the corrected signal.
+- `period_supported` is now `enough_adjacent_intervals`, for what it counts:
+  the longest run of adjacent intervals reaches the minimum. The plateau
+  occupancy bounds are `plateau_high_state_occupancy_lower` and `_upper`.
+- Recordings and ROIs keep an exclusion's reason in a `reason` field and
+  column, as windows already did, and `notes` holds free text. `Window.note`
+  is now `notes`. Curation errors name the recording, window or ROI.
+- Exports write `spectra.csv` only when `include_spectra=True`. The manifest
+  lists each recording's source once, under `sources`.
+- `ConflictError` is removed; use `ProjectConflictError`.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
   marks its last commit at the repository root.
 

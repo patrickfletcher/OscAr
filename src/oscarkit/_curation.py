@@ -51,12 +51,13 @@ def natural_id(key: str) -> tuple[tuple[tuple[int, str | int], ...], str]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Roi:
-    """Source ROI, optional curated parent, inclusion and explanatory notes."""
+    """Source ROI, optional curated parent, inclusion with its reason, and notes."""
 
     roi_id: str
     label: str
     parent_id: str | None = None
     include: bool = True
+    reason: str = ""
     notes: str = ""
 
 
@@ -119,6 +120,7 @@ class RecordingDecisions:
     window_rois: tuple[WindowRoi, ...] = ()
     sample_exclusions: tuple[SampleExclusion, ...] = ()
     include: bool = True
+    reason: str = ""
     notes: str = ""
     metadata: tuple[tuple[str, str], ...] = ()
 
@@ -138,85 +140,95 @@ class RecordingDecisions:
 
     def validate(self, readouts: set[str], metadata_fields: set[str]) -> None:
         """Check the source clock, inclusion reasons, ROI forest and rule scopes."""
+        where = f"Recording {self.recording.recording_id}"
         recording_folder(self.recording.recording_id)
-        if not _is_flag(self.include) or (not self.include and not self.notes.strip()):
-            raise ProjectError("An excluded recording needs a reason in its notes.")
+        if not _is_flag(self.include) or (not self.include and not self.reason.strip()):
+            raise ProjectError(f"{where}: enter a reason for excluding the recording.")
         if (
             len(dict(self.metadata)) != len(self.metadata)
             or dict(self.metadata).keys() - metadata_fields
             or any(not isinstance(v, str) for _, v in self.metadata)
         ):
-            raise ProjectError("Use declared metadata fields with text values.")
+            raise ProjectError(
+                f"{where}: use declared metadata fields with text values."
+            )
         roi_map = {r.roi_id: r for r in self.rois}
         if len(roi_map) != len(self.rois) or roi_map.keys() != {
             c.roi_id for c in self.recording.columns
         }:
-            raise ProjectError("Declare each source ROI exactly once.")
+            raise ProjectError(f"{where}: declare each source ROI exactly once.")
         for roi in self.rois:
-            if (
-                not roi.label.strip()
-                or not _is_flag(roi.include)
-                or (not roi.include and not roi.notes.strip())
+            name = f"{where}, ROI {roi.roi_id}"
+            if not roi.label.strip():
+                raise ProjectError(f"{name}: enter a label.")
+            if not _is_flag(roi.include) or (
+                not roi.include and not roi.reason.strip()
             ):
-                raise ProjectError(
-                    "An ROI needs a label and an exclusion needs a reason."
-                )
+                raise ProjectError(f"{name}: enter a reason for excluding the ROI.")
             seen = {roi.roi_id}
             parent = roi.parent_id
             while parent is not None:
                 if parent not in roi_map or parent in seen:
                     raise ProjectError(
-                        "ROI parents must form a forest of existing ROIs."
+                        f"{name}: ROI parents must form a forest of existing ROIs."
                     )
                 seen.add(parent)
                 parent = roi_map[parent].parent_id
         windows: set[str] = set()
-        stop = 0
+        stop, previous = 0, ""
         for w in sorted(self.windows, key=lambda w: w.start_s):
+            name = f"{where}, window {w.window_id}"
             if not _is_flag(w.allow_mark_crossing):
-                raise ProjectError("allow_mark_crossing must be true or false.")
+                raise ProjectError(
+                    f"{name}: allow_mark_crossing must be true or false."
+                )
             if not w.window_id.strip() or w.window_id in windows:
-                raise ProjectError("Give each window a distinct name.")
+                raise ProjectError(f"{name}: give each window a distinct name.")
             windows.add(w.window_id)
             indices = self.recording.timebase.index_range(w.start_s, w.end_s)
             if indices.start < stop:
-                raise ProjectError("A sample cannot belong to two windows.")
-            stop = indices.stop
-            if not _is_flag(w.include) or (
-                not w.include and not (w.reason.strip() or w.note.strip())
-            ):
-                raise ProjectError("Excluding a window needs a reason.")
-            if any(
-                w.start_s < m.time_s < w.end_s for m in self.recording.marks
-            ) and not (w.allow_mark_crossing and w.note.strip()):
-                raise ProjectError("Allow crossing the protocol mark and enter a note.")
+                raise ProjectError(
+                    f"{name}: a sample cannot belong to two windows; "
+                    f"it overlaps window {previous}."
+                )
+            stop, previous = indices.stop, w.window_id
+            if not _is_flag(w.include) or (not w.include and not w.reason.strip()):
+                raise ProjectError(f"{name}: enter a reason for excluding the window.")
+            crossed = [
+                m for m in self.recording.marks if w.start_s < m.time_s < w.end_s
+            ]
+            if crossed and not (w.allow_mark_crossing and w.notes.strip()):
+                raise ProjectError(
+                    f"{name}: it crosses the protocol mark at {crossed[0].time_s:g} s. "
+                    "Allow the crossing and enter a note."
+                )
         scopes = set()
         for row in self.window_rois:
             key = (row.window_id, row.roi_id)
+            name = f"{where}, window {row.window_id}, ROI {row.roi_id}"
             if key in scopes or key[0] not in windows or key[1] not in roi_map:
-                raise ProjectError(
-                    "Each decision must identify a distinct window and ROI."
-                )
+                raise ProjectError(f"{name}: name an existing window and ROI once.")
             if not _is_flag(row.include) or (
                 not row.include and not row.reason.strip()
             ):
-                raise ProjectError("Enter a reason for the exclusion.")
+                raise ProjectError(f"{name}: enter a reason for the exclusion.")
             scopes.add(key)
         time = self.recording.timebase.time_s
         for rule in self.sample_exclusions:
+            name = f"{where}, sample exclusion for readout {rule.readout}" + (
+                f" and ROI {rule.roi_id}" if rule.roi_id is not None else ""
+            )
             if (
                 rule.readout not in readouts
                 or (rule.roi_id is not None and rule.roi_id not in roi_map)
                 or not rule.reason.strip()
             ):
                 raise ProjectError(
-                    "Sample exclusions need a declared readout, ROI scope and reason."
+                    f"{name}: name a declared readout, an existing ROI and a reason."
                 )
             if isinstance(rule, ExcludedTimeSpan):
                 if not time[0] <= rule.start_s <= rule.end_s <= time[-1]:
-                    raise ProjectError(
-                        "Sample exclusion bounds must lie inside the recording."
-                    )
+                    raise ProjectError(f"{name}: keep its bounds inside the recording.")
             elif (
                 type(rule.n_samples) is not int
                 or rule.n_samples < 0
@@ -224,7 +236,8 @@ class RecordingDecisions:
                 or rule.gap_intervals <= 1
             ):
                 raise ProjectError(
-                    "Use a nonnegative count and a gap of more than one interval."
+                    f"{name}: use a nonnegative count and a gap of more than one "
+                    "interval."
                 )
 
     def exclusion_scopes(
@@ -233,12 +246,12 @@ class RecordingDecisions:
         """Return every applicable exclusion and its reason in broad-to-narrow order."""
         scopes = []
         if not self.include:
-            scopes.append(("recording", self.notes))
+            scopes.append(("recording", self.reason))
         if window is not None and not window.include:
-            scopes.append(("window", window.reason or window.note))
+            scopes.append(("window", window.reason))
         decision = next(r for r in self.rois if r.roi_id == roi)
         if not decision.include:
-            scopes.append(("roi", decision.notes))
+            scopes.append(("roi", decision.reason))
         if window is not None:
             scopes.extend(
                 ("window_roi", r.reason)

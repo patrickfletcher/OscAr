@@ -447,8 +447,8 @@ def _compare_summaries(
             "complete_low_intervals": states.n_complete_low,
             "high_width_mean_s": states.high_width_mean_s,
             "low_width_mean_s": states.low_width_mean_s,
-            "high_fraction_lower": states.lower,
-            "high_fraction_upper": states.upper,
+            "high_fraction_lower": states.high_state_occupancy_lower,
+            "high_fraction_upper": states.high_state_occupancy_upper,
             "duration_weighted_cycle_fraction": summary.up_to_down_fraction_weighted,
         }.items():
             wanted = osc[prefix + name]

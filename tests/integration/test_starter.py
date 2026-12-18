@@ -68,7 +68,8 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
         manifest["observations"][0]["settings"]["detector_input"]["minimum_range"]
         == 0.5
     )
-    source = manifest["observations"][0]["source"]
+    observation = manifest["observations"][0]["observation"]
+    source = manifest["sources"][observation["recording_id"]]
     assert (source["header_row"], source["time_column"], source["time_unit"]) == (
         1,
         1,

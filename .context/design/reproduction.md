@@ -203,7 +203,7 @@ observation key). A partial or missing status names the
 | Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the adaptive peak, capped at a fraction of the Nyquist frequency) | Done |
 | Peak detector summary | Event and cycle counts; analyzed duration; `trough_to_trough` mean, SD and CV; amplitude mean and median; mean `up_to_down_s` and `outside_span_s`; mean `up_to_down_fraction`; slope means; rejected cycles | Done |
 | Plateau detector summary | The peak summary fields, plus high-state occupancy and its bounds, known and unknown duration, complete high and low states with their mean widths, and the duration-weighted cycle fraction | Done |
-| Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; period support; whether the frequency lies inside the adaptive search range | Done |
+| Timing | For each detector: mean, SD and CV of same-direction crossing intervals; interval count; longest adjacent run; rising and falling means separately; selected landmark; whether enough adjacent intervals occur; whether the frequency lies inside the adaptive search range | Done |
 | Event–spectrum agreement | Reference-segment timing against the adaptive spectral peak, per harmonic, in resolution cells; matched harmonic; agreement flag | Done |
 | Settings sweeps | Ranges of timing, amplitude, `up_to_down_fraction` and occupancy across threshold grids; the share of settings with a value | Deferred, as above. The step functions let an adopter compute them. |
 | Waveform recurrence | Recurrence score and pair count | Deferred, as above |

@@ -293,7 +293,7 @@ class Project:
         directory: Path | str,
         *,
         draft: Draft | None = None,
-        include_spectra: bool = True,
+        include_spectra: bool = False,
         include_samples: bool = False,
     ) -> Path:
         """Export measurements and a copy of the saved project decisions."""
@@ -343,6 +343,4 @@ class Project:
         return self.draft
 
 
-ConflictError = ProjectConflictError
-
-__all__ = ["ConflictError", "Project", "ProjectConflictError"]
+__all__ = ["Project", "ProjectConflictError"]

@@ -23,8 +23,8 @@ class StateSummary:
     high_width_status: Status
     low_width_status: Status
     high_state_occupancy: float | None = None
-    lower: float | None = None
-    upper: float | None = None
+    high_state_occupancy_lower: float | None = None
+    high_state_occupancy_upper: float | None = None
     known_duration_s: float | None = None
     unknown_duration_s: float | None = None
     n_complete_high: int | None = None
@@ -91,8 +91,8 @@ def _states(
         high_width_status=Status.OK if highs else Status.NO_COMPLETE_STATES,
         low_width_status=Status.OK if lows else Status.NO_COMPLETE_STATES,
         high_state_occupancy=high / known if known else None,
-        lower=high / duration if duration else None,
-        upper=(high + unknown) / duration if duration else None,
+        high_state_occupancy_lower=high / duration if duration else None,
+        high_state_occupancy_upper=(high + unknown) / duration if duration else None,
         known_duration_s=known,
         unknown_duration_s=unknown,
         n_complete_high=len(highs),

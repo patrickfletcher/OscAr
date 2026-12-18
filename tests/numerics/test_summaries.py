@@ -76,7 +76,11 @@ def test_plateau_widths_and_landmarks_have_their_own_denominators() -> None:
     states = r.summary.states
     assert states.high_state_occupancy == pytest.approx(10 / 24)
     assert (states.known_duration_s, states.unknown_duration_s) == (24, 0)
-    assert states.upper == states.lower == states.high_state_occupancy
+    assert (
+        states.high_state_occupancy_upper
+        == states.high_state_occupancy_lower
+        == states.high_state_occupancy
+    )
     assert (states.n_complete_high, states.n_complete_low) == (4, 3)
     assert states.high_width_mean_s == 2.5
     assert states.low_width_mean_s == pytest.approx((2 + 3 + 6) / 3)
@@ -153,7 +157,7 @@ def test_failed_filter_time_is_outside_plateau_occupancy_bounds() -> None:
     )
     states = r.plateau.summary.states
     assert r.plateau.analyzed_duration_s == states.known_duration_s == 64
-    assert states.lower == states.upper == 1
+    assert states.high_state_occupancy_lower == states.high_state_occupancy_upper == 1
     assert states.unknown_duration_s == 0
     single = analyze(Observation.from_arrays([0], [1], sampling_interval_s=1))
     assert single.samples.n_irregular_steps is None

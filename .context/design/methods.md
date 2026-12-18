@@ -246,8 +246,9 @@ Positive floors break scale invariance.
   the prototype's primary timing does. Under `longest_segment`, the pooled
   result, the only segment and the reference segment coincide. Timing for
   segments other than the reference is new in OscarKit.
-- Period support holds when the longest run of adjacent intervals reaches
-  `minimum_intervals`. A frequency flag says whether the reciprocal of the
+- `enough_adjacent_intervals` is true when the longest run of adjacent
+  intervals reaches `minimum_intervals`. It counts intervals and does not test
+  whether the signal oscillates: white noise can set it. A frequency flag says whether the reciprocal of the
   mean interval lies inside the adaptive search range.
 - **Agreement** is descriptive and never a gate. It compares the
   reference segment's own timing, with its own direction, with the reference

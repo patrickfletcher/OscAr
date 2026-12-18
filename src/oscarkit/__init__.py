@@ -38,7 +38,7 @@ from oscarkit.model import (
     build_observation,
     infer_sampling_interval,
 )
-from oscarkit.project import ConflictError, Project, ProjectConflictError
+from oscarkit.project import Project, ProjectConflictError
 from oscarkit.results import Status
 from oscarkit.session import Draft, ProjectMeasurement, RequestKey
 from oscarkit.settings import (
@@ -58,7 +58,6 @@ __all__ = [
     "SETTING_FIELDS",
     "AfterGap",
     "ColumnMapping",
-    "ConflictError",
     "DataError",
     "Draft",
     "ExcludedTimeSpan",

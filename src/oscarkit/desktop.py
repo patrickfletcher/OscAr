@@ -796,7 +796,11 @@ class Inspector(W.QMainWindow):
         )
         timing = (
             f"{period:g} s crossing interval"
-            + ("" if peak.timing.period_supported else " · too few adjacent intervals")
+            + (
+                ""
+                if peak.timing.enough_adjacent_intervals
+                else " · too few adjacent intervals"
+            )
             if period is not None
             else f"Timing unavailable · {peak.timing.status.description}"
         )

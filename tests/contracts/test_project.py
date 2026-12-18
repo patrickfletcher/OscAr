@@ -59,7 +59,7 @@ def _starter(tmp_path: Path) -> tuple[Path, Draft]:
 
 def _trim(draft: Draft) -> Draft:
     return draft.set_window(
-        Window(window_id="First", start_s=30, end_s=165, note="Trim the window edges.")
+        Window(window_id="First", start_s=30, end_s=165, notes="Trim the window edges.")
     )
 
 
@@ -375,16 +375,16 @@ def test_reimport_reorders_named_rois_and_requires_explicit_mapping(
 
 def test_rejects_shared_sample_and_unexplained_mark_crossing(tmp_path: Path) -> None:
     _, draft = _starter(tmp_path)
-    with pytest.raises(ValueError, match="two windows"):
+    with pytest.raises(ValueError, match="window Second: a sample cannot belong"):
         draft.set_window(replace(draft.windows[0], end_s=195))
-    with pytest.raises(ValueError, match="protocol mark"):
+    with pytest.raises(ValueError, match="window Second: it crosses the protocol mark"):
         draft.set_window(replace(draft.windows[1], start_s=190))
     accepted = draft.set_window(
         replace(
             draft.windows[1],
             start_s=190,
             allow_mark_crossing=True,
-            note="Keep the pulse.",
+            notes="Keep the pulse.",
         )
     )
     assert accepted.windows[1].start_s == 190
@@ -417,10 +417,14 @@ def test_multi_recording_scopes_and_two_readout_round_trip(
             .result
         )
     changed = (
-        draft.set_recording(include=False, notes="Movement.")
+        draft.set_recording(include=False, reason="Movement.")
         .set_roi(
             Roi(
-                roi_id="R3", label="child", parent_id="R1", include=False, notes="Blur."
+                roi_id="R3",
+                label="child",
+                parent_id="R1",
+                include=False,
+                reason="Blur.",
             )
         )
         .exclude("w1", "R3", "Bleaching.")
@@ -514,7 +518,7 @@ def test_span_precision_and_missing_excluded_readout(tmp_path: Path) -> None:
     omitted = (
         draft.add_recording(other)
         .select_recording("other")
-        .set_recording(include=False, notes="Excluded source.")
+        .set_recording(include=False, reason="Excluded source.")
     )
     assert omitted.measure(None, "root", "a").status == "excluded"
     assert omitted.measure(None, "root", "a").observation is None
@@ -610,7 +614,7 @@ def test_excluded_roi_without_the_readout_channel_has_a_request_key() -> None:
     with pytest.raises(KeyError):
         draft.request_key(None, "R2", "ratio")
     roi = next(r for r in draft.current.rois if r.roi_id == "R2")
-    excluded = draft.set_roi(replace(roi, include=False, notes="Out of focus."))
+    excluded = draft.set_roi(replace(roi, include=False, reason="Out of focus."))
     assert excluded.measure(None, "R2", "ratio").status == "excluded"
     assert excluded.request_key(None, "R2", "ratio").observation.roi_id == "R2"
 

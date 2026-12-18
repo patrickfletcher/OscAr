@@ -206,7 +206,9 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
         "support.status",
         "status",
         "observation",
-        "Availability of native support or a curated exclusion.",
+        "Whether the observation was measured: ok, excluded, error, or why its "
+        "native samples could not be analyzed. Each group's status says whether "
+        "its own values are available.",
         "Always recorded.",
     )
     add(
@@ -365,7 +367,7 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
             (
                 ("status", "status", "Detector availability on selected segments."),
                 ("reference_segment", "index", "Detector reference segment index."),
-                ("n_events", "events", "Detected extrema or transitions."),
+                ("n_events", "events", "Detected extrema or crossings."),
                 ("n_cycles", "cycles", "Complete accepted cycles."),
                 (
                     "n_unanalyzed_segments",
@@ -429,8 +431,8 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
                     )
                     if detector == "peak"
                     else (
-                        ("n_up", "events", "Detected upward transitions."),
-                        ("n_down", "events", "Detected downward transitions."),
+                        ("n_up", "events", "Detected upward crossings."),
+                        ("n_down", "events", "Detected downward crossings."),
                     )
                 ),
                 ("n_up_to_down", "cycles", "Cycles with an up-to-down duration."),
@@ -462,7 +464,7 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
                     (
                         "up_to_down_fraction_weighted",
                         "1",
-                        "Total high duration divided by total accepted cycle duration.",
+                        "Total up-to-down time divided by total accepted cycle time.",
                     ),
                 ),
             )
@@ -559,9 +561,10 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
                     "Cycles contributing slopes to the direction choice.",
                 ),
                 (
-                    "period_supported",
+                    "enough_adjacent_intervals",
                     "1",
-                    "A run reaches the configured minimum interval count.",
+                    "The longest run of adjacent intervals reaches the minimum. "
+                    "It counts intervals and does not test for oscillation.",
                 ),
                 (
                     "frequency_in_search",
@@ -656,13 +659,17 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
             (
                 "high_state_occupancy",
                 "1",
-                "Observed high duration divided by known duration.",
+                "Time in the high state divided by time in known states.",
             ),
-            ("lower", "1", "High-state fraction if all unknown analyzed time was low."),
             (
-                "upper",
+                "high_state_occupancy_lower",
                 "1",
-                "High-state fraction if all unknown analyzed time was high.",
+                "High-state occupancy if all unknown analyzed time was low.",
+            ),
+            (
+                "high_state_occupancy_upper",
+                "1",
+                "High-state occupancy if all unknown analyzed time was high.",
             ),
             ("known_duration_s", "s", "Analyzed time in known high or low states."),
             ("unknown_duration_s", "s", "Analyzed time in unknown states."),
@@ -730,7 +737,7 @@ _RECORD = {
     "sample_index": ("index", "Zero-based index on the full native recording."),
     "source_row": ("row", "One-based source table row. Empty for array input."),
     "time_s": ("s", "Event time on the acquisition clock."),
-    "value": ("unit", "Detector signal at the landmark."),
+    "value": ("unit", "Detector signal at the event."),
     "confirmed_s": (
         "s",
         "Time at which a subsequent native sample confirmed the event.",
@@ -784,7 +791,10 @@ _RECORD = {
         "status",
         "Availability of this segment's selected crossing timing.",
     ),
-    "period_supported": ("1", "A run reaches the configured minimum interval count."),
+    "enough_adjacent_intervals": (
+        "1",
+        "The segment's longest run of adjacent intervals reaches the minimum.",
+    ),
     "crossing": ("text", "Direction of the crossings in this interval."),
     "first_cycle": ("index", "First cycle defining this interval."),
     "second_cycle": ("index", "Adjacent second cycle defining this interval."),
@@ -843,7 +853,7 @@ TABLE_FIELDS = {
         "status analyzed_duration_s smoothing cutoff_hz guide_status "
         "search_low_hz search_high_hz lower upper reversal_threshold "
         "up_threshold down_threshold initial_state timing_crossing "
-        "timing_status period_supported"
+        "timing_status enough_adjacent_intervals"
     ),
     "states": (
         "detector record_type segment state start_s end_s left_censored right_censored"
@@ -888,12 +898,12 @@ def column_catalog(
         rule = {
             "inventory": "Optional labels and reasons can be empty.",
             "spectra": "Returned frequency bins of an available reference spectrum.",
-            "cycles": "See cycle status and the detector-specific landmark definition.",
+            "cycles": "See cycle status and the detector's cycle definition.",
             "timing_intervals": "See interval status and crossing direction.",
             "segments": "See segment status and the applied detector settings.",
         }.get(
             table,
-            "Populated when the detector returned this landmark or state attribute.",
+            "Populated when the detector returned this event or state attribute.",
         )
         tables[table] = (
             *base,

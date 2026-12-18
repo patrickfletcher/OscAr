@@ -78,7 +78,7 @@ in other software. OscarKit's guides use the term in the first column.
 | High, low and unknown states | The plateau detector's states. A trace that starts between the thresholds is in the unknown state until its first crossing. | Active and silent phases |
 | State width | The duration of a complete high or low state. | |
 | Supplementary point | The first maximum and minimum of each accepted plateau cycle, listed in `points.csv`. They are not counted as events. | |
-| High-state occupancy | High-state time divided by known high-plus-low time, under the plateau thresholds. Censored states count. | Known-state occupancy; plateau fraction; duty cycle |
+| High-state occupancy | High-state time divided by known high-plus-low time, under the plateau thresholds. Censored states count. `plateau_high_state_occupancy_lower` and `_upper` give its value if all unknown analyzed time were low or high. | Known-state occupancy; plateau fraction; duty cycle |
 
 ## Landmark measures
 
@@ -115,7 +115,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Interval | The time between the same crossing in two adjacent complete cycles of one segment. Intervals never join segments, excluded spans or rejected cycles. | |
 | Standard deviation (SD) | The sample standard deviation. | |
 | Coefficient of variation (CV) | The SD of a measure divided by its mean. | Regularity |
-| Period support | A support flag that is true when the longest run of adjacent intervals reaches the minimum, two by default. Its column ends in `timing_period_supported`. | Supported cadence |
+| Enough adjacent intervals | A support flag that is true when the longest run of adjacent intervals reaches the minimum, two by default. It counts intervals and does not test for an oscillation: white noise can set it. Its column ends in `timing_enough_adjacent_intervals`. | Period support; supported cadence |
 | Spread | The difference between two percentiles of the corrected signal, named with its percentiles, as in `spread_p95_p5`. It includes noise. | Size |
 | Signal range | The corrected signal's maximum minus its minimum. | |
 | Root-mean-square (RMS) variation | The root mean square of the corrected signal about its mean, on the reference segment. | |
@@ -147,7 +147,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Status | The reason a value is or is not available, such as `ok` or `no_complete_cycles`. Each group of values has its own status column. | |
 | Unavailable value | An empty cell. Its status gives the reason. OscarKit never puts a zero in its place. | |
 | Measured zero | A count that is truly zero, such as zero complete cycles on a flat segment. | |
-| Support flag | A qualification that describes a value without removing it, such as period support, a support tier, a near-edge flag or censoring. | |
+| Support flag | A qualification that describes a value without removing it, such as enough adjacent intervals, a support tier, a near-edge flag or censoring. | |
 | Unanalyzed segment | A selected segment that gave no measurement, for example one too short to filter. `n_unanalyzed_segments` counts them. | Partial result |
 
 ## Curation, settings and export
@@ -157,11 +157,11 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Curation | A project's saved window bounds, inclusion decisions, sample exclusions and notes. | |
 | Inclusion | Whether a recording, a window, an ROI, or an ROI in one window is measured. An observation is measured only when all four are included. | |
 | Exclusion | A decision to leave data out, with one specific reason and an explicit scope. An excluded observation keeps its row in `features.csv`, with its reason and no values. | |
-| Note | Text saved with a recording, window, ROI or settings section that says why a choice was made. A window's boundary note says why its bounds are where they are. | |
+| Note | Free text saved with a recording, window, ROI or settings section that says why a choice was made, such as why a window's bounds are where they are. An exclusion keeps its reason separately. | |
 | Settings | The saved scientific choices of a project. Shared sections, such as sampling and spectrum, apply to every readout. Processing sections, such as the baseline and the detectors, belong to one readout. | Recipe |
 | Preset | A named settings file shipped with OscarKit, such as `demo` for the practice recording. A preset is not a validated scientific choice. | |
 | Settings identity | The `settings_id` code computed from one readout's settings. Equal codes mean equal settings. Notes do not change it. | |
-| Export | A new folder of tables written from results. Its name starts with `export-`, and a name is never reused. | Snapshot, run folder |
+| Export | A new folder of tables written from results. Its name starts with `export-`, and a name is never reused. Spectrum tables are written only on request. Text is written exactly as saved. If a note or label starts with `=`, `+`, `-` or `@`, Excel can read it as a formula; open the file with **Data > From Text/CSV** to keep it as text. | Snapshot, run folder |
 | Inventory | `inventory.csv` in a project export: every planned observation, with its inclusion and the reasons for any exclusion. | Membership |
 | Data dictionary | `data_dictionary.csv`: the name, unit, group, availability rule and definition of every exported column. | |
 | Manifest | `manifest.json`: the package version, source revision, settings, source file digests and the samples behind each observation. | |
