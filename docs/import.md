@@ -19,6 +19,9 @@ ratio for ROI 4. Choose time column **1**, unit **min**, and enter
 heading box clear. That row is your first sample. Use the unit from the
 acquisition settings or recording notes. The inspector displays time in seconds.
 
+If **Sampling interval** opens, no single step between samples is the most
+common one. Enter the interval from your acquisition settings, in seconds.
+
 ## Keep the protocol marks you made during acquisition
 
 A protocol mark records something you annotated during acquisition, such as a

@@ -55,8 +55,8 @@ Each slice of the [roadmap](../roadmap.md) follows three steps:
    rows in the same commit.
 2. Run the full test suite. OscarKit's known-answer and reference tests must
    keep their values, unless a change is an intended difference.
-3. In the prototype, run the comparison harness against an installed wheel,
-   and the capture script in check mode. Bring back the per-column summary, or
+3. If the slice changes the library, run the comparison harness in the
+   prototype against an installed wheel, and the capture script in check mode. Bring back the per-column summary, or
    a manufactured counterexample that reproduces a difference.
 
 Exact fields must match exactly: statuses, counts, sample indices, segment

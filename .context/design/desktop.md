@@ -23,11 +23,12 @@ forward.
 
 ## Working now
 
-`oscarkit-inspect` opens one Excel file, CSV or saved project. It shows one
-channel of one ROI with its protocol marks, windows, peak events and optional
-crossings, and exports the displayed result or the saved project. It adds and
-trims windows, excludes an ROI in a window with a reason, undoes and redoes,
-saves and reopens, and re-imports a changed source. It calculates
+`oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
+sampling interval when a file's time steps have no single most common value.
+It shows one channel of one ROI with its protocol marks, windows, peak events
+and optional crossings, and exports the displayed result or the saved project.
+It adds and trims windows, excludes an ROI in a window with a reason, undoes
+and redoes, saves and reopens, and re-imports a changed source. It calculates
 synchronously inside one widget class, and its summary line shows each
 status's description. The [inspector tests](../../tests/integration/test_inspector_export.py) force a
 failed recalculation after a successful one, and match plotted landmarks to
@@ -59,20 +60,44 @@ render it and forward input.
 
 ```python
 class InspectorModel:
-    """Qt-free state for an open project or an unsaved recording."""
-    def __init__(self, workspace: Project | UnsavedRecording, compute: ComputeService,
+    """Qt-free state for one draft, saved as a project or not yet."""
+    def __init__(self, draft: Draft, project: Project | None, compute: ComputeService,
                  preferences: DisplayPreferences) -> None: ...
     selection: Selection                 # recording, window, ROI, readouts
     def select(self, **changes: str | None) -> None: ...
     def navigate(self, step: Navigation) -> None: ...      # next or previous window, ROI, recording
-    def apply(self, edit: DraftEdit) -> None: ...          # updates the draft, requests affected results
+    def apply(self, edit: Callable[[Draft], Draft]) -> None: ...  # one draft edit
     def undo(self) -> None: ...
     def redo(self) -> None: ...
     def preview_settings(self, settings: ProjectSettings | None) -> None: ...
     def wanted(self) -> tuple[RequestKey, ...]: ...
-    def accept(self, key: RequestKey, result: ObservationResult) -> bool: ...
+    def accept(self, key: RequestKey, measurement: ProjectMeasurement) -> bool: ...
     def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]: ...
 ```
+
+An unsaved recording is a draft from `Draft.start` with no project.
+`ComputeService` measures a request, and a synchronous version serves the
+tests. `Selection`, `Navigation`, `ModelEvent` and `DisplayPreferences` are
+desktop types. A `ProjectMeasurement` already tells excluded, failed and
+measured results apart.
+
+### Library calls
+
+The desktop uses only the public API. These calls serve its main actions.
+
+| Action | Library call |
+| --- | --- |
+| Open the example | `create_example(folder)` writes `recording.xlsx`, `mapping.toml` and `settings.toml`. Read the workbook with `load_column_mapping` on the mapping, and start the draft with `load_settings` on the settings. |
+| Open a workbook or CSV | `read_workbook` or `read_csv`, with `LayoutOptions` or a `ColumnMapping`. If the interval cannot be inferred, the reader raises `DataError`. The desktop then asks for the interval and reads the file again with `sampling_interval_s`. |
+| Start, open or save | `Draft.start(recording, settings)` for an unsaved recording. `Project.open`, `Project.create(path, draft)`, and `project.save(draft)`, which returns the rebased draft. |
+| Add or re-import a recording | `draft.add_recording`. Read a replacement source with `LayoutOptions(channel_keys=reimport_channel_keys(draft.recording))` and the declared interval, then call `draft.preview_reimport` and `draft.reimport_recording`. |
+| List what can be measured | `draft.select_recording`, `draft.windows`, `draft.current.rois` and `draft.readouts`. For each observation of the project, `draft.planned()` yields the draft with its recording selected, and the window, ROI and readout records. Call `request_key` and `measure` on that draft. |
+| Measure | `draft.request_key(window_id, roi_id, readout)` names the result. A worker calls `draft.measure(window_id, roi_id, readout, capture_error=True)` on the same draft. |
+| Preview settings | `draft.set_settings(candidate)` gives a preview draft that is never saved. For each readout, `check_settings(candidate.for_readout(key), sampling_interval_s)` lists the frequency settings that the recording's sampling interval rules out. |
+| Settings files | `load_settings` and `save_settings` |
+| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_recording`, `set_sample_exclusions`, `undo` and `redo`. Each returns a new draft. |
+| Export | `project.export(folder, include_spectra=…)`; `export_results` for an unsaved recording |
+| Labels and help | `SETTING_FIELDS`, `column_catalog` and each `Status` description |
 
 ### Background computation and stale results
 
@@ -82,6 +107,8 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
   [request key](architecture.md#what-the-desktop-needs-from-the-library).
   A trim changes the bounds. A settings preview changes the settings identity.
   A sample exclusion changes the exclusion digest.
+- **Fixed inputs.** A worker measures the draft that produced its key. Drafts
+  are immutable, so a later edit never changes a running calculation.
 - **Stale results are never drawn.** A finished result is stored under its key.
   The view draws it only when its key equals the key of the current request. A
   late result for an earlier trim, ROI or setting stays in the cache, so
@@ -133,10 +160,12 @@ follow in the background. Reverting restores the cached saved result at once.
 The settings editor is generated from the settings field metadata, so the
 editor, the loader and the guides share one definition. Values typed in a
 display unit convert to seconds and hertz before they are stored. The editor
-edits a candidate value and calls `preview_settings`. Results under a
-candidate are labelled **Preview**. **Save settings** writes through the
-project draft and names the readouts that change. Exports always use saved
-settings.
+edits a candidate value and calls `preview_settings`. The model then measures
+on a preview draft, which is never saved. Its request keys carry the
+candidate's settings identity, so preview and saved results share one cache
+without mixing. Results under a candidate are labelled **Preview**.
+**Save settings** writes through the project draft and names the readouts
+that change. Exports always use saved settings.
 
 ### Display preferences
 

@@ -290,9 +290,6 @@ column mapping. The [import guide](../../docs/import.md) describes their use.
   guessed. Marks keep their source row, time and label on the sample clock. A
   mark at the time of a sample keeps its own row, and nearby marks stay
   distinct. A clock reset supplies the elapsed origin.
-- A recording's sampling interval is declared, or inferred as the most common
-  step. A recording without a single most common step needs a declared
-  interval and does not import without one.
 - `ColumnMapping` takes header names or one-based positions, a header flag,
   the time unit, channel and ROI columns, units and missing-value text. A sole
   ratio without an ROI label receives the local ID `R1`, and the import reports
@@ -467,6 +464,7 @@ A plug-in registry waits until a second package needs to add methods.
 | Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |
 | A converter for the prototype's project | The reproduction check. It is written in the prototype. |
 | Parallel batch and a disk cache | A measured batch is too slow |
+| Loading each recording's samples on first use instead of when a project opens | Opening a project misses its budget in the desktop benchmark |
 | A plug-in registry and entry points | A second package adds methods |
 
 ## Performance budgets
@@ -484,7 +482,7 @@ machine, library versions, workload and median wall time.
 | `analyze` with default steps, 300 samples | median 30 ms |
 | `analyze` with default steps, 20,000 samples | median 300 ms |
 | Serial export of 1,000 observations of 300 samples | 60 s |
-| Open a project of 50 recordings, with samples loaded on demand | 1 s |
+| Open a project of 50 recordings | 1 s |
 | Inspector selection to the first drawn trace, cached or with one new calculation | 100 ms or 500 ms |
 | Longest block of the inspector's main thread during background work | 50 ms |
 

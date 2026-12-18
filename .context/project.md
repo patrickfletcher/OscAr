@@ -45,7 +45,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Reference support, a Hann spectrum with named bands and an adaptive peak, and optional spectrum-guided detector smoothing.
 - Landmark timing, plateau occupancy and widths, raw levels, corrected spreads, reference RMS variation and harmonic agreement.
 - A status with a description for every unavailable value.
-- Multi-recording projects with ROI parents, window conditions, declared metadata, notes, inclusion at four scopes and full-clock sample exclusions.
+- Multi-recording projects with ROI parents, window conditions, declared metadata, notes, inclusion at four scopes with reasons, and full-clock sample exclusions.
 - Settings files with shared project sections, processing for each readout, section notes and a reproducible settings identity.
 - Project exports with landmark-named features, detector records, reference spectrum bins on request, an inventory, a column dictionary and a copy of the saved curation.
 - The inspector over the same calls, and a manufactured starter.
