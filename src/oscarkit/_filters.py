@@ -1,12 +1,12 @@
 """Numerical checks for low-pass filters and fixed detector smoothing."""
 
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 
 import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._rules import FILTER_GAIN_RTOL
-from oscarkit.results import Status
+from oscarkit.results import FilterGrid, Status
 
 type Floats = NDArray[np.float64]
 
@@ -23,16 +23,6 @@ def usable_lowpass(b: Floats, a: Floats, cutoff: float) -> bool:
             np.abs(response), [1.0, np.sqrt(0.5)], rtol=FILTER_GAIN_RTOL, atol=0
         )
     )
-
-
-@dataclass(frozen=True, slots=True)
-class FilterGrid:
-    """The grid used to smooth one selected segment for the detectors."""
-
-    status: Status
-    n_grid: int = 0
-    interval_s: float | None = None
-    detail: str | None = field(default=None, kw_only=True)
 
 
 def fixed_lowpass(

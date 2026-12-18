@@ -18,14 +18,20 @@ from uuid import uuid4
 
 import numpy as np
 
-from oscarkit._columns import Cell, Column, column_catalog, feature_columns, projected
+from oscarkit._columns import (
+    Cell,
+    Column,
+    column_catalog,
+    features,
+    identity_cells,
+    projected,
+)
 from oscarkit._curation import Roi
 from oscarkit._files import rename_new
 from oscarkit._support import contiguous_runs
-from oscarkit.compute import ObservationResult
 from oscarkit.errors import ProjectError
 from oscarkit.model import Observation, ObservationKey, ReadoutSpec, SourceInfo, Window
-from oscarkit.results import DetectorEvent, EdgeTiming, Status
+from oscarkit.results import DetectorEvent, EdgeTiming, ObservationResult, Status
 from oscarkit.settings import (
     ProjectSettings,
     ReadoutSettings,
@@ -52,21 +58,7 @@ class _Entry:
 
 
 def _base(entry: _Entry) -> dict[str, Cell]:
-    key = entry.key
-    unit = "1" if entry.settings.baseline.correction == "fractional" else entry.raw_unit
-    return {
-        "recording_id": key.recording_id,
-        "window_id": key.window_id,
-        "roi_id": key.roi_id,
-        "readout_key": key.readout,
-        "raw_unit": entry.raw_unit,
-        "unit": unit,
-        "settings_id": settings_identity(entry.settings),
-        "condition": None,
-        "window_start_s": None,
-        "window_end_s": None,
-        **entry.labels,
-    }
+    return {**identity_cells(entry.key, entry.settings, entry.raw_unit), **entry.labels}
 
 
 def _standalone(result: ObservationResult) -> _Entry:
@@ -90,11 +82,6 @@ def _features(entry: _Entry, columns: tuple[Column, ...]) -> dict[str, Cell]:
     row["diagnostic"] = entry.diagnostic
     row.setdefault("exclusion_reason", None)
     return row
-
-
-def features(result: ObservationResult) -> dict[str, Cell]:
-    """Return the standalone feature row with native scalar types and missing values."""
-    return _features(_standalone(result), feature_columns((result.settings,)))
 
 
 def _provenance() -> dict[str, object]:

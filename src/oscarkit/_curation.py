@@ -13,7 +13,8 @@ from numpy.typing import NDArray
 
 from oscarkit._rules import GAP_ATOL_S
 from oscarkit.errors import ProjectError
-from oscarkit.model import Recording, Window
+from oscarkit.model import ReadoutSpec, Recording, Window
+from oscarkit.settings import ProjectSettings
 
 
 def _is_flag(value: object) -> bool:
@@ -108,6 +109,7 @@ class AfterGap:
 
 
 type SampleExclusion = ExcludedTimeSpan | AfterGap
+_UNKNOWN_UNITS = ("", "unknown")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -282,3 +284,56 @@ class RecordingDecisions:
                     mask[start : start + rule.n_samples] = True
         mask.setflags(write=False)
         return mask
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectState:
+    """Every recording's curation, the settings and the readout declarations."""
+
+    project_id: str
+    recordings: tuple[RecordingDecisions, ...]
+    settings: ProjectSettings
+    readouts: tuple[ReadoutSpec, ...]
+    metadata_fields: tuple[str, ...] = ()
+
+    def validate(self) -> None:
+        ids = {d.recording.recording_id.casefold() for d in self.recordings}
+        if not self.project_id.strip() or not ids or len(ids) != len(self.recordings):
+            raise ProjectError("Give the project and each distinct recording an ID.")
+        keys = {r.key for r in self.readouts}
+        if len(keys) != len(self.readouts) or keys != {
+            r.key for r in self.settings.readouts
+        }:
+            raise ProjectError(
+                "Readout declarations and settings must name the same unique keys."
+            )
+        if any(
+            not all(
+                (r.key.strip(), r.label.strip(), r.expr.channel.strip(), r.unit.strip())
+            )
+            for r in self.readouts
+        ):
+            raise ProjectError("Each readout needs a key, label, channel and unit.")
+        fields = set(self.metadata_fields)
+        if len(fields) != len(self.metadata_fields) or any(
+            not k.isidentifier() for k in fields
+        ):
+            raise ProjectError(
+                "Declare each metadata field with a distinct identifier."
+            )
+        for entry in self.recordings:
+            entry.validate(keys, fields)
+            for readout in self.readouts:
+                for column in entry.recording.columns:
+                    if (
+                        column.channel == readout.expr.channel
+                        and column.unit != readout.unit
+                        and column.unit not in _UNKNOWN_UNITS
+                        and readout.unit not in _UNKNOWN_UNITS
+                    ):
+                        raise ProjectError(
+                            f"Recording {entry.recording.recording_id} gives "
+                            f"{column.channel} in {column.unit}, but readout "
+                            f"{readout.key} uses {readout.unit}. Every recording "
+                            "in a project uses one unit for each readout."
+                        )

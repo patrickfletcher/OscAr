@@ -1,21 +1,15 @@
 """Compose the numerical steps for one observation on its original clock."""
 
-from dataclasses import dataclass
-
-from oscarkit._agreement import Agreement, event_spectrum_agreement
-from oscarkit._analysis_support import AnalysisSupport
+from oscarkit._agreement import event_spectrum_agreement
 from oscarkit._analysis_support import find_support as find_support
-from oscarkit._baseline import BaselineResult
 from oscarkit._baseline import fit_baseline as fit_baseline
-from oscarkit._detect import PreparedDetectorInput as PreparedDetectorInput
 from oscarkit._detect import detect_peaks as detect_peaks
 from oscarkit._detect import detect_plateaus as detect_plateaus
 from oscarkit._detect import prepare_detector_input as prepare_detector_input
-from oscarkit._spectrum import SpectrumResult
 from oscarkit._spectrum import estimate_spectrum as estimate_spectrum
-from oscarkit._summaries import SampleSummary, summarize_samples
+from oscarkit._summaries import summarize_samples
 from oscarkit.model import Observation
-from oscarkit.results import DetectorResult
+from oscarkit.results import ObservationResult, PreparedDetectorInput
 from oscarkit.settings import ProjectSettings, ReadoutSettings
 
 __all__ = [
@@ -29,58 +23,6 @@ __all__ = [
     "fit_baseline",
     "prepare_detector_input",
 ]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ObservationResult:
-    """The prepared observation and both detectors' measurements."""
-
-    prepared: PreparedDetectorInput
-    peak: DetectorResult
-    plateau: DetectorResult
-    samples: SampleSummary
-    peak_agreement: Agreement
-    plateau_agreement: Agreement
-    detector_difference_cells: float | None
-
-    def features(self) -> dict[str, str | float | int | bool | None]:
-        """Return the same scalar feature row that a standalone export writes."""
-        from oscarkit.export import features
-
-        return features(self)
-
-    @property
-    def support(self) -> AnalysisSupport:
-        """Return the selected support shared by every method."""
-        return self.prepared.support
-
-    @property
-    def spectrum(self) -> SpectrumResult:
-        """Return the unsmoothed reference spectrum."""
-        return self.prepared.spectrum
-
-    @property
-    def observation(self) -> Observation:
-        """Return the native input and its recording identity."""
-        return self.prepared.observation
-
-    @property
-    def settings(self) -> ReadoutSettings:
-        """Return the settings supplied to the calculation."""
-        return self.prepared.settings
-
-    @property
-    def baseline(self) -> BaselineResult:
-        """Return the baseline used to prepare detector input."""
-        return self.prepared.baseline
-
-    @property
-    def baseline_level(self) -> float | None:
-        """Return the fitted level when one constant was fitted."""
-        pieces = self.baseline.pieces
-        if len(pieces) == 1 and len(pieces[0].coefficients) == 1:
-            return pieces[0].coefficients[0]
-        return None
 
 
 def analyze(

@@ -9,13 +9,14 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from oscarkit._curation import (
+    ProjectState,
     RecordingDecisions,
     Roi,
     SampleExclusion,
     WindowRoi,
     natural_id,
 )
-from oscarkit.compute import ObservationResult, analyze
+from oscarkit.compute import analyze
 from oscarkit.errors import ProjectError, SettingsError
 from oscarkit.io import _named_rois
 from oscarkit.model import (
@@ -27,11 +28,10 @@ from oscarkit.model import (
     Window,
     build_observation,
 )
-from oscarkit.results import Status
+from oscarkit.results import ObservationResult, Status
 from oscarkit.settings import ProjectSettings, ReadoutSettings, settings_identity
 
 Exclusion = WindowRoi
-_UNKNOWN_UNITS = ("", "unknown")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -75,57 +75,6 @@ class ReimportPlan:
 
 
 @dataclass(frozen=True, slots=True)
-class _State:
-    project_id: str
-    recordings: tuple[RecordingDecisions, ...]
-    settings: ProjectSettings
-    readouts: tuple[ReadoutSpec, ...]
-    metadata_fields: tuple[str, ...] = ()
-
-    def validate(self) -> None:
-        ids = {d.recording.recording_id.casefold() for d in self.recordings}
-        if not self.project_id.strip() or not ids or len(ids) != len(self.recordings):
-            raise ProjectError("Give the project and each distinct recording an ID.")
-        keys = {r.key for r in self.readouts}
-        if len(keys) != len(self.readouts) or keys != {
-            r.key for r in self.settings.readouts
-        }:
-            raise ProjectError(
-                "Readout declarations and settings must name the same unique keys."
-            )
-        if any(
-            not all(
-                (r.key.strip(), r.label.strip(), r.expr.channel.strip(), r.unit.strip())
-            )
-            for r in self.readouts
-        ):
-            raise ProjectError("Each readout needs a key, label, channel and unit.")
-        fields = set(self.metadata_fields)
-        if len(fields) != len(self.metadata_fields) or any(
-            not k.isidentifier() for k in fields
-        ):
-            raise ProjectError(
-                "Declare each metadata field with a distinct identifier."
-            )
-        for entry in self.recordings:
-            entry.validate(keys, fields)
-            for readout in self.readouts:
-                for column in entry.recording.columns:
-                    if (
-                        column.channel == readout.expr.channel
-                        and column.unit != readout.unit
-                        and column.unit not in _UNKNOWN_UNITS
-                        and readout.unit not in _UNKNOWN_UNITS
-                    ):
-                        raise ProjectError(
-                            f"Recording {entry.recording.recording_id} gives "
-                            f"{column.channel} in {column.unit}, but readout "
-                            f"{readout.key} uses {readout.unit}. Every recording "
-                            "in a project uses one unit for each readout."
-                        )
-
-
-@dataclass(frozen=True, slots=True)
 class Draft:
     """Edit settings, windows and exclusions without changing the saved revision.
 
@@ -133,11 +82,11 @@ class Draft:
     process. Reopening a project starts a history at its saved decisions.
     """
 
-    _current: _State
-    _saved: _State
+    _current: ProjectState
+    _saved: ProjectState
     base_revision: str | None = None
-    _undo: tuple[_State, ...] = ()
-    _redo: tuple[_State, ...] = ()
+    _undo: tuple[ProjectState, ...] = ()
+    _redo: tuple[ProjectState, ...] = ()
     _selected: str | None = None
 
     @classmethod
@@ -170,7 +119,7 @@ class Draft:
             settings = ProjectSettings.from_readouts(
                 {r.key: settings or ReadoutSettings() for r in readouts}
             )
-        state = _State(
+        state = ProjectState(
             project_id or recording.recording_id,
             (RecordingDecisions.start(recording),),
             settings,
@@ -312,7 +261,7 @@ class Draft:
         """Return whether the latest undone edit can be reapplied."""
         return bool(self._redo)
 
-    def _edit(self, state: _State) -> Draft:
+    def _edit(self, state: ProjectState) -> Draft:
         if state == self._current:
             return self
         state.validate()

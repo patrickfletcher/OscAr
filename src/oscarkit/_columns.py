@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from oscarkit.settings import ReadoutSettings
-
-if TYPE_CHECKING:
-    from oscarkit.compute import ObservationResult
+from oscarkit.model import ObservationKey
+from oscarkit.results import ObservationResult
+from oscarkit.settings import ReadoutSettings, settings_identity
 
 type Cell = str | float | int | bool | None
 
@@ -704,6 +703,38 @@ def feature_columns(settings: Iterable[ReadoutSettings]) -> tuple[Column, ...]:
         "Available when the observation status is error.",
     )
     return tuple(columns)
+
+
+def identity_cells(
+    key: ObservationKey, settings: ReadoutSettings, raw_unit: str
+) -> dict[str, Cell]:
+    """Return the identity, units and settings identity that every table repeats."""
+    return {
+        "recording_id": key.recording_id,
+        "window_id": key.window_id,
+        "roi_id": key.roi_id,
+        "readout_key": key.readout,
+        "raw_unit": raw_unit,
+        "unit": "1" if settings.baseline.correction == "fractional" else raw_unit,
+        "settings_id": settings_identity(settings),
+        "condition": None,
+        "window_start_s": None,
+        "window_end_s": None,
+    }
+
+
+def features(result: ObservationResult) -> dict[str, Cell]:
+    """Return the standalone feature row with native scalar types and missing values."""
+    obs = result.observation
+    row = identity_cells(obs.key, result.settings, obs.unit)
+    row.update(
+        (column.name, projected(result, column.path))
+        for column in feature_columns((result.settings,))
+        if column.path
+    )
+    row["diagnostic"] = None
+    row["exclusion_reason"] = None
+    return row
 
 
 def projected(result: ObservationResult, path: str) -> Cell:

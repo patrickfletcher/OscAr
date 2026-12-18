@@ -18,8 +18,8 @@ from oscarkit import (
     analyze,
     export_results,
 )
-from oscarkit.compute import ObservationResult
 from oscarkit.model import Observation
+from oscarkit.results import ObservationResult
 from oscarkit.settings import (
     FrequencyBand,
     ProjectSettings,

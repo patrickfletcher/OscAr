@@ -1,31 +1,16 @@
 """Native sample membership for baseline fits and measurements across interruptions."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._rules import GAP_ATOL_S, sampling_tolerance_s
 from oscarkit.model import Observation
-from oscarkit.results import StateInterval
+from oscarkit.results import ExcludedSpan, StateInterval
 from oscarkit.settings import SupportSettings
 
 type Indices = NDArray[np.intp]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ExcludedSpan:
-    """An excluded run and its neighboring times on the original recording."""
-
-    first_excluded: int
-    last_excluded: int
-    start_s: float
-    end_s: float
-    bridgeable: bool
-
-    def overlaps(self, start_s: float, end_s: float) -> bool:
-        """Test for overlap with the interior of a cycle or state."""
-        return start_s < self.end_s and end_s > self.start_s
 
 
 def clip_states(

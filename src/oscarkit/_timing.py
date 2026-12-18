@@ -5,11 +5,11 @@ from itertools import pairwise
 import numpy as np
 from numpy.typing import NDArray
 
-from oscarkit._support import ExcludedSpan
 from oscarkit.results import (
     Crossing,
     DetectorCycle,
     EdgeTiming,
+    ExcludedSpan,
     IntervalStatistics,
     Status,
     TimingInterval,

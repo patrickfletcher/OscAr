@@ -1,24 +1,20 @@
 """Prepare native detector input and measure peak and plateau records."""
 
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from itertools import pairwise
 
 import numpy as np
 from numpy.typing import NDArray
 
-from oscarkit._analysis_support import AnalysisSupport, find_support
-from oscarkit._baseline import BaselineResult
+from oscarkit._analysis_support import find_support
 from oscarkit._filters import fixed_lowpass
-from oscarkit._spectrum import SpectrumResult, estimate_spectrum
+from oscarkit._spectrum import estimate_spectrum
 from oscarkit._summaries import summarize_detector
-from oscarkit._support import (
-    ExcludedSpan,
-    Indices,
-    clip_states,
-)
+from oscarkit._support import Indices, clip_states
 from oscarkit._timing import edge_timing
 from oscarkit.model import Observation
 from oscarkit.results import (
+    AnalysisSupport,
     Crossing,
     Detector,
     DetectorCycle,
@@ -27,6 +23,8 @@ from oscarkit.results import (
     DetectorSegment,
     EdgeTiming,
     EventKind,
+    ExcludedSpan,
+    PreparedDetectorInput,
     PreparedSegment,
     State,
     StateInterval,
@@ -41,42 +39,6 @@ from oscarkit.settings import (
 )
 
 type Floats = NDArray[np.float64]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PreparedDetectorInput:
-    """Corrected and optionally filtered samples on the observation's native clock."""
-
-    support: AnalysisSupport
-    spectrum: SpectrumResult
-    segments: tuple[PreparedSegment, ...]
-    status: Status
-    _values: bytes = field(repr=False)
-
-    @property
-    def observation(self) -> Observation:
-        return self.support.observation
-
-    @property
-    def settings(self) -> ReadoutSettings:
-        return self.support.settings
-
-    @property
-    def baseline(self) -> BaselineResult:
-        return self.support.baseline
-
-    @property
-    def reference_segment(self) -> int | None:
-        return self.support.reference_segment
-
-    @property
-    def excluded_spans(self) -> tuple[ExcludedSpan, ...]:
-        return self.support.excluded_spans
-
-    @property
-    def values(self) -> Floats:
-        """Return read-only detector input, with NaN outside prepared support."""
-        return np.frombuffer(self._values, dtype=np.float64)
 
 
 def prepare_detector_input(

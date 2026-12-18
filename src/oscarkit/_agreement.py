@@ -1,30 +1,12 @@
 """Compare reference-segment crossing timing with the adaptive spectral peak."""
 
-from dataclasses import dataclass
-
-from oscarkit._spectrum import SpectrumResult
-from oscarkit.results import DetectorResult, Status
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HarmonicError:
-    """Absolute frequency difference in native resolution cells."""
-
-    harmonic: int
-    error_cells: float
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Agreement:
-    """Reference timing, differences by harmonic, and the closest supported match."""
-
-    status: Status
-    reference_crossing_to_crossing_mean_s: float | None = None
-    errors: tuple[HarmonicError, ...] = ()
-    fundamental_difference_cells: float | None = None
-    smallest_error_cells: float | None = None
-    matched_harmonic: int | None = None
-    agrees: bool | None = None
+from oscarkit.results import (
+    Agreement,
+    DetectorResult,
+    HarmonicError,
+    SpectrumResult,
+    Status,
+)
 
 
 def event_spectrum_agreement(

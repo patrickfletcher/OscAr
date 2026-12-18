@@ -1,62 +1,18 @@
 """Summaries of native samples, accepted cycles and observed plateau states."""
 
-from dataclasses import dataclass
-
 import numpy as np
 
-from oscarkit._analysis_support import AnalysisSupport
 from oscarkit._timing import interval_statistics
 from oscarkit.results import (
+    AnalysisSupport,
     Detector,
     DetectorSegment,
+    DetectorSummary,
     IntervalStatistics,
+    SampleSummary,
+    StateSummary,
     Status,
 )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class StateSummary:
-    """Plateau occupancy and complete-state widths have independent support."""
-
-    occupancy_status: Status
-    bounds_status: Status
-    high_width_status: Status
-    low_width_status: Status
-    high_state_occupancy: float | None = None
-    high_state_occupancy_lower: float | None = None
-    high_state_occupancy_upper: float | None = None
-    known_duration_s: float | None = None
-    unknown_duration_s: float | None = None
-    n_complete_high: int | None = None
-    n_complete_low: int | None = None
-    high_width_mean_s: float | None = None
-    low_width_mean_s: float | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DetectorSummary:
-    """Pooled measurements of accepted cycles, with each landmark identified."""
-
-    trough_to_trough: IntervalStatistics
-    cycle_up_to_up: IntervalStatistics
-    span_status: Status
-    down_to_up_status: Status
-    n_up_to_down: int | None
-    n_down_to_up: int | None
-    up_to_down_mean_s: float | None
-    down_to_up_mean_s: float | None
-    outside_span_mean_s: float | None
-    up_to_down_fraction_weighted: float | None
-    amplitude_median: float | None
-    max_slope_mean: float | None
-    min_slope_mean: float | None
-    states: StateSummary
-    n_rejected_cycles: int | None
-    n_analyzed_segments: int | None
-    n_maximum: int | None
-    n_minimum: int | None
-    n_up: int | None
-    n_down: int | None
 
 
 def _mean(values: list[float]) -> float | None:
@@ -165,41 +121,6 @@ def summarize_detector(
         n_up=kinds.count("up") if available and detector == "plateau" else None,
         n_down=kinds.count("down") if available and detector == "plateau" else None,
     )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SampleSummary:
-    """Sample accounting and levels across the window and on its reference segment."""
-
-    raw_status: Status
-    corrected_status: Status
-    baseline_status: Status
-    sampling_status: Status
-    n_samples: int
-    n_missing: int
-    n_excluded_finite: int
-    n_observed: int
-    missing_fraction: float | None
-    duration_s: float | None
-    median_step_s: float | None
-    largest_step_s: float | None
-    max_step_deviation_s: float | None
-    n_irregular_steps: int | None
-    raw_start: float | None
-    raw_end: float | None
-    raw_mean: float | None
-    raw_median: float | None
-    baseline_mean: float | None
-    baseline_min: float | None
-    baseline_max: float | None
-    baseline_rmse: float | None
-    n_fit_support: int | None
-    spread_p99_p1: float | None
-    spread_p95_p5: float | None
-    spread_p75_p25: float | None
-    signal_range: float | None
-    reference_spread_p95_p5: float | None
-    reference_rms_variation: float | None
 
 
 def summarize_samples(support: AnalysisSupport) -> SampleSummary:

@@ -24,7 +24,6 @@ from oscarkit import (
     export_results,
 )
 from oscarkit._session_dialogs import dialog_buttons, edit_window, reconcile_source
-from oscarkit.compute import ObservationResult
 from oscarkit.io import (
     AmbiguousRowsError,
     ColumnMapping,
@@ -39,7 +38,7 @@ from oscarkit.io import (
     read_workbook,
 )
 from oscarkit.model import Recording, SignalColumn, Window
-from oscarkit.results import DetectorEvent
+from oscarkit.results import DetectorEvent, ObservationResult
 from oscarkit.settings import (
     BaselineSettings,
     PolynomialFit,

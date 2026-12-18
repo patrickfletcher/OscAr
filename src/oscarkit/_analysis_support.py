@@ -1,60 +1,12 @@
 """Select the native samples shared by the spectrum and event detectors."""
 
-from dataclasses import dataclass
-
 import numpy as np
 
-from oscarkit._baseline import BaselineResult, fit_baseline
-from oscarkit._support import (
-    ExcludedSpan,
-    Indices,
-    contiguous_runs,
-    measured_segments,
-    split_segments,
-)
+from oscarkit._baseline import fit_baseline
+from oscarkit._support import contiguous_runs, measured_segments, split_segments
 from oscarkit.model import Observation
-from oscarkit.results import Status
+from oscarkit.results import AnalysisSupport, Status, SupportSegment
 from oscarkit.settings import ReadoutSettings, require_readout
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SupportSegment:
-    """A measured segment and its retained native sample ranges."""
-
-    runs: tuple[tuple[int, int], ...]
-    start_s: float
-    end_s: float
-    observed_duration_s: float
-
-    def indices(self, offset: int) -> Indices:
-        """Return indices relative to the observation start."""
-        return np.concatenate(
-            [np.arange(a - offset, b - offset, dtype=np.intp) for a, b in self.runs]
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AnalysisSupport:
-    """Native support before detector filtering and policy selection."""
-
-    observation: Observation
-    settings: ReadoutSettings
-    baseline: BaselineResult
-    status: Status
-    segments: tuple[SupportSegment, ...]
-    reference_segment: int | None
-    excluded_spans: tuple[ExcludedSpan, ...]
-    n_segments: int
-    n_usable: int
-    n_selected: int
-    n_excluded: int
-
-    @property
-    def observed_duration_s(self) -> float | None:
-        """Sum observed time within the selected runs, leaving out all gaps."""
-        return (
-            sum(s.observed_duration_s for s in self.segments) if self.segments else None
-        )
 
 
 def find_support(

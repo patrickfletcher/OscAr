@@ -6,11 +6,11 @@ Update when: a slice, a step of one or a work-stream item lands (delete it, and 
 
 The calculation and the saved formats are ported: every
 [coverage](design/reproduction.md#coverage) row is Done, Deferred or Adopter.
-The remaining work settles the library with the audit fixes, rebuilds the
-desktop around the prototype's working parts, then checks reproduction on a
-full project and prepares the release. Each slice follows the
-[three port steps](design/reproduction.md#how-a-port-is-done). No slice waits
-for a lab session or for an open decision.
+The library audit findings are fixed, or deferred until a measured need. The
+remaining work rebuilds the desktop around the prototype's working parts, then
+checks reproduction on a full project and prepares the release. Each slice
+follows the [three port steps](design/reproduction.md#how-a-port-is-done). No
+slice waits for a lab session or for an open decision.
 
 ## Working rules
 
@@ -89,23 +89,11 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 | OscarKit slices | A session here, one slice at a time | The slices below, in order |
 | Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
 
-## Foundation
-
-Two library audits were rechecked after the renames, and the user settled the
-remaining choices: state each fact once, refuse what does not fit, and keep no
-format versions until users need them
-([settled choices](design/decisions.md#settled)). Each fix gets a regression
-test built from the finding's manufactured trigger, which fails before the fix.
-
-| Slice | Deliverable | Check |
-| --- | --- | --- |
-| Structure | The feature projection moves from `export` to `_columns`, so computation never imports export code. The project state moves to `_curation`, so the file codec never imports the session. The public record types move into `results`. | No reproduced value changes. |
-
 ## Desktop
 
 | Slice | Deliverable | Check |
 | --- | --- | --- |
-| Desktop frame | A Qt-free view model: selection, background jobs, a result cache keyed by the request, and stale-result rejection. Navigation across recordings, windows and ROIs. Raw, corrected and detector panels for each readout on linked time axes, and an overlay of two readouts. Event points with tooltips, and display preferences. Lift the prototype's trace helpers, plot bundles, overlay, event-point dialog and job pattern. Before the view model consumes the records, `analyze` composes its steps explicitly, and the public record types move into `results`. Each segment keeps its search range, taken from its duration and sampling interval, and its spectrum is estimated only when guidance or display needs it. | The prototype's generic desktop tests, ported. A stale result is never drawn. Plotted samples match a script for two readouts. The adapted benchmark meets the [budgets](design/architecture.md#performance-budgets) on a named machine. |
+| Desktop frame | A Qt-free view model: selection, background jobs, a result cache keyed by the request, and stale-result rejection. Navigation across recordings, windows and ROIs. Raw, corrected and detector panels for each readout on linked time axes, and an overlay of two readouts. Event points with tooltips, and display preferences. Lift the prototype's trace helpers, plot bundles, overlay, event-point dialog and job pattern. | The prototype's generic desktop tests, ported. A stale result is never drawn. Plotted samples match a script for two readouts. The adapted benchmark meets the [budgets](design/architecture.md#performance-budgets) on a named machine. |
 | Desktop settings | A settings editor generated from field metadata, with [live preview](design/desktop.md#settings-preview), **Save** and **Revert**, for the baseline, detector input, detectors and spectrum | A changed setting redraws the selected observation within the budget. One shared value changed for two readouts appears in both detector inputs and in the exported settings. |
 | Desktop curation | Draggable bounds with a wide hit area, one-sample steps and numeric entry. Windows proposed from marks and accepted explicitly. Inclusion at four scopes with reasons, notes, undo, redo and **Save project**. | Trim, undo, redo, save and reopen give Python's native indices. Other windows keep their events. Affected markers clear at once. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 | Desktop spectra and availability | A spectrum panel with bands and the search range. Plateau states, segments, bridges and excluded spans. Blanks explained in place. Export from the desktop, with the feature table also written as an `.xlsx` workbook whose text cells stay text, so Excel never reads a note or label as a formula. | Each drawn element matches its exported record. Pending, failed, excluded, unavailable and zero-event states look different. The desktop responds at least as quickly as the prototype on a project of similar size. |

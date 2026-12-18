@@ -51,13 +51,13 @@ its first caller exists.
 | --- | --- | --- |
 | `model` | Time base, recording, ROI, window, readout, observation key and observation | Working. Curation stays on the recording and window tables. |
 | `settings` | Settings sections, validation, TOML reading and writing, settings identity, field metadata | Working. The reader and writer share a field catalog and resolve settings per readout. |
-| `results` | `Status`, shared records, measurement groups and result types | Working for detector records, per-landmark statistics, plateau states and observation summaries. |
-| `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. |
+| `results` | `Status` and every public record a calculation returns, from `ObservationResult` down to the detector, spectrum, baseline and support records | Working. One module says what a result holds. |
+| `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. It imports no export code. |
 | `_rules` | Named numerical tolerances | Working |
 | `_support`, `_analysis_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
-| `export` | Column catalog (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
-| `project`, `session` | Project folder (`_project_files`), curation records (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. |
+| `export` | Column catalog and feature row (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
+| `project`, `session` | Project folder (`_project_files`), curation records and the project state (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. The file codec and the draft share the project state without importing each other. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Next: the desktop frame. Now one widget class in the `desktop` module, with dialogs in `_session_dialogs`. |
 
 Dependencies point down this table. The desktop uses only the public API.
@@ -206,12 +206,16 @@ order. The [method contract](methods.md) gives each rule.
 
 The support record from `find_support` holds the baseline and the selected
 native runs. Both `estimate_spectrum` and `prepare_detector_input` accept
-this record. `analyze` returns the reference spectrum alongside both detectors.
-Each measured segment supplies its own timing search range and optional guide.
-Pooled timing uses the reference range. Each segment records its smoothing cutoff.
+this record. `prepare_detector_input` estimates the reference spectrum and
+returns it with the prepared input, so `analyze` computes each step once.
+Each measured segment supplies its own timing search range and optional
+guide, from that segment's spectrum. Under the default `longest_segment`
+policy the reference segment is the only measured segment, so no other
+spectrum is estimated. Pooled timing uses the reference range. Each segment
+records its smoothing cutoff.
 
-**Step functions** stay public for scripts and tests. Each takes the results
-of earlier steps instead of recomputing them. Examples are `fit_baseline`,
+**Step functions** stay public for scripts and tests. Each later step accepts
+the support record, so none refits the baseline. Examples are `fit_baseline`,
 `find_support`, `estimate_spectrum`, `prepare_detector_input`, `detect_peaks`
 and `detect_plateaus`. Detector preparation is separate from detection, so a
 threshold change or a sweep reuses one prepared input. A convenience form of
@@ -450,7 +454,7 @@ A plug-in registry waits until a second package needs to add methods.
 | --- | --- |
 | A version for each numerical rule, recorded with every result | Results are published, or another tool depends on exports from several package versions. Until then the package version and source-control revision identify the code. |
 | Hashes of samples and the code version as result identity | A result cache shared between sessions or computers |
-| A `steps` argument for partial requests | The first support-only request while a bound is dragged (desktop curation) |
+| A `steps` argument for partial requests, with `analyze` passing each step's result to the next instead of `prepare_detector_input` estimating the spectra | The first support-only request while a bound is dragged (desktop curation) |
 | Entry units and exact decimal parsing | People edit settings files by hand in minutes |
 | Plan binding and named exports that verify a confirmed set of observations | A downstream analysis depends on a confirmed export population |
 | A long-format feature table with catalog versions | A downstream script needs one |

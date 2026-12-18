@@ -1,184 +1,25 @@
 """A one-sided Hann power spectral density on one segment."""
 
-from dataclasses import dataclass, field, replace
-from math import isfinite
+from dataclasses import replace
 from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
-from oscarkit._analysis_support import AnalysisSupport, find_support
+from oscarkit._analysis_support import find_support
 from oscarkit._rules import (
     GRID_FLOOR_ATOL,
     PEAK_DENSITY_ATOL,
     PEAK_DENSITY_RTOL,
     sampling_tolerance_s,
 )
-from oscarkit.model import Observation, ObservationKey
-from oscarkit.results import Status
+from oscarkit.model import Observation
+from oscarkit.results import AnalysisSupport, SpectralPeak, SpectrumResult, Status
 from oscarkit.settings import ReadoutSettings, SpectrumSettings
 
 type Floats = NDArray[np.float64]
 type Detrend = Literal["none", "constant", "linear"]
 _DEFAULT_SETTINGS = ReadoutSettings()
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SpectralPeak:
-    """Unique maximum and integrated power inside the specified search range."""
-
-    status: Status
-    low_hz: float | None = None
-    high_hz: float | None = None
-    frequency_hz: float | None = None
-    density: float | None = None
-    power: float | None = None
-    near_edge: bool | None = None
-
-    @property
-    def spectral_period_s(self) -> float | None:
-        """Return the reciprocal of the peak frequency."""
-        return 1 / self.frequency_hz if self.frequency_hz else None
-
-
-@dataclass(frozen=True, slots=True)
-class BandPower:
-    """Power in a requested band, and the duration and sampling that support it."""
-
-    low_hz: float
-    high_hz: float
-    minimum_cycles: float
-    unit: str
-    status: Status
-    power: float | None = None
-    name: str | None = field(default=None, kw_only=True)
-    support_tier: str | None = field(default=None, kw_only=True)
-    peak: SpectralPeak = field(
-        default=SpectralPeak(status=Status.NOT_REQUESTED), kw_only=True
-    )
-    cycles_at_lower_edge: float | None = None
-    samples_per_cycle_at_upper_edge: float | None = None
-    detail: str | None = field(default=None, kw_only=True)
-
-
-@dataclass(frozen=True, slots=True)
-class SpectrumResult:
-    """Hann density on the selected segment, with its native and grid support."""
-
-    key: ObservationKey
-    unit: str
-    sampling_interval_s: float
-    detrend: Detrend
-    status: Status
-    segment: int | None = None
-    sample_slice: tuple[int, int] | None = None
-    observed_slices: tuple[tuple[int, int], ...] = ()
-    n_native: int = 0
-    n_grid: int = 0
-    n_filled: int = 0
-    unused_tail_s: float | None = None
-    support_duration_s: float | None = None
-    target_high_hz: float | None = field(default=None, kw_only=True)
-    n_inserted: int | None = None
-    n_timestamp_adjusted: int | None = None
-    window_coverage: float | None = None
-    unanalyzed_duration_s: float | None = None
-    native_duration_s: float | None = None
-    nfft: int | None = None
-    adaptive: SpectralPeak = field(
-        default=SpectralPeak(status=Status.NOT_REQUESTED), kw_only=True
-    )
-    bands: tuple[BandPower, ...] = field(default=(), kw_only=True)
-    relative_primary_power: float | None = field(default=None, kw_only=True)
-    denominator_low_hz: float | None = field(default=None, kw_only=True)
-    denominator_high_hz: float | None = field(default=None, kw_only=True)
-    relative_primary_status: Status = field(default=Status.NOT_APPLICABLE, kw_only=True)
-    _frequency: bytes = field(default=b"", repr=False)
-    _density: bytes = field(default=b"", repr=False)
-    detail: str | None = field(default=None, kw_only=True)
-
-    @property
-    def frequency_hz(self) -> Floats:
-        """Return the regular evaluation frequencies from zero through Nyquist."""
-        return np.frombuffer(self._frequency, dtype=np.float64)
-
-    @property
-    def psd(self) -> Floats:
-        """Return one-sided power density in squared signal units per hertz."""
-        return np.frombuffer(self._density, dtype=np.float64)
-
-    @property
-    def psd_unit(self) -> str:
-        """Return the density unit for the selected correction."""
-        return "1/Hz" if self.unit == "1" else f"{self.unit}^2/Hz"
-
-    @property
-    def bin_spacing_hz(self) -> float | None:
-        """Return the spacing of the evaluated frequency bins."""
-        if self.nfft is None:
-            return None
-        return (1 / self.sampling_interval_s) / self.nfft
-
-    @property
-    def resolution_hz(self) -> float | None:
-        """Return inverse grid duration, independent of zero padding."""
-        return 1 / self.support_duration_s if self.support_duration_s else None
-
-    @property
-    def total_power(self) -> float | None:
-        """Return the Hann-weighted mean square, including DC and Nyquist."""
-        spacing = self.bin_spacing_hz
-        if spacing is None or self.status != Status.OK:
-            return None
-        return float(np.sum(self.psd * spacing))
-
-    def band_power(
-        self, low_hz: float, high_hz: float, *, minimum_cycles: float = 2.0
-    ) -> BandPower:
-        """Integrate density over bin-cell overlap with an oscillatory band.
-
-        Both edges are positive frequencies in hertz. A supported band can
-        have zero power. A band beyond Nyquist or with too little duration
-        has no reportable power.
-        """
-        if not isfinite(high_hz) or not 0 < low_hz < high_hz:
-            raise ValueError("Supply increasing, positive, finite band edges in hertz.")
-        if not isfinite(minimum_cycles) or minimum_cycles <= 0:
-            raise ValueError("The minimum cycle count must be positive and finite.")
-        unit = "1" if self.unit == "1" else f"{self.unit}^2"
-        result = BandPower(
-            low_hz, high_hz, minimum_cycles, unit, self.status, detail=self.detail
-        )
-        if self.status != Status.OK or self.support_duration_s is None:
-            return result
-        cycles = self.support_duration_s * low_hz
-        result = replace(
-            result,
-            cycles_at_lower_edge=cycles,
-            samples_per_cycle_at_upper_edge=(1 / self.sampling_interval_s) / high_hz,
-        )
-        if high_hz > 0.5 / self.sampling_interval_s or (
-            self.target_high_hz is not None and high_hz > self.target_high_hz
-        ):
-            return replace(result, status=Status.BAND_EXCEEDS_NYQUIST)
-        if cycles < minimum_cycles:
-            return replace(result, status=Status.INSUFFICIENT_DURATION)
-        return replace(result, power=self._integral(low_hz, high_hz))
-
-    def _integral(self, low_hz: float, high_hz: float) -> float:
-        frequencies = self.frequency_hz
-        # Bound each bin by the midpoints to its neighbors, including a
-        # partial endpoint cell when a band edge cuts across it.
-        midpoints = frequencies[:-1] + np.diff(frequencies) / 2
-        edges = np.r_[
-            2 * frequencies[0] - midpoints[0],
-            midpoints,
-            frequencies[-1] + (frequencies[-1] - midpoints[-1]),
-        ]
-        widths = np.maximum(
-            0.0, np.minimum(edges[1:], high_hz) - np.maximum(edges[:-1], low_hz)
-        )
-        return float(np.sum(widths * self.psd))
 
 
 def _detrended(values: Floats, mode: Detrend) -> Floats:

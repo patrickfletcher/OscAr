@@ -1,39 +1,55 @@
-"""Availability and native records returned by the detector steps."""
+"""Statuses and every public record that a calculation returns."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import TYPE_CHECKING, Literal, Self
+from math import isfinite
+from typing import Literal, Self
 
 import numpy as np
+from numpy.typing import NDArray
 
-from oscarkit.model import ObservationKey
+from oscarkit.model import Observation, ObservationKey
 from oscarkit.settings import ReadoutSettings
 
-if TYPE_CHECKING:
-    from oscarkit._filters import FilterGrid
-    from oscarkit._summaries import DetectorSummary
-    from oscarkit._support import ExcludedSpan
-
+type Floats = NDArray[np.float64]
+type Indices = NDArray[np.intp]
+type Detrend = Literal["none", "constant", "linear"]
 type Detector = Literal["peak", "plateau"]
 type Crossing = Literal["up", "down"]
 type EventKind = Literal["minimum", "maximum", "up", "down"]
 type State = Literal["high", "low", "unknown"]
 
 __all__ = [
+    "Agreement",
+    "AnalysisSupport",
+    "BandPower",
+    "BaselinePiece",
+    "BaselineResult",
     "Crossing",
     "Detector",
     "DetectorCycle",
     "DetectorEvent",
     "DetectorResult",
     "DetectorSegment",
+    "DetectorSummary",
     "EdgeTiming",
     "EventKind",
+    "ExcludedSpan",
+    "FilterGrid",
+    "HarmonicError",
+    "ObservationResult",
+    "PreparedDetectorInput",
     "PreparedSegment",
+    "SampleSummary",
+    "SpectralPeak",
+    "SpectrumResult",
     "State",
     "StateInterval",
+    "StateSummary",
     "Status",
+    "SupportSegment",
     "TimingInterval",
 ]
 
@@ -427,3 +443,469 @@ class DetectorResult:
             if self.up_to_down_fraction_mean is not None
             else Status.NO_CROSSINGS
         )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExcludedSpan:
+    """An excluded run and its neighboring times on the original recording."""
+
+    first_excluded: int
+    last_excluded: int
+    start_s: float
+    end_s: float
+    bridgeable: bool
+
+    def overlaps(self, start_s: float, end_s: float) -> bool:
+        """Test for overlap with the interior of a cycle or state."""
+        return start_s < self.end_s and end_s > self.start_s
+
+
+@dataclass(frozen=True, slots=True)
+class FilterGrid:
+    """The grid used to smooth one selected segment for the detectors."""
+
+    status: Status
+    n_grid: int = 0
+    interval_s: float | None = None
+    detail: str | None = field(default=None, kw_only=True)
+
+
+@dataclass(frozen=True, slots=True)
+class BaselinePiece:
+    """One fit on retained samples within a half-open range of source indices.
+
+    Polynomial coefficients (the anchor for a filtered fit) are in descending
+    powers of (time_s - center_s) / scale_s.
+    The fitted baseline and the root mean square residual use the input units.
+    """
+
+    sample_slice: tuple[int, int]
+    n_support: int
+    status: Status
+    center_s: float | None = None
+    scale_s: float | None = None
+    coefficients: tuple[float, ...] = ()
+    rmse: float | None = None
+    grid_interval_s: float | None = None
+    n_grid: int | None = None
+    unused_tail_s: float | None = None
+    anchor_rmse: float | None = None
+    max_observed_gap_s: float | None = None
+    max_chord_deviation: float | None = None
+    min_abs_level: float | None = None
+    detail: str | None = field(default=None, kw_only=True)
+
+
+@dataclass(frozen=True, slots=True)
+class BaselineResult:
+    """The fitted baseline, measured signal, fit support and unavailable samples."""
+
+    status: Status
+    unit: str
+    pieces: tuple[BaselinePiece, ...]
+    n_unfitted: int
+    n_zero_denominator: int
+    _fitted: bytes | None = field(repr=False)
+    _corrected: bytes = field(repr=False)
+
+    @property
+    def fitted(self) -> Floats | None:
+        """Return the fitted baseline in source units at retained samples."""
+        return None if self._fitted is None else np.frombuffer(self._fitted, np.float64)
+
+    @property
+    def corrected(self) -> Floats:
+        """Return the measured signal, with unavailable native samples marked NaN."""
+        return np.frombuffer(self._corrected, dtype=np.float64)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SupportSegment:
+    """A measured segment and its retained native sample ranges."""
+
+    runs: tuple[tuple[int, int], ...]
+    start_s: float
+    end_s: float
+    observed_duration_s: float
+
+    def indices(self, offset: int) -> Indices:
+        """Return indices relative to the observation start."""
+        return np.concatenate(
+            [np.arange(a - offset, b - offset, dtype=np.intp) for a, b in self.runs]
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AnalysisSupport:
+    """Native support before detector filtering and policy selection."""
+
+    observation: Observation
+    settings: ReadoutSettings
+    baseline: BaselineResult
+    status: Status
+    segments: tuple[SupportSegment, ...]
+    reference_segment: int | None
+    excluded_spans: tuple[ExcludedSpan, ...]
+    n_segments: int
+    n_usable: int
+    n_selected: int
+    n_excluded: int
+
+    @property
+    def observed_duration_s(self) -> float | None:
+        """Sum observed time within the selected runs, leaving out all gaps."""
+        return (
+            sum(s.observed_duration_s for s in self.segments) if self.segments else None
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpectralPeak:
+    """Unique maximum and integrated power inside the specified search range."""
+
+    status: Status
+    low_hz: float | None = None
+    high_hz: float | None = None
+    frequency_hz: float | None = None
+    density: float | None = None
+    power: float | None = None
+    near_edge: bool | None = None
+
+    @property
+    def spectral_period_s(self) -> float | None:
+        """Return the reciprocal of the peak frequency."""
+        return 1 / self.frequency_hz if self.frequency_hz else None
+
+
+@dataclass(frozen=True, slots=True)
+class BandPower:
+    """Power in a requested band, and the duration and sampling that support it."""
+
+    low_hz: float
+    high_hz: float
+    minimum_cycles: float
+    unit: str
+    status: Status
+    power: float | None = None
+    name: str | None = field(default=None, kw_only=True)
+    support_tier: str | None = field(default=None, kw_only=True)
+    peak: SpectralPeak = field(
+        default=SpectralPeak(status=Status.NOT_REQUESTED), kw_only=True
+    )
+    cycles_at_lower_edge: float | None = None
+    samples_per_cycle_at_upper_edge: float | None = None
+    detail: str | None = field(default=None, kw_only=True)
+
+
+@dataclass(frozen=True, slots=True)
+class SpectrumResult:
+    """Hann density on the selected segment, with its native and grid support."""
+
+    key: ObservationKey
+    unit: str
+    sampling_interval_s: float
+    detrend: Detrend
+    status: Status
+    segment: int | None = None
+    sample_slice: tuple[int, int] | None = None
+    observed_slices: tuple[tuple[int, int], ...] = ()
+    n_native: int = 0
+    n_grid: int = 0
+    n_filled: int = 0
+    unused_tail_s: float | None = None
+    support_duration_s: float | None = None
+    target_high_hz: float | None = field(default=None, kw_only=True)
+    n_inserted: int | None = None
+    n_timestamp_adjusted: int | None = None
+    window_coverage: float | None = None
+    unanalyzed_duration_s: float | None = None
+    native_duration_s: float | None = None
+    nfft: int | None = None
+    adaptive: SpectralPeak = field(
+        default=SpectralPeak(status=Status.NOT_REQUESTED), kw_only=True
+    )
+    bands: tuple[BandPower, ...] = field(default=(), kw_only=True)
+    relative_primary_power: float | None = field(default=None, kw_only=True)
+    denominator_low_hz: float | None = field(default=None, kw_only=True)
+    denominator_high_hz: float | None = field(default=None, kw_only=True)
+    relative_primary_status: Status = field(default=Status.NOT_APPLICABLE, kw_only=True)
+    _frequency: bytes = field(default=b"", repr=False)
+    _density: bytes = field(default=b"", repr=False)
+    detail: str | None = field(default=None, kw_only=True)
+
+    @property
+    def frequency_hz(self) -> Floats:
+        """Return the regular evaluation frequencies from zero through Nyquist."""
+        return np.frombuffer(self._frequency, dtype=np.float64)
+
+    @property
+    def psd(self) -> Floats:
+        """Return one-sided power density in squared signal units per hertz."""
+        return np.frombuffer(self._density, dtype=np.float64)
+
+    @property
+    def psd_unit(self) -> str:
+        """Return the density unit for the selected correction."""
+        return "1/Hz" if self.unit == "1" else f"{self.unit}^2/Hz"
+
+    @property
+    def bin_spacing_hz(self) -> float | None:
+        """Return the spacing of the evaluated frequency bins."""
+        if self.nfft is None:
+            return None
+        return (1 / self.sampling_interval_s) / self.nfft
+
+    @property
+    def resolution_hz(self) -> float | None:
+        """Return inverse grid duration, independent of zero padding."""
+        return 1 / self.support_duration_s if self.support_duration_s else None
+
+    @property
+    def total_power(self) -> float | None:
+        """Return the Hann-weighted mean square, including DC and Nyquist."""
+        spacing = self.bin_spacing_hz
+        if spacing is None or self.status != Status.OK:
+            return None
+        return float(np.sum(self.psd * spacing))
+
+    def band_power(
+        self, low_hz: float, high_hz: float, *, minimum_cycles: float = 2.0
+    ) -> BandPower:
+        """Integrate density over bin-cell overlap with an oscillatory band.
+
+        Both edges are positive frequencies in hertz. A supported band can
+        have zero power. A band beyond Nyquist or with too little duration
+        has no reportable power.
+        """
+        if not isfinite(high_hz) or not 0 < low_hz < high_hz:
+            raise ValueError("Supply increasing, positive, finite band edges in hertz.")
+        if not isfinite(minimum_cycles) or minimum_cycles <= 0:
+            raise ValueError("The minimum cycle count must be positive and finite.")
+        unit = "1" if self.unit == "1" else f"{self.unit}^2"
+        result = BandPower(
+            low_hz, high_hz, minimum_cycles, unit, self.status, detail=self.detail
+        )
+        if self.status != Status.OK or self.support_duration_s is None:
+            return result
+        cycles = self.support_duration_s * low_hz
+        result = replace(
+            result,
+            cycles_at_lower_edge=cycles,
+            samples_per_cycle_at_upper_edge=(1 / self.sampling_interval_s) / high_hz,
+        )
+        if high_hz > 0.5 / self.sampling_interval_s or (
+            self.target_high_hz is not None and high_hz > self.target_high_hz
+        ):
+            return replace(result, status=Status.BAND_EXCEEDS_NYQUIST)
+        if cycles < minimum_cycles:
+            return replace(result, status=Status.INSUFFICIENT_DURATION)
+        return replace(result, power=self._integral(low_hz, high_hz))
+
+    def _integral(self, low_hz: float, high_hz: float) -> float:
+        frequencies = self.frequency_hz
+        # Bound each bin by the midpoints to its neighbors, including a
+        # partial endpoint cell when a band edge cuts across it.
+        midpoints = frequencies[:-1] + np.diff(frequencies) / 2
+        edges = np.r_[
+            2 * frequencies[0] - midpoints[0],
+            midpoints,
+            frequencies[-1] + (frequencies[-1] - midpoints[-1]),
+        ]
+        widths = np.maximum(
+            0.0, np.minimum(edges[1:], high_hz) - np.maximum(edges[:-1], low_hz)
+        )
+        return float(np.sum(widths * self.psd))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StateSummary:
+    """Plateau occupancy and complete-state widths have independent support."""
+
+    occupancy_status: Status
+    bounds_status: Status
+    high_width_status: Status
+    low_width_status: Status
+    high_state_occupancy: float | None = None
+    high_state_occupancy_lower: float | None = None
+    high_state_occupancy_upper: float | None = None
+    known_duration_s: float | None = None
+    unknown_duration_s: float | None = None
+    n_complete_high: int | None = None
+    n_complete_low: int | None = None
+    high_width_mean_s: float | None = None
+    low_width_mean_s: float | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DetectorSummary:
+    """Pooled measurements of accepted cycles, with each landmark identified."""
+
+    trough_to_trough: IntervalStatistics
+    cycle_up_to_up: IntervalStatistics
+    span_status: Status
+    down_to_up_status: Status
+    n_up_to_down: int | None
+    n_down_to_up: int | None
+    up_to_down_mean_s: float | None
+    down_to_up_mean_s: float | None
+    outside_span_mean_s: float | None
+    up_to_down_fraction_weighted: float | None
+    amplitude_median: float | None
+    max_slope_mean: float | None
+    min_slope_mean: float | None
+    states: StateSummary
+    n_rejected_cycles: int | None
+    n_analyzed_segments: int | None
+    n_maximum: int | None
+    n_minimum: int | None
+    n_up: int | None
+    n_down: int | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SampleSummary:
+    """Sample accounting and levels across the window and on its reference segment."""
+
+    raw_status: Status
+    corrected_status: Status
+    baseline_status: Status
+    sampling_status: Status
+    n_samples: int
+    n_missing: int
+    n_excluded_finite: int
+    n_observed: int
+    missing_fraction: float | None
+    duration_s: float | None
+    median_step_s: float | None
+    largest_step_s: float | None
+    max_step_deviation_s: float | None
+    n_irregular_steps: int | None
+    raw_start: float | None
+    raw_end: float | None
+    raw_mean: float | None
+    raw_median: float | None
+    baseline_mean: float | None
+    baseline_min: float | None
+    baseline_max: float | None
+    baseline_rmse: float | None
+    n_fit_support: int | None
+    spread_p99_p1: float | None
+    spread_p95_p5: float | None
+    spread_p75_p25: float | None
+    signal_range: float | None
+    reference_spread_p95_p5: float | None
+    reference_rms_variation: float | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PreparedDetectorInput:
+    """Corrected and optionally filtered samples on the observation's native clock."""
+
+    support: AnalysisSupport
+    spectrum: SpectrumResult
+    segments: tuple[PreparedSegment, ...]
+    status: Status
+    _values: bytes = field(repr=False)
+
+    @property
+    def observation(self) -> Observation:
+        """Return the native input."""
+        return self.support.observation
+
+    @property
+    def settings(self) -> ReadoutSettings:
+        """Return the settings the input was prepared with."""
+        return self.support.settings
+
+    @property
+    def baseline(self) -> BaselineResult:
+        """Return the baseline that corrected the input."""
+        return self.support.baseline
+
+    @property
+    def reference_segment(self) -> int | None:
+        """Return the index of the reference segment."""
+        return self.support.reference_segment
+
+    @property
+    def excluded_spans(self) -> tuple[ExcludedSpan, ...]:
+        """Return every excluded span in the observation."""
+        return self.support.excluded_spans
+
+    @property
+    def values(self) -> Floats:
+        """Return read-only detector input, with NaN outside prepared support."""
+        return np.frombuffer(self._values, dtype=np.float64)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HarmonicError:
+    """Absolute frequency difference in native resolution cells."""
+
+    harmonic: int
+    error_cells: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Agreement:
+    """Reference timing, differences by harmonic, and the closest supported match."""
+
+    status: Status
+    reference_crossing_to_crossing_mean_s: float | None = None
+    errors: tuple[HarmonicError, ...] = ()
+    fundamental_difference_cells: float | None = None
+    smallest_error_cells: float | None = None
+    matched_harmonic: int | None = None
+    agrees: bool | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ObservationResult:
+    """The prepared observation and both detectors' measurements."""
+
+    prepared: PreparedDetectorInput
+    peak: DetectorResult
+    plateau: DetectorResult
+    samples: SampleSummary
+    peak_agreement: Agreement
+    plateau_agreement: Agreement
+    detector_difference_cells: float | None
+
+    def features(self) -> dict[str, str | float | int | bool | None]:
+        """Return the same scalar feature row that a standalone export writes."""
+        from oscarkit._columns import features
+
+        return features(self)
+
+    @property
+    def support(self) -> AnalysisSupport:
+        """Return the selected support shared by every method."""
+        return self.prepared.support
+
+    @property
+    def spectrum(self) -> SpectrumResult:
+        """Return the unsmoothed reference spectrum."""
+        return self.prepared.spectrum
+
+    @property
+    def observation(self) -> Observation:
+        """Return the native input and its recording identity."""
+        return self.prepared.observation
+
+    @property
+    def settings(self) -> ReadoutSettings:
+        """Return the settings supplied to the calculation."""
+        return self.prepared.settings
+
+    @property
+    def baseline(self) -> BaselineResult:
+        """Return the baseline used to prepare detector input."""
+        return self.prepared.baseline
+
+    @property
+    def baseline_level(self) -> float | None:
+        """Return the fitted level when one constant was fitted."""
+        pieces = self.baseline.pieces
+        if len(pieces) == 1 and len(pieces[0].coefficients) == 1:
+            return pieces[0].coefficients[0]
+        return None

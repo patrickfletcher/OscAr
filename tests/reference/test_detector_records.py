@@ -11,9 +11,8 @@ import pytest
 
 from oscarkit import Status, detect_peaks, detect_plateaus, prepare_detector_input
 from oscarkit._agreement import event_spectrum_agreement
-from oscarkit._spectrum import SpectrumResult
 from oscarkit.model import Observation, window_slice
-from oscarkit.results import DetectorEvent, DetectorResult
+from oscarkit.results import DetectorEvent, DetectorResult, SpectrumResult
 from oscarkit.settings import (
     BaselineSettings,
     DetectorInputSettings,

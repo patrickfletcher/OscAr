@@ -1,6 +1,6 @@
 """Fit baselines on native samples and express a readout relative to its baseline."""
 
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -9,7 +9,7 @@ from oscarkit._filters import usable_lowpass
 from oscarkit._rules import FRACTIONAL_DIVISOR_ATOL, GAP_ATOL_S, GRID_FLOOR_ATOL
 from oscarkit._support import split_segments
 from oscarkit.model import Observation
-from oscarkit.results import Status
+from oscarkit.results import BaselinePiece, BaselineResult, Status
 from oscarkit.settings import (
     AnchoredButterworthFit,
     BaselineSettings,
@@ -18,55 +18,6 @@ from oscarkit.settings import (
 )
 
 type Floats = NDArray[np.float64]
-
-
-@dataclass(frozen=True, slots=True)
-class BaselinePiece:
-    """One fit on retained samples within a half-open range of source indices.
-
-    Polynomial coefficients (the anchor for a filtered fit) are in descending
-    powers of (time_s - center_s) / scale_s.
-    The fitted baseline and the root mean square residual use the input units.
-    """
-
-    sample_slice: tuple[int, int]
-    n_support: int
-    status: Status
-    center_s: float | None = None
-    scale_s: float | None = None
-    coefficients: tuple[float, ...] = ()
-    rmse: float | None = None
-    grid_interval_s: float | None = None
-    n_grid: int | None = None
-    unused_tail_s: float | None = None
-    anchor_rmse: float | None = None
-    max_observed_gap_s: float | None = None
-    max_chord_deviation: float | None = None
-    min_abs_level: float | None = None
-    detail: str | None = field(default=None, kw_only=True)
-
-
-@dataclass(frozen=True, slots=True)
-class BaselineResult:
-    """The fitted baseline, measured signal, fit support and unavailable samples."""
-
-    status: Status
-    unit: str
-    pieces: tuple[BaselinePiece, ...]
-    n_unfitted: int
-    n_zero_denominator: int
-    _fitted: bytes | None = field(repr=False)
-    _corrected: bytes = field(repr=False)
-
-    @property
-    def fitted(self) -> Floats | None:
-        """Return the fitted baseline in source units at retained samples."""
-        return None if self._fitted is None else np.frombuffer(self._fitted, np.float64)
-
-    @property
-    def corrected(self) -> Floats:
-        """Return the measured signal, with unavailable native samples marked NaN."""
-        return np.frombuffer(self._corrected, dtype=np.float64)
 
 
 def _fit_polynomial(

@@ -14,6 +14,7 @@ import numpy as np
 from oscarkit._curation import (
     AfterGap,
     ExcludedTimeSpan,
+    ProjectState,
     RecordingDecisions,
     Roi,
     SampleExclusion,
@@ -33,7 +34,6 @@ from oscarkit.model import (
     TimeBase,
     Window,
 )
-from oscarkit.session import _State
 from oscarkit.settings import _toml, parse_settings, settings_text
 
 PROJECT = "project.toml"
@@ -223,7 +223,7 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
     return files
 
 
-def encode(state: _State, *, include_source: bool = True) -> dict[str, bytes]:
+def encode(state: ProjectState, *, include_source: bool = True) -> dict[str, bytes]:
     """Serialize one complete project, optionally omitting normalized samples."""
     project = _toml_fields(
         {
@@ -358,7 +358,7 @@ def _rule(row: dict[str, str]) -> SampleExclusion:
     raise ProjectError("Unknown sample exclusion kind.")
 
 
-def decode(files: dict[str, bytes]) -> _State:
+def decode(files: dict[str, bytes]) -> ProjectState:
     """Read every recording and verify curation against native samples."""
     project = tomllib.loads(files[PROJECT].decode("utf8"))
     fields = tuple(project["metadata_fields"])
@@ -433,7 +433,7 @@ def decode(files: dict[str, bytes]) -> _State:
         )
     if covered != files.keys():
         raise ProjectError("The recording table and project folders disagree.")
-    state = _State(
+    state = ProjectState(
         project["project_id"],
         tuple(entries),
         parse_settings(files[SETTINGS].decode("utf8")),

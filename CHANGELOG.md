@@ -101,6 +101,8 @@ inspector that use the same calculation.
 - Exports write `spectra.csv` only when `include_spectra=True`. The manifest
   lists each recording's source once, under `sources`.
 - `ConflictError` is removed; use `ProjectConflictError`.
+- Every public result record, from `ObservationResult` to `SpectrumResult`,
+  `BaselineResult` and `AnalysisSupport`, is defined in `oscarkit.results`.
 - Moved the MATLAB toolbox to `matlab/` and froze it. The tag `matlab-final`
   marks its last commit at the repository root.
 
