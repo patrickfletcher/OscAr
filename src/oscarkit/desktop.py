@@ -31,11 +31,11 @@ from oscarkit.io import (
     LayoutOptions,
     MappingRequiredError,
     SheetSelectionError,
-    _reimport_channels,
     load_column_mapping,
     load_settings,
     read_csv,
     read_workbook,
+    reimport_channel_keys,
 )
 from oscarkit.model import Recording, SignalColumn, Window
 from oscarkit.results import DetectorEvent, ObservationResult
@@ -576,7 +576,7 @@ class Inspector(W.QMainWindow):
             return
         # Carry channel labels and a declared interval forward. Resolve columns
         # and rows on the new file.
-        options = LayoutOptions(channel_keys=_reimport_channels(draft.recording))
+        options = LayoutOptions(channel_keys=reimport_channel_keys(draft.recording))
         imported = self._read_path(
             Path(path), options, None, draft.recording.timebase.declared_interval_s
         )

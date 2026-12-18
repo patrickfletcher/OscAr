@@ -25,9 +25,9 @@ from oscarkit.io import (
     ColumnMapping,
     ImportResult,
     ReaderError,
-    _reimport_channels,
     classify_row,
     column_mapping,
+    reimport_channel_keys,
 )
 from oscarkit.model import FromChannel, ReadoutSpec
 
@@ -108,7 +108,7 @@ def test_channel_alias_renames_a_sole_ratio_column(tmp_path: Path) -> None:
     options = LayoutOptions(channel_keys={"ratio": "signal"})
     rec = read_csv(path, options, recording_id="solo").recording
     assert [c.channel for c in rec.columns] == ["signal"]
-    assert _reimport_channels(rec) == {"ratio": "signal"}
+    assert reimport_channel_keys(rec) == {"ratio": "signal"}
 
 
 def test_clock_reset_follows_the_time_column(tmp_path: Path) -> None:

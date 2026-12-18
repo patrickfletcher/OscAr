@@ -45,7 +45,9 @@ inspector that use the same calculation.
   window conditions, inclusion at four scopes with reasons, notes and sample
   exclusions. Edits can be undone. Saves are atomic, recover after an
   interruption and detect files changed outside OscarKit. Re-import matches
-  ROIs by name and asks about the rest.
+  ROIs by name and asks about the rest. `oscarkit.io.reimport_channel_keys`
+  returns the channel keys that `LayoutOptions` needs to read a replacement
+  source.
 - Exports of features, events, cycles, segments, states,
   supplementary points, timing intervals and spectra. Each carries a data
   dictionary, and a manifest with the package version and source-control

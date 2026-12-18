@@ -647,8 +647,12 @@ def _named_rois(recording: Recording) -> set[str]:
     return named - uncertain
 
 
-def _reimport_channels(recording: Recording) -> dict[str, str]:
-    """Keep saved aliases and unambiguous channel names when rereading a file."""
+def reimport_channel_keys(recording: Recording) -> dict[str, str]:
+    """Return the `LayoutOptions` channel keys that read a replacement source.
+
+    Saved aliases and unambiguous channel names carry over, so the replacement
+    keeps the recording's channel keys.
+    """
     aliases = {name: {key} for name, key in recording.source.selection.aliases}
     for column in recording.columns:
         if match := _metafluor.source_names(column.label):
@@ -673,4 +677,5 @@ __all__ = [
     "load_settings",
     "read_csv",
     "read_workbook",
+    "reimport_channel_keys",
 ]

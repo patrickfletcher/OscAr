@@ -371,9 +371,11 @@ existing folder, and adding a recording refuses an existing recording ID. The
 [project tests](../../tests/contracts/test_project.py) exercise interruptions and
 conflicts.
 
-**Re-import.** `preview_reimport` reports added, missing and ambiguous ROIs. A
-replacement source is staged only with explicit matches for uncertain ROIs,
-and decisions move with their ROI. Working.
+**Re-import.** `reimport_channel_keys` returns the channel keys that
+`LayoutOptions` needs to read a replacement source. `preview_reimport`
+reports added, missing and ambiguous ROIs. A replacement source is staged
+only with explicit matches for uncertain ROIs, and decisions move with their
+ROI. Working.
 
 **Single user, no review records.** One person edits a project at a time, and
 the lock prevents a second writer. Notes and reasons record what was done and
