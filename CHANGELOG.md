@@ -58,7 +58,9 @@ inspector that use the same calculation.
   reason, undoes, saves, re-imports and exports. Linked plots show the
   raw samples, fitted baseline, corrected signal and detector input for
   each readout. Measurements run in the background as you select recordings,
-  windows and ROIs.
+  windows and ROIs. Compare two readouts on separate vertical axes, inspect
+  events from both detectors and navigate with the keyboard. Display choices
+  are local to each project on your computer. [Inspector controls](docs/peaks.md#follow-one-roi-across-windows)
 - A manufactured practice recording with a measurement script, and a
   walkthrough from a peak on screen to its row in Excel.
   [Walkthrough](docs/getting-started.md)

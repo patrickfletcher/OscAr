@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import math
 import sys
 from collections.abc import Callable
 from dataclasses import replace
@@ -12,8 +10,8 @@ from pathlib import Path
 from typing import Any, override
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import QSettings, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QKeySequence
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QKeyEvent, QKeySequence
 
 from oscarkit import Draft, Project, ProjectConflictError, create_example
 from oscarkit.io import (
@@ -32,9 +30,13 @@ from oscarkit.settings import (
 )
 
 from .dialogs import edit_window, reconcile_source
+from .display import DisplayMenu, restore_display, save_display
 from .jobs import BackgroundCompute
-from .model import ComputeService, InspectorModel, ModelEvent
-from .plots import Point, ReadoutPlots
+from .model import ComputeService, InspectorModel, ModelEvent, Navigation
+from .overlay import ReadoutOverlay
+from .plots import ReadoutPlots
+from .points import Point
+from .preferences import RecordingView, time_text
 from .sources import MappingOptions, read_path
 from .style import PlotStyle
 
@@ -89,10 +91,16 @@ class Inspector(W.QMainWindow):
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.redo_action = edit_menu.addAction("Redo", self._redo)
         self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
-        self.view_menu = self.menuBar().addMenu("View")
-        self.separate = self.view_menu.addAction("Separate detector input panel")
-        self.separate.setCheckable(True)
-        self.separate.toggled.connect(self._separate)
+        self.view_menu = DisplayMenu(self)
+        self.menuBar().addMenu(self.view_menu)
+        self.view_menu.changed.connect(self._display_changed)
+        self.view_menu.fit.triggered.connect(self._fit_recording)
+        self.view_menu.follow.triggered.connect(self._follow_window)
+        self.overlay: ReadoutOverlay | None = None
+        self._displayed: str | None = None
+        app = W.QApplication.instance()
+        if app:
+            app.installEventFilter(self)
         central = W.QWidget()
         self.setCentralWidget(central)
         layout = W.QVBoxLayout(central)
@@ -131,6 +139,12 @@ class Inspector(W.QMainWindow):
         edits.addWidget(W.QLabel("Baseline"))
         edits.addWidget(self.baseline)
         edits.addWidget(self.crossings)
+        points = W.QPushButton("Event points…")
+        points.clicked.connect(self.view_menu.show_points.trigger)
+        edits.addWidget(points)
+        self.overlay_button = W.QToolButton()
+        self.overlay_button.setDefaultAction(self.view_menu.options["overlay"])
+        edits.addWidget(self.overlay_button)
         edits.addStretch()
         self.add_window_button = W.QPushButton("Add window…")
         self.edit_window_button = W.QPushButton("Edit bounds…")
@@ -164,7 +178,7 @@ class Inspector(W.QMainWindow):
         self.add_window_button.clicked.connect(lambda: self._edit_window(add=True))
         self.edit_window_button.clicked.connect(lambda: self._edit_window())
         self.exclude_button.clicked.connect(self._exclude_roi)
-        self.crossings.toggled.connect(self.draw_results)
+        self.crossings.toggled.connect(self._crossings)
         self.events.currentIndexChanged.connect(self.show_event)
         self._update_controls()
 
@@ -247,33 +261,105 @@ class Inspector(W.QMainWindow):
         self._remember_view()
         if self._unsubscribe:
             self._unsubscribe()
-        for plots in self.plots.values():
-            self.trace_layout.removeWidget(plots)
-            plots.hide()
-            plots.deleteLater()
-        self.plots.clear()
         self.model = InspectorModel(draft, project, self.compute)
+        restore_display(self.model)
+        self.view_menu.restore(self.model.preferences, len(draft.readouts))
+        self.overlay_button.setVisible(len(draft.readouts) == 2)
         self._unsubscribe = self.model.subscribe(self._changed)
-        for index, spec in enumerate(draft.readouts):
+        self._displayed = None
+        self._build_plots(self.model)
+        self._changed(ModelEvent())
+
+    def _build_plots(self, model: InspectorModel) -> None:
+        while item := self.trace_layout.takeAt(0):
+            widget = item.widget()
+            if widget:
+                widget.hide()
+                widget.deleteLater()
+        self.plots.clear()
+        self.overlay = None
+        self.plot_style = PlotStyle.for_theme(dark="dark" in model.preferences.layers)
+        for index, spec in enumerate(model.draft.readouts):
             plots = ReadoutPlots(spec, index, self.plot_style)
             self.plots[spec.key] = plots
             self.trace_layout.addWidget(plots, 1)
-            plots.separate_input(self.separate.isChecked())
             plots.markers.sigClicked.connect(self._select_marker)
             for plot in plots.panels:
                 if plot is not self.time_axis:
                     plot.setXLink(self.time_axis)
-        self._changed(ModelEvent())
-        self._restore_view()
+        if len(self.plots) == 2:
+            self.overlay = ReadoutOverlay(self.plot_style)
+            self.trace_layout.addWidget(self.overlay, 1)
+            self.overlay.hide()
 
     @property
     def time_axis(self) -> Any:
-        """Return the first raw plot to which all time axes are linked."""
+        """Return the visible time axis, always in native seconds."""
+        if self.overlay and not self.overlay.isHidden():
+            return self.overlay.raw.plot
         return next(iter(self.plots.values())).raw
 
-    def _separate(self, visible: bool) -> None:
-        for plots in self.plots.values():
-            plots.separate_input(visible)
+    def _crossings(self, checked: bool) -> None:
+        for kind in ("up", "down"):
+            self.view_menu.options[kind].setChecked(checked)
+
+    def _display_changed(self) -> None:
+        if self.model is None:
+            return
+        self._capture()
+        old = self.model.preferences
+        self.model.preferences = self.view_menu.preferences()
+        if ("dark" in old.layers) != ("dark" in self.model.preferences.layers):
+            self._build_plots(self.model)
+        self._displayed = None
+        self._changed(ModelEvent())
+
+    def _fit_recording(self) -> None:
+        self.view_menu.follow.setChecked(False)
+        self._follow_window(False)
+
+    def _follow_window(self, checked: bool) -> None:
+        if not self.model:
+            return
+        window = self.model.window
+        if checked and window:
+            bounds = (window.start_s, window.end_s)
+        else:
+            t = self.model.draft.recording.timebase.time_s
+            bounds = (float(t[0]), float(t[-1]))
+        self.time_axis.setXRange(*bounds, padding=0.02)
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Leave navigation keys with text and numeric editors while typing."""
+        if (
+            event.type() == QEvent.Type.KeyPress
+            and isinstance(event, QKeyEvent)
+            and isinstance(watched, W.QWidget)
+            and watched.window() is self
+            and self.model is not None
+        ):
+            if isinstance(
+                self.focusWidget(),
+                (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit, W.QAbstractSpinBox),
+            ):
+                return False
+            ctrl, alt = (
+                Qt.KeyboardModifier.ControlModifier,
+                Qt.KeyboardModifier.AltModifier,
+            )
+            step = {
+                (ctrl, Qt.Key.Key_Left): Navigation.PREVIOUS_WINDOW,
+                (ctrl, Qt.Key.Key_Right): Navigation.NEXT_WINDOW,
+                (ctrl, Qt.Key.Key_Up): Navigation.PREVIOUS_ROI,
+                (ctrl, Qt.Key.Key_Down): Navigation.NEXT_ROI,
+                (alt, Qt.Key.Key_Left): Navigation.PREVIOUS_RECORDING,
+                (alt, Qt.Key.Key_Right): Navigation.NEXT_RECORDING,
+            }.get((event.modifiers(), Qt.Key(event.key())))
+            if step:
+                self.model.navigate(step)
+                return True
+        return super().eventFilter(watched, event)
 
     def _select(self) -> None:
         if not self.model:
@@ -302,6 +388,18 @@ class Inspector(W.QMainWindow):
             return
         self._redraw.stop()
         draft, s = model.draft, model.selection
+        switching = self._displayed != s.recording_id
+        if switching:
+            self._capture()
+            self._displayed = s.recording_id
+        layers = model.preferences.layers
+        with QSignalBlocker(self.crossings):
+            self.crossings.setChecked({"up", "down"} <= layers)
+        overlay = self.overlay is not None and "overlay" in layers
+        if self.overlay:
+            self.overlay.setVisible(overlay)
+        for plots in self.plots.values():
+            plots.setVisible(not overlay)
         _choices(
             self.recordings,
             [
@@ -315,7 +413,8 @@ class Inspector(W.QMainWindow):
             [("Full recording", None)]
             + [
                 (
-                    f"{w.window_id}  ·  {w.start_s:g} to {w.end_s:g} s  {w.condition}",
+                    f"{w.window_id}  ·  {time_text(w.start_s, model.time_unit)} to "
+                    f"{time_text(w.end_s, model.time_unit)}  {w.condition}",
                     w.window_id,
                 )
                 for w in draft.windows
@@ -338,6 +437,15 @@ class Inspector(W.QMainWindow):
         for plots in self.plots.values():
             plots.show_recording(model)
         self.draw_results()
+        if switching:
+            state = model.views.get(s.recording_id, RecordingView())
+            self.view_menu.follow.setChecked(state.follow)
+            if state.time_range_s is not None:
+                self.time_axis.setXRange(*state.time_range_s, padding=0)
+            else:
+                self._follow_window(False)
+        if self.view_menu.follow.isChecked():
+            self._follow_window(True)
 
     def _show_baseline(self, choice: BaselineSettings) -> None:
         self.baseline.blockSignals(True)
@@ -388,7 +496,7 @@ class Inspector(W.QMainWindow):
     def _edit_window(self, *, add: bool = False) -> None:
         if self.model:
             current = None if add else self.model.window
-            edited = edit_window(self, self.model.draft, current)
+            edited = edit_window(self, self.model.draft, current, self.model.time_unit)
             if edited:
                 draft, name = edited
                 self.model.apply(lambda _: draft, window_id=name)
@@ -526,49 +634,18 @@ class Inspector(W.QMainWindow):
             return self.save_project()
         return action == buttons.Discard
 
-    def _view_key(self, project: Project) -> str:
-        digest = hashlib.sha256(str(project.path).encode("utf-8")).hexdigest()
-        return f"project-view/{digest}"
-
-    def _remember_view(self) -> None:
-        if self.project is not None and self.model is not None:
-            column = self.model.selection
-            x, y = self.time_axis.viewRange()
-            QSettings("OscarKit", "Inspector").setValue(
-                self._view_key(self.project),
-                [
-                    column.window_id or "",
-                    column.roi_id,
-                    column.readout,
-                    *map(str, x + y),
-                ],
+    def _capture(self) -> None:
+        if self.model and self._displayed:
+            left, right = self.time_axis.viewRange()[0]
+            self.model.views[self._displayed] = RecordingView(
+                time_range_s=(left, right),
+                follow=self.view_menu.follow.isChecked(),
             )
 
-    def _restore_view(self) -> None:
-        if self.project is None or self.draft is None or self.model is None:
-            return
-        values = QSettings("OscarKit", "Inspector").value(self._view_key(self.project))
-        if isinstance(values, list) and len(values) == 7:
-            name, roi, channel, x0, x1, y0, y1 = values
-            if name and name not in {w.window_id for w in self.draft.windows}:
-                return
-            if (roi, channel) in {
-                (c.roi_id, r.key)
-                for c in self.draft.recording.columns
-                for r in self.draft.readouts
-                if c.channel == r.expr.channel
-            }:
-                self.model.select(window_id=name or None, roi_id=roi, readout=channel)
-                try:
-                    left, right, bottom, top = map(float, (x0, x1, y0, y1))
-                except (ValueError, TypeError):
-                    return
-                if all(map(math.isfinite, (left, right, bottom, top))) and (
-                    left < right and bottom < top
-                ):
-                    self.time_axis.setRange(
-                        xRange=(left, right), yRange=(bottom, top), padding=0
-                    )
+    def _remember_view(self) -> None:
+        if self.model:
+            self._capture()
+            save_display(self.model)
 
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -590,7 +667,15 @@ class Inspector(W.QMainWindow):
         self._update_controls()
         s = model.selection
         for plots in self.plots.values():
-            plots.show_results(model, crossings=self.crossings.isChecked())
+            plots.show_results(model)
+        if self.overlay and not self.overlay.isHidden():
+            window = model.window
+            self.overlay.draw(
+                tuple(self.plots.values()),
+                model.time_unit,
+                model.preferences.layers,
+                (window.start_s, window.end_s) if window else None,
+            )
         active = self.plots[s.readout]
         previous = self.events.currentData()
         with QSignalBlocker(self.events):
@@ -600,12 +685,14 @@ class Inspector(W.QMainWindow):
                     continue
                 e = point.event
                 self.events.addItem(
-                    f"{point.window or 'Full recording'} · {e.kind} · {e.time_s:g} s",
+                    f"{e.detector.capitalize()} · {e.kind} · "
+                    f"{time_text(e.time_s, model.time_unit)}",
                     point,
                 )
                 if point == previous:
                     self.events.setCurrentIndex(self.events.count() - 1)
         self.detail.clear()
+        self.detail.setToolTip("")
         self.show_event(self.events.currentIndex())
         measured = model.current
         if measured is None:
@@ -619,11 +706,11 @@ class Inspector(W.QMainWindow):
         elif measured.result is None:
             text = "Excluded · " + "; ".join(reason for _, reason in measured.scopes)
         else:
-            text = self._summary(measured.result)
+            text = self._summary(measured.result, model.time_unit)
         self.summary.setText(text)
 
     @staticmethod
-    def _summary(result: ObservationResult) -> str:
+    def _summary(result: ObservationResult, unit: str) -> str:
         peak, obs = result.peak, result.observation
         period = peak.timing.crossing_to_crossing_mean_s
         counts = (
@@ -632,7 +719,7 @@ class Inspector(W.QMainWindow):
             else f"{peak.n_cycles} complete cycles"
         )
         timing = (
-            f"{period:g} s crossing interval"
+            f"{time_text(period, unit)} crossing interval"
             + (
                 ""
                 if peak.timing.enough_adjacent_intervals
@@ -654,7 +741,7 @@ class Inspector(W.QMainWindow):
     def _select_marker(self, _item: object, points: list[Any], _event: object) -> None:
         if len(points) and self.model:
             point: Point = points[0].data()
-            self.model.select(window_id=point.window, readout=point.readout)
+            self.model.select(window_id=point.window, readout=point.observation.readout)
             for i in range(self.events.count()):
                 if self.events.itemData(i) == point:
                     self.events.setCurrentIndex(i)
@@ -663,15 +750,16 @@ class Inspector(W.QMainWindow):
     def show_event(self, index: int) -> None:
         """Show the original sample and confirmation for the selected event."""
         point = self.events.itemData(index)
-        if not isinstance(point, Point):
+        if not isinstance(point, Point) or not self.model:
             return
         e = point.event
-        self.plots[point.readout].focus.setData([e.time_s], [e.value])
+        self.plots[point.observation.readout].focus.setData([e.time_s], [e.value])
         confirmation = (
             "unconfirmed"
             if e.confirmed_s is None
-            else f"confirmed at {e.confirmed_s:g} s"
+            else f"confirmed at {time_text(e.confirmed_s, self.model.time_unit)}"
         )
+        self.detail.setToolTip(point.tooltip)
         self.detail.setText(
             f"Sample {e.sample}  ·  value {e.value:.6g}  ·  {confirmation}"
             + ("  ·  censored" if e.censored else "")

@@ -1,7 +1,6 @@
 """Draw library samples at their native times. Break lines at gaps and run ends."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -12,9 +11,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from oscarkit.model import ReadoutSpec
-from oscarkit.results import DetectorEvent, ObservationResult
+from oscarkit.results import ObservationResult
 
 from .model import InspectorModel
+from .points import Point, event_point_tooltip, event_points
+from .preferences import TIME_UNITS
 from .style import PlotStyle, pen
 
 type Array = NDArray[np.float64]
@@ -54,15 +55,6 @@ def detector_trace(results: Iterable[ObservationResult]) -> Trace:
                 part = slice(start - obs.sample_offset, stop - obs.sample_offset)
                 traces.append((obs.time_s[part], result.prepared.values[part]))
     return joined(traces)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Point:
-    """Keep the window and readout attached to each clickable event."""
-
-    window: str | None
-    readout: str
-    event: DetectorEvent
 
 
 def panel(style: PlotStyle) -> Any:
@@ -128,7 +120,12 @@ class ReadoutPlots(W.QWidget):
         self.input_line = self.detector.plot(
             pen=pen(style.detector, 1.6), connect="finite"
         )
-        self.markers = pg.ScatterPlotItem()
+        self.markers = pg.ScatterPlotItem(
+            hoverable=True,
+            tip=event_point_tooltip,
+            hoverSize=13,
+            hoverPen=pen(style.focus, 2),
+        )
         self.focus = pg.ScatterPlotItem(size=17, pen=pen(style.focus, 2), brush=None)
         for item in (self.markers, self.focus):
             self.corrected.addItem(item)
@@ -136,18 +133,36 @@ class ReadoutPlots(W.QWidget):
         self.points: list[Point] = []
         self._annotations: list[tuple[Any, Any]] = []
         self._context: dict[str, tuple[Any, Any]] = {}
-        self.separate_input(False)
+        self._scaled: set[Any] = set()
+        self.separate_input(False, "s")
 
-    def separate_input(self, visible: bool) -> None:
+    def separate_input(self, visible: bool, unit: str) -> None:
         """Offer a separate detector panel while keeping events on the signal."""
         self.detector.setVisible(visible)
-        self.corrected.setLabel("bottom", "" if visible else "Source time (s)")
-        self.detector.setLabel("bottom", "Source time (s)")
+        for plot in self.panels:
+            plot.getAxis("bottom").setScale(1 / TIME_UNITS[unit])
+        for plot in (self.corrected, self.detector):
+            label = (
+                "" if visible and plot is self.corrected else f"Source time ({unit})"
+            )
+            plot.setLabel("bottom", label, color=self.plot_style.foreground)
 
     def show_recording(self, model: InspectorModel) -> None:
         """Draw native samples before any calculation returns."""
         draft, s = model.draft, model.selection
         rec = draft.recording
+        layers = model.preferences.layers
+        for curve in (
+            self.raw_line,
+            self.corrected_line,
+            self.baseline,
+            self.input_line,
+            self.detector_line,
+        ):
+            curve.opts["antialias"] = "smooth" in layers
+        self.separate_input("separate" in layers, model.time_unit)
+        self.detector_line.setVisible("detector" in layers)
+        self.baseline.setVisible("baseline" in layers)
         gap = draft.settings_for(self.spec.key).sampling.max_gap_intervals
         self.gap_s = gap * rec.timebase.sampling_interval_s
         self.raw_line.clear()
@@ -165,6 +180,8 @@ class ReadoutPlots(W.QWidget):
             if col.roi_id == s.roi_id:
                 curve = self.raw_line
             else:
+                if "context" not in layers:
+                    continue
                 if col.roi_id not in self._context:
                     self._context[col.roi_id] = (
                         self.raw.plot(connect="finite"),
@@ -216,7 +233,7 @@ class ReadoutPlots(W.QWidget):
             self.raw.addItem(line_item, ignoreBounds=True)
             self._annotations.append((self.raw, line_item))
 
-    def show_results(self, model: InspectorModel, *, crossings: bool) -> None:
+    def show_results(self, model: InspectorModel) -> None:
         """Rebuild derived curves only from measurements for the current inputs."""
         s = model.selection
         key = self.spec.key
@@ -245,9 +262,7 @@ class ReadoutPlots(W.QWidget):
                     else result.peak.status.description
                 )
                 self.points.extend(
-                    Point(window=window, readout=key, event=e)
-                    for e in result.peak.events
-                    if crossings or e.kind in ("maximum", "minimum")
+                    event_points(result, window, model.preferences, model.time_unit)
                 )
             labels.append(f"{name} · {state}")
         self.title.setText(f"{self.spec.label}    |    " + "     ".join(labels))
@@ -280,7 +295,14 @@ class ReadoutPlots(W.QWidget):
         active = model.measurement(s.window_id, s.roi_id, key)
         for roi, (_, curve) in self._context.items():
             peer = model.measurement(s.window_id, roi, key)
-            if active and active.result and roi != s.roi_id and peer and peer.result:
+            if (
+                "context" in model.preferences.layers
+                and active
+                and active.result
+                and roi != s.roi_id
+                and peer
+                and peer.result
+            ):
                 r = peer.result
                 curve.setData(
                     *display_trace(
@@ -289,18 +311,44 @@ class ReadoutPlots(W.QWidget):
                 )
             else:
                 curve.clear()
+        # Newly created axes have a 0 to 1 range. Fit the first available
+        # data even when the user wants to keep the scale across selections.
+        for plot, curve in zip(
+            self.panels,
+            (self.raw_line, self.corrected_line, self.input_line),
+            strict=True,
+        ):
+            fit_y = "fit_y" in model.preferences.layers
+            if (
+                plot not in self._scaled
+                and curve.yData is not None
+                and np.isfinite(curve.yData).any()
+            ):
+                plot.enableAutoRange(axis="y", enable=True)
+                plot.getViewBox().updateAutoRange()
+                self._scaled.add(plot)
+            plot.enableAutoRange(axis="y", enable=fit_y)
         self.focus.clear()
         shapes = {"maximum": "t1", "minimum": "t", "up": "s", "down": "o"}
+        plateau = {"maximum": "star", "minimum": "d", "up": "+", "down": "x"}
+        self.corrected.getViewBox().setToolTip("")
         self.markers.setData(
             [
                 {
                     "pos": (p.event.time_s, p.event.value),
                     "data": p,
-                    "symbol": shapes[p.event.kind],
-                    "brush": None if p.event.censored else self.plot_style.peak,
-                    "pen": self.plot_style.peak,
+                    "symbol": (shapes if p.event.detector == "peak" else plateau)[
+                        p.event.kind
+                    ],
+                    "brush": None if p.event.censored else color,
+                    "pen": color,
                     "size": self.plot_style.marker_size,
                 }
                 for p in self.points
+                for color in [
+                    self.plot_style.peak
+                    if p.event.detector == "peak"
+                    else self.plot_style.plateau
+                ]
             ]
         )

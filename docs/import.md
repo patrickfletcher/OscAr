@@ -17,7 +17,9 @@ For example, suppose column A holds times in minutes and column B holds the
 ratio for ROI 4. Choose time column **1**, unit **min**, and enter
 `R4=2` for the ratio. If row 1 starts with a time and a ratio, leave the
 heading box clear. That row is your first sample. Use the unit from the
-acquisition settings or recording notes. The inspector displays time in seconds.
+acquisition settings or recording notes. The inspector starts in the file's time unit.
+Use **View → Time unit** to change the axis, window fields and event labels.
+Exported times use seconds.
 
 If **Sampling interval** opens, no single step between samples is the most
 common one. Enter the interval from your acquisition settings, in seconds.

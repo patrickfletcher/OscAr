@@ -24,6 +24,25 @@ class PlotStyle:
     focus: str = "#212a32"
     marker_size: int = 9
 
+    @classmethod
+    def for_theme(cls, *, dark: bool) -> "PlotStyle":
+        """Keep the same cues in both plot themes."""
+        if not dark:
+            return cls()
+        return cls(
+            background="#15232f",
+            foreground="#e8f0f4",
+            readouts=("#69d5ef", "#ffb097", "#6fe3ba", "#caafff"),
+            baseline="#f4c35e",
+            detector="#d0acff",
+            context="#627989",
+            parent="#bfd0db",
+            peak="#ff8395",
+            plateau="#81bcff",
+            focus="#ffffff",
+            window="#8bd1e2",
+        )
+
     def raw(self, index: int) -> QPen:
         """Identify a readout by its title, color and line pattern."""
         pattern = Qt.PenStyle.DashDotLine if index % 2 else Qt.PenStyle.SolidLine

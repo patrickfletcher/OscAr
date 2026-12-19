@@ -11,28 +11,28 @@ to find one peak, then check its time against the exported Excel-readable table.
 2. Choose **Open example…** and select a folder where you can save files.
    OscarKit creates a new `oscarkit-example` folder there and opens
    `recording.xlsx`. Keep the example folder for this exercise.
-3. Under **Region and channel**, choose **R1 · ratio**. Leave **Baseline**
-   at **None** so the vertical axis shows the recorded ratio. Turn on
-   **Show crossings**.
-4. In **Event**, select **Maximum · 195 s**. The circle moves to the
+3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
+4. Select **R1** under **ROI** and **ratio** under **Readout**. Leave
+   **Baseline** at **None**. Turn on **Show crossings**.
+5. In **Event**, select **Peak · maximum · 195 s**. The circle moves to the
    second peak. At 195 seconds (3 min 15 s), the ratio reached 7. By
    225 seconds it had fallen far enough for the detector to confirm the peak.
 
 ![The circled R1 peak reaches a ratio of 7 at 195 seconds. The event line below the plot identifies sample 12 and confirmation at 225 seconds.](images/inspector-peak.png)
 
-The dashed line labeled **Mark** comes from a protocol mark in the recording.
+The dashed line labeled **Protocol mark** comes from a protocol mark in the recording.
 In this example it happens to coincide with the peak. The triangles come
 from the detector. The circles and squares on the slopes mark the upward and
 downward crossings halfway up each pulse. The summary below the plot
 shows **3 complete cycles** and a **120 s crossing interval**.
 
-Select **R2 · ratio**. You can still see the recorded drift. With the
+Select **R2**. You can still see the recorded drift. With the
 example settings its range is too small to count a cycle. The summary
 shows zero complete cycles and unavailable timing.
 
 ## Find the same peak in Excel
 
-1. Select **R1 · ratio** again. Choose **Export result…** and select a
+1. Select **R1** again. Choose **Export result…** and select a
    destination folder. The status bar shows the new `export-…` folder.
 2. Open `events.csv` from that folder in Excel or another spreadsheet
    program. Find the row with `kind` equal to `maximum` and `time_s`
@@ -40,7 +40,7 @@ shows zero complete cycles and unavailable timing.
 3. Compare `value` (7) and `confirmed_s` (225) with the screen.
    `source_row` is 15 in the example worksheet. `sample_index` is 12
    because sample numbering starts at zero and skips the heading and the protocol mark.
-4. Open `features.csv`. This export summarizes the selected ROI and channel.
+4. Open `features.csv`. This export summarizes the selected ROI and readout.
    Columns from the peak detector start with `peak_`. The row gives
    `peak_n_cycles` as 3 and `peak_crossing_to_crossing_mean_s` as 120.
    `data_dictionary.csv` defines every column. Keep `manifest.json` with the
@@ -62,7 +62,7 @@ Keep the practice recording open. The **Window** list starts at
 3. Select **First**. Choose **Edit bounds…** and enter **30** and **165**
    seconds. Enter a **Boundary note**, such as “Trim the window edges.”
    Choose **OK**. The summary shows 10 samples.
-4. Select **R2 · ratio** and choose **Exclude region…**. Enter a practice
+4. Select **R2** and choose **Exclude ROI…**. Enter a practice
    reason, such as “Movement in the first window.” Choose **OK**.
 5. Choose **Edit → Undo** to include **R2** again. Choose **Edit → Redo**
    to reapply the exclusion. The summary shows **Excluded** and your reason.
@@ -73,9 +73,9 @@ Keep the practice recording open. The **Window** list starts at
 
 | Select | Check |
 | --- | --- |
-| **First**, **R1 · ratio** | The window shows 30 to 165 seconds. Select **Maximum · 75 s** to see sample 4, a ratio of 7, and confirmation at 105 seconds. |
-| **First**, **R2 · ratio** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
-| **Second**, **R2 · ratio** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
+| **First**, **R1** | The window shows 30 to 165 seconds. Select **Peak · maximum · 75 s** to see sample 4, a ratio of 7, and confirmation at 105 seconds. |
+| **First**, **R2** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
+| **Second**, **R2** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
 
 Keep the entire project folder together. It contains the samples and your edits.
 You can reopen it even if you move the original workbook.

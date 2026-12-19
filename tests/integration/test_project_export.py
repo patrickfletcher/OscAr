@@ -163,6 +163,14 @@ def test_script_and_inspector_project_exports_match_bytes(
     try:
         assert view.open_project(project.path)
         app.processEvents()
+        # Local visibility, units and selection cannot affect any exported byte.
+        view.view_menu.options["plateau"].trigger()
+        view.view_menu.options["baseline"].trigger()
+        view.view_menu.options["overlay"].trigger()
+        for action in view.view_menu._units.actions():
+            if action.data() == "ms":
+                action.trigger()
+        view.rois.setCurrentIndex(1)
         parent = tmp_path / "desktop"
         monkeypatch.setattr(
             "PySide6.QtWidgets.QFileDialog.getExistingDirectory", lambda *_: str(parent)

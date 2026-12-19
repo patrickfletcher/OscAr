@@ -158,6 +158,10 @@ def test_save_close_reopen_and_reimport_through_inspector(
         )
         view.show()
         app.processEvents()
+        # The workbook uses minutes. Choose seconds for these source bounds.
+        for action in view.view_menu._units.actions():
+            if action.data() == "s":
+                action.trigger()
         QTimer.singleShot(0, lambda: enter_bounds("First", "15", "180"))
         view.add_window_button.click()
         QTimer.singleShot(0, lambda: enter_bounds("Second", "195", "555"))

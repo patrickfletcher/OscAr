@@ -29,7 +29,9 @@ It shows the selected ROI across windows on linked raw and corrected plots
 for each readout. The detector input can also have its own panel. It adds
 and trims windows, excludes an ROI in a window with a reason, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
-active result or the saved project. The [model](../../src/oscarkit/desktop/model.py)
+active result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
+include a two-readout overlay, both detectors' event layers, tooltips,
+keyboard navigation and local preferences. The [model](../../src/oscarkit/desktop/model.py)
 schedules measurements on one worker. The
 [desktop tests](../../tests/desktop/) check late results and navigation.
 The [inspector comparison](../../tests/integration/test_inspector_export.py)
@@ -64,13 +66,13 @@ class InspectorModel:
     """Qt-free state for one draft, saved as a project or not yet."""
     def __init__(self, draft: Draft, project: Project | None, compute: ComputeService,
                  preferences: DisplayPreferences) -> None: ...
-    selection: Selection                 # recording, window, ROI, readouts
+    selection: Selection                 # recording, window, ROI, active readout
     def select(self, **changes: str | None) -> None: ...
     def navigate(self, step: Navigation) -> None: ...      # next or previous window, ROI, recording
     def apply(self, edit: Callable[[Draft], Draft]) -> None: ...  # one draft edit
     def undo(self) -> None: ...
     def redo(self) -> None: ...
-    def preview_settings(self, settings: ProjectSettings | None) -> None: ...
+    # The settings slice adds preview_settings for a temporary draft.
     def wanted(self) -> tuple[RequestKey, ...]: ...
     def accept(self, key: RequestKey, measurement: ProjectMeasurement) -> bool: ...
     def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]: ...
@@ -176,8 +178,8 @@ that change. Exports always use saved settings.
 | Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
 | Context ROIs, baseline, detector input, censored points | Shown | Layers |
 | Event layers | Peak-detector maxima and minima | Which detector points to draw |
-| Display smoothing | None | Drawing only; never measured |
-| Theme | Light | Colors |
+| Smooth line edges | Off | Anti-aliasing changes the drawing only |
+| Plot theme | Light | The controls follow the system theme |
 | Per recording | Empty | Time range, whether the view follows the window, last window and ROI |
 
 Preferences live in the user's configuration folder, keyed by project. An

@@ -108,7 +108,6 @@ and [parts to lift](design/desktop.md#parts-to-lift-and-parts-to-leave).
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Overlay, events and preferences | The overlay of two readouts. Event points with tooltips, and the event-point dialog in step with the **View** menu. Keyboard navigation. [Display preferences](design/desktop.md#display-preferences) saved for each project in the user's configuration folder. | A tooltip gives the window, ROI, time with units, threshold and cycle. Preferences never reach settings, identities, curation or exports. |
 | Benchmark | The prototype's latency benchmark, adapted to the manufactured project | The [budgets](design/architecture.md#performance-budgets) hold on a named machine. The machine, versions, workload and median times are kept beside the benchmark. |
 
 A project loads every recording's samples when it opens. If opening misses

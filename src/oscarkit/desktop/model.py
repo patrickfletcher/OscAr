@@ -9,6 +9,8 @@ from typing import Protocol, TypedDict, Unpack
 from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, export_results
 from oscarkit.model import Window
 
+from .preferences import DisplayPreferences, RecordingView
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Selection:
@@ -89,6 +91,7 @@ class InspectorModel:
         draft: Draft,
         project: Project | None = None,
         compute: ComputeService | None = None,
+        preferences: DisplayPreferences | None = None,
     ) -> None:
         self.draft = draft
         self.project = project
@@ -97,6 +100,8 @@ class InspectorModel:
         self._cache: dict[RequestKey, ProjectMeasurement] = {}
         self._requests: dict[tuple[str | None, str, str], Request] = {}
         self.positions: dict[str, Selection] = {}
+        self.views: dict[str, RecordingView] = {}
+        self.preferences = preferences or DisplayPreferences()
         self.selection = self._initial(draft)
         self._refresh()
 
@@ -108,6 +113,11 @@ class InspectorModel:
             roi_id=draft.current.rois[0].roi_id,
             readout=draft.readouts[0].key,
         )
+
+    @property
+    def time_unit(self) -> str:
+        """Return the display unit for this recording's native clock."""
+        return self.preferences.unit(self.draft.recording.source.time_unit)
 
     @property
     def window(self) -> Window | None:

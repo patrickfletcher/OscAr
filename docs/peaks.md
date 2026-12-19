@@ -29,6 +29,28 @@ marks a turning point cut off by a boundary. For example, a high point near
 the end can remain unconfirmed when the recording stops. The table retains it
 and marks it as censored.
 
+### Follow one ROI across windows
+
+| To move between | Use these keys |
+| --- | --- |
+| Windows in time order | Ctrl+Left or Ctrl+Right |
+| ROIs, including children | Ctrl+Up or Ctrl+Down |
+| Recordings | Alt+Left or Alt+Right |
+
+Choose **View → Follow window** to zoom to each selected window.
+**View → Fit recording** shows the full trace again.
+With two readouts, choose **Overlay readouts** to compare their timing.
+Read the solid line on the left axis and the dash-dot line on the right.
+Each axis has its own scale.
+
+Choose **Event points…** to show crossings or points from the plateau detector.
+Hover over a point to see the window, ROI, time, threshold and cycle.
+**Cycle unassigned** means the detector assigned no cycle number to that point.
+Click the point to select its window and readout.
+
+OscarKit remembers display choices for each saved project on your computer.
+Changing **View** leaves the project's measurements and export settings alone.
+
 ### Choose a minimum range
 
 Two settings answer different questions. `minimum_range` decides whether
@@ -71,7 +93,8 @@ This is a second-order Butterworth filter applied forward and backward.
 A steady sine wave at the cutoff retains half its amplitude away from
 the ends. Inspect whether the filter also reduces pulses you care about.
 The dashed line over the corrected signal shows the filtered detector
-input. The peak markers use that input. The summary shows the fixed cutoff. The [power spectrum](spectrum.md) uses the signal before detector smoothing.
+input. The peak markers use that input. The summary shows the fixed cutoff.
+The [power spectrum](spectrum.md) uses the signal before detector smoothing.
 
 Each measured segment has its own filter grid. A long gap ends a segment.
 A segment too short for the filter, or sampled too slowly for the cutoff,

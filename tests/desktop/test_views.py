@@ -74,7 +74,7 @@ def test_worker_drops_queued_recording_and_draws_only_current_readouts(
         assert set(delivered) == {threading.get_ident()}
 
         draft = manufactured_project.draft.select_recording("east")
-        view.separate.setChecked(True)
+        view.view_menu.options["separate"].setChecked(True)
         for key, plots in view.plots.items():
             times, values = plots.raw_line.getData()
             np.testing.assert_array_equal(times, draft.recording.timebase.time_s)
