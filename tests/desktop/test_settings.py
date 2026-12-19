@@ -169,6 +169,15 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         markers = [p.event for p in view.plots["ratio"].points if p.window == "A"]
         assert markers
         assert all(e in current.result.peak.events for e in markers)
+        # A display change must preserve the open preview and the edit lock.
+        view.point_toggle.click()
+        assert not view.plots["ratio"].points
+        view.point_toggle.click()
+        assert [
+            p.event for p in view.plots["ratio"].points if p.window == "A"
+        ] == markers
+        assert model.current is current
+        assert not view.bounds.isEnabled()
         assert view.export_action.text() == "Export saved project…"
         assert view.export_action.isEnabled()
         exported = model.export(tmp_path / "saved")

@@ -1,16 +1,16 @@
 """Keep navigation, draft edits and measurement identity independent of widgets."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from pathlib import Path
-from typing import Protocol, TypedDict, Unpack
+from typing import ClassVar, Protocol, TypedDict, Unpack
 
 import numpy as np
 
 from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, export_results
 from oscarkit.model import Window
-from oscarkit.settings import ProjectSettings
+from oscarkit.settings import BaselineSettings, PolynomialFit, ProjectSettings
 
 from .preferences import DisplayPreferences, RecordingView
 
@@ -23,6 +23,25 @@ class Selection:
     window_id: str | None
     roi_id: str
     readout: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BaselineShortcuts:
+    """Keep complete settings for the choices available on one readout."""
+
+    off: BaselineSettings = field(default_factory=BaselineSettings)
+    constant: ClassVar[BaselineSettings] = BaselineSettings(
+        fit=PolynomialFit(), correction="subtract"
+    )
+    custom: BaselineSettings | None = None
+
+    def including(self, choice: BaselineSettings) -> "BaselineShortcuts":
+        """Remember a fit or the saved split rule even when fitting is off."""
+        if choice.fit is None:
+            return replace(self, off=choice)
+        if choice == self.constant:
+            return self
+        return replace(self, custom=choice)
 
 
 class _Changes(TypedDict, total=False):
@@ -104,6 +123,7 @@ class InspectorModel:
         self._listeners: list[Callable[[ModelEvent], None]] = []
         self._cache: dict[RequestKey, ProjectMeasurement] = {}
         self._requests: dict[tuple[str | None, str, str], Request] = {}
+        self._baselines = {r.key: BaselineShortcuts() for r in draft.readouts}
         self.positions: dict[str, Selection] = {}
         self.views: dict[str, RecordingView] = {}
         self.preferences = preferences or DisplayPreferences()
@@ -119,6 +139,15 @@ class InspectorModel:
             roi_id=draft.current.rois[0].roi_id,
             readout=draft.readouts[0].key,
         )
+
+    @property
+    def baseline_shortcuts(self) -> BaselineShortcuts:
+        """Show the active preview without replacing the applied choices."""
+        key = self.selection.readout
+        choices = self._baselines[key]
+        if self.preview is None:
+            return choices
+        return choices.including(self._resolved[key].baseline)
 
     @property
     def time_unit(self) -> str:
@@ -329,6 +358,11 @@ class InspectorModel:
         self._resolved = {
             r.key: self.analysis.settings_for(r.key) for r in self.draft.readouts
         }
+        # The settings dialog can change a readout before it is ever selected.
+        if self.preview is None:
+            for readout, settings in self._resolved.items():
+                previous = self._baselines[readout]
+                self._baselines[readout] = previous.including(settings.baseline)
         readouts = sorted(self.draft.readouts, key=lambda r: r.key != s.readout)
         for window, roi in pairs:
             for spec in readouts:

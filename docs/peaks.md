@@ -24,8 +24,13 @@ used for detection. A missing or excluded sample, or a long gap between samples,
 starts a new segment. By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
-**Subtract constant** subtracts the mean of the usable samples in the
-selected observation. For fitted baselines and measurements relative to
+**Subtract constant** subtracts the mean of the usable samples in each
+observation. A change to **Baseline** applies to the selected readout
+across the project. The list keeps the last custom fit for each readout
+while the recording or project is open. Select that fit again to restore
+its settings. **Save project** stores the active choice.
+
+For fitted baselines and measurements relative to
 fluorescence intensity, see [Choose what a change in signal means](baseline.md).
 
 Triangles mark maxima and minima. The detector confirms each turning point
@@ -58,9 +63,13 @@ After baseline correction, each vertical axis centers on zero when fitted.
 **Lock overlay scales** holds the scales as you change ROIs.
 Both fit commands reset the scales even when locked.
 
-Choose **Event points…** to show crossings or points from the plateau detector.
-This opens the separate plots if you were comparing readouts in the overlay.
-The count above each plot gives the number of markers shown per window.
+Use **Show points** to hide or restore all markers.
+Choose **Event points…** to select detectors, maxima, minima and crossings.
+Visible markers update immediately. Your layout and zoom stay in place.
+While markers are hidden, your choices apply the next time you show them.
+
+In the overlay, each marker matches its trace and vertical axis in color.
+Separate plots show a marker count for each window above the traces.
 The summary below the plots reports the peak detector's measurements.
 
 Hover over a point to see its window, ROI, sample, time, threshold and cycle.
@@ -89,8 +98,13 @@ field moves that bound to the previous or next recorded sample.
 The arrow skips missing times on the recording clock.
 
 Two windows cannot share a sample. If the bounds return to their previous
-positions, check the message below the plots. To cross a protocol mark,
-choose **Edit bounds…**, allow the crossing and enter a boundary note.
+positions, check the message below the plots.
+
+To move an edge past a protocol mark, choose **Edit bounds…**.
+Check **Allow crossing a protocol mark** and enter a **Boundary note**
+explaining why. You can then drag the edge past the mark.
+If a mark falls inside the window, **OK** requires both the check mark
+and the note. A mark exactly at either end needs no note.
 
 ### Change measurement settings
 

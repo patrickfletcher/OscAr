@@ -116,19 +116,26 @@ def _roles_dialog(
     dialog = W.QDialog(parent)
     dialog.setWindowTitle("Resolve source rows")
     layout = W.QVBoxLayout(dialog)
-    layout.addWidget(
-        W.QLabel(
-            "These rows can be measurements or protocol marks. "
-            "Choose the sheet convention and any exceptions."
-        )
+    explanation = W.QLabel(
+        "Check these rows against your worksheet. A protocol mark adds a "
+        "dashed line at that time. A sample keeps the time and any measured "
+        "values. Blank signal cells stay missing.\n\n"
+        "Choose a default for the listed rows. Change only rows that differ."
     )
+    explanation.setWordWrap(True)
+    layout.addWidget(explanation)
+    roles = ["Protocol mark", "Sample"]
     default = W.QComboBox()
-    default.addItems(["Treat listed rows as marks", "Keep listed rows as samples"])
-    layout.addWidget(default)
+    default.addItems(roles)
+    default.setAccessibleName("Default for listed rows")
+    form = W.QFormLayout()
+    form.addRow("Default for listed rows", default)
+    layout.addLayout(form)
     table = W.QTableWidget(len(error.candidates), 4)
     table.setHorizontalHeaderLabels(
-        ["Source row", "Source time (s)", "Source cells", "Row exception"]
+        ["Source row", "Source time (s)", "Source cells", "Use row as"]
     )
+    table.verticalHeader().hide()
     table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
     overrides = []
     for i, candidate in enumerate(error.candidates):
@@ -140,10 +147,21 @@ def _roles_dialog(
         ):
             table.setItem(i, col, W.QTableWidgetItem(value))
         choice = W.QComboBox()
-        choice.addItems(["Use sheet convention", "Mark", "Sample"])
+        choice.setAccessibleName(f"Use source row {candidate.row} as")
+        choice.addItems([f"Default ({roles[0]})", *roles])
         table.setCellWidget(i, 3, choice)
         overrides.append(choice)
+
+    def show_default(text: str) -> None:
+        for combo in overrides:
+            combo.setItemText(0, f"Default ({text})")
+
+    default.currentTextChanged.connect(show_default)
     table.resizeColumnsToContents()
+    # Leave room for the drop-down arrow with the native Windows style.
+    table.setColumnWidth(3, table.columnWidth(3) + 24)
+    table.horizontalHeader().setSectionResizeMode(2, W.QHeaderView.ResizeMode.Stretch)
+    table.resizeRowsToContents()
     layout.addWidget(table)
     layout.addWidget(dialog_buttons(dialog))
     dialog.resize(650, 360)

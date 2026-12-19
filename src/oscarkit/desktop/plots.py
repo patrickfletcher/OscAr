@@ -109,6 +109,58 @@ def panel(style: PlotStyle) -> Any:
     return plot
 
 
+class EventMarkers(pg.ScatterPlotItem):  # type: ignore[misc]
+    """Draw the same event identities on a readout's own vertical axis."""
+
+    def __init__(self, style: PlotStyle, *, overlay_index: int | None = None) -> None:
+        super().__init__(
+            hoverable=True,
+            tip=event_point_tooltip,
+            hoverSize=13,
+            hoverPen=pen(style.focus, 2),
+        )
+        self.setZValue(10)
+        self._size = style.marker_size
+        self._hollow = pg.mkBrush(None)
+        # Shape identifies the detector in both views. In the overlay, match
+        # the color to the trace and axis so a point can be read on its scale.
+        self._symbols = {}
+        for detector, color, shapes in (
+            (
+                "peak",
+                style.peak,
+                {"maximum": "t1", "minimum": "t", "up": "s", "down": "o"},
+            ),
+            (
+                "plateau",
+                style.plateau,
+                {"maximum": "star", "minimum": "d", "up": "+", "down": "x"},
+            ),
+        ):
+            if overlay_index is not None:
+                color = style.readouts[overlay_index]
+            # Shared pens and brushes let pyqtgraph reuse the rendered symbol.
+            self._symbols[detector] = pg.mkPen(color), pg.mkBrush(color), shapes
+
+    def draw(self, points: list[Point]) -> None:
+        """Remove obsolete hover text together with the previous markers."""
+        self.getViewBox().setToolTip("")
+        spots = []
+        for p in points:
+            outline, brush, shapes = self._symbols[p.event.detector]
+            spots.append(
+                {
+                    "pos": (p.event.time_s, p.event.value),
+                    "data": p,
+                    "symbol": shapes[p.event.kind],
+                    "brush": self._hollow if p.event.censored else brush,
+                    "pen": outline,
+                    "size": self._size,
+                }
+            )
+        self.setData(spots)
+
+
 class ReadoutPlots(W.QWidget):
     """Own the reusable plots and items for one declared readout."""
 
@@ -164,20 +216,8 @@ class ReadoutPlots(W.QWidget):
         self.input_line = self.detector.plot(
             pen=pen(style.detector, 1.6), connect="finite"
         )
-        self.markers = pg.ScatterPlotItem(
-            hoverable=True,
-            tip=event_point_tooltip,
-            hoverSize=13,
-            hoverPen=pen(style.focus, 2),
-        )
-        # pyqtgraph reuses a rendered symbol when the pen and brush are shared.
-        self._symbols = {
-            name: (pg.mkPen(color), pg.mkBrush(color))
-            for name, color in (("peak", style.peak), ("plateau", style.plateau))
-        }
-        self._hollow = pg.mkBrush(None)
+        self.markers = EventMarkers(style)
         self.corrected.addItem(self.markers)
-        self.markers.setZValue(10)
         self.points: list[Point] = []
         self._regions: list[tuple[Any, ...]] = []
         self._marks: list[Any] = []
@@ -365,8 +405,8 @@ class ReadoutPlots(W.QWidget):
             region.setRegion((start, end))
         self._annotation_key = ()
 
-    def show_results(self, model: InspectorModel) -> None:
-        """Rebuild derived curves only from measurements for the current inputs."""
+    def show_points(self, model: InspectorModel) -> list[ObservationResult]:
+        """Refresh point layers and counts from the current window results."""
         s = model.selection
         key = self.spec.key
         results: list[ObservationResult] = []
@@ -410,6 +450,12 @@ class ReadoutPlots(W.QWidget):
         ):
             name += f" · parent {parent} dashed"
         self.title.setText(f"{name}    |    " + "     ".join(labels))
+        self.markers.draw(self.points)
+        return results
+
+    def show_results(self, model: InspectorModel) -> None:
+        """Rebuild derived curves only from measurements for the current inputs."""
+        results = self.show_points(model)
         gap = "<br>" if "spectrum" in model.preferences.layers else " "
         unit = f"{gap}({results[0].baseline.unit})" if results else ""
         for plot, role in (
@@ -418,6 +464,9 @@ class ReadoutPlots(W.QWidget):
         ):
             if plot.getAxis("left").labelText != role + unit:
                 plot.setLabel("left", role + unit, color=self.plot_style.foreground)
+                # A fixed-width axis can receive units after its last resize.
+                # Recenter the longer label when a pending result arrives.
+                plot.getAxis("left").resizeEvent(None)
         self.baseline.setData(
             *joined(
                 display_trace(r.observation.time_s, fit, self.gap_s)
@@ -443,25 +492,6 @@ class ReadoutPlots(W.QWidget):
             )
         )
         self.show_context(model)
-        shapes = {"maximum": "t1", "minimum": "t", "up": "s", "down": "o"}
-        plateau = {"maximum": "star", "minimum": "d", "up": "+", "down": "x"}
-        self.corrected.getViewBox().setToolTip("")
-        self.markers.setData(
-            [
-                {
-                    "pos": (p.event.time_s, p.event.value),
-                    "data": p,
-                    "symbol": (shapes if p.event.detector == "peak" else plateau)[
-                        p.event.kind
-                    ],
-                    "brush": self._hollow if p.event.censored else brush,
-                    "pen": outline,
-                    "size": self.plot_style.marker_size,
-                }
-                for p in self.points
-                for outline, brush in [self._symbols[p.event.detector]]
-            ]
-        )
 
     def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
         """Fit the selection or the whole comparison, even on a late first draw."""

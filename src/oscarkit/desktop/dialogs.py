@@ -10,7 +10,7 @@ from PySide6.QtGui import QAction
 from oscarkit.model import Recording, Window
 from oscarkit.session import Draft
 
-from .preferences import TIME_UNITS
+from .preferences import TIME_UNITS, time_text
 
 
 def dialog_buttons(dialog: W.QDialog) -> W.QDialogButtonBox:
@@ -54,9 +54,55 @@ def edit_window(
     form.addRow("Window name", name)
     form.addRow(f"Start ({unit})", start)
     form.addRow(f"End ({unit})", end)
-    form.addRow("Boundary note", note)
     form.addRow(allow_crossing)
-    form.addRow(dialog_buttons(dialog))
+    note_label = W.QLabel("Boundary note")
+    required = "Boundary note (required)"
+    note_label.setMinimumWidth(note_label.fontMetrics().horizontalAdvance(required))
+    note_label.setBuddy(note)
+    form.addRow(note_label, note)
+    hint = W.QLabel()
+    hint.setWordWrap(True)
+    hint.setMinimumWidth(330)
+    form.addRow(hint)
+    buttons = dialog_buttons(dialog)
+    form.addRow(buttons)
+
+    def show_crossing() -> None:
+        # Explain the draft's rule before submission. A mark exactly at
+        # either bound is outside the open interval that requires a note.
+        try:
+            left = seconds(start, original_start)
+            right = seconds(end, original_end)
+        except ValueError:
+            mark = None
+        else:
+            mark = next(
+                (m for m in draft.recording.marks if left < m.time_s < right), None
+            )
+        note_label.setText(required if mark else "Boundary note")
+        allowed = allow_crossing.isChecked()
+        ready = allowed and bool(note.text().strip())
+        if mark:
+            if ready:
+                message = "The window includes your note."
+            elif allowed:
+                message = "Enter a boundary note to explain the crossing."
+            else:
+                message = "Allow crossing and add a note, or change the bounds."
+            hint.setText(f"Protocol mark at {time_text(mark.time_s, unit)}. {message}")
+        elif allowed and not ready:
+            hint.setText("Enter a boundary note before dragging an edge past a mark.")
+        else:
+            hint.clear()
+        hint.setVisible(bool(hint.text()))
+        buttons.button(W.QDialogButtonBox.StandardButton.Ok).setEnabled(
+            mark is None or ready
+        )
+
+    for field in (start, end, note):
+        field.textChanged.connect(show_crossing)
+    allow_crossing.toggled.connect(show_crossing)
+    show_crossing()
     while dialog.exec() == W.QDialog.DialogCode.Accepted:
         try:
             window_id = name.text().strip()
@@ -143,17 +189,24 @@ class EventPointsDialog(W.QDialog):
         super().__init__(parent)
         self.setWindowTitle("Event points")
         layout = W.QVBoxLayout(self)
-        label = W.QLabel(
-            "Choose points for the selected ROI across windows. "
-            "Hover over a point to see its measurements."
-        )
+        label = W.QLabel()
         label.setWordWrap(True)
         layout.addWidget(label)
+
+        def describe(visible: bool) -> None:
+            label.setText(
+                "Choose points for the selected ROI across windows. "
+                "Hover over a point to see its measurements."
+                if visible
+                else "Points are hidden. Turn on Show points to see your choices."
+            )
+
+        describe(actions["events"].isChecked())
+        actions["events"].toggled.connect(describe)
         self.checkboxes: dict[str, W.QCheckBox] = {}
         for title, keys in (
-            ("Detectors", ("events", "peak", "plateau")),
+            ("Detectors", ("peak", "plateau")),
             ("Points", ("maximum", "minimum", "up", "down", "censored")),
-            ("Trace", ("detector",)),
         ):
             group = W.QGroupBox(title)
             inner = W.QVBoxLayout(group)

@@ -98,15 +98,10 @@ The desktop phase rebuilds the inspector on the
 to start it. Each slice lists its steps in order, and each step is one
 commit. A step that needs a library change says so.
 
-### Review the layout before moving the controls
-
-Use the [inspection examples](../tests/desktop/README.md) to review one ROI
-across two exposures, then try the interrupted and flat traces. Compare the
-same task in the prototype. At laptop size, trim each edge, preview settings
-and compare the detector input with the optional reference spectrum.
-Review browser placement, the space for each plot and which layers should
-open by default. Distinguish zooming out from selecting a full recording as
-a measurement when the project has named windows.
+Use the [task checks](../tests/desktop/README.md#verify-one-task-at-a-time)
+for each step. Preserve the distinction between display choices, measurement
+settings and curation. Review the changed task at laptop size. Ask for a
+design choice when it changes what the next step should do.
 
 ### Desktop curation
 
@@ -116,7 +111,10 @@ Edit windows and inclusion on the trace. Read the
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Proposals, scopes and saving | Windows proposed from protocol marks and accepted explicitly. Inclusion at four scopes with reasons, and notes. **Save project** lists the pending changes before writing, and saves run off the main thread. | Each decision survives saving and reopening. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
+| Preview windows from marks | Compare the [suggested intervals](design/workflow.md#windows-from-protocol-marks) with the prototype on manufactured inputs. Check the sample ranges without Qt before displaying them. | Try no marks, one mark, repeated and nearby marks, endpoints, empty intervals and a mark on a sample. Opening and dismissing the preview preserves the full recording, selections and edits. |
+| Accept windows | Settle the boundary sample and outer intervals. Apply selected proposals together. Add a library draft operation if needed for a single undo. | Check exact sample rows, skipped intervals and existing trims. Reject overlaps without partial edits. Undo and redo, then save, reopen and compare with the export. |
+| Inclusion and notes | Show the affected recording, window, ROI or ROI in a window. Collect reasons and notes at the chosen scope. | Check the affected readouts and unaffected neighbors through undo, save and reopen. |
+| Save project | List the pending changes before writing. Run saves off the main thread. | Recover from a failed save with edits intact. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 
 If a save still blocks, encode only the recordings that changed.
 
@@ -126,8 +124,18 @@ Show what was analyzed, what was not and why, and export from the desktop.
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Availability | Plateau states, segments, bridges and excluded spans. Blanks explained in place. | Each drawn element matches its exported record. Pending, failed, excluded, unavailable and zero-event states look different. |
+| Segments and exclusions | Show segment breaks, bridges and excluded spans on the trace. | Each drawn interval matches its source samples and exported record. |
+| Plateau states and unavailable values | Show plateau states and explain blank results in place. | Check state boundaries against the export. Distinguish pending, failed, excluded, unavailable and zero events on interrupted and flat traces. |
 | Export | Export from the desktop in its own thread pool. The library also writes the feature table as `features.xlsx` on request, with the `excel` extra. Every string cell gets the data type `s`; otherwise openpyxl stores a string that starts with `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. The desktop responds at least as quickly as the prototype on a project of similar size. |
+
+### Review the layout before moving the controls
+
+Use the [inspection examples](../tests/desktop/README.md) to follow one ROI
+across exposures, trim each edge, preview settings and compare the detector
+input with the optional reference spectrum. Review browser placement, the
+space for each plot and which layers should open by default with the core
+controls present. Distinguish zooming out from selecting a full recording
+as a measurement when the project has named windows.
 
 ## After the desktop
 

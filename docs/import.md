@@ -39,14 +39,21 @@ solution change. A row with a time and an empty signal cell can also mean
 a missed measurement. In an original export, a lone number may be a mark
 label or the only measured value in that row.
 
-If **Resolve source rows** opens, compare **Source row**, **Source time (s)**
-and **Source cells** with your worksheet and recording notes. Choose the
-convention for the listed rows. Use **Row exception** for any row that differs.
+If **Resolve source rows** opens, compare the listed rows with your
+worksheet and recording notes.
 
-- Choose **Mark** for an annotation. It appears as a dashed line at the
-  source time. A separate measurement at the same time keeps its own row.
-- Choose **Sample** for a measurement. A blank value stays missing for
-  that channel. Any measured value on the same row is retained.
+1. Set **Default for listed rows** to the choice that fits most rows.
+2. Check **Use row as**. Entries starting with **Default** follow the
+   choice above the table. Change individual rows as needed.
+3. Choose **OK**. Check the dashed lines against your acquisition notes.
+
+| Choice | What the inspector keeps |
+| --- | --- |
+| **Protocol mark** | A dashed line at the source time. A separate measurement at that time keeps its own row. |
+| **Sample** | The time and any measured values on the row. Blank values stay missing and can interrupt the trace. |
+
+For example, choose **Protocol mark** as the default if most time-only rows
+record solution changes. Set a missed measurement to **Sample** in its own row.
 
 After opening, check **ROI**, **Readout**, the number of **Protocol marks**
 in the status bar, and the positions of the dashed lines. The horizontal

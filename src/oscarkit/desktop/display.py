@@ -109,6 +109,7 @@ class DisplayMenu(W.QMenu):
     """Use each checkable action as the single source for its controls."""
 
     changed = Signal()
+    points_changed = Signal()
 
     def __init__(self, parent: W.QWidget) -> None:
         super().__init__("View", parent)
@@ -126,10 +127,10 @@ class DisplayMenu(W.QMenu):
         self._option(self, "spectrum", "Reference spectrum")
         self.options["spectrum"].triggered.connect(self._show_spectrum)
         self.addSeparator()
+        self._option(self, "events", "Show points", points=True)
         self.show_points = self.addAction("Event points…")
         layers = self.addMenu("Event layers")
         for key, label in (
-            ("events", "Show event points"),
             ("peak", "Peak detector"),
             ("plateau", "Plateau detector"),
             ("maximum", "Maxima"),
@@ -138,7 +139,7 @@ class DisplayMenu(W.QMenu):
             ("down", "Downward crossings"),
             ("censored", "Censored points"),
         ):
-            self._option(layers, key, label)
+            self._option(layers, key, label, points=True)
         self._option(self, "context", "Context ROIs")
         self._option(self, "baseline", "Fitted baseline")
         self._option(self, "detector", "Filtered detector input")
@@ -162,17 +163,21 @@ class DisplayMenu(W.QMenu):
             self.options["overlay"].setChecked(False)
 
     def _show_points(self) -> None:
-        # Only the separate readouts display event markers.
-        self.options["overlay"].setChecked(False)
         self.dialog.show()
         self.dialog.raise_()
         self.dialog.activateWindow()
 
-    def _option(self, menu: W.QMenu, key: str, text: str) -> None:
+    def _option(
+        self, menu: W.QMenu, key: str, text: str, *, points: bool = False
+    ) -> None:
         action = menu.addAction(text)
         self.options[key] = action
         action.setCheckable(True)
-        action.toggled.connect(self._change)
+        action.toggled.connect(self._change_points if points else self._change)
+
+    def _change_points(self) -> None:
+        if not self._loading:
+            self.points_changed.emit()
 
     def _change(self) -> None:
         if not self._loading:

@@ -78,6 +78,28 @@ def _controls() -> Recording:
     )
 
 
+def create_marked_workbook(path: Path) -> None:
+    """Write two protocol marks and one missed sample as ambiguous worksheet rows."""
+    import openpyxl  # type: ignore[import-untyped]
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book = openpyxl.Workbook()
+    try:
+        sheet = book.active
+        sheet.append(["Time (s)", "Ratio"])
+        for t in range(0, 361, 6):
+            if t == 90:
+                sheet.append([90])  # Mark at the time of a real sample.
+            if t == 216:
+                sheet.append([213])  # Mark between samples.
+            value = 0.8 + 0.04 * np.sin(2 * np.pi * t / 60)
+            sheet.append([t, None if t == 150 else value])
+        with path.open("xb") as stream:
+            book.save(stream)
+    finally:
+        book.close()
+
+
 def create_trace_project(path: Path) -> Project:
     """Write a fresh project. These settings exercise the display only."""
     fit = AnchoredButterworthFit(
@@ -112,9 +134,15 @@ def create_trace_project(path: Path) -> Project:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument(
+        "--workbook", action="store_true", help="Write a marked .xlsx file for import."
+    )
     args = parser.parse_args()
     try:
-        create_trace_project(args.folder)
+        if args.workbook:
+            create_marked_workbook(args.destination)
+        else:
+            create_trace_project(args.destination)
     except FileExistsError as exc:
         parser.error(str(exc))

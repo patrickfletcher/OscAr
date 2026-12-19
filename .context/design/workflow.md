@@ -16,8 +16,35 @@ settings were supplied. Scripts and the desktop use the same reader.
 decisions into a folder the researcher chooses. **Open project** reopens it,
 even after the source file has moved. A project can start with one recording.
 More recordings, and the metadata a comparison needs, can be added later
-through the same project draft. A window proposed from protocol marks stays
-distinguishable from a saved window until the researcher accepts it.
+through the same project draft.
+
+### Windows from protocol marks
+
+A proposed window becomes a draft decision only on acceptance. The
+prototype splits the recording at interior transitions and includes
+the first and last stretches. This saves repeated entry when each mark
+means a solution change. A mark can also be an observation within an
+exposure. Splitting there can shorten a usable segment or change a fit.
+
+Recommended for the first preview on a new recording:
+
+- Automatically offer intervals between consecutive distinct marks after
+  resolving source rows. Keep **Full recording** active until acceptance.
+  Show the intervals before the first mark and after the last as options.
+  Keep manual entry available, including for recordings without marks.
+- Show the source marks, first and last included sample and sample count.
+  Keep all source rows. Flag intervals with no samples. Leave existing
+  windows and trims alone.
+- Let the researcher adjust or skip suggestions and accept the selected
+  windows in one undoable edit. Closing the preview leaves the draft alone.
+
+Decide how to assign a sample exactly at a transition before implementing
+acceptance. If the mark starts a new exposure, the proposed default gives
+that sample to the following interval and ends the preceding one at its
+last earlier sample. Keep both measurement bounds inclusive and never
+[share a sample](methods.md#sampling-interval-windows-and-segments).
+Use the [marked workbook](../../tests/desktop/README.md#open-the-marked-workbook)
+to compare a mark on a sample with one between samples.
 
 ## The starter project
 

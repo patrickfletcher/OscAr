@@ -3,13 +3,13 @@
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6 import QtWidgets as W
 
-from .plots import Bounds, ReadoutPlots, fit_curves_y, panel
+from .plots import Bounds, EventMarkers, ReadoutPlots, fit_curves_y, panel
 from .preferences import TIME_UNITS
 from .style import PlotStyle
 
 
 class _DualAxis:
-    def __init__(self, style: PlotStyle) -> None:
+    def __init__(self, style: PlotStyle, *, corrected: bool) -> None:
         self.plot = panel(style)
         self.plot.showAxis("right")
         self.bounds = pg.LinearRegionItem(
@@ -31,6 +31,7 @@ class _DualAxis:
         left.sigResized.connect(self._resize)
         self._resize()
         self.curves = []
+        self.markers: list[EventMarkers] = []
         self._scaled: set[int] = set()
         self._centered = [False, False]
         for i, (side, view) in enumerate(
@@ -39,6 +40,10 @@ class _DualAxis:
             curve = pg.PlotDataItem(connect="finite", pen=style.raw(i, overlay=True))
             view.addItem(curve)
             self.curves.append(curve)
+            if corrected:
+                markers = EventMarkers(style, overlay_index=i)
+                view.addItem(markers)
+                self.markers.append(markers)
             axis = self.plot.getAxis(side)
             axis.setWidth(96)
             axis.setPen(style.readouts[i])
@@ -81,9 +86,10 @@ class _DualAxis:
     def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
         for i, view in enumerate(self.views):
             if refit or i not in self._scaled:
-                if fit_curves_y(
-                    view, (self.curves[i],), bounds, symmetric=self._centered[i]
-                ):
+                items = [self.curves[i]]
+                if self.markers:
+                    items.append(self.markers[i])
+                if fit_curves_y(view, items, bounds, symmetric=self._centered[i]):
                     self._scaled.add(i)
                 else:
                     self._scaled.discard(i)
@@ -99,11 +105,16 @@ class ReadoutOverlay(W.QWidget):
         self.caption = W.QLabel()
         self.caption.setWordWrap(True)
         layout.addWidget(self.caption)
-        self.raw = _DualAxis(style)
-        self.corrected = _DualAxis(style)
+        self.raw = _DualAxis(style, corrected=False)
+        self.corrected = _DualAxis(style, corrected=True)
         self.corrected.plot.setXLink(self.raw.plot)
         layout.addWidget(self.raw.plot, 1)
         layout.addWidget(self.corrected.plot, 1)
+
+    def show_points(self, sources: tuple[ReadoutPlots, ...]) -> None:
+        """Use the same filtered points as the separate readouts."""
+        for markers, source in zip(self.corrected.markers, sources, strict=True):
+            markers.draw(source.points)
 
     def draw(
         self,
@@ -114,6 +125,7 @@ class ReadoutOverlay(W.QWidget):
     ) -> None:
         """Clear pending results, preserving both vertical scales when locked."""
         first, second = sources
+        self.show_points(sources)
         self.caption.setText(
             f"Left axis · {first.spec.label} (solid)      Right axis · "
             f"{second.spec.label} (dash-dot)     |     Independent scales"

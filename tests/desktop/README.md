@@ -1,15 +1,49 @@
-# Checking the inspector against the prototype
+# Checking the inspector
 
-Start with the task the researcher needs to perform. For a port, try it
-in both inspectors on the same manufactured samples and settings. Check the result
-against the sample times and the returned measurement. Keep the interaction
-when it serves the task. Explain a deliberate change in the desktop design.
+## Verify one task at a time
+
+Start each slice with one action a researcher needs to take. Name the
+expected change and what must stay put. For a port, try the task in both
+inspectors on the same manufactured samples and settings. Explain deliberate
+differences in the [desktop design](../../.context/design/desktop.md).
+
+| Task | Expected change | What to protect | Automated checks |
+| --- | --- | --- | --- |
+| Open the [marked workbook](#open-the-marked-workbook) | Resolve one missed sample and two protocol marks | Preserve worksheet rows, coincident samples and missing values on reopen | [Import and re-import](test_inspector.py) |
+| Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
+| Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
+| Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check the boundary note on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
+| Change ROI or window during a calculation | Show the new selection immediately | A late result cannot replace it. Distinguish pending, missing, failed, excluded and zero events. | [Requests](test_model.py) and [drawing](test_views.py) |
+| Save, reopen and export | Recover accepted settings, bounds, reasons and measurements | Match plotted points and returned values to the export. Keep previews and view preferences out. | [Project](test_inspector.py) and [export](../integration/test_inspector_export.py) |
+
+1. Reproduce the task with a fresh example. For a bug, first capture the
+   failing interaction in a test. Check the reverse action too.
+2. Test the relevant interruption, such as an invalid edit, Cancel, a
+   delayed result or a switch to another readout. Use the source times
+   and library results to check what the screen represents.
+3. Run the desktop checks below. Inspect the changed task at laptop size.
+   Use the [benchmark](benchmark.md) for changes to drawing or scheduling.
+4. Ask the researcher to judge the one interaction or visual choice still
+   in doubt. Keep the other checks automated. Fix incorrect samples or
+   stale results first, blocked tasks next, and visual refinements after that.
+
+```powershell
+$env:QT_QPA_PLATFORM = "offscreen"
+uv run pytest tests/desktop tests/integration/test_inspector_export.py
+Remove-Item Env:QT_QPA_PLATFORM
+```
+
+For a report, give the example, starting selection and view, action,
+expected result and observed result. For example, in **comparison** on
+R3 in A, opening **Event points…** switched an overlay to separate plots.
+It should have kept the overlay. Leave private recordings out of reports.
 
 ## Examples
 
 | Task | Use | What to check |
 | --- | --- | --- |
 | Find one event and its export row | [Practice recording](../../docs/getting-started.md) | R1 reaches 7 at 195 s. The peak detector confirms the maximum at 225 s. |
+| Distinguish a mark from a missed sample | [Marked workbook](#open-the-marked-workbook) | Two marks and one break in the trace |
 | Compare two exposures | **comparison** below | R3 has a weaker signal in A than B. Its parent is R1 and its sibling is R4. R2 and R5 belong together. |
 | Tell a missing value from a measured zero | **controls** below | R2 has missing samples. R3 is flat. |
 | Measure navigation time | [Benchmark](benchmark.md) | Keep the timed workload fixed so runs stay comparable. |
@@ -32,17 +66,22 @@ baseline and a smoothed detector input. The settings exercise the display.
    32–58 min. Each has 261 samples including both ends. The signal drifts.
    The intensity wave is inverted and delayed by four samples. Compare the
    selected ROI and the other traces after correction too.
-2. With **A** and **ratio** selected, turn on **Overlay readouts**.
-   Choose **Event points…** and enable **Upward crossings**. The readouts
-   separate. Hover over a crossing in B on the intensity plot. The point
-   belongs to B, R3 and intensity. Clicking it leaves A and ratio selected.
-3. Close **Event points**. Press Ctrl+9, then Ctrl+Right. The view fits A,
+2. With **A** and **ratio** selected, choose **Subtract constant**.
+   Choose **Anchored filter, subtract** again. The corrected trace returns.
+   Intensity still uses fractional change.
+3. Turn on **Overlay readouts**. Open **Event points…** and enable
+   **Upward crossings**. The points appear on both traces in the overlay.
+   Turn **Show points** off and on. The same crossings return.
+   Hover over an intensity crossing in B. Check B, R3 and intensity in the
+   tooltip. Clicking the point leaves A and ratio selected.
+4. Close **Event points**. Press Ctrl+9, then Ctrl+Right. The view fits A,
    then B, keeping R3. Press Ctrl+0. The full recording returns with B
    still selected. Only the selected ROI has corrected traces in both windows.
-4. In **controls**, choose **long** and **R1**. A sine wave repeats every
-   240 s. The source clock jumps from 354 s to 366 s. Zoom in and check
+5. Turn off **Overlay readouts**. In **controls**, choose **long** and
+   **R1**. A sine wave repeats every 240 s.
+   The source clock jumps from 354 s to 366 s. Zoom in and check
    that the line breaks. This step is within the analysis gap limit of 60 s.
-5. Select **R2**. The trapezoid has no values between 720 s and 840 s.
+6. Select **R2**. The trapezoid has no values between 720 s and 840 s.
    This exceeds the baseline interpolation limit. The raw samples remain
    visible on both sides. Select **R3** and check for zero peak events.
 
@@ -55,3 +94,22 @@ baseline in A, corrected signals, detector inputs and marker coordinates
 for both readouts of **comparison**. The prototype draws the baseline only
 in the active window. OscarKit keeps each calculated window's baseline
 visible so it can be compared with the corrected signal below.
+
+## Open the marked workbook
+
+Generate the workbook once. Use the second command to repeat the task.
+
+```console
+uv run python -m tests.desktop.traces --workbook .scratch/inspector-rows.xlsx
+uv run oscarkit-inspect .scratch/inspector-rows.xlsx
+```
+
+1. Choose **Protocol mark** for **Default for listed rows**. In **Use row as**,
+   change only row 28 to **Sample**. Choose **OK**.
+2. Check the dashed lines at 90 s and 213 s. Row 18 retains a measurement
+   at 90 s. The line breaks at the missed sample at 150 s.
+3. Choose **Add window…**. Enter 90 s and 213 s. Neither endpoint needs
+   a note. Change the end to 216 s. The mark at 213 s is now inside.
+4. Check **Allow crossing a protocol mark**. **OK** stays disabled until
+   you enter a **Boundary note**. After accepting, check for 22 sample
+   times from 90 s through 216 s at 6 s intervals, including the missed sample.

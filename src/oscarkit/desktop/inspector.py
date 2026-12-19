@@ -33,7 +33,13 @@ from .bounds import BoundsEditor, Grips
 from .dialogs import edit_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .jobs import BackgroundCompute
-from .model import ComputeService, InspectorModel, ModelEvent, Navigation
+from .model import (
+    BaselineShortcuts,
+    ComputeService,
+    InspectorModel,
+    ModelEvent,
+    Navigation,
+)
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView, frequency_scale, status_text, time_text
@@ -42,9 +48,7 @@ from .sources import MappingOptions, read_path
 from .style import PlotStyle
 
 
-def _choices(
-    combo: W.QComboBox, items: list[tuple[str, str | None]], active: str | None
-) -> None:
+def _choices[T](combo: W.QComboBox, items: list[tuple[str, T]], active: T) -> None:
     with QSignalBlocker(combo):
         combo.clear()
         for text, key in items:
@@ -110,6 +114,7 @@ class Inspector(W.QMainWindow):
         self.view_menu = DisplayMenu(self)
         self.menuBar().addMenu(self.view_menu)
         self.view_menu.changed.connect(self._display_changed)
+        self.view_menu.points_changed.connect(self._points_changed)
         self.view_menu.fit.triggered.connect(lambda: self._fit_view(active=False))
         self.view_menu.follow.triggered.connect(lambda: self._fit_view(active=True))
         self.overlay: ReadoutOverlay | None = None
@@ -146,19 +151,24 @@ class Inspector(W.QMainWindow):
         edits = W.QHBoxLayout()
         rows.addLayout(edits)
         self.baseline = W.QComboBox()
-        self.baseline.addItem("None", BaselineSettings())
-        self.baseline.addItem(
-            "Subtract constant",
-            BaselineSettings(fit=PolynomialFit(), correction="subtract"),
-        )
+        self.baseline.setSizeAdjustPolicy(W.QComboBox.SizeAdjustPolicy.AdjustToContents)
+        defaults = BaselineShortcuts()
+        self._show_baseline(defaults, defaults.off)
         edits.addWidget(W.QLabel("Baseline"))
         edits.addWidget(self.baseline)
-        points = W.QPushButton("Event points…")
-        points.clicked.connect(self.view_menu.show_points.trigger)
-        edits.addWidget(points)
+        edits.addStretch()
         self.overlay_button = W.QToolButton()
         self.overlay_button.setDefaultAction(self.view_menu.options["overlay"])
         edits.addWidget(self.overlay_button)
+        visible = self.view_menu.options["events"]
+        self.point_toggle = W.QCheckBox(visible.text())
+        self.point_toggle.setChecked(visible.isChecked())
+        self.point_toggle.toggled.connect(visible.setChecked)
+        visible.toggled.connect(self.point_toggle.setChecked)
+        edits.addWidget(self.point_toggle)
+        points = W.QPushButton("Event points…")
+        points.clicked.connect(self.view_menu.show_points.trigger)
+        edits.addWidget(points)
         edits.addStretch()
         self.add_window_button = W.QPushButton("Add window…")
         self.edit_window_button = W.QPushButton("Edit bounds…")
@@ -388,6 +398,16 @@ class Inspector(W.QMainWindow):
             return self.overlay.raw.plot
         return next(iter(self.plots.values())).raw
 
+    def _points_changed(self) -> None:
+        """Refresh just the markers, leaving zoom, selection and draft alone."""
+        if self.model is None:
+            return
+        self.model.preferences = self.view_menu.preferences()
+        for plots in self.plots.values():
+            plots.show_points(self.model)
+        if self.overlay and not self.overlay.isHidden():
+            self.overlay.show_points(tuple(self.plots.values()))
+
     def _display_changed(self) -> None:
         if self.model is None:
             return
@@ -548,7 +568,9 @@ class Inspector(W.QMainWindow):
             s.roi_id,
         )
         _choices(self.readouts, [(r.label, r.key) for r in draft.readouts], s.readout)
-        self._show_baseline(model.analysis.settings_for(s.readout).baseline)
+        self._show_baseline(
+            model.baseline_shortcuts, model.analysis.settings_for(s.readout).baseline
+        )
         self.bounds.setVisible(model.window is not None)
         if window := model.window:
             self.bounds.display(model, window.start_s, window.end_s)
@@ -576,24 +598,18 @@ class Inspector(W.QMainWindow):
             else:
                 self.time_axis.setXRange(*state.time_range_s, padding=0)
 
-    def _show_baseline(self, choice: BaselineSettings) -> None:
-        self.baseline.blockSignals(True)
-        if self.baseline.count() > 2:
-            self.baseline.removeItem(2)
-        index = next((i for i in range(2) if self.baseline.itemData(i) == choice), -1)
-        if choice.fit is None:
-            index = 0
-        if index < 0:
-            fit = choice.fit
+    def _show_baseline(
+        self, choices: BaselineShortcuts, active: BaselineSettings
+    ) -> None:
+        items = [("None", choices.off), ("Subtract constant", choices.constant)]
+        if custom := choices.custom:
             label = (
-                f"Degree {fit.degree}"
-                if isinstance(fit, PolynomialFit)
+                f"Degree {custom.fit.degree}"
+                if isinstance(custom.fit, PolynomialFit)
                 else "Anchored filter"
             )
-            self.baseline.addItem(f"{label}, {choice.correction}", choice)
-            index = 2
-        self.baseline.setCurrentIndex(index)
-        self.baseline.blockSignals(False)
+            items.append((f"{label}, {custom.correction}", custom))
+        _choices(self.baseline, items, active)
 
     def _update_controls(self) -> None:
         draft = self.draft

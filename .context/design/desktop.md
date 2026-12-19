@@ -254,6 +254,12 @@ event kinds under **Event points**.
 
 ## Navigation and drawing
 
+Keep controls with the same effect together. Display choices change the
+view immediately. Measurement settings change the calculation and can be
+previewed. Curation changes the selected recording's windows or inclusion.
+Keep the last two kinds of edits undoable. A display change must preserve
+the edit target and any preview.
+
 | Keys | Moves to |
 | --- | --- |
 | Ctrl+Left, Ctrl+Right | Previous or next window in time |
@@ -287,9 +293,14 @@ top:
 Every calculated window shows the selected ROI's enabled markers and detector
 input, also when a child ROI is selected. Each marker identifies its window.
 Inspect a point by hovering. The selected window and readout stay the
-targets for editing. **Event points** controls layers on the separate
-readout plots and brings them into view from the overlay. After
-an edit, clear the affected layers and restore them from calculations that
+targets for editing. **Show points** controls visibility. **Event points…**
+chooses which markers to draw, even while hidden. Apply choices live on
+both layouts. The prototype opens the separate readouts for this dialog.
+Here, preserve the layout and zoom so a researcher can compare the same
+interval with and without markers. In the overlay, color links each point
+to its vertical axis. Shape distinguishes detector and event kind.
+
+After an edit, clear the affected layers and restore them from calculations that
 match the edit. Explain an empty window where it appears: pending, failed, or
 measured with zero events.
 
@@ -328,7 +339,11 @@ readout, because readouts can have different units. To test the design,
 change one shared value and compare both detector inputs with the exported
 settings.
 
-**Baseline choices.** Show the full active processing for each readout. Give
+**Baseline choices.** The shortcut keeps one applied custom fit for each
+readout in the open session, including readouts edited before selection.
+Keep the saved split rule when returning to **None**.
+A canceled preview cannot replace these settings. Show
+the full active processing for each readout. Give
 each offered method its own controls, and keep specialist choices under
 **Advanced**. Choose a recommended method only by comparing performance on the
 target signals.

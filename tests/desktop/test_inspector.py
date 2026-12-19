@@ -7,6 +7,7 @@ from zipfile import ZipFile
 
 import numpy as np
 import pytest
+from tests.desktop.traces import create_marked_workbook
 
 from oscarkit import Project, create_example, load_settings
 from oscarkit.io import ColumnMapping, load_column_mapping
@@ -163,6 +164,98 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         assert view.result.observation.values.tolist() == [7, 9]
         app.processEvents()
     finally:
+        view.close()
+
+
+def test_marked_workbook_keeps_row_choices_and_boundary_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The worksheet has a mark at 90 s beside a real sample, a missing
+    # sample at 150 s and a mark between two sample times at 213 s.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    W.QApplication.instance() or W.QApplication([])
+    path = tmp_path / "rows .xlsx"
+    create_marked_workbook(path)
+    view = Inspector(SynchronousCompute())
+
+    def assign(dialog: W.QDialog) -> int:
+        table = dialog.findChild(W.QTableWidget)
+        assert table is not None
+        for i, row in enumerate(("17", "28", "39")):
+            item = table.item(i, 0)
+            assert item is not None
+            assert item.text() == row
+        default = next(
+            b
+            for b in dialog.findChildren(W.QComboBox)
+            if b.accessibleName() == "Default for listed rows"
+        )
+        first, missed = table.cellWidget(0, 3), table.cellWidget(1, 3)
+        assert isinstance(first, W.QComboBox)
+        assert isinstance(missed, W.QComboBox)
+        missed.setCurrentText("Sample")
+        default.setCurrentText("Sample")
+        assert first.currentText() == "Default (Sample)"
+        default.setCurrentText("Protocol mark")
+        assert first.currentText() == "Default (Protocol mark)"
+        assert missed.currentText() == "Sample"
+        return int(W.QDialog.DialogCode.Accepted)
+
+    def cross(dialog: W.QDialog) -> int:
+        buttons = dialog.findChild(W.QDialogButtonBox)
+        assert buttons is not None
+        ok = buttons.button(W.QDialogButtonBox.StandardButton.Ok)
+        allow = dialog.findChild(W.QCheckBox)
+        assert allow is not None
+        _, start, end, note = dialog.findChildren(W.QLineEdit)
+        start.setText("90")
+        end.setText("213")
+        assert ok.isEnabled()  # Neither endpoint counts as a crossing.
+        end.setText("216")
+        assert not ok.isEnabled()
+        assert any("213 s" in label.text() for label in dialog.findChildren(W.QLabel))
+        allow.setChecked(True)
+        note.setText("  ")
+        assert not ok.isEnabled()
+        note.setText("The mark records an observation.")
+        assert ok.isEnabled()
+        allow.setChecked(False)
+        assert not ok.isEnabled()
+        allow.setChecked(True)
+        return int(W.QDialog.DialogCode.Accepted)
+
+    try:
+        monkeypatch.setattr(W.QDialog, "exec", assign)
+        assert view.open_path(path)
+        assert view.model is not None
+        assert not view.model.draft.windows
+        assert not view.model.draft.dirty
+        monkeypatch.setattr(W.QDialog, "exec", cross)
+        view.add_window_button.click()
+        folder = tmp_path / "project"
+        view.model.save(folder)
+        saved = Project.open(folder).draft
+        rec = saved.recording
+        assert rec.source.selection.row_roles == ((28, "sample"),)
+        assert [(m.source_row, m.time_s) for m in rec.marks] == [(17, 90), (39, 213)]
+        assert rec.timebase.time_s.tolist() == list(range(0, 361, 6))
+        assert rec.source.sample_rows[15] == 18
+        assert np.isnan(rec.channel_values("ratio", "R1")[25])
+        (window,) = saved.windows
+        assert window.allow_mark_crossing
+        assert window.notes == "The mark records an observation."
+        obs = saved.observation(window.window_id, "R1", "ratio")
+        assert obs.time_s.tolist() == list(range(90, 217, 6))
+    finally:
+        if view.model is not None and view.model.draft.dirty:
+            view.model.undo()
         view.close()
 
 

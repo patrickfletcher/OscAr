@@ -81,6 +81,9 @@ inspector that use the same calculation.
 
 ### Changed
 
+- **Resolve source rows** shows how the default applies to each worksheet
+  row. **Add window…** and **Edit bounds…** flag a required boundary note
+  before you confirm a crossing.
 - Use **File → Open recording…** (Ctrl+O on Windows) to choose an Excel or
   CSV file. For Excel, the column dialog names the sheet and keeps entries
   when the selected columns do not match.
@@ -91,9 +94,9 @@ inspector that use the same calculation.
   Both commands fit the vertical axes too. Separate readouts use solid lines.
   New views start with smooth line edges and reveal sample dots as you zoom.
 - Hover over a marker to inspect its sample and confirmation time.
-  The selected window and readout stay in place. **Event points…** shows
-  the separate readouts and controls each crossing direction. It replaces
-  the event list and **Show crossings** checkbox.
+  **Show points** hides or restores markers. **Event points…** updates
+  the visible markers on separate or overlaid traces. The layout, zoom,
+  selected window and readout stay in place.
 - The inspector breaks lines at skipped sample times even with a longer
   analysis gap limit. Plot menus no longer offer transformations that can
   change a curve under its event markers.
@@ -143,6 +146,8 @@ inspector that use the same calculation.
 
 ### Fixed
 
+- The **Baseline** list keeps each readout's configured fit available after
+  you switch to **Subtract constant** or **None** during a session.
 - A request key covers the window's native samples and source rows, so two
   imports that place a window differently no longer share a key. An excluded
   ROI without the readout's channel also has a key.

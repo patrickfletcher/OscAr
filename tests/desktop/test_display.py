@@ -16,7 +16,7 @@ from tests.desktop.traces import create_trace_project
 from oscarkit import Draft, Project, Recording, export_results
 from oscarkit.desktop.model import ComputeService, SynchronousCompute
 from oscarkit.model import Window
-from oscarkit.settings import FrequencyBand
+from oscarkit.settings import BaselineSettings, FrequencyBand, PolynomialFit
 
 if TYPE_CHECKING:
     from oscarkit.desktop import Inspector
@@ -98,6 +98,8 @@ def test_keyboard_and_local_view_round_trip(
         assert model.wanted() == requests
         assert model.current is result
         assert not draft.dirty
+        view.point_toggle.click()
+        assert not plots.points
 
         view.time_axis.setXRange(1350, 1650, padding=0)
         QTest.keyClick(view, Qt.Key.Key_Right, alt)
@@ -131,6 +133,8 @@ def test_keyboard_and_local_view_round_trip(
         assert reopened.model.selection == model.selection
         assert reopened.model.time_unit == "min"
         assert reopened.view_menu.dialog.checkboxes["up"].isChecked()
+        assert not reopened.point_toggle.isChecked()
+        assert not reopened.plots["ratio"].points
         assert reopened.model.views["south"].follow
         np.testing.assert_allclose(reopened.time_axis.viewRange()[0], (1350, 1650))
     finally:
@@ -158,6 +162,96 @@ def child_view(tmp_path: Path) -> Iterator["Inspector"]:
         yield view
     finally:
         view.close()
+
+
+def test_baseline_shortcut_returns_to_each_readouts_fit(
+    child_view: "Inspector",
+) -> None:
+    # The two traces have the same filter but different correction rules.
+    # An excursion to constant subtraction must restore all filter parameters.
+    view = child_view
+    model = view.model
+    assert model is not None
+    before = model.draft.settings_file
+    original = view.result
+    assert original is not None
+    ratio = original.settings.baseline
+    box = view.baseline
+    try:
+        box.setCurrentText("Subtract constant")
+        assert view.result is not None
+        assert view.result.settings.baseline.fit == PolynomialFit()
+        assert box.count() == 3
+        assert box.itemData(2) == ratio
+        model.select(readout="intensity")
+        intensity = box.currentData()
+        assert intensity.correction == "fractional"
+        box.setCurrentText("None")
+        assert box.itemData(2) == intensity
+        box.setCurrentIndex(2)
+        model.select(readout="ratio")
+        assert box.currentText() == "Subtract constant"
+        # Canceling a preview must not replace the shortcut's saved fit.
+        fit = BaselineSettings(fit=PolynomialFit(degree=2), correction="subtract")
+        settings = replace(model.draft.settings_for("ratio"), baseline=fit)
+        model.preview_settings(
+            model.draft.settings_file.with_readout("ratio", settings)
+        )
+        assert box.currentData() == fit
+        model.finish_settings(None)
+        assert box.itemData(2) == ratio
+        box.setCurrentIndex(2)
+        assert model.draft.settings_file == before
+        assert not model.draft.dirty
+        assert view.result == original
+        view.undo_action.trigger()
+        assert box.currentText() == "Subtract constant"
+        view.redo_action.trigger()
+        assert box.currentData() == ratio
+    finally:
+        model.finish_settings(None)
+        while model.draft.dirty and model.draft.can_undo:
+            model.undo()
+
+
+def test_baseline_shortcuts_cover_unselected_and_disabled_fits(
+    child_view: "Inspector",
+) -> None:
+    # The settings dialog can change intensity while ratio stays selected.
+    # The saved ratio has no fit but does specify where a fit would split.
+    view = child_view
+    assert view.model is not None
+    project = view.model.project
+    assert project is not None
+    ratio = replace(
+        project.draft.settings_for("ratio"),
+        baseline=BaselineSettings(split="at_breaks"),
+    )
+    project.save(project.draft.set_settings(ratio, readout="ratio"))
+    assert view.open_project(project.path)
+    model = view.model
+    assert model is not None
+    assert model.selection.readout == "ratio"
+    before = model.draft.settings_file
+    intensity = model.draft.settings_for("intensity")
+    changed = replace(intensity, baseline=BaselineSettings())
+    box = view.baseline
+    try:
+        model.finish_settings(before.with_readout("intensity", changed))
+        model.select(readout="intensity")
+        assert box.currentText() == "None"
+        assert box.itemData(2) == intensity.baseline
+        box.setCurrentIndex(2)
+        model.select(readout="ratio")
+        assert box.count() == 2
+        box.setCurrentText("Subtract constant")
+        box.setCurrentText("None")
+        assert box.currentData() == ratio.baseline
+        assert model.draft.settings_file == before
+        assert not model.draft.dirty
+    finally:
+        while model.draft.dirty and model.draft.can_undo:
+            model.undo()
 
 
 def test_reference_spectrum_and_export(child_view: "Inspector", tmp_path: Path) -> None:
@@ -364,6 +458,9 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
             assert model.current is None
             assert model.measurement("B", "R3", "ratio") is other
             assert {p.window for p in plot.points} == {"B"}
+            if view.overlay is not None and view.overlay.isVisible():
+                for markers in view.overlay.corrected.markers:
+                    assert {p.data().window for p in markers.points()} == {"B"}
             for grips in view._grips:
                 assert (
                     tuple(line.value() for line in grips.lines) == model.moving_bounds
@@ -480,19 +577,68 @@ def test_event_layers_and_hover_preserve_edit_target(child_view: "Inspector") ->
     assert any(p.event.censored for p in plots.points)
     view.overlay_button.click()
     menu = view.view_menu
+    assert view.overlay is not None
+    overlay = view.overlay.corrected
+    view.time_axis.setXRange(120, 900, padding=0)
+    spans = [(-0.15, 0.16), (-0.2, 0.2)]
+    for box, span in zip(overlay.views, spans, strict=True):
+        box.setYRange(*span, padding=0)
     menu.show_points.trigger()
     dialog = menu.dialog
     assert dialog.isVisible()
     assert not dialog.isModal()
-    assert plots.isVisible()
-    assert not menu.options["overlay"].isChecked()
+    assert view.overlay.isVisible()
+    assert not plots.isVisible()
+    assert {"events", "detector"}.isdisjoint(dialog.checkboxes)
+    assert view.point_toggle.isChecked()
     dialog.checkboxes["up"].click()
     dialog.checkboxes["censored"].click()
     menu.options["plateau"].trigger()
+    QApplication.processEvents()
+    # Each overlay axis must show the same coordinates and event identities
+    # as its separate readout. Layer changes take effect before Close.
+    for markers, source, box in zip(
+        overlay.markers, view.plots.values(), overlay.views, strict=True
+    ):
+        assert markers.getViewBox() is box
+        assert [s.data() for s in markers.points()] == source.points
+        np.testing.assert_allclose(markers.getData(), source.markers.getData())
+        assert any(p.event.detector == "plateau" for p in source.points)
+        spot = next(
+            s
+            for s in markers.points()
+            if 120 < s.pos().x() < 900 and s.data().event.kind == "up"
+        )
+        markers.hoverEvent(SimpleNamespace(exit=False, pos=spot.pos))
+        assert source.spec.key in box.toolTip()
+    view.point_toggle.click()
+    assert not menu.options["events"].isChecked()
+    assert dialog.checkboxes["up"].isChecked()
+    assert all(not box.toolTip() for box in overlay.views)
+    dialog.checkboxes["down"].click()
+    assert all(not len(m.points()) for m in overlay.markers)
+    assert not plots.points
+    menu.options["events"].trigger()
+    assert view.point_toggle.isChecked()
+    assert all(
+        any(s.data().event.kind == "down" for s in m.points()) for m in overlay.markers
+    )
+    dialog.checkboxes["down"].click()
+    dialog.close()
+    QApplication.processEvents()
+    assert view.overlay.isVisible()
+    assert menu.options["overlay"].isChecked()
+    for box, span in zip(overlay.views, spans, strict=True):
+        np.testing.assert_allclose(box.viewRange()[1], span)
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], (120, 900))
+    view.overlay_button.click()
+    assert plots.isVisible()
+    assert not menu.options["overlay"].isChecked()
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], (120, 900))
+    menu.fit.trigger()
     assert {p.event.detector for p in plots.points} == {"peak", "plateau"}
     assert not any(p.event.censored for p in plots.points)
     assert not any(p.event.kind == "down" for p in plots.points)
-    dialog.close()
     QApplication.processEvents()
     spot = next(
         s
@@ -526,6 +672,7 @@ def test_event_layers_and_hover_preserve_edit_target(child_view: "Inspector") ->
     assert hits
     assert model.selection == selection
     menu.options["events"].setChecked(False)
+    assert not view.point_toggle.isChecked()
     assert not plots.points
     assert "markers hidden" in plots.title.text()
     assert not plots.corrected.getViewBox().toolTip()
@@ -754,6 +901,8 @@ def test_fit_all_includes_pending_windows(tmp_path: Path, *, overlay: bool) -> N
         assert axis.viewRange()[1][1] >= high
         fitted = axis.viewRange()[1]
         model.select(roi_id="R4")
+        if overlay:
+            assert all(not len(m.points()) for m in view.overlay.corrected.markers)
         other = model.request("A", "R4", "ratio")
         assert other is not None
         assert model.accept(other.key, other.measure())
