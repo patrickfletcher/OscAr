@@ -392,7 +392,7 @@ class ReadoutPlots(W.QWidget):
                     state = "markers hidden"
                 else:
                     shown = len(self.points) - before
-                    state = "1 marker shown" if shown == 1 else f"{shown} markers shown"
+                    state = "1 marker" if shown == 1 else f"{shown} markers"
             labels.append(f"{name} · {state}")
         parent = model.parent_id
         name = self.spec.label
@@ -402,7 +402,7 @@ class ReadoutPlots(W.QWidget):
             and self._context[parent][0].xData is not None
         ):
             name += f" · parent {parent} dashed"
-        self.title.setText(f"{name}    |    " + "     ".join(labels))
+        self.title.setText(f"{name}   |   " + "    ".join(labels))
         self.markers.draw(self.points)
         return results
 

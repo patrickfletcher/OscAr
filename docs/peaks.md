@@ -8,8 +8,21 @@ to locate the peak on the trace.
 
 ## Read a pulse on screen
 
-Choose a **Recording**, **Window** and **ROI**. Each readout has its own
-plots. The upper plot shows the recorded samples. Zoom in to see the
+Choose **Controls** to show or hide the left panel.
+Drag its right edge to give the plots more space.
+
+| Section | Use it to |
+| --- | --- |
+| **Navigation** | Select the recording, window, ROI and readout. |
+| **Analysis** | Compare baselines and preview measurement settings. |
+| **Curation** | Add a window, adjust its bounds or exclude an ROI in that window. |
+
+When the panel is hidden, the selection appears above the traces.
+The toolbar and **View** menu control the plots. Open, save and export
+from **File**.
+
+Each readout starts with its own plots. The upper plot shows the recorded samples.
+Zoom in to see the
 individual dots. The lower plot shows the corrected signal.
 Choose **Readout** to see that signal's peak
 measurements below the plots. **Pending** means the calculation is running.
@@ -21,7 +34,7 @@ A longer gap limit can keep the samples on both sides in one measured segment.
 
 When you smooth the detector input, a thin line shows what the detectors
 received. The wider, fainter line shows the corrected signal before smoothing.
-Choose **View → Separate detector input panel** to move the detector
+Choose **Detector panel** on the toolbar to move the detector
 input and its event points to their own plot. This works with separate
 and overlaid readouts.
 
@@ -52,10 +65,11 @@ and marks it as censored.
 | ROIs, including children | Ctrl+Up or Ctrl+Down |
 | Recordings | Alt+Left or Alt+Right |
 
-Choose **View → Fit active** (Ctrl+9) to fit both axes to the selected window.
+Choose **Fit active** (Ctrl+9) to fit both axes to the selected window.
 The view follows the window as you move between exposures in this recording.
-**View → Fit all** (Ctrl+0) shows the full recording and stops following.
-The selected window stays the same.
+**Fit all** (Ctrl+0) shows the full recording and stops following.
+The selected window stays the same. To measure the entire trace,
+choose **Full recording** under **Window**. **Fit active** is then unavailable.
 
 With **View → Context ROIs** on, a child ROI appears alongside its parent
 and siblings. The dashed gray trace is its parent. The corrected comparisons
@@ -128,7 +142,7 @@ and the note. A mark exactly at either end needs no note.
    how many recordings the change affects.
    **Revert** restores the settings from when you opened the dialog.
    **Apply to draft** makes one edit. **Edit → Undo** reverses it.
-5. Choose **Save project** to keep the settings with the recordings.
+5. Choose **File → Save project** to keep the settings with the recordings.
 
 **Cancel** closes the dialog and removes the preview. Finish the dialog
 before trimming windows. During a preview, **Export saved project…**

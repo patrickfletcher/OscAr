@@ -120,14 +120,21 @@ class DisplayMenu(W.QMenu):
         self.follow = self.addAction("Fit active")
         self.follow.setShortcut("Ctrl+9")
         self.follow.setCheckable(True)
+        self.fit.setToolTip(
+            "Fit the full recording and stop following the selected window (Ctrl+0)"
+        )
+        self.follow.setToolTip("Fit and follow the selected window (Ctrl+9)")
         self._option(self, "fit_y", "Fit vertical axes on selection")
         self._option(self, "overlay", "Overlay readouts")
         self._option(self, "lock", "Lock overlay scales")
         self._option(self, "separate", "Separate detector input panel")
+        self.options["separate"].setIconText("Detector panel")
         self._option(self, "spectrum", "Reference spectrum")
+        self.options["spectrum"].setIconText("Spectrum")
         self.addSeparator()
         self._option(self, "events", "Show points", points=True)
         self.show_points = self.addAction("Event points…")
+        self.show_points.setIconText("Event points…")
         layers = self.addMenu("Event layers")
         for key, label in (
             ("peak", "Peak detector"),

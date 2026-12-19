@@ -12,8 +12,8 @@ to find one peak, then check its time against the exported Excel-readable table.
    OscarKit creates a new `oscarkit-example` folder there and opens
    `recording.xlsx`. Keep the example folder for this exercise.
 3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
-4. Select **R1** under **ROI** and **ratio** under **Readout**. Leave
-   **Baseline** at **None**.
+4. In **Navigation**, select **R1** under **ROI** and **ratio** under **Readout**.
+   In **Analysis**, leave **Baseline** at **None**.
 5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
    Choose **Close**.
 6. In the lower plot, hover over the second maximum. Look for the triangle
@@ -35,7 +35,7 @@ shows zero complete cycles and unavailable timing.
 
 ## Find the same peak in Excel
 
-1. Select **R1** again. Choose **Export result…** and select a
+1. Select **R1** again. Choose **File → Export result…** and select a
    destination folder. The status bar shows the new `export-…` folder.
 2. Open `events.csv` from that folder in Excel or another spreadsheet
    program. Find the peak detector row with `kind` equal to `maximum`
@@ -58,7 +58,7 @@ For help with a blank interval or the two time columns, see [Understand the peak
 Keep the practice recording open. The **Window** list starts at
 **Full recording**, which lets you inspect the whole trace.
 
-1. Choose **Add window…**. Name it **First**, enter **15** in **Start (s)**,
+1. In **Curation**, choose **Add window…**. Name it **First**, enter **15** in **Start (s)**,
    and enter **180** in **End (s)**. Choose **OK**.
 2. Add **Second** from **195** to **555** seconds. The sample at
    195 seconds belongs to **Second**.
@@ -69,7 +69,7 @@ Keep the practice recording open. The **Window** list starts at
    reason, such as “Movement in the first window.” Choose **OK**.
 5. Choose **Edit → Undo** to include **R2** again. Choose **Edit → Redo**
    to reapply the exclusion. The summary shows **Excluded** and your reason.
-6. Choose **Save project**. Enter a new folder name, such as
+6. Choose **File → Save project**. Enter a new folder name, such as
    `practice-project`. Close the inspector after the status bar confirms the save.
 7. Start the inspector again. Choose **Open project…** and select the
    `practice-project` folder.

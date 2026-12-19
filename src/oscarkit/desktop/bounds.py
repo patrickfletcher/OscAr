@@ -129,18 +129,18 @@ class BoundsEditor(W.QWidget):
         self._seconds = (0.0, 0.0)
         self.fields: list[W.QLineEdit] = []
         self.labels: list[W.QLabel] = []
-        layout = W.QHBoxLayout(self)
+        layout = W.QGridLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         for i, edge in enumerate(("Start", "End")):
             label = W.QLabel(edge)
             self.labels.append(label)
-            layout.addWidget(label)
+            layout.addWidget(label, i, 0)
             field = W.QLineEdit()
             field.setAccessibleName(edge)
             field.setMaximumWidth(146)
             field.editingFinished.connect(self._entered)
             self.fields.append(field)
-            layout.addWidget(field)
+            layout.addWidget(field, i, 1)
             for direction, arrow, word in (
                 (-1, Qt.ArrowType.LeftArrow, "previous"),
                 (1, Qt.ArrowType.RightArrow, "next"),
@@ -155,9 +155,10 @@ class BoundsEditor(W.QWidget):
                         edge, delta
                     )
                 )
-                layout.addWidget(button)
+                layout.addWidget(button, i, 2 if direction == -1 else 3)
         self.samples = W.QLabel()
-        layout.addWidget(self.samples, 1)
+        self.samples.setWordWrap(True)
+        layout.addWidget(self.samples, 2, 0, 1, 4)
 
     def display(self, model: InspectorModel, start: float, end: float) -> None:
         """Count original samples using the library's inclusive window rule."""

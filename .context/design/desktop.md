@@ -218,6 +218,17 @@ edge cuts through a censored marker.
 
 ## Layout
 
+The current layout is a trial. A resizable left panel groups **Navigation**,
+**Analysis** and **Curation**. The prototype used a left browser for
+recordings. Keep a compact selector for each part of the current observation
+here. **Controls** hides the panel and leaves the selection above the traces.
+Keep the sample arrows and editable times together for fine adjustments.
+**Edit bounds…** also accepts a boundary note.
+
+Give the toolbar to the opening commands until a recording is open.
+Then use it for the same actions as **View**. Keep opening, saving and
+exporting available under **File**. Hiding the panel lasts for this session.
+
 The first view shows the selected ROI's readouts on a shared time axis, the
 protocol marks, the windows and the peak events. A recording with two readouts
 could open as below. The mock-up uses a manufactured family of ROIs: parent

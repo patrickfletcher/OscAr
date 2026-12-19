@@ -21,7 +21,7 @@ from oscarkit.io import (
     reimport_channel_keys,
 )
 from oscarkit.model import ObservationKey, Recording
-from oscarkit.results import ObservationResult
+from oscarkit.results import ObservationResult, Status
 from oscarkit.settings import (
     BaselineSettings,
     PolynomialFit,
@@ -56,6 +56,7 @@ def _choices[T](combo: W.QComboBox, items: list[tuple[str, T]], active: T) -> No
             combo.addItem(text, key)
             if key == active:
                 combo.setCurrentIndex(combo.count() - 1)
+        combo.setToolTip(combo.currentText())
 
 
 class Inspector(W.QMainWindow):
@@ -78,35 +79,34 @@ class Inspector(W.QMainWindow):
         self._redraw.setSingleShot(True)
         self._redraw.timeout.connect(self.draw_results)
         toolbar = self.addToolBar("Recording")
+        self.file_bar = toolbar
         toolbar.setMovable(False)
         self.open_action = toolbar.addAction("Open recording…", self.choose_recording)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         open_example = toolbar.addAction("Open example…", self.open_example)
         open_project = toolbar.addAction("Open project…", self.choose_project)
         self._open_actions = (self.open_action, open_example, open_project)
-        self.save_action = toolbar.addAction(
+        file_menu = self.menuBar().addMenu("File")
+        file_menu.addAction(self.open_action)
+        file_menu.addAction(open_example)
+        file_menu.addAction(open_project)
+        file_menu.addSeparator()
+        self.save_action = file_menu.addAction(
             "Save project", lambda: self.save_project()
         )
         self.save_action.setShortcut(QKeySequence.StandardKey.Save)
-        self.export_action = toolbar.addAction("Export result…", self.choose_export)
-        self.export_action.setEnabled(False)
-        file_menu = self.menuBar().addMenu("File")
-        file_menu.addAction(self.open_action)
-        file_menu.addAction(open_project)
-        file_menu.addSeparator()
-        file_menu.addAction(self.save_action)
         self.save_as_action = file_menu.addAction(
             "Save as project…", lambda: self.save_project(save_as=True)
         )
+        self.export_action = file_menu.addAction("Export result…", self.choose_export)
         self.reimport_action = file_menu.addAction(
             "Re-import source…", self.choose_reimport
         )
         edit_menu = self.menuBar().addMenu("Edit")
         self.settings_dialog: SettingsDialog | None = None
-        self.settings_action = toolbar.addAction(
+        self.settings_action = edit_menu.addAction(
             "Measurement settings…", self._settings
         )
-        edit_menu.addAction(self.settings_action)
         edit_menu.addSeparator()
         self.undo_action = edit_menu.addAction("Undo", self._undo)
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
@@ -123,83 +123,153 @@ class Inspector(W.QMainWindow):
         app = W.QApplication.instance()
         if app:
             app.installEventFilter(self)
+        self._view_tools()
         central = W.QWidget()
         self.setCentralWidget(central)
         layout = W.QVBoxLayout(central)
-        self.controls = W.QWidget()
-        rows = W.QVBoxLayout(self.controls)
-        rows.setContentsMargins(0, 3, 0, 3)
-        select = W.QHBoxLayout()
-        rows.addLayout(select)
-        self.recordings = W.QComboBox()
-        self.windows = W.QComboBox()
-        self.rois = W.QComboBox()
-        self.readouts = W.QComboBox()
-        for label, combo, stretch in (
-            ("Recording", self.recordings, 2),
-            ("Window", self.windows, 3),
-            ("ROI", self.rois, 2),
-            ("Readout", self.readouts, 2),
-        ):
-            combo.setAccessibleName(label)
-            combo.setSizeAdjustPolicy(
-                W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-            )
-            combo.setMinimumContentsLength(5)
-            select.addWidget(W.QLabel(label))
-            select.addWidget(combo, stretch)
-            combo.currentIndexChanged.connect(self._select)
-        edits = W.QHBoxLayout()
-        rows.addLayout(edits)
-        self.baseline = W.QComboBox()
-        self.baseline.setSizeAdjustPolicy(W.QComboBox.SizeAdjustPolicy.AdjustToContents)
-        defaults = BaselineShortcuts()
-        self._show_baseline(defaults, defaults.off)
-        edits.addWidget(W.QLabel("Baseline"))
-        edits.addWidget(self.baseline)
-        edits.addStretch()
-        self.overlay_button = W.QToolButton()
-        self.overlay_button.setDefaultAction(self.view_menu.options["overlay"])
-        edits.addWidget(self.overlay_button)
-        visible = self.view_menu.options["events"]
-        self.point_toggle = W.QCheckBox(visible.text())
-        self.point_toggle.setChecked(visible.isChecked())
-        self.point_toggle.toggled.connect(visible.setChecked)
-        visible.toggled.connect(self.point_toggle.setChecked)
-        edits.addWidget(self.point_toggle)
-        points = W.QPushButton("Event points…")
-        points.clicked.connect(self.view_menu.show_points.trigger)
-        edits.addWidget(points)
-        edits.addStretch()
-        self.add_window_button = W.QPushButton("Add window…")
-        self.edit_window_button = W.QPushButton("Edit bounds…")
-        self.exclude_button = W.QPushButton("Exclude ROI…")
-        for button in (
-            self.add_window_button,
-            self.edit_window_button,
-            self.exclude_button,
-        ):
-            edits.addWidget(button)
-        layout.addWidget(self.controls)
-        self.bounds = BoundsEditor()
-        self.bounds.entered.connect(self._trim)
-        self.bounds.step.connect(self._step_bound)
-        for field in self.bounds.fields:
-            field.textEdited.connect(self._update_controls)
-        rows.addWidget(self.bounds)
+        layout.setContentsMargins(8, 5, 8, 4)
+        self.controls = W.QSplitter()
+        self.controls.setChildrenCollapsible(False)
+        layout.addWidget(self.controls, 1)
+        self._side_panel()
+        canvas = W.QWidget()
+        self.controls.addWidget(canvas)
+        self.controls.setStretchFactor(0, 0)
+        self.controls.setStretchFactor(1, 1)
+        self.controls.setSizes([252, 870])
+        charts = W.QVBoxLayout(canvas)
+        charts.setContentsMargins(0, 0, 0, 0)
+        self.selection_caption = W.QLabel()
+        self.selection_caption.setTextFormat(Qt.TextFormat.PlainText)
+        self.selection_caption.setWordWrap(True)
+        self.selection_caption.hide()
+        charts.addWidget(self.selection_caption)
         self.trace_layout = W.QHBoxLayout()
-        layout.addLayout(self.trace_layout, 1)
+        charts.addLayout(self.trace_layout, 1)
         self.summary = W.QLabel(
             "Open a recording, a project or the manufactured example."
         )
         self.summary.setWordWrap(True)
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
+        self._update_controls()
+
+    def _view_tools(self) -> None:
+        """Reuse the menu actions so shortcuts and buttons have one state."""
+        self.view_bar = self.addToolBar("View")
+        bar = self.view_bar
+        bar.setMovable(False)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.view_menu.addSeparator()
+        self.panel_action = self.view_menu.addAction("Controls")
+        self.panel_action.setCheckable(True)
+        self.panel_action.setChecked(True)
+        self.panel_action.setToolTip("Show or hide navigation, analysis and curation")
+        self.panel_action.toggled.connect(self._toggle_panel)
+        bar.addAction(self.panel_action)
+        bar.addSeparator()
+        bar.addAction(self.view_menu.fit)
+        bar.addAction(self.view_menu.follow)
+        bar.addSeparator()
+
+        # Standard actions also appear in the overflow menu on narrow screens.
+        def toggle(key: str) -> W.QToolButton:
+            action = self.view_menu.options[key]
+            bar.addAction(action)
+            button = bar.widgetForAction(action)
+            assert isinstance(button, W.QToolButton)
+            return button
+
+        self.overlay_button = toggle("overlay")
+        bar.addAction(self.view_menu.options["separate"])
+        bar.addAction(self.view_menu.options["spectrum"])
+        bar.addSeparator()
+        self.point_toggle = toggle("events")
+        bar.addAction(self.view_menu.show_points)
+
+    def _toggle_panel(self, visible: bool) -> None:
+        """Preserve the current task when expanding the plotting area."""
+        self.sidebar.setVisible(visible)
+        self.selection_caption.setVisible(not visible)
+
+    def _side_panel(self) -> None:
+        self.sidebar = W.QScrollArea()
+        self.sidebar.setWidgetResizable(True)
+        self.sidebar.setFrameShape(W.QFrame.Shape.NoFrame)
+        pane = W.QWidget()
+        self.sidebar.setWidget(pane)
+        self.controls.addWidget(self.sidebar)
+        sections = W.QVBoxLayout(pane)
+        sections.setContentsMargins(0, 0, 4, 0)
+        sections.setSpacing(10)
+        navigation = W.QGroupBox("Navigation")
+        sections.addWidget(navigation)
+        select = W.QFormLayout(navigation)
+        select.setFieldGrowthPolicy(
+            W.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
+        self.recordings = W.QComboBox()
+        self.windows = W.QComboBox()
+        self.rois = W.QComboBox()
+        self.readouts = W.QComboBox()
+        for label, combo in (
+            ("Recording", self.recordings),
+            ("Window", self.windows),
+            ("ROI", self.rois),
+            ("Readout", self.readouts),
+        ):
+            combo.setAccessibleName(label)
+            combo.setSizeAdjustPolicy(
+                W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            combo.setMinimumContentsLength(5)
+            select.addRow(label, combo)
+            combo.currentIndexChanged.connect(self._select)
+
+        analysis = W.QGroupBox("Analysis")
+        sections.addWidget(analysis)
+        settings = W.QFormLayout(analysis)
+        settings.setFieldGrowthPolicy(
+            W.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
+        self.baseline = W.QComboBox()
+        self.baseline.setAccessibleName("Baseline")
+        self.baseline.setSizeAdjustPolicy(
+            W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        defaults = BaselineShortcuts()
+        self._show_baseline(defaults, defaults.off)
         self.baseline.currentIndexChanged.connect(self._set_baseline)
+        settings.addRow("Baseline", self.baseline)
+        editor = W.QPushButton(self.settings_action.text())
+        editor.clicked.connect(self.settings_action.trigger)
+        self.settings_action.enabledChanged.connect(editor.setEnabled)
+        settings.addRow(editor)
+
+        curation = W.QGroupBox("Curation")
+        sections.addWidget(curation)
+        edits = W.QVBoxLayout(curation)
+        buttons = W.QHBoxLayout()
+        self.add_window_button = W.QPushButton("Add window…")
+        self.edit_window_button = W.QPushButton("Edit bounds…")
+        self.exclude_button = W.QPushButton("Exclude ROI…")
+        buttons.addWidget(self.add_window_button)
+        buttons.addWidget(self.edit_window_button)
+        edits.addLayout(buttons)
+        self.bounds = BoundsEditor()
+        self.bounds.entered.connect(self._trim)
+        self.bounds.step.connect(self._step_bound)
+        for field in self.bounds.fields:
+            field.textEdited.connect(self._update_controls)
+        edits.addWidget(self.bounds)
+        edits.addWidget(self.exclude_button)
         self.add_window_button.clicked.connect(lambda: self._edit_window(add=True))
         self.edit_window_button.clicked.connect(lambda: self._edit_window())
         self.exclude_button.clicked.connect(self._exclude_roi)
-        self._update_controls()
+        sections.addStretch()
+        # Reserve room for the native controls and a scroll bar at large fonts.
+        gutter = self.sidebar.verticalScrollBar().sizeHint().width()
+        self.sidebar.setMinimumWidth(max(228, pane.minimumSizeHint().width() + gutter))
 
     @property
     def draft(self) -> Draft | None:
@@ -283,7 +353,7 @@ class Inspector(W.QMainWindow):
         self.model = InspectorModel(draft, project, self.compute)
         restore_display(self.model)
         self.view_menu.restore(self.model.preferences, len(draft.readouts))
-        self.overlay_button.setVisible(len(draft.readouts) == 2)
+        self.view_menu.options["overlay"].setVisible(len(draft.readouts) == 2)
         self._unsubscribe = self.model.subscribe(self._changed)
         self._displayed = None
         self._build_plots(self.model)
@@ -353,6 +423,9 @@ class Inspector(W.QMainWindow):
         if self.overlay and not self.overlay.isHidden():
             self.overlay.guides.preview_bounds(index, start, end)
         self.bounds.display(model, start, end)
+        self.summary.setText(
+            f"Preview · {self.bounds.samples.text()} · Release to measure."
+        )
         if first:
             # Clear affected results immediately. Subsequent moves update only
             # grips, shading and the sample count until mouse release.
@@ -558,7 +631,12 @@ class Inspector(W.QMainWindow):
             + [
                 (
                     f"{w.window_id}  ·  {time_text(w.start_s, model.time_unit)} to "
-                    f"{time_text(w.end_s, model.time_unit)}  {w.condition}",
+                    f"{time_text(w.end_s, model.time_unit)}"
+                    + (
+                        f"  {w.condition}"
+                        if w.condition and w.condition != w.window_id
+                        else ""
+                    ),
                     w.window_id,
                 )
                 for w in draft.windows
@@ -579,6 +657,10 @@ class Inspector(W.QMainWindow):
         _choices(self.readouts, [(r.label, r.key) for r in draft.readouts], s.readout)
         self._show_baseline(
             model.baseline_shortcuts, model.analysis.settings_for(s.readout).baseline
+        )
+        self.selection_caption.setText(
+            f"{s.recording_id}  ·  {self.windows.currentText()}  ·  "
+            f"ROI {self.rois.currentText()}  ·  {self.readouts.currentText()}"
         )
         self.bounds.setVisible(model.window is not None)
         if window := model.window:
@@ -655,6 +737,9 @@ class Inspector(W.QMainWindow):
             )
         )
         self.controls.setVisible(draft is not None)
+        self.view_bar.setVisible(draft is not None)
+        self.file_bar.setVisible(draft is None)
+        self.panel_action.setEnabled(draft is not None)
         self.view_menu.fit.setEnabled(draft is not None)
         self.view_menu.follow.setEnabled(
             self.model is not None and self.model.window is not None
@@ -931,10 +1016,10 @@ class Inspector(W.QMainWindow):
         if s.readout not in changed:
             return
         self._update_controls()
-        measured = model.current
         if model.moving_bounds is not None:
-            text = "Preview · Release to update measurements for this window."
-        elif measured is None:
+            return  # Keep the live sample count while other results arrive.
+        measured = model.current
+        if measured is None:
             text = (
                 "Pending…"
                 if model.request(s.window_id, s.roi_id, s.readout)
@@ -967,23 +1052,23 @@ class Inspector(W.QMainWindow):
             if period is not None
             else f"Timing unavailable · {status_text(result, peak.timing.status)}"
         )
-        samples = f"{obs.time_s.size} samples  ·  "
+        parts = [f"{obs.time_s.size} samples", "Peak detector", counts]
+        # A redundant success message wrapped and resized every plot as
+        # background results arrived. Keep the reasons for unavailable values.
+        if peak.status != Status.OK:
+            parts.append(status_text(result, peak.status).rstrip("."))
+        if peak.n_cycles is not None:
+            if skipped := peak.n_unanalyzed_segments:
+                parts.append(f"{skipped} of {len(peak.segments)} segments skipped")
+            parts.append(timing)
         cutoff = result.settings.detector_input.lowpass_cutoff_hz
-        smoothing = ""
         if cutoff is not None:
             factor, frequency = frequency_scale(unit)
             value = f"{cutoff * factor:g}"
             if value == "1" and unit == "min":
                 frequency = "cycle/min"
-            smoothing = f"  ·  Detector low-pass {value} {frequency}"
-        status = status_text(result, peak.status).rstrip(".")
-        if peak.n_cycles is None:
-            return f"{samples}Peak detector  ·  {counts}  ·  {status}{smoothing}"
-        if skipped := peak.n_unanalyzed_segments:
-            status += f"  ·  {skipped} of {len(peak.segments)} segments skipped"
-        return (
-            f"{samples}Peak detector  ·  {counts}  ·  {status}  ·  {timing}{smoothing}"
-        )
+            parts.append(f"Detector low-pass {value} {frequency}")
+        return "  ·  ".join(parts)
 
     def choose_export(self) -> None:
         """Export the saved project, or the displayed result for a single recording."""

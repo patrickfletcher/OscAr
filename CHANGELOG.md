@@ -81,6 +81,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- **Controls** shows or hides a resizable panel for navigation, analysis
+  and curation. Use **Fit all**, **Fit active**, **Detector panel** and
+  **Spectrum** above the plots. **File** holds the open, save and export
+  commands while a recording is open.
 - Both trace layouts show faint edges for unselected windows. Hover over
   a dashed protocol mark to see its label and time. Event points follow
   the detector input to its own panel. Overlaid readouts can also show

@@ -7,7 +7,8 @@ trace alongside the spectrum before assigning a period.
 
 ## Check the selected window
 
-1. Choose **Window** and **ROI**. Choose **View → Reference spectrum**.
+1. Choose **Window** and **ROI**. Choose **Spectrum** on the toolbar
+   or **View → Reference spectrum**.
    The spectrum uses the longest segment of
    the selected window, before detector smoothing.
 2. Find the hollow marker on the spectrum. **Peak period** gives the period

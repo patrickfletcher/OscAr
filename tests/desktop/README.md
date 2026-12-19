@@ -49,6 +49,24 @@ It should have kept the overlay. Leave private recordings out of reports.
 | Tell a missing value from a measured zero | **controls** below | R2 has missing samples. R3 is flat. |
 | Measure navigation time | [Benchmark](benchmark.md) | Keep the timed workload fixed so runs stay comparable. |
 
+## Keep the review passes separate
+
+Use the same selection in **comparison** for the first three passes.
+Keep A selected for **R3** and **ratio**. Follow the same action through
+the screen and the corresponding test in the table above.
+
+| Pass | Try | Human judgment |
+| --- | --- | --- |
+| Display and navigation | Fit A, fit all, hide **Controls**, compare separate and overlaid traces. Toggle **Detector panel** and **Spectrum** independently. | Can you identify the selected window, its other exposures and the signal used for each point? |
+| Measurement settings | Preview a change to the ratio baseline or smoothing. Check intensity, switch windows, revert, then apply and undo. | Is it clear which readout changes and which settings affect the project? |
+| Underlying measurement | Trace one event back to a detector sample and one spectral peak back to its frequency bin. Compare with the interrupted and flat controls. | Can you explain a gap or missing value from the displayed evidence? Check values against the library and export. |
+| Curation | Trim both edges, check a mark crossing on the workbook, then exclude one ROI in one window. | Is the scope of each change clear before accepting it? |
+| Single recording and saved project | Start with the practice recording. Export the active result, save a project and reopen it. Compare a preview, applied settings, saved settings and local view choices. | Can you predict which observations, settings and exclusions the next export will contain? |
+
+Run the last pass separately with a disposable project. Follow the
+[saved project example](../../docs/getting-started.md#save-and-reopen-your-edits)
+and check one exported event against the screen after restarting.
+
 ## Open a repeatable project
 
 From the checkout, run these commands. Choose a new folder to keep any

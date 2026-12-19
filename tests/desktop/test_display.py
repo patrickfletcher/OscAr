@@ -164,6 +164,82 @@ def child_view(tmp_path: Path) -> Iterator["Inspector"]:
         view.close()
 
 
+def test_view_toolbar_and_hidden_controls_keep_the_same_edit_target(
+    child_view: "Inspector",
+) -> None:
+    # On the manufactured 60 min clock the first window ends at 27 min.
+    # Fitting the view should never select the full recording for analysis.
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QAction
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QToolButton
+
+    view = child_view
+    model = view.model
+    assert model is not None
+    view.resize(960, 700)
+    QApplication.processEvents()
+
+    def click(action: QAction) -> None:
+        button = view.view_bar.widgetForAction(action)
+        assert isinstance(button, QToolButton)
+        assert button.isVisible()
+        button.click()
+        QApplication.processEvents()
+
+    assert view.sidebar.isVisible()
+    assert not view.sidebar.horizontalScrollBar().isVisible()
+    assert "261 samples" in view.summary.text()
+    assert "The measurement is available" not in view.summary.text()
+    assert not view.file_bar.isVisible()
+    menu = view.view_menu
+    # Font metrics vary across platforms. On narrow screens every control
+    # can also be reached by its ordinary View menu action.
+    for action in (
+        view.panel_action,
+        menu.fit,
+        menu.follow,
+        menu.options["overlay"],
+        menu.options["separate"],
+        menu.options["spectrum"],
+        menu.options["events"],
+        menu.show_points,
+    ):
+        assert action in menu.actions()
+        assert action in view.view_bar.actions()
+    selection, result = model.selection, model.current
+    click(menu.follow)
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [-2.4, 1682.4], atol=1)
+    width = view.plots["ratio"].width()
+    click(view.panel_action)
+    assert not view.sidebar.isVisible()
+    assert view.selection_caption.isVisible()
+    assert "R3" in view.selection_caption.text()
+    assert view.plots["ratio"].width() > width
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [-2.4, 1682.4], atol=1)
+    click(menu.fit)
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672], atol=1)
+    assert model.selection == selection
+    assert model.current is result
+    view.resize(max(960, view.view_bar.sizeHint().width() + 32), 700)
+    QApplication.processEvents()
+    click(menu.options["overlay"])
+    click(menu.options["separate"])
+    click(menu.options["spectrum"])
+    assert view.overlay is not None
+    assert view.overlay.isVisible()
+    assert view.overlay.detector.plot.isVisible()
+    assert view.overlay.spectra[0].plot.isVisible()
+    QTest.keyClick(view, Qt.Key.Key_Right, Qt.KeyboardModifier.ControlModifier)
+    assert model.selection.window_id == "B"
+    assert "B" in view.selection_caption.text()
+    click(view.panel_action)
+    assert view.sidebar.isVisible()
+    assert not view.selection_caption.isVisible()
+    assert view.windows.currentData() == "B"
+    assert not model.draft.dirty
+
+
 def test_baseline_shortcut_returns_to_each_readouts_fit(
     child_view: "Inspector",
 ) -> None:
@@ -624,6 +700,13 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
                     tuple(line.value() for line in grips.lines) == model.moving_bounds
                 )
             if switch:
+                # With Controls hidden the summary is the only visible count.
+                before = view.bounds.samples.text()
+                assert before in view.summary.text()
+                end = point(panel, 1320)
+                move()
+                assert before != view.bounds.samples.text()
+                assert view.bounds.samples.text() in view.summary.text()
                 QTest.keyClick(
                     view, C.Qt.Key.Key_Right, C.Qt.KeyboardModifier.ControlModifier
                 )
@@ -636,10 +719,14 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
 
     try:
         # A keyboard selection between mouse moves must cancel that drag.
+        view.panel_action.trigger()
+        W.QApplication.processEvents()
+        assert not view.sidebar.isVisible()
         drag(plot.raw, 1620, 1440, -8, switch=True)
         assert model.selection.window_id == "B"
         assert model.window.end_s == 3480
         assert not model.draft.dirty
+        view.panel_action.trigger()
         model.select(window_id="A")
         view.view_menu.follow.trigger()
         W.QApplication.processEvents()
@@ -731,7 +818,7 @@ def test_event_layers_and_hover_preserve_edit_target(child_view: "Inspector") ->
     assert all(p.event.detector == "peak" for p in plots.points)
     for window in ("A", "B"):
         shown = sum(p.window == window for p in plots.points)
-        assert f"{window} · {shown} markers shown" in plots.title.text()
+        assert f"{window} · {shown} markers" in plots.title.text()
     assert any(p.event.censored for p in plots.points)
     view.overlay_button.click()
     menu = view.view_menu

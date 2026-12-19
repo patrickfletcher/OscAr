@@ -128,14 +128,12 @@ Show what was analyzed, what was not and why, and export from the desktop.
 | Plateau states and unavailable values | Show plateau states and explain blank results in place. | Check state boundaries against the export. Distinguish pending, failed, excluded, unavailable and zero events on interrupted and flat traces. |
 | Export | Export from the desktop in its own thread pool. The library also writes the feature table as `features.xlsx` on request, with the `excel` extra. Every string cell gets the data type `s`; otherwise openpyxl stores a string that starts with `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. The desktop responds at least as quickly as the prototype on a project of similar size. |
 
-### Review the layout before moving the controls
+### Review the layout with the core controls in place
 
-Use the [inspection examples](../tests/desktop/README.md) to follow one ROI
-across exposures, trim each edge, preview settings and compare the detector
-input with the optional reference spectrum. Review browser placement, the
-space for each plot and which layers should open by default with the core
-controls present. Distinguish zooming out from selecting a full recording
-as a measurement when the project has named windows.
+Use the [inspection examples](../tests/desktop/README.md) at laptop size.
+Compare the width of the time plots with the panel open and hidden. Decide
+whether fine time adjustments belong beside the trace or only in **Edit
+bounds…**. Review the default layers after adding the remaining annotations.
 
 ## After the desktop
 
