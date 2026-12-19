@@ -151,11 +151,13 @@ def _navigation(project: Project, count: int) -> dict[str, list[float]]:
         view.close()
 
     # Only the diagonal pair is absent after the initial window and ROI finish.
-    draft = Draft.start(_recording("single", 600, 2, 1))
-    for name, start_s in (("first", 0), ("second", 300)):
-        draft = draft.set_window(
-            Window(window_id=name, start_s=start_s, end_s=start_s + 299)
-        )
+    draft = Draft.start(
+        _recording("single", 600, 2, 1),
+        windows=(
+            Window(window_id="first", start_s=0, end_s=299),
+            Window(window_id="second", start_s=300, end_s=599),
+        ),
+    )
     single = Project.create(project.path.parent / "single", draft)
     cold = []
     blocks = [initial_block, largest_block, prime_block]

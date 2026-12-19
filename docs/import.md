@@ -61,6 +61,26 @@ axis uses the recording clock. Its first sample can be later than zero.
 If a colleague reordered an unlabeled sheet, check the column assignments
 again. Column 2 always means the second column in the file you opened.
 
+## Check the initial windows
+
+OscarKit creates windows as soon as it reads a recording. Check that the
+marks correspond to changes in your protocol.
+
+- With no interior marks, **W1** covers the recording.
+- Each distinct interior mark starts the next window. A sample exactly
+  on the mark belongs to that window.
+- A mark at the first or last sample leaves the recording intact at that end.
+  Two marks with no samples between them stay visible. The empty interval
+  contributes no measurement.
+
+For example, consider samples at 0, 30, 60 and 90 seconds. With a mark at
+60 seconds, **W1** holds the first two samples. **W2** holds the last two.
+A project needs at least two distinct sample times per recording.
+
+Choose **Fit all** to see the entire trace. Use **Edit window…** to
+[trim or exclude a window](peaks.md#edit-a-window). **Save project**
+keeps your edits. Reopening the project restores those windows.
+
 ## Optional Python import
 
 With the `excel` or `gui` extra installed, inspect the signals and protocol

@@ -81,14 +81,21 @@ inspector that use the same calculation.
 
 ### Changed
 
+- Each project recording now starts with named windows from its protocol
+  marks. A mark starts the next window. Without interior marks, **W1**
+  covers the recording. **Edit window…** sets the condition and can exclude
+  the interval for every ROI. Draft measurements require a window ID.
+  Pass `windows=` to `Draft.start` or `Draft.add_recording` for curated
+  bounds. Projects with empty window tables need a fresh import.
 - **Explorer** shows the project's recordings, each recording's windows
   and a tree of ROIs. Ctrl+Up and Ctrl+Down move among top-level ROIs or
   siblings of a selected child. View commands
   and window edits sit above the plots. **Settings** opens measurement
   settings, baseline choices by readout and event point options.
   The inspector shows a summary for each readout. Choose a readout when
-  exporting a single result. With named windows, **Fit all** shows the
-  full trace and keeps measurements within those windows. **File** holds the open, save and export commands.
+  exporting a single result. **Fit all** shows the full trace and keeps
+  measurements within their windows. **File** holds the open, save and
+  export commands.
 - Both trace layouts show faint edges for unselected windows. Hover over
   a dashed protocol mark to see its label and time. Event points follow
   the detector input to its own panel. Overlaid readouts can also show

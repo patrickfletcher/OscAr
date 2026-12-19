@@ -42,8 +42,8 @@ def _section(
 
 def _rows(
     box: W.QListWidget,
-    entries: Sequence[tuple[str | None, str, str]],
-    selected: str | None,
+    entries: Sequence[tuple[str, str, str]],
+    selected: str,
 ) -> None:
     """Update rows in place so selecting an ROI keeps both lists still."""
     with QSignalBlocker(box):
@@ -125,15 +125,7 @@ class Explorer(W.QWidget):
         if opening:
             # A file opened on its own needs only one row for its name.
             self.splitter.setSizes([218 if len(recordings) > 1 else 60, 175, 235])
-        windows: list[tuple[str | None, str, str]] = []
-        if not draft.windows:
-            windows.append(
-                (
-                    None,
-                    "Full recording",
-                    "The project measures one interval until you add windows.",
-                )
-            )
+        windows: list[tuple[str, str, str]] = []
         for window in draft.windows:
             label = window.window_id
             if window.condition and window.condition != label:

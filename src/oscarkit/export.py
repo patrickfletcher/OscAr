@@ -458,9 +458,9 @@ def export_results(
 
 
 def _project_entry(
-    draft: Draft, window: Window | None, roi: Roi, readout: ReadoutSpec
+    draft: Draft, window: Window, roi: Roi, readout: ReadoutSpec
 ) -> _Entry:
-    key = window.window_id if window else None
+    key = window.window_id
     measured = draft.measure(key, roi.roi_id, readout.key, capture_error=True)
     entry = draft.current
     local = next(
@@ -468,9 +468,9 @@ def _project_entry(
         None,
     )
     labels: dict[str, Cell] = {
-        "condition": window.condition if window else None,
-        "window_start_s": float(window.start_s) if window else None,
-        "window_end_s": float(window.end_s) if window else None,
+        "condition": window.condition,
+        "window_start_s": float(window.start_s),
+        "window_end_s": float(window.end_s),
         **{"metadata." + k: dict(entry.metadata).get(k) for k in draft.metadata_fields},
     }
     inventory: dict[str, Cell] = {
@@ -481,7 +481,7 @@ def _project_entry(
         "roi_label": roi.label,
         "parent_id": roi.parent_id,
         "recording_notes": entry.notes,
-        "window_notes": window.notes if window else None,
+        "window_notes": window.notes,
         "roi_notes": roi.notes,
         "window_roi_notes": local.notes if local else None,
     }
@@ -520,7 +520,7 @@ def export_project(
                 "/".join(
                     (
                         view.recording.recording_id,
-                        win.window_id if win else "full",
+                        win.window_id,
                         roi.roi_id,
                         readout.key,
                     )

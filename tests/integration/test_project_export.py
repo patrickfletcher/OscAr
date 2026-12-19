@@ -124,7 +124,7 @@ def test_export_requires_saved_inputs_and_reports_missing_columns(
     with pytest.raises(ProjectError, match="Save the project"):
         project.export(tmp_path / "output", draft=changed)
     project.save(changed)
-    with pytest.raises(ProjectError, match="second/full/R1/a"):
+    with pytest.raises(ProjectError, match="second/W1/R1/a"):
         project.export(tmp_path / "output")
     assert not (tmp_path / "output").exists()
     project.save(

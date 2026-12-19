@@ -54,6 +54,14 @@ Read the prototype before implementing it
   step needs a declared interval, so every observation has one.
 - Window membership is exact and closed. Two windows of one recording cannot
   share a sample.
+- On first import, start a window at the first sample and at each distinct
+  interior mark. Include the last sample. Keep a sample exactly on an
+  interior mark in the following window. End the preceding window at its
+  last sample. If that leaves zero duration, end halfway to the transition
+  so the window can contain its single sample. A mark between samples can
+  serve as both bounds. Skip intervals with no samples. Keep every mark.
+  A project needs at least two distinct times per recording.
+  [Hand-partitioned clocks](../../tests/contracts/test_project.py)
 - A segment ends at a missing sample, at a step above the gap limit, or at an
   excluded run that cannot be bridged. Segments never extend past a window.
 
@@ -360,7 +368,7 @@ results may change.
 | Cycles crossing an excluded span | Dropped and counted | Kept with `CROSSES_EXCLUSION` and left out of summaries, which stay identical |
 | Missing readout column for an included ROI | Export fails part-way | Reported before computing; export still blocked |
 | Odd trailing sample; mark at time zero | Sample removed; mark dropped | Both kept and reported |
-| Two nearby protocol marks | Can be grouped into one saved time | Both source rows kept; a suggested common boundary refers to those rows |
+| Initial windows | Inclusive bounds can share a sample at a transition. Nearby marks can be grouped. | A mark at 70 s on a 10, 40, 70, 100, 130 s clock gives windows of 10–40 s and 70–130 s. Distinct marks stay separate. [Window checks](../../tests/contracts/test_project.py) |
 | Ambiguous workbook row with only its first signal cell populated | A numeric value in the mark position can be read as a label | The row is kept and its role resolved when both readings fit the layout |
 | A text mark and a time-only row on the same clock tick | The row convention can depend on the acquisition layout. | Only a sample establishes coincidence. With a text mark and a single blank measurement at 1 s, [both source rows survive](../../tests/contracts/test_readers.py). |
 | Declared sampling interval | The prototype infers an interval from the full time axis. | A declared interval overrides inference. [Steps of 2 and 4 s](../../tests/contracts/test_readers.py) have no most common step, so that recording imports only with a declared interval. A declared 2.5 s survives reopening and re-import. |

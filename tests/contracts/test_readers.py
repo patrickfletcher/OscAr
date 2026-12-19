@@ -3,6 +3,7 @@
 import hashlib
 import json
 import pickle
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -342,12 +343,17 @@ def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) 
     regular.write_text("time,light\n10,3\n12,4\n14,8\n", encoding="utf8")
     inferred = read_csv(regular, mapping, recording_id="table").recording
     draft = Draft.start(mapped)
+    # Re-import preserves the decision. A shorter source needs a trim first.
+    with pytest.raises(DataError, match="inside the recording"):
+        draft.reimport_recording(inferred, roi_mapping={"R1": "R1"})
+    draft = draft.set_window(replace(draft.windows[0], end_s=14))
     # Inference counts steps at 0.0001 min, so 2 s steps give 0.0333 min.
     for use_inferred, interval in ((False, 2.5), (True, 0.0333 * 60)):
         replaced = draft.reimport_recording(
             inferred, use_inferred_interval=use_inferred, roi_mapping={"R1": "R1"}
         )
         assert replaced.recording.timebase.sampling_interval_s == interval
+        assert replaced.windows == draft.windows
     with pytest.raises(ValueError, match="declared sampling interval"):
         Recording.from_arrays(
             [0, 1],

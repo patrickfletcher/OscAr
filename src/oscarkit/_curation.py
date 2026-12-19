@@ -112,13 +112,57 @@ type SampleExclusion = ExcludedTimeSpan | AfterGap
 _UNKNOWN_UNITS = ("", "unknown")
 
 
+def _initial_windows(recording: Recording) -> tuple[Window, ...]:
+    """Partition the original clock at distinct interior protocol marks."""
+    time = recording.timebase.time_s
+    if time.size < 2:
+        raise ProjectError(
+            "A project window needs at least two distinct recording times."
+        )
+    first, last = float(time[0]), float(time[-1])
+    marks = sorted({m.time_s for m in recording.marks if first < m.time_s < last})
+    # As in the prototype, include both outer intervals. A transition
+    # sample belongs only to the new exposure because our bounds are closed.
+    windows: list[Window] = []
+    start = first
+    for stop in [*marks, last]:
+        left = int(np.searchsorted(time, start))
+        right = int(np.searchsorted(time, stop))
+        if stop == last:
+            end = last
+        elif left == right:
+            # Two distinct marks between samples leave an empty exposure.
+            # Preserve both source rows without inventing a measurement.
+            start = stop
+            continue
+        elif time[right] == stop:
+            end = float(time[right - 1])
+            if end == start:
+                # Keep a singleton exposure positive in duration without
+                # taking the transition sample from the following window.
+                end = start + (stop - start) / 2
+        else:
+            end = stop
+        windows.append(
+            Window(window_id=f"W{len(windows) + 1}", start_s=start, end_s=end)
+        )
+        start = stop
+    return tuple(windows)
+
+
+def source_rois(recording: Recording) -> tuple[Roi, ...]:
+    """Start one top-level ROI per source ROI, in natural identifier order."""
+    ids = sorted({c.roi_id for c in recording.columns}, key=natural_id)
+    return tuple(Roi(roi_id=k, label=k) for k in ids)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RecordingDecisions:
     """Immutable imported data and all curated rows for one recording."""
 
     recording: Recording
     rois: tuple[Roi, ...]
-    windows: tuple[Window, ...] = ()
+    windows: tuple[Window, ...]
     window_rois: tuple[WindowRoi, ...] = ()
     sample_exclusions: tuple[SampleExclusion, ...] = ()
     include: bool = True
@@ -127,7 +171,10 @@ class RecordingDecisions:
     metadata: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
-        """Store blank metadata as absent, as in the recording table."""
+        """Keep windows chronological and omit blank metadata fields."""
+        object.__setattr__(
+            self, "windows", tuple(sorted(self.windows, key=lambda w: w.start_s))
+        )
         if len(dict(self.metadata)) != len(self.metadata):
             raise ProjectError("Each recording metadata field can occur once.")
         object.__setattr__(
@@ -135,10 +182,15 @@ class RecordingDecisions:
         )
 
     @classmethod
-    def start(cls, recording: Recording) -> RecordingDecisions:
-        """Create one top-level ROI per source ROI."""
-        ids = sorted({c.roi_id for c in recording.columns}, key=natural_id)
-        return cls(recording=recording, rois=tuple(Roi(roi_id=k, label=k) for k in ids))
+    def start(
+        cls, recording: Recording, windows: tuple[Window, ...] | None
+    ) -> RecordingDecisions:
+        """Use supplied intervals or initialize them once at import."""
+        return cls(
+            recording=recording,
+            rois=source_rois(recording),
+            windows=_initial_windows(recording) if windows is None else windows,
+        )
 
     def validate(self, readouts: set[str], metadata_fields: set[str]) -> None:
         """Check the source clock, inclusion reasons, ROI forest and rule scopes."""
@@ -176,9 +228,11 @@ class RecordingDecisions:
                     )
                 seen.add(parent)
                 parent = roi_map[parent].parent_id
+        if not self.windows:
+            raise ProjectError(f"{where}: provide at least one window.")
         windows: set[str] = set()
         stop, previous = 0, ""
-        for w in sorted(self.windows, key=lambda w: w.start_s):
+        for w in self.windows:
             name = f"{where}, window {w.window_id}"
             if not _is_flag(w.allow_mark_crossing):
                 raise ProjectError(
@@ -242,24 +296,21 @@ class RecordingDecisions:
                     "interval."
                 )
 
-    def exclusion_scopes(
-        self, window: Window | None, roi: str
-    ) -> tuple[tuple[str, str], ...]:
+    def exclusion_scopes(self, window: Window, roi: str) -> tuple[tuple[str, str], ...]:
         """Return every applicable exclusion and its reason in broad-to-narrow order."""
         scopes = []
         if not self.include:
             scopes.append(("recording", self.reason))
-        if window is not None and not window.include:
+        if not window.include:
             scopes.append(("window", window.reason))
         decision = next(r for r in self.rois if r.roi_id == roi)
         if not decision.include:
             scopes.append(("roi", decision.reason))
-        if window is not None:
-            scopes.extend(
-                ("window_roi", r.reason)
-                for r in self.window_rois
-                if r.window_id == window.window_id and r.roi_id == roi and not r.include
-            )
+        scopes.extend(
+            ("window_roi", r.reason)
+            for r in self.window_rois
+            if r.window_id == window.window_id and r.roi_id == roi and not r.include
+        )
         return tuple(scopes)
 
     def sample_mask(self, readout: str, roi: str) -> NDArray[np.bool_]:

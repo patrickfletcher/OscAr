@@ -57,7 +57,11 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
         direct = analyze(view.result.observation, settings.for_readout("ratio"))
         assert direct == view.result
         plots = view.plots["ratio"]
-        lines = [plots.corrected_line.getData()[1], plots.detector_line.getData()[1]]
+        # The first result spans just the twelve samples before the mark.
+        lines = [
+            plots.corrected_line.getData()[1][:12],
+            plots.detector_line.getData()[1][:12],
+        ]
         np.testing.assert_array_equal(lines[0], direct.baseline.corrected)
         np.testing.assert_allclose(lines[1], direct.prepared.values)
         assert not np.allclose(lines[0], lines[1])
@@ -108,6 +112,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         )
         view.show()
         app.processEvents()
+        view.explorer.windows.setCurrentRow(1)
         initial = view.result
         assert initial is not None
         with (script_export / "events.csv").open(
@@ -122,7 +127,9 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         view.choose_export()
         (gui_run,) = gui_folder.iterdir()
         with (gui_run / "events.csv").open(newline="", encoding="utf-8") as stream:
-            assert list(csv.DictReader(stream)) == rows
+            assert list(csv.DictReader(stream)) == [
+                r for r in rows if r["window_id"] == "W2"
+            ]
         rows = [row for row in rows if row["detector"] == "peak"]
         for kind in ("up", "down"):
             view.view_menu.options[kind].setChecked(True)
@@ -134,16 +141,27 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
             ys, [float(row["value"]) for row in rows], atol=1e-12
         )
         assert [
-            (e.kind, e.sample) for e in (p.event for p in view.plots["ratio"].points)
-        ] == [(r["kind"], int(r["sample_index"])) for r in rows]
+            (p.window, p.event.kind, p.event.sample) for p in view.plots["ratio"].points
+        ] == [(r["window_id"], r["kind"], int(r["sample_index"])) for r in rows]
         # The second pulse in the starter peaks at sample 12. Its fall
         # reaches the reversal threshold two 15 s samples later.
         row = next(
             r for r in rows if r["kind"] == "maximum" and float(r["time_s"]) == 195
         )
+        assert row["window_id"] == "W2"
         assert int(row["sample_index"]) == 12
         assert float(row["value"]) == 7
         assert float(row["confirmed_s"]) == 225
+        assert next(
+            p.event
+            for p in view.plots["ratio"].points
+            if p.event.kind == "maximum" and p.event.time_s == 195
+        ).censored
+        intact = next(
+            r for r in rows if r["kind"] == "maximum" and float(r["time_s"]) == 315
+        )
+        assert int(intact["sample_index"]) == 20
+        assert float(intact["confirmed_s"]) == 345
         for action in view.view_menu._units.actions():
             if action.data() == "s":
                 action.trigger()
@@ -176,16 +194,17 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         assert plots.input_line.getData()[0] is None
         raw = plots.raw_line
         times, values = raw.getData()
-        np.testing.assert_array_equal(times, initial.observation.time_s)
-        np.testing.assert_array_equal(values, initial.observation.values)
-        import pyqtgraph as pg  # type: ignore[import-untyped]
-
-        marks = [
-            item.value()
-            for item in view.plots["ratio"].raw.items()
-            if isinstance(item, pg.InfiniteLine) and item.isVisible()
-        ]
-        assert marks == [195.0]
+        assert view.recording is not None
+        np.testing.assert_array_equal(times, view.recording.timebase.time_s)
+        np.testing.assert_array_equal(
+            values, view.recording.channel_values("ratio", "R1")
+        )
+        # The W2 grip at 195 s cannot stand in for the protocol mark.
+        assert [
+            mark.value()
+            for mark in plots.guides.marks
+            if mark.isVisible() and mark in plots.raw.items()
+        ] == [195.0]
     finally:
         view.baselines["ratio"].actions()[0].trigger()
         view.close()

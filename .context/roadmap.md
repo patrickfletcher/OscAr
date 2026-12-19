@@ -111,9 +111,7 @@ Edit windows and inclusion on the trace. Read the
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Preview windows from marks | Compare the [suggested intervals](design/workflow.md#windows-from-protocol-marks) with the prototype on manufactured inputs. Check the sample ranges without Qt before displaying them. | Try no marks, one mark, repeated and nearby marks, endpoints, empty intervals and a mark on a sample. Opening and dismissing the preview preserves the full recording, selections and edits. |
-| Accept windows | Settle the boundary sample and outer intervals. Apply selected proposals together. Add a library draft operation if needed for a single undo. | Check exact sample rows, skipped intervals and existing trims. Reject overlaps without partial edits. Undo and redo, then save, reopen and compare with the export. |
-| Inclusion and notes | Show the affected recording, window, ROI or ROI in a window. Collect reasons and notes at the chosen scope. | Check the affected readouts and unaffected neighbors through undo, save and reopen. |
+| Inclusion and notes | Extend the window and local ROI controls to recording-wide and ROI-wide inclusion and notes. | Check the affected readouts and unaffected neighbors through undo, save and reopen. |
 | Save project | List the pending changes before writing. Run saves off the main thread. | Recover from a failed save with edits intact. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 
 If a save still blocks, encode only the recordings that changed.
@@ -138,7 +136,7 @@ fields earn their space and whether the baseline shortcut is easy to find.
 
 The first project view to try is a read-only recording table. Count
 recordings, units, windows and ROI families directly from the draft.
-Check a missing field and a recording without windows. Before editing
+Check a missing field and a recording without marks. Before editing
 metadata, settle how to add recordings, reconcile their readouts and
 save edits across the project. Before adding the feature table, check
 row identity, coverage, unavailable reasons and return to the selected

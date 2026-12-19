@@ -37,7 +37,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 **What works**:
 
 - Readers for original MetaFluor `.xls`, edited `.xlsx` and CSV, with protocol marks.
-- Exact window membership.
+- Initial windows from protocol marks and [exact sample membership](design/methods.md#sampling-interval-windows-and-segments).
 - Polynomial and quadratic-anchored Butterworth baselines, with subtraction or fractional change.
 - Segments with bridged exclusions.
 - Peak and plateau detection on shared unsmoothed or fixed-low-pass input,

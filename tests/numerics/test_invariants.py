@@ -95,15 +95,17 @@ def test_windows_select_the_closed_interval_and_never_share_a_sample(
     recording = Recording.from_arrays(
         times, signal, recording_id="clock", sampling_interval_s=1.0
     )
-    draft = Draft.start(recording)
+    (a_start, a_end), (b_start, b_end) = windows
     try:
-        for name, (start, end) in zip(("a", "b"), windows, strict=True):
-            draft = draft.set_window(Window(window_id=name, start_s=start, end_s=end))
+        # Supply the first interval at creation so only this pair competes
+        # for samples. A default W1 would already cover the entire clock.
+        a = Window(window_id="a", start_s=a_start, end_s=a_end)
+        draft = Draft.start(recording, windows=(a,))
+        draft.set_window(Window(window_id="b", start_s=b_start, end_s=b_end))
     except OscarKitError:
         accepted = False
     else:
         accepted = True
-    (a_start, a_end), (b_start, b_end) = windows
     shared = members(times, a_start, a_end) & members(times, b_start, b_end)
     assert accepted == (all(valid) and not shared)
 

@@ -12,22 +12,23 @@ to find one peak, then check its time against the exported Excel-readable table.
    OscarKit creates a new `oscarkit-example` folder there and opens
    `recording.xlsx`. Keep the example folder for this exercise.
 3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
-4. In the explorer, select **R1** under **ROIs**. Look for **ratio** below the plots.
-   Leave the example's baseline at **None**.
+4. Select **W2** under **Windows** and **R1** under **ROIs**.
+   Look for **ratio** below the plots. Leave the baseline at **None**.
 5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
    Choose **Close**.
-6. In the lower plot, hover over the second maximum. Look for the triangle
-   below the dashed line. Check for **Sample 12** and **Time 195 s**.
-   The ratio reached 7 at 195 s. By 225 s the signal had fallen far enough
-   to confirm the peak.
+6. In the lower plot, hover over the maximum at **315 s**.
+   Check for **Sample 20** and a ratio of 7. The detector confirms
+   the maximum at **345 s**, after the signal has fallen.
 
-![The second maximum on the lower plot lies below the protocol mark at 195 s. Hovering outlines the triangle.](images/inspector-peak.png)
+![Hovering over the maximum at 315 s in W2 outlines its triangle.](images/inspector-peak.png)
 
-The dashed line shows a protocol mark. Hover over it to check the time.
-In this example it happens to coincide with the peak. The triangles come
-from the detector. The circles and squares on the slopes mark the upward and
-downward crossings halfway up each pulse. The summary below the plot
-shows **3 complete cycles** and a **120 s crossing interval**.
+The dashed line marks the start of **W2** at 195 s. OscarKit measures
+each window separately. The maximum on that line lacks the start of its rise
+in **W2**, so the detector marks it as censored.
+
+The circles and squares on the slopes mark the upward and downward crossings
+halfway up each pulse. The summary for **W2** shows **2 complete cycles**
+and a **120 s crossing interval**.
 
 Select **R2**. You can still see the recorded drift. With the
 example settings its range is too small to count a cycle. The summary
@@ -39,13 +40,13 @@ shows zero complete cycles and unavailable timing.
    destination folder. The status bar shows the new `export-…` folder.
 2. Open `events.csv` from that folder in Excel or another spreadsheet
    program. Find the peak detector row with `kind` equal to `maximum`
-   and `time_s` equal to 195.
-3. Compare `value` (7) and `confirmed_s` (225) with the screen.
-   `source_row` is 15 in the example worksheet. `sample_index` is 12
+   and `time_s` equal to 315. Check that `window_id` is `W2`.
+3. Compare `value` (7) and `confirmed_s` (345) with the screen.
+   `source_row` is 23 in the example worksheet. `sample_index` is 20
    because sample numbering starts at zero and skips the heading and the protocol mark.
-4. Open `features.csv`. This export summarizes the selected ROI and readout.
+4. Open `features.csv`. This export summarizes one window, ROI and readout.
    Columns from the peak detector start with `peak_`. The row gives
-   `peak_n_cycles` as 3 and `peak_crossing_to_crossing_mean_s` as 120.
+   `peak_n_cycles` as 2 and `peak_crossing_to_crossing_mean_s` as 120.
    `data_dictionary.csv` defines every column. Keep `manifest.json` with the
    tables. It records the input file, column choices, units and measurement
    settings.
@@ -55,14 +56,12 @@ For help with a blank interval or the two time columns, see [Understand the peak
 
 ## Save and reopen your edits
 
-Keep the practice recording open. The **Windows** list starts at
-**Full recording**, which lets you inspect the whole trace.
+Keep the practice recording open. Check the [initial windows](import.md#check-the-initial-windows) before you trim them.
 
-1. Above the plots, choose **Add window…**. Name it **First**, enter **15** in **Start (s)**,
-   and enter **180** in **End (s)**. Choose **OK**.
-2. Add **Second** from **195** to **555** seconds. The sample at
-   195 seconds belongs to **Second**.
-3. Select **First**. Choose **Edit bounds…** and enter **30** and **165**
+1. Choose **W1**. It spans 15 to 180 seconds.
+2. Check **W2**. It spans 195 to 555 seconds. The sample at
+   195 seconds belongs to **W2**.
+3. Select **W1**. Choose **Edit window…** and enter **30** and **165**
    seconds. Enter a **Boundary note**, such as “Trim the window edges.”
    Choose **OK**. The summary shows 10 samples.
 4. Select **R2** and choose **Exclude ROI…**. Enter a practice
@@ -76,9 +75,9 @@ Keep the practice recording open. The **Windows** list starts at
 
 | Select | Check |
 | --- | --- |
-| **First**, **R1** | The window shows 30 to 165 seconds. Hover over the maximum at 75 s. Check for sample 4, a ratio of 7 and confirmation at 105 s. |
-| **First**, **R2** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
-| **Second**, **R2** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
+| **W1**, **R1** | The window shows 30 to 165 seconds. Hover over the maximum at 75 s. Check for sample 4, a ratio of 7 and confirmation at 105 s. |
+| **W1**, **R2** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
+| **W2**, **R2** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
 
 Keep the entire project folder together. It contains the samples and your edits.
 You can reopen it even if you move the original workbook.
@@ -89,8 +88,8 @@ folder while you check the Excel edits.
 
 ## Optional Python comparison
 
-The example includes a script that measures **both** ROIs with the same
-settings. If you installed from the package file, return to its folder.
+The example includes a script that measures both ROIs in both initial windows.
+It reads the original files independently of your saved edits. If you installed from the package file, return to its folder.
 Use the command for your computer. Replace `oscarkit-example` with the
 path to your copy if you chose a different location.
 

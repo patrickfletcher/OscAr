@@ -563,8 +563,13 @@ def test_spectrum_zoom_with_late_and_missing_readouts(tmp_path: Path) -> None:
     fast = Recording.from_arrays(
         samples, {"x": wave}, recording_id="fast", sampling_interval_s=1
     )
-    draft = Draft.start(slow).set_window(Window(window_id="A", start_s=0, end_s=90))
-    draft = draft.set_window(Window(window_id="B", start_s=100, end_s=190))
+    draft = Draft.start(
+        slow,
+        windows=(
+            Window(window_id="A", start_s=0, end_s=90),
+            Window(window_id="B", start_s=100, end_s=190),
+        ),
+    )
     project = Project.create(tmp_path / "clocks", draft.add_recording(fast))
     view = Inspector(Mock(spec=ComputeService))
     try:
@@ -592,7 +597,7 @@ def test_spectrum_zoom_with_late_and_missing_readouts(tmp_path: Path) -> None:
                 first.plot.viewRange(), [[0.01, 0.03], [0.5, 1.5]]
             )
         model.select(recording_id="fast")
-        active = model.request(None, "R1", "x")
+        active = model.request("W1", "R1", "x")
         assert active is not None
         assert model.accept(active.key, active.measure())
         view.view_menu.fit.trigger()
@@ -1168,7 +1173,7 @@ def test_fit_commands_follow_the_window_in_one_recording(
     np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672])
     view.view_menu.follow.trigger()
     with pytest.raises(KeyError):
-        model.select(window_id=None)
+        model.select(window_id="full")
     assert model.selection.window_id == "A"
     assert {k.observation.window_id for k in model.wanted()} == {"A", "B"}
     view.view_menu.fit.trigger()

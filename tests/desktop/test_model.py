@@ -27,7 +27,9 @@ def test_late_preview_never_overwrites_an_unsaved_recording(tmp_path: Path) -> N
     recording = Recording.from_arrays(
         [0, 1, 2, 3], {"x": {"R1": [0, 1, 0, 1]}}, recording_id="raw"
     )
-    draft = Draft.start(recording).set_window(Window(window_id="A", start_s=0, end_s=2))
+    draft = Draft.start(recording).set_window(
+        Window(window_id="W1", start_s=0, end_s=2)
+    )
     model = InspectorModel(draft, compute=compute)
     initial = compute.queued[0]
     result = initial.measure()
@@ -37,7 +39,7 @@ def test_late_preview_never_overwrites_an_unsaved_recording(tmp_path: Path) -> N
     model.preview_settings(draft.set_settings(candidate, readout="x").settings_file)
     pending = compute.queued[0]
     assert pending.key != initial.key
-    assert model.measurement("A", "R1", "x") is None
+    assert model.measurement("W1", "R1", "x") is None
     with pytest.raises(ValueError, match="preview"):
         model.export(tmp_path / "export")
     with pytest.raises(ValueError, match="preview"):
@@ -48,7 +50,7 @@ def test_late_preview_never_overwrites_an_unsaved_recording(tmp_path: Path) -> N
     assert model.current is result
     assert model.draft is draft
     model.undo()
-    assert not model.draft.windows
+    assert model.draft.windows == (Window(window_id="W1", start_s=0, end_s=3),)
 
 
 def test_canceled_preview_notes_never_enter_an_export(tmp_path: Path) -> None:
@@ -191,7 +193,7 @@ def test_reimport_with_identical_samples_uses_replacement_source() -> None:
     assert model.current == old
 
 
-def test_full_recording_and_missing_channel() -> None:
+def test_default_window_and_missing_channel() -> None:
     # The two source columns have no ROI in common.
     recording = Recording.from_arrays(
         [0, 1, 2],
@@ -201,7 +203,7 @@ def test_full_recording_and_missing_channel() -> None:
     model = InspectorModel(Draft.start(recording))
     assert model.current is not None
     assert model.current.result is not None
-    assert model.request(None, "R1", "b") is None
+    assert model.request("W1", "R1", "b") is None
     model.select(roi_id="R2")
     assert model.for_readout("a") is None
     measured = model.for_readout("b")

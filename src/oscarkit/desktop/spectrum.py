@@ -88,13 +88,12 @@ class SpectrumPanel:
         # Other windows can add markers to the traces. Leave this spectrum
         # and its zoom alone when none of its curves changed.
         if completed and not any(
-            (s.window_id is None or obs.window_id == s.window_id)
-            and (obs.roi_id == s.roi_id or peers)
+            obs.window_id == s.window_id and (obs.roi_id == s.roi_id or peers)
             for obs in completed
         ):
             return
         measurement = model.measurement(s.window_id, s.roi_id, key)
-        label = f"{s.window_id or 'Full recording'} · Spectrum"
+        label = f"{s.window_id} · Spectrum"
         if self._overlay:
             label = f"{self._side.title()} · {model.readout_names[key]} · {label}"
         factor, unit = frequency_scale(model.time_unit)

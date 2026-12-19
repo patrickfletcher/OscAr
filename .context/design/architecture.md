@@ -38,7 +38,7 @@ terms.
 | Curation is data | Windows, inclusion decisions, sample exclusions and notes are saved records with a scope and a reason. Settings hold no recording identities. |
 | Record why | A window note, an exclusion reason and a settings note say why a choice was made. Exports carry them. |
 | Methods stay separate | Spectra and detectors are separate evidence. Their agreement is descriptive and never a gate. |
-| Suggestions are not decisions | A generated candidate, such as a window proposed from protocol marks, becomes a decision only when the researcher accepts it. |
+| Initialize once | Protocol marks define initial windows on import. Reopening a saved project restores the decisions it contains. |
 | Errors for misuse, statuses for data | Invalid settings or a malformed file raise an exception. A value the data cannot support returns a status with a reason. |
 | One source for each name | Two catalogs in code define every setting and every export column with its label, unit and description. Export headers, the data dictionary, guide tables and desktop labels come from them. |
 
@@ -94,8 +94,9 @@ most common step needs one. It is never a setting. The source clock is
 preserved, including a nonzero first sample. The elapsed origin supports an
 elapsed-time display.
 
-**Windows.** A window is a curated closed interval shared by every ROI in its
-recording. A sample belongs when `start_s <= t <= end_s`, compared exactly.
+**Windows.** A project recording has at least one named window. The draft
+accepts explicit windows or [initializes them from marks](workflow.md#windows-from-protocol-marks).
+A window is a closed interval shared by every ROI in its recording. A sample belongs when `start_s <= t <= end_s`, compared exactly.
 Bounds keep their entered values, and moving a bound onto a sample is an
 explicit editing step. A valid window starts before it ends, lies inside the
 recording and holds at least one sample. No sample belongs to two windows of
@@ -111,7 +112,8 @@ links are curated. Roles and parent suggestions from geometry are deferred.
 **Observation.** An observation is the numerical input of one measurement:
 one readout of one ROI in one window. `build_observation(recording, window,
 roi_id, readout, excluded=mask)` slices the recording and a full-recording
-exclusion mask. `window=None` selects the whole recording.
+exclusion mask. At this lower level, `window=None` selects the whole
+recording. Draft measurements require an existing window ID.
 `Observation.from_arrays` serves array users; without a key it uses
 `adhoc/all/trace/signal`. Inclusion decisions and their reasons stay with
 curation. Labels such as a window's condition never enter a calculation, so
@@ -383,7 +385,7 @@ reasons are not enough.
 
 ## Exports
 
-Exports are working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. A recording without curated windows contributes its full trace. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
+Exports are working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. Every project row has an explicit window ID and bounds. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
 
 | File | One row per | Content |
 | --- | --- | --- |
@@ -429,9 +431,10 @@ from oscarkit.io import load_column_mapping
 
 mapping = load_column_mapping("mapping.toml")
 rec = ok.read_workbook("recording.xlsx", mapping, recording_id="rec01").recording
-obs = rec.observation("R1", "ratio", window=(15.0, 555.0))
-result = ok.analyze(obs, ok.load_settings("settings.toml"))
-print(result.features())
+draft = ok.Draft.start(rec, ok.load_settings("settings.toml"))
+measured = draft.measure("W2", "R1", "ratio")
+if measured.result is not None:
+    print(measured.result.features())
 ```
 
 ## Adding a method

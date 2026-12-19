@@ -121,18 +121,23 @@ def _settings() -> ProjectSettings:
 
 def create_trace_project(path: Path) -> Project:
     """Write a fresh project. These settings exercise the display only."""
-    draft = Draft.start(_comparison(), _settings())
+    draft = Draft.start(
+        _comparison(),
+        _settings(),
+        windows=(
+            Window(window_id="A", condition="A", start_s=60, end_s=1620),
+            Window(window_id="B", condition="B", start_s=1920, end_s=3480),
+        ),
+    )
     for child, parent in (("R3", "R1"), ("R4", "R1"), ("R5", "R2")):
         draft = draft.set_roi(Roi(roi_id=child, label=child, parent_id=parent))
-    for name, start, end in (("A", 60, 1620), ("B", 1920, 3480)):
-        draft = draft.set_window(
-            Window(window_id=name, condition=name, start_s=start, end_s=end)
-        )
-    draft = draft.add_recording(_controls()).select_recording("controls")
-    for name, start, end in (("long", 60, 1500), ("short", 1740, 1830)):
-        draft = draft.set_window(
-            Window(window_id=name, condition=name, start_s=start, end_s=end)
-        )
+    draft = draft.add_recording(
+        _controls(),
+        windows=(
+            Window(window_id="long", condition="long", start_s=60, end_s=1500),
+            Window(window_id="short", condition="short", start_s=1740, end_s=1830),
+        ),
+    )
     return Project.create(path, draft.select_recording("comparison"))
 
 
@@ -165,7 +170,7 @@ def create_cohort_project(path: Path) -> Project:
             },
             recording_id=name,
             units=_UNITS,
-            marks=marks,
+            marks=() if i == 24 else marks if i % 2 else marks[:3],
         )
         if draft is None:
             draft = Draft.start(
@@ -182,8 +187,8 @@ def create_cohort_project(path: Path) -> Project:
             draft = draft.set_roi(
                 Roi(roi_id=f"R{j}", label=f"R{j}", parent_id=f"R{parent}")
             )
-        if i == 25:
-            continue  # The newest recording still needs metadata and windows.
+        if i >= 24:
+            continue  # Leave the last two imports at their automatic windows.
         for index, condition in enumerate(("Rest", "Low", "High", "Low", "Wash")):
             if index == 4 and i % 2 == 0:
                 break

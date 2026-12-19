@@ -105,10 +105,9 @@ class Grips:
             # A shortcut can change the selected window between mouse moves.
             # Never let the old gesture continue on the new target.
             line.moving = False
-            line.setVisible(model.window is not None)
+            line.setVisible(True)
             line.setBounds((t[0], t[-1]))
-        if window := model.window:
-            self.move(window.start_s, window.end_s)
+        self.move(model.window.start_s, model.window.end_s)
 
     def move(self, start: float, end: float) -> None:
         """Synchronize an edit from another panel without emitting a drag."""

@@ -13,7 +13,7 @@ from .preferences import DisplayPreferences, time_text
 class Point:
     """Keep the window and readout attached to each marker."""
 
-    window: str | None
+    window: str
     observation: ObservationKey
     event: DetectorEvent
     tooltip: str
@@ -26,7 +26,7 @@ def event_point_tooltip(x: float, y: float, data: Point) -> str:
 
 def event_points(
     result: ObservationResult,
-    window: str | None,
+    window: str,
     preferences: DisplayPreferences,
     unit: str,
 ) -> Iterator[Point]:
@@ -51,8 +51,7 @@ def event_points(
                     label = "Reversal threshold"
                 lines = [
                     f"{detector.detector.capitalize()} detector · {event.kind}",
-                    f"Recording {key.recording_id} · "
-                    f"Window {window or 'Full recording'}",
+                    f"Recording {key.recording_id} · Window {window}",
                     f"ROI {key.roi_id} · {key.readout}",
                     f"Sample {event.sample} · Time {time_text(event.time_s, unit)} · "
                     f"Value {event.value:.6g} {detector.unit}",

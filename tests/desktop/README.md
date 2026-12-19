@@ -44,10 +44,10 @@ It should have kept the overlay. Leave private recordings out of reports.
 
 | Task | Use | What to check |
 | --- | --- | --- |
-| Find one event and its export row | [Practice recording](../../docs/getting-started.md) | R1 reaches 7 at 195 s. The peak detector confirms the maximum at 225 s. |
+| Find one event and its export row | [Practice recording](../../docs/getting-started.md) | In W2, R1 reaches 7 at 315 s. The peak detector confirms the maximum at 345 s. |
 | Distinguish a mark from a missed sample | [Marked workbook](#open-the-marked-workbook) | Two marks and one break in the trace |
 | Compare two exposures | **comparison** below | R3 has a weaker signal in A than B. Its parent is R1 and its sibling is R4. R2 and R5 belong together. |
-| Browse many recordings | [Larger project](#browse-a-larger-project) | Repeated exposures, local exclusions, different ROI families, one recording without windows |
+| Browse many recordings | [Larger project](#browse-a-larger-project) | Repeated exposures, local exclusions, different ROI families, automatic windows with and without marks |
 | Tell a missing value from a measured zero | **controls** below | R2 has missing samples. R3 is flat. |
 | Measure navigation time | [Benchmark](benchmark.md) | Keep the timed workload fixed so runs stay comparable. |
 
@@ -85,8 +85,8 @@ uv run oscarkit-inspect .scratch/inspector-cohort
 2. Select **W2**, then **W4**. Both say **Low**. Only the first excludes
    R8. Hover over its tree row in W2 for the reason. Check that W4 has
    a measurement for R8. Check both summaries.
-3. Select **Run-02**. Its R8 belongs to R2. Switch to **Run-25**.
-   Its four marks are visible and it has no windows. Return to **Run-01**
+3. Select **Run-02**. Its R8 belongs to R2. Visit **Run-24** with no marks and one window.
+   **Run-25** has four marks and five initial windows. Return to **Run-01**
    and check **W4**, **R8** and both readouts.
 4. Choose **Settings → Measurement settings…**. Preview one change for
    intensity. Visit another recording and switch settings tabs. Check the
@@ -121,7 +121,7 @@ baseline and a smoothed detector input. The settings exercise the display.
    **Upward crossings**. The points appear on both traces in the overlay.
    Turn **Show points** off and on. The same crossings return.
    Hover over an intensity crossing in B. Check B, R3 and intensity in the
-   tooltip. Clicking the point leaves A and ratio selected.
+   tooltip. Clicking the point leaves A and R3 selected.
 4. Close **Event points**. Press Ctrl+9, then Ctrl+Right. The view fits A,
    then B, keeping R3. Press Ctrl+0. The full recording returns with B
    still selected. Only the selected ROI has corrected traces in both windows.
@@ -156,8 +156,9 @@ uv run oscarkit-inspect .scratch/inspector-rows.xlsx
    change only row 28 to **Sample**. Choose **OK**.
 2. Check the dashed lines at 90 s and 213 s. Row 18 retains a measurement
    at 90 s. The line breaks at the missed sample at 150 s.
-3. Choose **Add window…**. Enter 90 s and 213 s. Neither endpoint needs
-   a note. Change the end to 216 s. The mark at 213 s is now inside.
+3. Check for three windows. W1 ends at 84 s and W2 starts at 90 s.
+   In W3, set the start to 222 s. Select W2 and choose **Edit window…**.
+   Change its end from 213 s to 216 s. The mark at 213 s is now inside.
 4. Check **Allow crossing a protocol mark**. **OK** stays disabled until
    you enter a **Boundary note**. After accepting, check for 22 sample
    times from 90 s through 216 s at 6 s intervals, including the missed sample.

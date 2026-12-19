@@ -46,9 +46,16 @@ def test_excel_csv_and_original_starter_script(tmp_path: Path) -> None:
     assert (excel / "features.csv").read_bytes() == (text / "features.csv").read_bytes()
     assert (excel / "events.csv").read_bytes() == (text / "events.csv").read_bytes()
     features = records(excel / "features.csv")
-    assert [(r["roi_id"], r["peak_n_cycles"], r["peak_status"]) for r in features] == [
-        ("R1", "3", "ok"),
-        ("R2", "0", "below_minimum_range"),
+    # The mark at 195 s splits the second pulse. W1 has one complete
+    # maximum and W2 contains intact pulses at 315 and 435 s.
+    assert [
+        (r["window_id"], r["roi_id"], r["peak_n_cycles"], r["peak_status"])
+        for r in features
+    ] == [
+        ("W1", "R1", "0", "no_complete_cycles"),
+        ("W1", "R2", "0", "below_minimum_range"),
+        ("W2", "R1", "2", "ok"),
+        ("W2", "R2", "0", "below_minimum_range"),
     ]
     assert features[1]["peak_crossing_to_crossing_mean_s"] == ""
     for original, edited in zip(

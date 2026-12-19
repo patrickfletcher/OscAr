@@ -29,7 +29,7 @@ sampling interval when a file's time steps have no single most common value.
 It shows the selected ROI across windows on linked raw and corrected plots
 for each readout. The detector input can also have its own panel. The inspector adds
 windows and trims either edge by dragging, typing or stepping a sample.
-It excludes an ROI in a window with a reason, undoes and
+It excludes a window or an ROI in a window with a reason, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
 chosen result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
@@ -76,7 +76,7 @@ class InspectorModel:
     def __init__(self, draft: Draft, project: Project | None, compute: ComputeService,
                  preferences: DisplayPreferences) -> None: ...
     selection: Selection                 # recording, window, ROI
-    def select(self, **changes: str | None) -> None: ...
+    def select(self, **changes: str) -> None: ...
     def navigate(self, step: Navigation) -> None: ...      # next or previous window, ROI, recording
     def apply(self, edit: Callable[[Draft], Draft]) -> None: ...  # one draft edit
     def undo(self) -> None: ...
@@ -244,8 +244,8 @@ distinguish a local exclusion from one that spans a recording.
   visible above the traces then. Keep it in the window title even when a
   parent is collapsed or the selected row scrolls out of sight.
 - Put the view commands over the plots. Put window edits on a separate
-  line with **Start**, **End** and sample arrows. **Edit bounds…** also
-  accepts a boundary note. Keep both edges draggable on the raw trace.
+  line with **Start**, **End** and sample arrows. **Edit window…** also
+  accepts a boundary note, a condition and a window exclusion. Keep both edges draggable on the raw trace.
 - **Settings** groups the project measurement dialog and baseline shortcut
   separately from event point visibility. Give the often used dialogs a
   toolbar action too. Keep saving and export under **File**.

@@ -7,8 +7,8 @@ Update when: the starter, a supported input layout, the meaning or scope of a sa
 ## Opening a recording
 
 **Open recording…** reads one Excel file or CSV into memory. The inspector
-opens on the full recording and shows all readouts of the selected ROI, the
-protocol marks and the peak result. **Baseline** starts at **None** unless
+fits the entire clock and shows every readout of the selected ROI. It
+measures the initial windows and selects the first one. **Baseline** starts at **None** unless
 settings were supplied. Scripts and the desktop use the same reader.
 [Import guide](../../docs/import.md)
 
@@ -20,31 +20,21 @@ through the same project draft.
 
 ### Windows from protocol marks
 
-A proposed window becomes a draft decision only on acceptance. The
-prototype splits the recording at interior transitions and includes
-the first and last stretches. This saves repeated entry when each mark
-means a solution change. A mark can also be an observation within an
-exposure. Splitting there can shorten a usable segment or change a fit.
+The prototype initializes windows on import. Do that once in the library
+for each new recording. A researcher can start measuring immediately
+and trim, label or exclude windows after inspecting the protocol.
+[Exact sample assignment](methods.md#sampling-interval-windows-and-segments)
 
-Recommended for the first preview on a new recording:
+Each interval starts included with an ID and an empty condition. A mark
+can describe an observation within an exposure, so keep the original mark
+and avoid interpreting its text as a condition. For a known protocol a
+script can supply the curated windows when starting or adding a recording.
+Keep these decisions intact on reopening and re-import. A replacement
+clock must support all saved bounds. If it ends too early, trim first.
 
-- Automatically offer intervals between consecutive distinct marks after
-  resolving source rows. Keep **Full recording** active until acceptance.
-  Show the intervals before the first mark and after the last as options.
-  Keep manual entry available, including for recordings without marks.
-- Show the source marks, first and last included sample and sample count.
-  Keep all source rows. Flag intervals with no samples. Leave existing
-  windows and trims alone.
-- Let the researcher adjust or skip suggestions and accept the selected
-  windows in one undoable edit. Closing the preview leaves the draft alone.
-
-Decide how to assign a sample exactly at a transition before implementing
-acceptance. If the mark starts a new exposure, the proposed default gives
-that sample to the following interval and ends the preceding one at its
-last earlier sample. Keep both measurement bounds inclusive and never
-[share a sample](methods.md#sampling-interval-windows-and-segments).
-Use the [marked workbook](../../tests/desktop/README.md#open-the-marked-workbook)
-to compare a mark on a sample with one between samples.
+**Fit all** shows the full recording. Keep measurements tied to the same
+windows across the inspector, the script and the project export.
+[Window controls](../../docs/peaks.md#edit-a-window)
 
 ## The starter project
 
@@ -75,7 +65,7 @@ installer depends on what stops a colleague from installing the wheel.
 | Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The project's recording table edits common metadata in bulk and shows missing values. Selecting a recording shows its actual exposure order and raw channels. |
 | Window | One interval of a recording, with its condition, inclusive bounds and notes | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
 | ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | Use the same ROI tree for every window. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
-| Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show the selected readout's trace, events, segments and the reasons for unavailable values. Keep a readout's sample exclusions visible at their own scope. |
+| Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show each readout's trace, events, segments and reasons for unavailable values. Keep sample exclusions visible for the readout they affect. |
 | Export | A table of observations from the saved project, with the inclusion and reasons of every planned observation | Filter and compare in the cohort view. Carry each observation's identity back to its trace. Show the export population even when the view is filtered. |
 
 The commanded exposure is the interval in which the protocol applied the
@@ -133,7 +123,7 @@ observation stays included.
 
 The first saved-session check works now on the starter:
 
-1. Create two windows with disjoint samples. Trim the first, and exclude `R2`
+1. Check the two initial windows. Trim the first and exclude `R2`
    there with a reason.
 2. Undo the exclusion, verify its scope, then reapply it and save.
 3. In a fresh Python process, reproduce the native sample indices and the peak

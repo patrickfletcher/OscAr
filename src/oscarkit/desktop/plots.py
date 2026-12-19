@@ -370,7 +370,7 @@ class ReadoutPlots(W.QWidget):
         labels: list[str] = []
         for window in model.windows:
             measured = model.measurement(window, s.roi_id, key)
-            name = window or "Full recording"
+            name = window
             if measured is None:
                 state = (
                     "pending"

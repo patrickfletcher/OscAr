@@ -3,7 +3,7 @@
 A peak time tells you when the measured signal reached a local maximum.
 The detector needs to see the signal fall before it can confirm that
 maximum. In the [practice recording](getting-started.md), the maximum
-is at 195 s and the confirming sample is at 225 s. Use the first time
+is at 315 s and the confirming sample is at 345 s. Use the first time
 to locate the peak on the trace.
 
 ## Read a pulse on screen
@@ -74,9 +74,8 @@ and marks it as censored.
 Choose **Fit active** (Ctrl+9) to fit both axes to the selected window.
 The view follows the window as you move between exposures in this recording.
 **Fit all** (Ctrl+0) shows the full recording and stops following.
-The selected window stays the same. With named windows, the inspector
-only measures those windows. The raw plot keeps the entire trace visible
-when you choose **Fit all**.
+The selected window stays the same. Each baseline, event and measurement
+still belongs to its own window.
 
 Expand a parent and select a child to move among its siblings. Select a top-level ROI to resume moving among top-level ROIs.
 
@@ -110,8 +109,8 @@ Changing **View** leaves the project's measurements and export settings alone.
 
 ### Edit a window
 
-1. Choose **Add window…** to name a window and set its start and end.
-   Use the units beside the fields. Both ends include samples at those times.
+1. Check the [initial windows](import.md#check-the-initial-windows).
+   Both ends include samples at those times.
 2. Choose a row under **Windows** or click the shaded interval on a raw plot.
    The selected window has stronger shading and two round grips.
    Other windows have faint edges. Hover over a dashed protocol mark
@@ -131,7 +130,18 @@ The arrow skips missing times on the recording clock.
 Two windows cannot share a sample. If the bounds return to their previous
 positions, check the message below the plots.
 
-To move an edge past a protocol mark, choose **Edit bounds…**.
+**Add window…** becomes available when you trim samples out of a window.
+It suggests the first unused stretch. An excluded window still occupies
+its samples.
+
+Choose **Edit window…** to enter a **Condition** or exclude an entire
+window. Check **Exclude window for all ROIs and readouts** and enter
+an **Exclusion reason**. Clear the check to include it again.
+**Export result…** is unavailable for an excluded window.
+Choose **Save project**, then **Export project…** to keep the affected
+rows and their reasons. Their measurements are blank.
+
+To move an edge past a protocol mark, choose **Edit window…**.
 Check **Allow crossing a protocol mark** and enter a **Boundary note**
 explaining why. You can then drag the edge past the mark.
 If a mark falls inside the window, **OK** requires both the check mark
@@ -317,7 +327,7 @@ result = analyze(obs, settings)
 print(result.peak.n_cycles, result.peak.timing.crossing_to_crossing_mean_s)  # 3, 120.0 seconds
 ```
 
-Pass `None` in place of the window to use the whole recording. For a shorter
+This direct calculation accepts `None` for the whole recording. Project measurements always take a window ID. For a shorter
 window, give both bounds in seconds. A sample exactly on either boundary is
 included. `result.features()` returns the same row that `features.csv` holds.
 The reversal rule builds on the peak detector in the original MATLAB toolbox.

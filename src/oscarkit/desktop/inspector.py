@@ -206,11 +206,12 @@ class Inspector(W.QMainWindow):
         edits = W.QHBoxLayout(actions)
         edits.setContentsMargins(0, 0, 0, 0)
         edits.setSpacing(4)
+        self._space_for_window = False
         self.add_window_button = W.QPushButton("Add window…")
-        self.edit_window_button = W.QPushButton("Edit bounds…")
+        self.edit_window_button = W.QPushButton("Edit window…")
         self.exclude_button = W.QPushButton("Exclude ROI…")
         self.edit_window_button.setToolTip(
-            "Edit the window for all ROIs in this recording"
+            "Edit bounds, label the condition or exclude the window for all ROIs"
         )
         self.exclude_button.setToolTip(
             "Exclude the selected ROI in this window for all readouts"
@@ -308,6 +309,7 @@ class Inspector(W.QMainWindow):
         issues = ", ".join(sorted({i.kind for i in imported.issues}))
         self.statusBar().showMessage(
             f"{path.name}  ·  Protocol marks: {len(imported.recording.marks)}"
+            f"  ·  Initial windows: {len(draft.windows)}"
             + (f"  ·  {issues}" if issues else "")
         )
         return True
@@ -380,8 +382,9 @@ class Inspector(W.QMainWindow):
 
     def _preview_bounds(self, start: float, end: float) -> None:
         model = self.model
-        if model is None or (window := model.window) is None:
+        if model is None:
             return
+        window = model.window
         first = model.moving_bounds is None
         model.moving_bounds = (start, end)
         for grips in self._grips:
@@ -406,7 +409,7 @@ class Inspector(W.QMainWindow):
             self._trim(*self.model.moving_bounds)
 
     def _finish_bounds(self) -> bool:
-        if self.model is None or self.model.window is None:
+        if self.model is None:
             return True
         if self.model.moving_bounds is not None:
             return False
@@ -462,7 +465,7 @@ class Inspector(W.QMainWindow):
         self._changed(ModelEvent())
 
     def _active_bounds(self) -> Bounds | None:
-        if self.model and self.model.window and self.view_menu.follow.isChecked():
+        if self.model and self.view_menu.follow.isChecked():
             return self.model.window.start_s, self.model.window.end_s
         return None
 
@@ -559,12 +562,7 @@ class Inspector(W.QMainWindow):
             self._capture()
             self._displayed = s.recording_id
             self.view_menu.follow.setChecked(state.follow)
-        # A new selection ends the previous fit. Leaving a followed window
-        # for Full recording should also bring the complete trace into view.
-        show_full = self.view_menu.follow.isChecked() and model.window is None
-        self._fit_on_arrival = show_full
-        if show_full:
-            self.view_menu.follow.setChecked(False)
+        self._fit_on_arrival = False
         layers = model.preferences.layers
         overlay = self.overlay is not None and "overlay" in layers
         if self.overlay:
@@ -574,15 +572,19 @@ class Inspector(W.QMainWindow):
         for plots in self.plots.values():
             plots.setVisible(not overlay)
         self.selection_caption.setText(self.explorer.display(model))
+        self._space_for_window = model.draft.unused_bounds() is not None
+        self.add_window_button.setToolTip(
+            "Add a window over unassigned samples"
+            if self._space_for_window
+            else "All samples belong to windows. Trim a window to free samples first."
+        )
         for key, group in self.baselines.items():
             self._show_baseline(
                 group,
                 model.baseline_shortcuts(key),
                 model.analysis.settings_for(key).baseline,
             )
-        self.bounds.setVisible(model.window is not None)
-        if window := model.window:
-            self.bounds.display(model, window.start_s, window.end_s)
+        self.bounds.display(model, model.window.start_s, model.window.end_s)
         for grips in self._grips:
             grips.show(model)
         first_frequency = None
@@ -599,7 +601,7 @@ class Inspector(W.QMainWindow):
         # Keep the clock steady during trims, including repeated sample steps.
         changed_window = self._followed_window != s.window_id
         self._followed_window = s.window_id
-        if show_full or (self._active_bounds() and (switching or changed_window)):
+        if self._active_bounds() and (switching or changed_window):
             self._fit_time()
         elif switching:
             if state.time_range_s is None:
@@ -660,14 +662,9 @@ class Inspector(W.QMainWindow):
         for action in self._open_actions:
             action.setEnabled(not editing)
         self.bounds.setEnabled(not editing)
-        self.add_window_button.setEnabled(not editing)
         for grips in self._grips:
             for line in grips.lines:
-                line.setVisible(
-                    not editing
-                    and self.model is not None
-                    and self.model.window is not None
-                )
+                line.setVisible(not editing and self.model is not None)
         pending = self.bounds.pending() is not None
         self.export_action.setText(
             "Export saved project…"
@@ -691,9 +688,7 @@ class Inspector(W.QMainWindow):
         self.file_bar.setVisible(draft is None)
         self.panel_action.setEnabled(draft is not None)
         self.view_menu.fit.setEnabled(draft is not None)
-        self.view_menu.follow.setEnabled(
-            self.model is not None and self.model.window is not None
-        )
+        self.view_menu.follow.setEnabled(self.model is not None)
         self.save_action.setEnabled(
             draft is not None
             and not editing
@@ -711,11 +706,12 @@ class Inspector(W.QMainWindow):
         self.redo_action.setEnabled(
             not editing and draft is not None and draft.can_redo
         )
-        has_window = (
-            not editing and self.model is not None and self.model.window is not None
-        )
+        has_window = not editing and self.model is not None
+        self.add_window_button.setEnabled(has_window and self._space_for_window)
         self.edit_window_button.setEnabled(has_window)
-        self.exclude_button.setEnabled(has_window)
+        self.exclude_button.setEnabled(
+            not editing and self.model is not None and self.model.window.include
+        )
         if draft is not None and self.model is not None:
             name = (
                 draft.recording.source.filename
@@ -724,7 +720,7 @@ class Inspector(W.QMainWindow):
             )
             # Keep the edit target visible when scrolling or collapsing a family.
             s = self.model.selection
-            window = s.window_id or "Full recording"
+            window = s.window_id
             prefix = "Preview · " if preview else ""
             self.setWindowTitle(
                 f"{prefix}{name}{' *' if draft.dirty else ''} — "
@@ -741,7 +737,7 @@ class Inspector(W.QMainWindow):
 
     def _exclude_roi(self) -> None:
         model = self.model
-        if model is None or model.window is None:
+        if model is None:
             return
         roi, window = model.selection.roi_id, model.window.window_id
         reason = model.draft.exclusion_reason(window, roi) or ""
@@ -995,7 +991,7 @@ class Inspector(W.QMainWindow):
         counts = (
             "Counts unavailable"
             if peak.n_cycles is None
-            else f"{peak.n_cycles} complete cycles"
+            else f"{peak.n_cycles} complete cycle{'s' if peak.n_cycles != 1 else ''}"
         )
         timing = (
             f"{time_text(period, unit)} crossing interval"
@@ -1007,7 +1003,8 @@ class Inspector(W.QMainWindow):
             if period is not None
             else f"Timing unavailable · {status_text(result, peak.timing.status)}"
         )
-        parts = [f"{obs.time_s.size} samples", "Peak detector", counts]
+        samples = f"{obs.time_s.size} sample{'s' if obs.time_s.size != 1 else ''}"
+        parts = [samples, "Peak detector", counts]
         # A redundant success message wrapped and resized every plot as
         # background results arrived. Keep the reasons for unavailable values.
         if peak.status != Status.OK:

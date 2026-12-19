@@ -214,7 +214,7 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         ok = buttons.button(W.QDialogButtonBox.StandardButton.Ok)
         allow = dialog.findChild(W.QCheckBox)
         assert allow is not None
-        _, start, end, note = dialog.findChildren(W.QLineEdit)
+        _, start, end, note, *_ = dialog.findChildren(W.QLineEdit)
         start.setText("90")
         end.setText("213")
         assert ok.isEnabled()  # Neither endpoint counts as a crossing.
@@ -235,10 +235,19 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         monkeypatch.setattr(W.QDialog, "exec", assign)
         assert view.open_path(path)
         assert view.model is not None
-        assert not view.model.draft.windows
+        assert [(w.start_s, w.end_s) for w in view.model.draft.windows] == [
+            (0, 84),
+            (90, 213),
+            (213, 360),
+        ]
         assert not view.model.draft.dirty
+        assert not view.add_window_button.isEnabled()
         monkeypatch.setattr(W.QDialog, "exec", cross)
-        view.add_window_button.click()
+        view.model.select(window_id="W3")
+        view.model.trim(222, 360)
+        assert view.add_window_button.isEnabled()
+        view.model.select(window_id="W2")
+        view.edit_window_button.click()
         folder = tmp_path / "project"
         view.model.save(folder)
         saved = Project.open(folder).draft
@@ -248,13 +257,17 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         assert rec.timebase.time_s.tolist() == list(range(0, 361, 6))
         assert rec.source.sample_rows[15] == 18
         assert np.isnan(rec.channel_values("ratio", "R1")[25])
-        (window,) = saved.windows
+        window = saved.windows[1]
         assert window.allow_mark_crossing
         assert window.notes == "The mark records an observation."
         obs = saved.observation(window.window_id, "R1", "ratio")
         assert obs.time_s.tolist() == list(range(90, 217, 6))
     finally:
-        if view.model is not None and view.model.draft.dirty:
+        while (
+            view.model is not None
+            and view.model.draft.dirty
+            and view.model.draft.can_undo
+        ):
             view.model.undo()
         view.close()
 
@@ -301,7 +314,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
 
     def enter_bounds(name: str, start: str, end: str, note: str = "") -> None:
         active = dialog()
-        fields = active.findChildren(W.QLineEdit)
+        fields = active.findChildren(W.QLineEdit)[:4]
         for field, value in zip(fields, (name, start, end, note), strict=True):
             field.setText(value)
         active.accept()
@@ -323,14 +336,12 @@ def test_save_close_reopen_and_reimport_through_inspector(
         for action in view.view_menu._units.actions():
             if action.data() == "s":
                 action.trigger()
-        QTimer.singleShot(0, lambda: enter_bounds("First", "15", "180"))
-        view.add_window_button.click()
-        QTimer.singleShot(0, lambda: enter_bounds("Second", "195", "555"))
-        view.add_window_button.click()
+        assert view.explorer.windows.count() == 2
+        view.explorer.windows.setCurrentRow(1)
         second = view.result
         assert second is not None
         view.explorer.windows.setCurrentRow(0)
-        QTimer.singleShot(0, lambda: enter_bounds("First", "30", "165", "Trim edges."))
+        QTimer.singleShot(0, lambda: enter_bounds("W1", "30", "165", "Trim edges."))
         view.edit_window_button.click()
         first = view.result
         assert first is not None
@@ -345,7 +356,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         view.exclude_button.click()
         check_excluded()
         item = view.explorer.roi_items["R2"]
-        assert "excluded in First" in item.text(0)
+        assert "excluded in W1" in item.text(0)
         assert "Movement." in item.toolTip(0)
         view.explorer.windows.setCurrentRow(1)
         assert "excluded" not in item.text(0)
@@ -378,7 +389,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         )
         reopened.choose_project()
         assert reopened.explorer.rois.currentItem() is reopened.explorer.roi_items["R2"]
-        assert reopened.explorer.windows.currentItem().text().startswith("First")
+        assert reopened.explorer.windows.currentItem().text().startswith("W1")
         np.testing.assert_allclose(reopened.time_axis.viewRange()[0], (20, 180))
         assert "Movement." in reopened.summary.text()
         reopened.explorer.rois.setCurrentItem(reopened.explorer.roi_items["R1"])
@@ -405,7 +416,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         reopened.save_action.trigger()
         saved = Project.open(project_path).draft
         assert saved.recording.columns[0].roi_id == "R2"
-        assert saved.exclusion_reason("First", "R2") == "Movement."
+        assert saved.exclusion_reason("W1", "R2") == "Movement."
         assert errors == []
     finally:
         monkeypatch.setattr(
@@ -445,3 +456,85 @@ def test_edit_bounds_preserves_window_condition_and_exclusion(
     assert not actual.include
     parent.close()
     app.processEvents()
+
+
+def test_add_unused_samples_and_exclude_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two ROIs and two readouts give four rows per window. A window
+    # exclusion leaves the first four results available and blanks the rest.
+    import csv
+
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit import Draft, Recording
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    W.QApplication.instance() or W.QApplication([])
+    series = {"R1": [0, 1, 0, 1, 0, 1], "R2": [1, 0, 1, 0, 1, 0]}
+    recording = Recording.from_arrays(
+        [0, 1, 2, 3, 4, 5], {"a": series, "b": series}, recording_id="clock"
+    )
+    view = Inspector(SynchronousCompute())
+
+    def decide(dialog: W.QDialog) -> int:
+        edits = {f.accessibleName(): f for f in dialog.findChildren(W.QLineEdit)}
+        box = dialog.findChild(W.QDialogButtonBox)
+        assert box is not None
+        ok = box.button(W.QDialogButtonBox.StandardButton.Ok)
+        exclude = next(
+            c for c in dialog.findChildren(W.QCheckBox) if "Exclude window" in c.text()
+        )
+        edits["Condition"].setText("Rest")
+        exclude.toggle()
+        if exclude.isChecked():
+            assert not ok.isEnabled()
+            edits["Window exclusion reason"].setText("Movement.")
+        assert ok.isEnabled()
+        return int(W.QDialog.DialogCode.Accepted)
+
+    try:
+        view._open(Draft.start(recording), None)
+        model = view.model
+        assert model is not None
+        assert not view.add_window_button.isEnabled()
+        assert model.window.window_id == "W1"
+        assert (model.window.start_s, model.window.end_s) == (0, 5)
+        model.trim(0, 2)
+        assert view.add_window_button.isEnabled()
+        monkeypatch.setattr(W.QDialog, "exec", decide)
+        view.add_window_button.click()
+        assert model.window.window_id == "W2"
+        assert (model.window.start_s, model.window.end_s) == (3, 5)
+        assert not view.add_window_button.isEnabled()
+        assert not view.exclude_button.isEnabled()
+        assert model.window.condition == "Rest"
+        assert "Movement." in view.summary.text()
+        model.undo()
+        assert model.selection.window_id == "W1"
+        model.redo()
+        model.select(window_id="W2")
+        model.save(tmp_path / "project")
+        out = model.export(tmp_path / "exports")
+        with (out / "features.csv").open(encoding="utf-8-sig") as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == 8
+        assert [r["peak_n_cycles"] == "" for r in rows] == [False] * 4 + [True] * 4
+        assert all(
+            r["window_id"] == "W2" and r["condition"] == "Rest" for r in rows[4:]
+        )
+        view.edit_window_button.click()
+        assert model.window.include
+        assert not model.window.reason
+        assert view.exclude_button.isEnabled()
+        model.undo()
+        assert not model.draft.windows[1].include
+        assert not model.draft.dirty
+    finally:
+        monkeypatch.setattr(
+            W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
+        )
+        view.close()

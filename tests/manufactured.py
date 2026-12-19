@@ -55,32 +55,32 @@ def create_project(tmp_path: Path) -> Project:
                 for i, t in enumerate(marks)
             ),
         )
+        spans = tuple(
+            Window(
+                window_id=f"w{j + 1}",
+                condition=conditions[name][j],
+                start_s=60 * start,
+                end_s=60 * end,
+                include=not (name == "west" and j == 0),
+                reason="Manufactured exclusion." if name == "west" and j == 0 else "",
+            )
+            for j, (start, end) in enumerate(windows)
+        )
         if draft is None:
             draft = Draft.start(
                 recording,
                 settings,
                 project_id="manufactured",
+                windows=spans,
                 metadata_fields=("animal", "date", "culture_day"),
             )
         else:
-            draft = draft.add_recording(recording).select_recording(name)
+            draft = draft.add_recording(recording, windows=spans).select_recording(name)
         draft = draft.set_recording(
             include=True,
             notes="",
             metadata={"animal": animal, "date": "2001-01-02", "culture_day": "2"},
         )
-        for j, (start, end) in enumerate(windows):
-            include = name != "west" or j != 0
-            draft = draft.set_window(
-                Window(
-                    window_id=f"w{j + 1}",
-                    condition=conditions[name][j],
-                    start_s=60 * start,
-                    end_s=60 * end,
-                    include=include,
-                    reason="" if include else "Manufactured exclusion.",
-                )
-            )
         if name == "east":
             for child, parent in (("R3", "R1"), ("R4", "R1"), ("R5", "R2")):
                 draft = draft.set_roi(Roi(roi_id=child, label=child, parent_id=parent))

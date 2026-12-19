@@ -28,18 +28,22 @@ def edit_window(
 ) -> tuple[Draft, str] | None:
     """Collect named bounds in source seconds and apply the validated edit."""
     dialog = W.QDialog(parent)
-    dialog.setWindowTitle("Add window" if window is None else "Edit bounds")
+    dialog.setWindowTitle("Add window" if window is None else "Edit window")
     form = W.QFormLayout(dialog)
-    times = draft.recording.timebase.time_s
     names = {w.window_id for w in draft.windows}
     n = 1
-    while f"Window {n}" in names:
+    while f"W{n}" in names:
         n += 1
-    name = W.QLineEdit(f"Window {n}" if window is None else window.window_id)
+    name = W.QLineEdit(f"W{n}" if window is None else window.window_id)
     name.setReadOnly(window is not None)
     factor = TIME_UNITS[unit]
-    original_start = float(times[0]) if window is None else window.start_s
-    original_end = float(times[-1]) if window is None else window.end_s
+    if window is None:
+        unused = draft.unused_bounds()
+        if unused is None:
+            return None
+        original_start, original_end = unused
+    else:
+        original_start, original_end = window.start_s, window.end_s
     start = W.QLineEdit(str(original_start / factor))
     end = W.QLineEdit(str(original_end / factor))
 
@@ -51,7 +55,7 @@ def edit_window(
     note = W.QLineEdit("" if window is None else window.notes)
     allow_crossing = W.QCheckBox("Allow crossing a protocol mark")
     allow_crossing.setChecked(window is not None and window.allow_mark_crossing)
-    form.addRow("Window name", name)
+    form.addRow("Window ID", name)
     form.addRow(f"Start ({unit})", start)
     form.addRow(f"End ({unit})", end)
     form.addRow(allow_crossing)
@@ -64,10 +68,19 @@ def edit_window(
     hint.setWordWrap(True)
     hint.setMinimumWidth(330)
     form.addRow(hint)
+    condition = W.QLineEdit(window.condition if window else "")
+    condition.setAccessibleName("Condition")
+    form.addRow("Condition (optional)", condition)
+    exclude = W.QCheckBox("Exclude window for all ROIs and readouts")
+    exclude.setChecked(window is not None and not window.include)
+    form.addRow(exclude)
+    reason = W.QLineEdit(window.reason if window else "")
+    reason.setAccessibleName("Window exclusion reason")
+    form.addRow("Exclusion reason (required)", reason)
     buttons = dialog_buttons(dialog)
     form.addRow(buttons)
 
-    def show_crossing() -> None:
+    def update_form() -> None:
         # Explain the draft's rule before submission. A mark exactly at
         # either bound is outside the open interval that requires a note.
         try:
@@ -95,14 +108,17 @@ def edit_window(
         else:
             hint.clear()
         hint.setVisible(bool(hint.text()))
+        form.setRowVisible(reason, exclude.isChecked())
         buttons.button(W.QDialogButtonBox.StandardButton.Ok).setEnabled(
-            mark is None or ready
+            (mark is None or ready)
+            and (not exclude.isChecked() or bool(reason.text().strip()))
         )
 
-    for field in (start, end, note):
-        field.textChanged.connect(show_crossing)
-    allow_crossing.toggled.connect(show_crossing)
-    show_crossing()
+    for field in (start, end, note, reason):
+        field.textChanged.connect(update_form)
+    exclude.toggled.connect(update_form)
+    allow_crossing.toggled.connect(update_form)
+    update_form()
     while dialog.exec() == W.QDialog.DialogCode.Accepted:
         try:
             window_id = name.text().strip()
@@ -125,6 +141,15 @@ def edit_window(
                     end_s=end_s,
                     notes=note.text().strip(),
                     allow_mark_crossing=allow_crossing.isChecked(),
+                    condition=condition.text().strip(),
+                    include=not exclude.isChecked(),
+                    reason=(
+                        reason.text().strip()
+                        if exclude.isChecked()
+                        else original.reason
+                        if original.include
+                        else ""
+                    ),
                 )
             )
         except ValueError as exc:

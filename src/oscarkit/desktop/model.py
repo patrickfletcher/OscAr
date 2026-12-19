@@ -20,7 +20,7 @@ class Selection:
     """Select one ROI and window across all readouts."""
 
     recording_id: str
-    window_id: str | None
+    window_id: str
     roi_id: str
 
 
@@ -45,7 +45,7 @@ class BaselineShortcuts:
 
 class _Changes(TypedDict, total=False):
     recording_id: str
-    window_id: str | None
+    window_id: str
     roi_id: str
 
 
@@ -80,7 +80,7 @@ class Request:
     """Pair a key with the immutable inputs that produced it."""
 
     draft: Draft
-    window_id: str | None
+    window_id: str
     key: RequestKey
 
     def measure(self) -> ProjectMeasurement:
@@ -135,7 +135,7 @@ class InspectorModel:
         self.compute = compute or SynchronousCompute()
         self._listeners: list[Callable[[ModelEvent], None]] = []
         self._cache: dict[RequestKey, ProjectMeasurement] = {}
-        self._requests: dict[tuple[str | None, str, str], Request] = {}
+        self._requests: dict[tuple[str, str, str], Request] = {}
         self.readout_names = readout_names(draft.readouts)
         self._baselines = {r.key: BaselineShortcuts() for r in draft.readouts}
         self.positions: dict[str, Selection] = {}
@@ -149,7 +149,7 @@ class InspectorModel:
     def _initial(draft: Draft) -> Selection:
         return Selection(
             recording_id=draft.recording.recording_id,
-            window_id=draft.windows[0].window_id if draft.windows else None,
+            window_id=draft.windows[0].window_id,
             roi_id=roi_tree_order(draft.current.rois)[0].roi_id,
         )
 
@@ -166,18 +166,15 @@ class InspectorModel:
         return self.preferences.unit(self.draft.recording.source.time_unit)
 
     @property
-    def window(self) -> Window | None:
-        """Return the selected window, or None for the full recording."""
+    def window(self) -> Window:
+        """Return the actual interval being measured and edited."""
         return next(
-            (w for w in self.draft.windows if w.window_id == self.selection.window_id),
-            None,
+            w for w in self.draft.windows if w.window_id == self.selection.window_id
         )
 
     @property
-    def windows(self) -> tuple[str | None, ...]:
+    def windows(self) -> tuple[str, ...]:
         """Use the same intervals as the project export."""
-        if not self.draft.windows:
-            return (None,)
         return tuple(w.window_id for w in self.draft.windows)
 
     @property
@@ -217,8 +214,7 @@ class InspectorModel:
         selected = replace(prior, **changes)
         if selected.roi_id not in {r.roi_id for r in draft.current.rois}:
             raise KeyError(selected.roi_id)
-        windows: set[str | None] = {w.window_id for w in draft.windows}
-        if selected.window_id not in (windows or {None}):
+        if selected.window_id not in {w.window_id for w in draft.windows}:
             raise KeyError(selected.window_id)
         if selected != self.selection:
             self.draft = draft
@@ -236,7 +232,7 @@ class InspectorModel:
                 self.select(recording_id=recordings[index])
         elif step in (Navigation.PREVIOUS_WINDOW, Navigation.NEXT_WINDOW):
             windows = [w.window_id for w in self.draft.windows]
-            index = (windows.index(s.window_id) if s.window_id else -1) + offset
+            index = windows.index(s.window_id) + offset
             if 0 <= index < len(windows):
                 self.select(window_id=windows[index])
         else:
@@ -261,7 +257,7 @@ class InspectorModel:
                 if s.window_id not in {w.window_id for w in entry.windows}:
                     s = replace(
                         s,
-                        window_id=entry.windows[0].window_id if entry.windows else None,
+                        window_id=entry.windows[0].window_id,
                     )
                 self.positions[name] = s
         self.selection = self.positions.get(
@@ -279,8 +275,6 @@ class InspectorModel:
     def trim(self, start: float, end: float) -> None:
         """Commit one edit for the whole drag, retaining the window's metadata."""
         window = self.window
-        if window is None:
-            return
         self.moving_bounds = None
         edited = replace(window, start_s=start, end_s=end)
         if edited == window:
@@ -296,8 +290,7 @@ class InspectorModel:
 
     def step_bound(self, edge: int, direction: int) -> None:
         """Move to the next or previous actual time, including across a gap."""
-        if (w := self.window) is None:
-            return
+        w = self.window
         bounds = [w.start_s, w.end_s]
         t = self.draft.recording.timebase.time_s
         index = int(
@@ -444,12 +437,12 @@ class InspectorModel:
                 self._cache[key] = measured
         return measured
 
-    def request(self, window: str | None, roi: str, readout: str) -> Request | None:
+    def request(self, window: str, roi: str, readout: str) -> Request | None:
         """Return None when this ROI lacks the channel for the readout."""
         return self._requests.get((window, roi, readout))
 
     def measurement(
-        self, window: str | None, roi: str, readout: str
+        self, window: str, roi: str, readout: str
     ) -> ProjectMeasurement | None:
         """Look up only a result for the current draft, including its bounds."""
         if self.moving_bounds is not None and window == self.selection.window_id:

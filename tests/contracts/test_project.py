@@ -33,7 +33,7 @@ from oscarkit.io import (
     read_csv,
     read_workbook,
 )
-from oscarkit.model import Observation, ObservationKey, Window
+from oscarkit.model import Observation, ObservationKey, ProtocolMark, Window
 from oscarkit.settings import (
     AnchoredButterworthFit,
     BaselineSettings,
@@ -44,6 +44,89 @@ from oscarkit.settings import (
 )
 
 
+@pytest.mark.parametrize(
+    ("marks", "expected"),
+    [
+        ([], [[10, 40, 70, 100, 130]]),
+        ([10, 130], [[10, 40, 70, 100, 130]]),
+        ([70], [[10, 40], [70, 100, 130]]),
+        ([75], [[10, 40, 70], [100, 130]]),
+        ([70, 70, 10, 130], [[10, 40], [70, 100, 130]]),
+        ([25, 15, 30], [[10], [40, 70, 100, 130]]),
+        ([40, 70, 100], [[10], [40], [70], [100, 130]]),
+        ([35, 90, 125], [[10], [40, 70], [100], [130]]),
+    ],
+)
+def test_windows_own_each_sample_once(
+    marks: list[int], expected: list[list[int]], tmp_path: Path
+) -> None:
+    # Hand-partition a nonzero clock at each interior mark. On a mark,
+    # the recorded sample belongs to the exposure that starts there.
+    times = [10, 40, 70, 100, 130]
+    rec = Recording.from_arrays(
+        times,
+        {"a": {"R1": [0, 1, 0, 1, 0]}},
+        recording_id="first",
+        marks=tuple(
+            ProtocolMark(source_row=i + 1, time_s=t, label="change")
+            for i, t in enumerate(marks)
+        ),
+    )
+    first = Draft.start(rec)
+    assert not first.dirty
+    assert not first.can_undo
+    draft = first.add_recording(replace(rec, recording_id="later"))
+    assert draft.undo().recordings == first.recordings
+    assert draft.recordings[1].windows == first.windows
+    saved = Project.create(tmp_path / "project", draft)
+    reopened = Project.open(saved.path).draft
+    assert reopened.windows == first.windows
+    assert reopened.recording.marks == rec.marks
+    assert [w.window_id for w in reopened.windows] == [
+        f"W{i + 1}" for i in range(len(expected))
+    ]
+    assert [
+        d.observation(w.window_id, r.roi_id, s.key).time_s.tolist()
+        for d, w, r, s in reopened.planned()
+    ] == expected * 2
+    assert all(
+        w.start_s < w.end_s and not w.allow_mark_crossing and not w.condition
+        for w in reopened.windows
+    )
+    with pytest.raises(KeyError):
+        reopened.measure("full", "R1", "a")
+    if marks == [70]:
+        assert [(w.start_s, w.end_s) for w in reopened.windows] == [(10, 40), (70, 130)]
+        assert reopened.measure("W2", "R1", "a").key.window_id == "W2"
+
+
+def test_custom_windows_are_authoritative() -> None:
+    # Explicitly supplied intervals may leave parts of the clock unused.
+    rec = Recording.from_arrays(
+        [0, 1, 2, 3], {"a": {"R1": [0, 1, 0, 1]}}, recording_id="a"
+    )
+    trimmed = Window(window_id="only", start_s=1, end_s=2)
+    draft = Draft.start(rec, windows=(trimmed,))
+    assert draft.windows == (trimmed,)
+    assert draft.observation("only", "R1", "a").time_s.tolist() == [1, 2]
+    # Leave the samples at 1 and 2 to the existing window.
+    assert draft.unused_bounds() == (0, 0.5)
+    draft = draft.set_window(Window(window_id="before", start_s=0, end_s=0.5))
+    assert draft.unused_bounds() == (2.5, 3)
+    draft = draft.set_window(Window(window_id="after", start_s=2.5, end_s=3))
+    assert draft.unused_bounds() is None
+    with pytest.raises(ProjectError, match="at least one window"):
+        Draft.start(rec, windows=())
+
+
+def test_project_needs_a_positive_recording_span() -> None:
+    rec = Recording.from_arrays(
+        [0], {"a": {"R1": [1]}}, recording_id="one", sampling_interval_s=1
+    )
+    with pytest.raises(ProjectError, match="two distinct recording times"):
+        Draft.start(rec)
+
+
 def _starter(tmp_path: Path) -> tuple[Path, Draft]:
     folder = create_example(tmp_path / "starter")
     recording = read_workbook(
@@ -51,10 +134,14 @@ def _starter(tmp_path: Path) -> tuple[Path, Draft]:
         load_column_mapping(folder / "mapping.toml"),
         recording_id="starter",
     ).recording
-    draft = Draft.start(recording, load_settings(folder / "settings.toml"))
-    return folder, draft.set_window(
-        Window(window_id="First", start_s=15, end_s=180)
-    ).set_window(Window(window_id="Second", start_s=195, end_s=555))
+    return folder, Draft.start(
+        recording,
+        load_settings(folder / "settings.toml"),
+        windows=(
+            Window(window_id="First", start_s=15, end_s=180),
+            Window(window_id="Second", start_s=195, end_s=555),
+        ),
+    )
 
 
 def _trim(draft: Draft) -> Draft:
@@ -460,7 +547,7 @@ def test_full_clock_exclusions_survive_window_edits_and_recording_undo(
         sampling_interval_s=1,
     )
     win = Window(window_id="view", start_s=7, end_s=10)
-    draft = Draft.start(rec).set_window(win)
+    draft = Draft.start(rec, windows=(win,))
     rules = (
         AfterGap(readout="light", roi_id="R1", n_samples=2, reason="Allow settling."),
         ExcludedTimeSpan(
@@ -506,7 +593,7 @@ def test_span_precision_and_missing_excluded_readout(tmp_path: Path) -> None:
     draft = Draft.start(rec).set_sample_exclusions((span,))
     saved = Project.create(tmp_path / "project", draft)
     assert Project.open(saved.path).draft.observation(
-        None, "root", "a"
+        "W1", "root", "a"
     ).excluded.tolist() == [False, False, True, False]
     with pytest.raises(ProjectError, match="gap_intervals"):
         AfterGap(readout="a", n_samples=1, reason="Marked.", gap_intervals=1)
@@ -520,8 +607,8 @@ def test_span_precision_and_missing_excluded_readout(tmp_path: Path) -> None:
         .select_recording("other")
         .set_recording(include=False, reason="Excluded source.")
     )
-    assert omitted.measure(None, "root", "a").status == "excluded"
-    assert omitted.measure(None, "root", "a").observation is None
+    assert omitted.measure("W1", "root", "a").status == "excluded"
+    assert omitted.measure("W1", "root", "a").observation is None
 
 
 def test_interrupted_new_recording_recovers_complete_tables(
@@ -590,10 +677,11 @@ def test_request_key_follows_native_samples_and_source_rows(tmp_path: Path) -> N
 
     def key(text: str, window: str | None, mapping: ColumnMapping) -> RequestKey:
         path.write_text(text, encoding="utf8")
-        draft = Draft.start(read_csv(path, mapping, recording_id="t").recording)
-        if window is not None:
-            draft = draft.set_window(Window(window_id=window, start_s=2, end_s=5))
-        return draft.request_key(window, "R1", "ratio")
+        windows = (Window(window_id=window, start_s=2, end_s=5),) if window else None
+        draft = Draft.start(
+            read_csv(path, mapping, recording_id="t").recording, windows=windows
+        )
+        return draft.request_key(draft.windows[-1].window_id, "R1", "ratio")
 
     gap = "time,R1\n0,1\n1,\n2,3\n3,4\n4,5\n5,6\n"
     sample, mark = replace(base, time_only="sample"), replace(base, time_only="mark")
@@ -612,11 +700,11 @@ def test_excluded_roi_without_the_readout_channel_has_a_request_key() -> None:
     )
     draft = Draft.start(rec)
     with pytest.raises(KeyError):
-        draft.request_key(None, "R2", "ratio")
+        draft.request_key("W1", "R2", "ratio")
     roi = next(r for r in draft.current.rois if r.roi_id == "R2")
     excluded = draft.set_roi(replace(roi, include=False, reason="Out of focus."))
-    assert excluded.measure(None, "R2", "ratio").status == "excluded"
-    assert excluded.request_key(None, "R2", "ratio").observation.roi_id == "R2"
+    assert excluded.measure("W1", "R2", "ratio").status == "excluded"
+    assert excluded.request_key("W1", "R2", "ratio").observation.roi_id == "R2"
 
 
 def test_a_settings_edit_for_one_readout_keeps_its_note(tmp_path: Path) -> None:

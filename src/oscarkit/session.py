@@ -15,6 +15,7 @@ from oscarkit._curation import (
     SampleExclusion,
     WindowRoi,
     natural_id,
+    source_rois,
 )
 from oscarkit.compute import analyze
 from oscarkit.errors import ProjectError, SettingsError
@@ -98,8 +99,13 @@ class Draft:
         project_id: str | None = None,
         readouts: tuple[ReadoutSpec, ...] | None = None,
         metadata_fields: tuple[str, ...] = (),
+        windows: tuple[Window, ...] | None = None,
     ) -> Draft:
-        """Start a project with one recording and its readouts."""
+        """Start a project with one recording and its readouts.
+
+        Supply curated windows or let interior protocol marks start new
+        windows. Without interior marks, W1 spans the recording.
+        """
         if readouts is None:
             channels = {c.channel: c.unit for c in recording.columns}
             keys = (
@@ -121,7 +127,7 @@ class Draft:
             )
         state = ProjectState(
             project_id or recording.recording_id,
-            (RecordingDecisions.start(recording),),
+            (RecordingDecisions.start(recording, windows),),
             settings,
             readouts,
             metadata_fields,
@@ -169,11 +175,15 @@ class Draft:
         return replace(self, _selected=recording_id)
 
     def add_recording(
-        self, recording: Recording, *, metadata: Mapping[str, str] | None = None
+        self,
+        recording: Recording,
+        *,
+        metadata: Mapping[str, str] | None = None,
+        windows: tuple[Window, ...] | None = None,
     ) -> Draft:
-        """Add one recording with a new ID to this project."""
+        """Add a recording with explicit windows or the same defaults as start."""
         entry = replace(
-            RecordingDecisions.start(recording),
+            RecordingDecisions.start(recording, windows),
             metadata=tuple((metadata or {}).items()),
         )
         return self._edit(replace(self._current, recordings=(*self.recordings, entry)))
@@ -295,8 +305,31 @@ class Draft:
         """Create or change a named window with inclusive bounds in seconds."""
         windows = [w for w in self.windows if w.window_id != window.window_id]
         windows.append(window)
-        windows.sort(key=lambda w: w.start_s)
         return self._edit_recording(replace(self.current, windows=tuple(windows)))
+
+    def unused_bounds(self) -> tuple[float, float] | None:
+        """Find the first stretch of recorded samples outside all windows."""
+        clock = self.recording.timebase
+        time = clock.time_s
+        first = 0
+        for window in self.windows:
+            span = clock.index_range(window.start_s, window.end_s)
+            if first < span.start:
+                stop = span.start
+                break
+            first = span.stop
+        else:
+            stop = len(time)
+        if first == stop:
+            return None
+        start, end = float(time[first]), float(time[stop - 1])
+        if start == end:
+            # One unassigned sample still needs a positive span.
+            if stop < len(time):
+                end += (float(time[stop]) - end) / 2
+            else:
+                start -= (start - float(time[first - 1])) / 2
+        return start, end
 
     def set_settings(
         self,
@@ -325,22 +358,18 @@ class Draft:
             replace(self.current, window_rois=tuple(rows.values()))
         )
 
-    def _window(self, key: str | None) -> Window | None:
-        if key is None:
-            return None
+    def _window(self, key: str) -> Window:
         for window in self.windows:
             if window.window_id == key:
                 return window
         raise KeyError(key)
 
-    def exclusion_reason(self, window_id: str | None, roi_id: str) -> str | None:
+    def exclusion_reason(self, window_id: str, roi_id: str) -> str | None:
         """Return all applicable reasons in broad-to-narrow order."""
         scopes = self.current.exclusion_scopes(self._window(window_id), roi_id)
         return "; ".join(reason for _, reason in scopes) or None
 
-    def observation(
-        self, window_id: str | None, roi_id: str, channel: str
-    ) -> Observation:
+    def observation(self, window_id: str, roi_id: str, channel: str) -> Observation:
         """Select native data and the sample mask for a declared readout."""
         spec = next((r for r in self.readouts if r.key == channel), None)
         if spec is None:
@@ -355,7 +384,7 @@ class Draft:
 
     def measure(
         self,
-        window_id: str | None,
+        window_id: str,
         roi_id: str,
         readout: str,
         *,
@@ -372,7 +401,7 @@ class Draft:
                 raise
             key = ObservationKey(
                 recording_id=self.recording.recording_id,
-                window_id=window_id or "full",
+                window_id=window_id,
                 roi_id=roi_id,
                 readout=readout,
             )
@@ -397,18 +426,12 @@ class Draft:
             key=obs.key, observation=obs, scopes=scopes, result=result
         )
 
-    def request_key(
-        self, window_id: str | None, roi_id: str, readout: str
-    ) -> RequestKey:
+    def request_key(self, window_id: str, roi_id: str, readout: str) -> RequestKey:
         """Identify the samples, source rows, bounds, settings and exclusions."""
         window = self._window(window_id)
         scopes = self.current.exclusion_scopes(window, roi_id)
         axis = self.recording.timebase
-        bounds = (
-            (window.start_s, window.end_s)
-            if window
-            else (float(axis.time_s[0]), float(axis.time_s[-1]))
-        )
+        bounds = (window.start_s, window.end_s)
         source = hashlib.sha256(self.recording.source.sha256.encode())
         digest = hashlib.sha256(repr(scopes).encode())
         try:
@@ -419,7 +442,7 @@ class Draft:
                 raise
             key = ObservationKey(
                 recording_id=self.recording.recording_id,
-                window_id=window_id or "full",
+                window_id=window_id,
                 roi_id=roi_id,
                 readout=readout,
             )
@@ -441,11 +464,11 @@ class Draft:
             exclusion_digest=digest.hexdigest(),
         )
 
-    def planned(self) -> Iterator[tuple[Draft, Window | None, Roi, ReadoutSpec]]:
+    def planned(self) -> Iterator[tuple[Draft, Window, Roi, ReadoutSpec]]:
         """Iterate the recording, window, ROI and readout combinations."""
         for entry in self.recordings:
             selected = self.select_recording(entry.recording.recording_id)
-            for window in entry.windows or (None,):
+            for window in entry.windows:
                 for roi in entry.rois:
                     for readout in self.readouts:
                         yield selected, window, roi, readout
@@ -529,7 +552,7 @@ class Draft:
                 )
             return target
 
-        rois = {r.roi_id: r for r in RecordingDecisions.start(recording).rois}
+        rois = {r.roi_id: r for r in source_rois(recording)}
         for roi in self.current.rois:
             target = mapping[roi.roi_id]
             if target is None:

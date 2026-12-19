@@ -4,15 +4,13 @@ import argparse
 from pathlib import Path
 
 from oscarkit import (
-    analyze,
-    build_observation,
+    Draft,
     export_results,
     load_settings,
     read_csv,
     read_workbook,
 )
 from oscarkit.io import load_column_mapping
-from oscarkit.model import FromChannel, ReadoutSpec
 
 
 def measure(path: Path) -> Path:
@@ -22,13 +20,12 @@ def measure(path: Path) -> Path:
     settings = load_settings(folder / "settings.toml")
     reader = read_csv if path.suffix.lower() == ".csv" else read_workbook
     rec = reader(folder / path, mapping, recording_id=path.stem).recording
-    readout = ReadoutSpec(
-        key="ratio", label="Ratio", expr=FromChannel("ratio"), unit="ratio"
-    )
-    results = [
-        analyze(build_observation(rec, None, roi, readout), settings)
-        for roi in ("R1", "R2")
-    ]
+    draft = Draft.start(rec, settings)
+    results = []
+    for selected, window, roi, spec in draft.planned():
+        measured = selected.measure(window.window_id, roi.roi_id, spec.key)
+        if measured.result is not None:
+            results.append(measured.result)
     return export_results(results, folder / "exports")
 
 

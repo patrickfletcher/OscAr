@@ -69,12 +69,9 @@ def restore_display(model: InspectorModel) -> None:
         if not isinstance(saved, dict):
             continue
         roi, window = saved.get("roi_id"), saved.get("window_id")
-        # Older preferences could point at an extra whole-recording analysis.
-        if window is None and entry.windows:
-            window = entry.windows[0].window_id
-        if roi not in [r.roi_id for r in entry.rois] or (
-            window is not None and window not in [w.window_id for w in entry.windows]
-        ):
+        if roi not in [r.roi_id for r in entry.rois] or window not in [
+            w.window_id for w in entry.windows
+        ]:
             continue
         model.positions[name] = Selection(
             recording_id=name, roi_id=roi, window_id=window
