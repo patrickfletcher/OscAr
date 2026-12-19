@@ -8,11 +8,11 @@ import pyqtgraph as pg  # type: ignore[import-untyped]
 from numpy.typing import NDArray
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 
 from oscarkit.model import ReadoutSpec, Recording
 from oscarkit.results import ObservationResult
 
+from .guides import TraceGuides
 from .model import InspectorModel
 from .points import Point, event_point_tooltip, event_points
 from .preferences import TIME_UNITS, status_text
@@ -109,6 +109,27 @@ def panel(style: PlotStyle) -> Any:
     return plot
 
 
+def time_axes(
+    panels: tuple[Any, ...], visible: bool, unit: str, style: PlotStyle
+) -> None:
+    """Show the source clock only on the bottom visible trace."""
+    raw, corrected, detector = panels
+    if raw.getAxis("bottom").style["showValues"]:
+        raw.getAxis("bottom").setStyle(showValues=False)
+    detector.setVisible(visible)
+    ticks = corrected.getAxis("bottom")
+    if ticks.style["showValues"] == visible:
+        ticks.setStyle(showValues=not visible)
+    for plot in panels:
+        axis = plot.getAxis("bottom")
+        if axis.scale != 1 / TIME_UNITS[unit]:
+            axis.setScale(1 / TIME_UNITS[unit])
+    for plot in (corrected, detector):
+        label = "" if visible and plot is corrected else f"Source time ({unit})"
+        if plot.getAxis("bottom").labelText != label:
+            plot.setLabel("bottom", label, color=style.foreground)
+
+
 class EventMarkers(pg.ScatterPlotItem):  # type: ignore[misc]
     """Draw the same event identities on a readout's own vertical axis."""
 
@@ -186,7 +207,6 @@ class ReadoutPlots(W.QWidget):
         for plot in self.panels:
             layout.addWidget(plot, 1)
         self.raw.setLabel("left", f"Raw ({spec.unit})", color=style.foreground)
-        self.raw.getAxis("bottom").setStyle(showValues=False)
         self.raw_line = self.raw.plot(
             pen=style.raw(index),
             connect="finite",
@@ -211,17 +231,15 @@ class ReadoutPlots(W.QWidget):
         for curve in (self.raw_line, self.corrected_line):
             curve.curve.setSegmentedLineMode("on")
         self.detector_line = self.corrected.plot(
-            pen=pen(style.detector, 1.6, Qt.PenStyle.DashLine), connect="finite"
+            pen=style.detector_pen(index), connect="finite"
         )
         self.input_line = self.detector.plot(
-            pen=pen(style.detector, 1.6), connect="finite"
+            pen=style.detector_pen(index), connect="finite"
         )
         self.markers = EventMarkers(style)
         self.corrected.addItem(self.markers)
         self.points: list[Point] = []
-        self._regions: list[tuple[Any, ...]] = []
-        self._marks: list[Any] = []
-        self._annotation_key: tuple[object, ...] = ()
+        self.guides = TraceGuides(self.panels, style)
         self._peer_results: dict[str, ObservationResult] = {}
         self._context: dict[str, tuple[Any, Any]] = {}
         self._source: Recording | None = None
@@ -244,25 +262,17 @@ class ReadoutPlots(W.QWidget):
         for curve in (self.raw_line, self.corrected_line):
             if curve.opts["symbolSize"] != size:
                 curve.setSymbolSize(size)
-        for mark in self._marks:
-            mark.label.setVisible(left <= mark.value() <= right)
 
     def separate_input(self, visible: bool, unit: str) -> None:
-        """Offer a separate detector panel while keeping events on the signal."""
-        self.detector.setVisible(visible)
-        ticks = self.corrected.getAxis("bottom")
-        if ticks.style["showValues"] == visible:
-            ticks.setStyle(showValues=not visible)
-        for plot in self.panels:
-            axis = plot.getAxis("bottom")
-            if axis.scale != 1 / TIME_UNITS[unit]:
-                axis.setScale(1 / TIME_UNITS[unit])
-        for plot in (self.corrected, self.detector):
-            label = (
-                "" if visible and plot is self.corrected else f"Source time ({unit})"
-            )
-            if plot.getAxis("bottom").labelText != label:
-                plot.setLabel("bottom", label, color=self.plot_style.foreground)
+        """Move each marker with the detector input it describes."""
+        destination = self.detector if visible else self.corrected
+        if self.markers.getViewBox() is not destination.getViewBox():
+            previous = self.corrected if visible else self.detector
+            previous.getViewBox().setToolTip("")
+            previous.removeItem(self.markers)
+            destination.addItem(self.markers)
+            self._scaled.discard(destination)
+        time_axes(self.panels, visible, unit, self.plot_style)
 
     def show_recording(self, model: InspectorModel) -> None:
         """Draw native samples before any calculation returns."""
@@ -278,7 +288,8 @@ class ReadoutPlots(W.QWidget):
         ):
             curve.opts["antialias"] = "smooth" in layers
         self.separate_input("separate" in layers, model.time_unit)
-        if "spectrum" in layers and self.spectrum is None:
+        show = "spectrum" in layers and not self.isHidden()
+        if show and self.spectrum is None:
             self.spectrum = SpectrumPanel(
                 panel(self.plot_style), self.plot_style, self.index
             )
@@ -286,15 +297,13 @@ class ReadoutPlots(W.QWidget):
             self._stack.addWidget(self.spectrum.caption)
             self._stack.addWidget(self.spectrum.plot, 1)
         if self.spectrum is not None:
-            self.spectrum.caption.setVisible("spectrum" in layers)
-            self.spectrum.plot.setVisible("spectrum" in layers)
+            self.spectrum.caption.setVisible(show)
+            self.spectrum.plot.setVisible(show)
             # The last time plot also needs space for its ticks and axis title.
             last = self.detector if "separate" in layers else self.corrected
             for plot in (self.corrected, self.detector):
-                plot.setMinimumHeight(
-                    128 if "spectrum" in layers and plot is last else 90
-                )
-        self.detector_line.setVisible("detector" in layers)
+                plot.setMinimumHeight(128 if show and plot is last else 90)
+        self.detector_line.setVisible("detector" in layers and "separate" not in layers)
         self.baseline.setVisible("baseline" in layers)
         gap = model.analysis.settings_for(self.spec.key).sampling.max_gap_intervals
         # As in the prototype, never draw across a skipped acquisition.
@@ -346,64 +355,8 @@ class ReadoutPlots(W.QWidget):
         for roi, (raw, _) in self._context.items():
             if roi not in peers and raw.xData is not None:
                 raw.clear()
-        self._annotate(model)
+        self.guides.draw(model)
         self._update_samples()
-
-    def _annotate(self, model: InspectorModel) -> None:
-        # Rebuilding region graphics on every ROI change exceeded the UI budget.
-        draft, s = model.draft, model.selection
-        rec = draft.recording
-        excluded = tuple(
-            draft.exclusion_reason(w.window_id, s.roi_id) for w in draft.windows
-        )
-        key = (draft.windows, s.window_id, excluded, rec.marks)
-        if self._annotation_key == key:
-            return
-        self._annotation_key = key
-        while len(self._regions) > len(draft.windows):
-            for plot, region in zip(self.panels, self._regions.pop(), strict=True):
-                plot.removeItem(region)
-        for index, window in enumerate(draft.windows):
-            if index == len(self._regions):
-                regions = tuple(pg.LinearRegionItem(movable=False) for _ in self.panels)
-                self._regions.append(regions)
-                for plot, region in zip(self.panels, regions, strict=True):
-                    region.setZValue(-5)
-                    plot.addItem(region, ignoreBounds=True)
-            selected = window.window_id == s.window_id
-            color = QColor(
-                self.plot_style.excluded if excluded[index] else self.plot_style.window
-            )
-            color.setAlpha(20 if selected else 6)
-            for bounds in self._regions[index]:
-                bounds.setRegion((window.start_s, window.end_s))
-                bounds.setBrush(color)
-                for edge in bounds.lines:
-                    edge.setPen(
-                        pen(self.plot_style.window, 1) if selected else pg.mkPen(None)
-                    )
-        for item in self._marks:
-            self.raw.removeItem(item)
-        self._marks.clear()
-        for mark in rec.marks:
-            line_item = pg.InfiniteLine(
-                pos=mark.time_s,
-                pen=pen(self.plot_style.foreground, 1, Qt.PenStyle.DashLine),
-                label=mark.label or "Protocol mark",
-                labelOpts={
-                    "color": self.plot_style.foreground,
-                    "position": 0.94,
-                    "fill": self.plot_style.background,
-                },
-            )
-            self.raw.addItem(line_item, ignoreBounds=True)
-            self._marks.append(line_item)
-
-    def preview_bounds(self, index: int, start: float, end: float) -> None:
-        """Keep the shading aligned while the draft still holds the old bounds."""
-        for region in self._regions[index]:
-            region.setRegion((start, end))
-        self._annotation_key = ()
 
     def show_points(self, model: InspectorModel) -> list[ObservationResult]:
         """Refresh point layers and counts from the current window results."""
@@ -491,21 +444,29 @@ class ReadoutPlots(W.QWidget):
                 self.gap_s,
             )
         )
+        line = self.plot_style.corrected(
+            self.index,
+            behind=self.detector_line.isVisible()
+            and self.detector_line.xData is not None,
+        )
+        if self.corrected_line.opts["pen"] != line:
+            self.corrected_line.setPen(line)
+            self.corrected_line.setSymbolBrush(line.color())
         self.show_context(model)
 
     def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
         """Fit the selection or the whole comparison, even on a late first draw."""
         raw = [self.raw_line, self.baseline]
-        corrected = [self.corrected_line, self.detector_line, self.markers]
+        corrected = [self.corrected_line, self.detector_line]
+        detector = [self.input_line]
+        (corrected if self.detector.isHidden() else detector).append(self.markers)
         if bounds is None:
             for other_raw, other_corrected in self._context.values():
                 if other_raw.xData is not None:
                     raw.append(other_raw)
                 if other_corrected.xData is not None:
                     corrected.append(other_corrected)
-        for panel, curves in zip(
-            self.panels, (raw, corrected, [self.input_line]), strict=True
-        ):
+        for panel, curves in zip(self.panels, (raw, corrected, detector), strict=True):
             if refit or panel not in self._scaled:
                 if fit_curves_y(panel, curves, bounds):
                     self._scaled.add(panel)

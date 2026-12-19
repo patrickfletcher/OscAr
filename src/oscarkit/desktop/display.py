@@ -125,7 +125,6 @@ class DisplayMenu(W.QMenu):
         self._option(self, "lock", "Lock overlay scales")
         self._option(self, "separate", "Separate detector input panel")
         self._option(self, "spectrum", "Reference spectrum")
-        self.options["spectrum"].triggered.connect(self._show_spectrum)
         self.addSeparator()
         self._option(self, "events", "Show points", points=True)
         self.show_points = self.addAction("Event points…")
@@ -157,10 +156,6 @@ class DisplayMenu(W.QMenu):
         self.dialog = EventPointsDialog(self.options, parent)
         self.show_points.triggered.connect(self._show_points)
         self.restore(DisplayPreferences(), 0)
-
-    def _show_spectrum(self, visible: bool) -> None:
-        if visible:
-            self.options["overlay"].setChecked(False)
 
     def _show_points(self) -> None:
         self.dialog.show()

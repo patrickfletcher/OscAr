@@ -19,8 +19,13 @@ A line breaks when the time step exceeds 1.5 sampling intervals.
 A shorter analysis gap limit also breaks the line.
 A longer gap limit can keep the samples on both sides in one measured segment.
 
-Choose **View** and **Separate detector input panel** to see the samples
-used for detection. A missing or excluded sample, or a long gap between samples,
+When you smooth the detector input, a thin line shows what the detectors
+received. The wider, fainter line shows the corrected signal before smoothing.
+Choose **View → Separate detector input panel** to move the detector
+input and its event points to their own plot. This works with separate
+and overlaid readouts.
+
+A missing or excluded sample, or a long gap between samples,
 starts a new segment. By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
@@ -84,8 +89,10 @@ Changing **View** leaves the project's measurements and export settings alone.
 
 1. Choose **Add window…** to name a window and set its start and end.
    Use the units beside the fields. Both ends include samples at those times.
-2. Choose **Window** or click the shaded interval on a separate raw plot.
-   The two round grips belong to the selected window.
+2. Choose **Window** or click the shaded interval on a raw plot.
+   The selected window has stronger shading and two round grips.
+   Other windows have faint edges. Hover over a dashed protocol mark
+   to see its label and time.
 3. Drag either edge on the raw plot. Check **Start**, **End** and the
    number of samples. A time between samples stays where you placed it.
    The count includes recorded times with missing values.

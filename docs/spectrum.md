@@ -8,9 +8,9 @@ trace alongside the spectrum before assigning a period.
 ## Check the selected window
 
 1. Choose **Window** and **ROI**. Choose **View → Reference spectrum**.
-   Each readout opens separately. The spectrum uses the longest segment of
+   The spectrum uses the longest segment of
    the selected window, before detector smoothing.
-2. Find the hollow circle on the spectrum. **Peak period** gives the period
+2. Find the hollow marker on the spectrum. **Peak period** gives the period
    at that frequency. Compare it with the spacing between pulses on the
    corrected signal. The crossing interval below the plots comes from the
    peak detector.
@@ -19,12 +19,17 @@ trace alongside the spectrum before assigning a period.
    Use [Measurement settings…](peaks.md#change-measurement-settings) to
    preview a different target range or band.
 
+With **Overlay readouts** on, both spectra share the frequency axis.
+Read the solid line and circle on the left scale. Read the dash-dot line
+and diamond on the right scale. The density units and scales can differ.
+Compare peak frequencies directly. Check each scale before comparing heights.
+
 Choose **View → Time unit → min** to read frequency in cycles per minute.
 Otherwise the inspector uses hertz (Hz). The density scale changes with
 the frequency unit. The area under the curve stays the same.
 Zooming in on frequency leaves the trace times alone.
 
-If the circle is missing, read the reason above the spectrum.
+If the marker is missing, read the reason above the spectrum.
 A gap can prevent baseline fitting and leave the spectrum blank.
 A flat signal can have zero power and still show a line at zero.
 

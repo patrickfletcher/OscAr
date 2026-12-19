@@ -17,13 +17,13 @@ to find one peak, then check its time against the exported Excel-readable table.
 5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
    Choose **Close**.
 6. In the lower plot, hover over the second maximum. Look for the triangle
-   below **Protocol mark**. Check for **Sample 12** and **Time 195 s**.
+   below the dashed line. Check for **Sample 12** and **Time 195 s**.
    The ratio reached 7 at 195 s. By 225 s the signal had fallen far enough
    to confirm the peak.
 
 ![The second maximum on the lower plot lies below the protocol mark at 195 s. Hovering outlines the triangle.](images/inspector-peak.png)
 
-The dashed line labeled **Protocol mark** comes from a protocol mark in the recording.
+The dashed line shows a protocol mark. Hover over it to check the time.
 In this example it happens to coincide with the peak. The triangles come
 from the detector. The circles and squares on the slopes mark the upward and
 downward crossings halfway up each pulse. The summary below the plot

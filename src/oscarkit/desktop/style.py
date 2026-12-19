@@ -50,6 +50,24 @@ class PlotStyle:
         )
         return pen(self.readouts[index % len(self.readouts)], 2.1, pattern)
 
+    def corrected(self, index: int, *, behind: bool, overlay: bool = False) -> QPen:
+        """Leave the unsmoothed samples visible behind the detector input."""
+        line = self.raw(index, overlay=overlay)
+        if behind:
+            color = line.color()
+            color.setAlpha(118)
+            line.setColor(color)
+            line.setWidthF(3.2)
+        return line
+
+    def detector_pen(self, index: int, *, overlay: bool = False) -> QPen:
+        """Distinguish the detector trace by weight even when colors coincide."""
+        if not overlay:
+            return pen(self.detector, 1.5)
+        line = self.raw(index, overlay=True)
+        line.setWidthF(1.5)
+        return line
+
 
 def pen(color: str, width: float, pattern: Qt.PenStyle = Qt.PenStyle.SolidLine) -> QPen:
     """Keep the line width in screen pixels under zoom."""

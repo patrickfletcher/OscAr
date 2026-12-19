@@ -191,7 +191,7 @@ An unsaved recording must apply or cancel before exporting.
 | Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
 | Context ROIs, baseline, detector input, censored points | Shown | Layers |
 | Event layers | Peak-detector maxima and minima | Which detector points to draw |
-| Reference spectrum | Hidden | Compare readouts in the selected window on separate plots |
+| Reference spectrum | Hidden | Compare readouts in the selected window on separate or overlaid plots. Share the frequency axis and keep the density scales independent. |
 | Smooth line edges | On | Anti-aliasing changes the drawing only |
 | Plot theme | Light | The controls follow the system theme |
 | Per recording | Empty | Time range, whether the view follows the window, last window and ROI |
@@ -271,8 +271,10 @@ because they can change the signal under a marker while keeping its units.
 Break all traces at a step over 1.5 sampling intervals, or the analysis gap
 limit if smaller. The visual break leaves the measured segments alone.
 
-Select a window from the list or by clicking its shading in a separate
-raw plot. Only the selected window has grips. Both edges move on the source
+Select a window from the list or by clicking its shading in either raw
+view. Shade every window, with faint edges for unselected windows.
+Put protocol mark labels in tooltips to keep the signal visible.
+Only the selected window has grips. Both edges move on the source
 clock, with a 24-pixel target. Keep the time axis still while trimming.
 Stepping chooses an actual sample time. Dragging retains off-sample times.
 Hide the affected results until the edit is either measured or canceled.
@@ -280,13 +282,14 @@ Hide the affected results until the edit is either measured or canceled.
 Text and numeric fields keep their own editing keys. Try this arrangement with
 a new user who follows one ROI across repeated exposures.
 
-The corrected panel draws its layers in this order, so later layers sit on
-top:
+Draw these layers in order on the corrected panel. When the detector
+input has its own panel, move the last two layers there together.
 
 1. Window shading, gaps and muted comparison ROIs.
 2. The selected ROI's corrected samples.
-3. The detector input, when a filter was applied. It is the signal the
-   detectors received.
+3. The detector input. When filtered, draw a thinner, darker line over
+   the wider, fainter corrected signal. In a separate panel draw the
+   detector input even when smoothing is off.
 4. The enabled event markers. Keep a hovered point legible where
    lines cross.
 

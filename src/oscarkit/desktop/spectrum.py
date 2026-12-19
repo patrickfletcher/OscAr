@@ -18,22 +18,30 @@ from .style import PlotStyle, pen
 class SpectrumPanel:
     """Keep the prototype's active spectrum independent of time-axis zoom."""
 
-    def __init__(self, plot: Any, style: PlotStyle, index: int) -> None:
+    def __init__(
+        self, plot: Any, style: PlotStyle, index: int, *, overlay_view: Any = None
+    ) -> None:
         self.plot = plot
+        self._overlay = overlay_view is not None
+        self.view = overlay_view if self._overlay else plot.getViewBox()
+        self._side = "right" if self._overlay and index else "left"
         self._style = style
         self.caption = W.QLabel()
         self.caption.setTextFormat(Qt.TextFormat.PlainText)
         self.caption.setWordWrap(True)
-        self.plot.setLabel("left", "Density", color=style.foreground)
-        self.curve = plot.plot(pen=style.raw(index))
+        color = style.readouts[index] if self._overlay else style.foreground
+        self.plot.setLabel(self._side, "Density", color=color)
+        self.curve = pg.PlotDataItem(pen=style.raw(index, overlay=self._overlay))
+        self.view.addItem(self.curve)
         self.curve.setZValue(5)
-        self.marker = plot.plot(
+        self.marker = pg.PlotDataItem(
             pen=None,
-            symbol="o",
-            symbolSize=8,
-            symbolPen=pen(style.focus, 1.5),
+            symbol="d" if self._side == "right" else "o",
+            symbolSize=11 if self._overlay and index == 0 else 8,
+            symbolPen=pen(color if self._overlay else style.focus, 1.5),
             symbolBrush=style.background,
         )
+        self.view.addItem(self.marker)
         self.marker.setZValue(10)
         self.search = self._region(fixed=False)
         self.bands: list[Any] = []
@@ -44,7 +52,8 @@ class SpectrumPanel:
     def _region(self, *, fixed: bool) -> Any:
         color = self._style.baseline if fixed else self._style.window
         fill = QColor(color)
-        fill.setAlpha(30 if fixed else 18)
+        # Each readout contributes its own supported range in the overlay.
+        fill.setAlpha((30 if fixed else 18) // (2 if self._overlay else 1))
         outline = pen(
             color, 1, Qt.PenStyle.DashLine if fixed else Qt.PenStyle.SolidLine
         )
@@ -64,14 +73,18 @@ class SpectrumPanel:
     def fit_density(self) -> None:
         """Reset the independent vertical scale of this readout."""
         if self._height is not None:
-            self.plot.setYRange(-0.045 * self._height, 1.12 * self._height, padding=0)
+            self.view.setYRange(-0.045 * self._height, 1.12 * self._height, padding=0)
 
     def draw(
         self, model: InspectorModel, key: str, completed: set[ObservationKey]
     ) -> None:
         """Draw one readout from the same measurement as the detector traces."""
         s = model.selection
-        peers = bool(model.parent_id) and "context" in model.preferences.layers
+        peers = (
+            not self._overlay
+            and bool(model.parent_id)
+            and "context" in model.preferences.layers
+        )
         # Other windows can add markers to the traces. Leave this spectrum
         # and its zoom alone when none of its curves changed.
         if completed and not any(
@@ -82,6 +95,8 @@ class SpectrumPanel:
             return
         measurement = model.measurement(s.window_id, s.roi_id, key)
         label = f"{s.window_id or 'Full recording'} · Spectrum"
+        if self._overlay:
+            label = f"{self._side.title()} · {key} · {label}"
         factor, unit = frequency_scale(model.time_unit)
         axis = f"Frequency ({unit})"
         if self.plot.getAxis("bottom").labelText != axis:

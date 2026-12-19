@@ -81,6 +81,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- Both trace layouts show faint edges for unselected windows. Hover over
+  a dashed protocol mark to see its label and time. Event points follow
+  the detector input to its own panel. Overlaid readouts can also show
+  both reference spectra on independent density scales.
 - **Resolve source rows** shows how the default applies to each worksheet
   row. **Add window…** and **Edit bounds…** flag a required boundary note
   before you confirm a crossing.

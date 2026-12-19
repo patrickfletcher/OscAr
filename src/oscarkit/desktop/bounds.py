@@ -7,9 +7,12 @@ import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QRectF, Qt, Signal
 
+from .guides import mark_tooltips
 from .model import InspectorModel
 from .preferences import TIME_UNITS, time_text
 from .style import PlotStyle, pen
+
+_GRIP_RADIUS = 12
 
 
 class _BoundaryHitArea(pg.GraphicsObject):  # type: ignore[misc]
@@ -20,12 +23,13 @@ class _BoundaryHitArea(pg.GraphicsObject):  # type: ignore[misc]
         self.line = line
         self.setParentItem(line)
         self.setCursor(Qt.CursorShape.SizeHorCursor)
-        self.setToolTip(line.toolTip())
 
     def boundingRect(self) -> QRectF:  # noqa: N802
         rect = QRectF(self.line.boundingRect())
         _, perpendicular = self.line.pixelVectors(direction=pg.Point(1, 0))
-        margin = abs(perpendicular.y()) * 12 if perpendicular is not None else 0
+        margin = (
+            abs(perpendicular.y()) * _GRIP_RADIUS if perpendicular is not None else 0
+        )
         rect.setTop(min(rect.top(), -margin))
         rect.setBottom(max(rect.bottom(), margin))
         return rect
@@ -58,6 +62,8 @@ class Grips:
         finish: Callable[[], None],
     ) -> None:
         self.lines: list[Any] = []
+        self._view = plot.getViewBox()
+        self._marks: tuple[tuple[float, str], ...] = ()
         for name in ("Start", "End"):
             line = pg.InfiniteLine(
                 movable=True, pen=pen(style.window, 1), hoverPen=pen(style.baseline, 2)
@@ -65,7 +71,7 @@ class Grips:
             line.setZValue(20)
             line.addMarker("o", position=0.88, size=6)
             line.setCursor(Qt.CursorShape.SizeHorCursor)
-            line.setToolTip(f"Drag the {name.lower()} of the selected window")
+            line.hint = f"Drag the {name.lower()} of the selected window"
             line.hit_area = _BoundaryHitArea(line)
             plot.addItem(line, ignoreBounds=True)
             self.lines.append(line)
@@ -73,10 +79,28 @@ class Grips:
                 lambda _: preview(self.lines[0].value(), self.lines[1].value())
             )
             line.sigPositionChangeFinished.connect(lambda _: finish())
+        self._view.sigXRangeChanged.connect(self._update_tips)
+        self._view.sigResized.connect(self._update_tips)
+
+    def _update_tips(self) -> None:
+        # The transparent grip hit area takes hover events from marks below it.
+        left, right = self._view.viewRange()[0]
+        radius = (right - left) * _GRIP_RADIUS / max(1, self._view.width())
+        for line in self.lines:
+            marks = [
+                text
+                for time, text in self._marks
+                if abs(time - line.value()) <= radius and left <= time <= right
+            ]
+            tip = "\n".join([line.hint, *marks])
+            if tip != line.toolTip():
+                line.setToolTip(tip)
+                line.hit_area.setToolTip(tip)
 
     def show(self, model: InspectorModel) -> None:
         """Limit edits to the recording while leaving exact off-sample times intact."""
         t = model.draft.recording.timebase.time_s
+        self._marks = mark_tooltips(model.draft.recording.marks, model.time_unit)
         for line in self.lines:
             # A shortcut can change the selected window between mouse moves.
             # Never let the old gesture continue on the new target.
@@ -90,6 +114,7 @@ class Grips:
         """Synchronize an edit from another panel without emitting a drag."""
         self.lines[0].setValue(start)
         self.lines[1].setValue(end)
+        self._update_tips()
 
 
 class BoundsEditor(W.QWidget):

@@ -1,24 +1,22 @@
 """Compare the same samples with independent vertical axes."""
 
+from typing import Any, Literal
+
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6 import QtWidgets as W
 
-from .plots import Bounds, EventMarkers, ReadoutPlots, fit_curves_y, panel
-from .preferences import TIME_UNITS
+from .guides import TraceGuides
+from .model import InspectorModel
+from .plots import Bounds, EventMarkers, ReadoutPlots, fit_curves_y, panel, time_axes
+from .spectrum import SpectrumPanel
 from .style import PlotStyle
 
 
 class _DualAxis:
-    def __init__(self, style: PlotStyle, *, corrected: bool) -> None:
+    def __init__(self, style: PlotStyle) -> None:
+        self.style = style
         self.plot = panel(style)
         self.plot.showAxis("right")
-        self.bounds = pg.LinearRegionItem(
-            movable=False,
-            brush=pg.mkBrush(80, 142, 159, 28),
-            pen=style.window,
-        )
-        self.plot.addItem(self.bounds, ignoreBounds=True)
-        self.bounds.setZValue(-3)
         left = self.plot.getViewBox()
         right = pg.ViewBox(enableMenu=False)
         self.plot.scene().addItem(right)
@@ -30,20 +28,7 @@ class _DualAxis:
         self.views = (left, right)
         left.sigResized.connect(self._resize)
         self._resize()
-        self.curves = []
-        self.markers: list[EventMarkers] = []
-        self._scaled: set[int] = set()
-        self._centered = [False, False]
-        for i, (side, view) in enumerate(
-            zip(("left", "right"), self.views, strict=True)
-        ):
-            curve = pg.PlotDataItem(connect="finite", pen=style.raw(i, overlay=True))
-            view.addItem(curve)
-            self.curves.append(curve)
-            if corrected:
-                markers = EventMarkers(style, overlay_index=i)
-                view.addItem(markers)
-                self.markers.append(markers)
+        for i, side in enumerate(("left", "right")):
             axis = self.plot.getAxis(side)
             axis.setWidth(96)
             axis.setPen(style.readouts[i])
@@ -56,37 +41,71 @@ class _DualAxis:
         right.setGeometry(left.sceneBoundingRect())
         right.linkedViewChanged(left, right.XAxis)
 
-    def draw(
-        self,
-        sources: tuple[ReadoutPlots, ...],
-        *,
-        corrected: bool,
-        unit: str,
-        smooth: bool,
+
+def _copy_curve(source: Any, target: Any, smooth: bool) -> None:
+    x, y = source.getData()
+    if x is None or not source.isVisible():
+        target.clear()
+    else:
+        target.setData(x, y, antialias=smooth)
+
+
+class _TraceAxes(_DualAxis):
+    def __init__(
+        self, style: PlotStyle, role: Literal["raw", "corrected", "detector"]
     ) -> None:
-        self.plot.getAxis("bottom").setScale(1 / TIME_UNITS[unit])
-        self.plot.setLabel("bottom", f"Source time ({unit})")
-        for index, source in enumerate(sources):
-            layer = source.corrected_line if corrected else source.raw_line
-            x, y = layer.getData()
-            if x is None:
-                self.curves[index].clear()
+        super().__init__(style)
+        self.role = role
+        self.curves = []
+        self.inputs = []
+        self.markers: list[EventMarkers] = []
+        self._scaled: set[int] = set()
+        self._centered = [False, False]
+        for i, view in enumerate(self.views):
+            curve = pg.PlotDataItem(connect="finite", pen=style.raw(i, overlay=True))
+            view.addItem(curve)
+            self.curves.append(curve)
+            if role == "corrected":
+                filtered = pg.PlotDataItem(
+                    connect="finite", pen=style.detector_pen(i, overlay=True)
+                )
+                view.addItem(filtered)
+                self.inputs.append(filtered)
+            if role != "raw":
+                markers = EventMarkers(style, overlay_index=i)
+                view.addItem(markers)
+                self.markers.append(markers)
+
+    def draw(self, sources: tuple[ReadoutPlots, ...], *, smooth: bool) -> None:
+        for i, source in enumerate(sources):
+            if self.role == "raw":
+                plot, layer = source.raw, source.raw_line
+            elif self.role == "corrected":
+                plot, layer = source.corrected, source.corrected_line
+                filtered = self.inputs[i]
+                _copy_curve(source.detector_line, filtered, smooth)
+                self.curves[i].setPen(
+                    self.style.corrected(
+                        i, behind=filtered.xData is not None, overlay=True
+                    )
+                )
             else:
-                self.curves[index].setData(x, y, antialias=smooth)
-            plot = source.corrected if corrected else source.raw
+                plot, layer = source.detector, source.input_line
+            _copy_curve(layer, self.curves[i], smooth)
+            side = ("left", "right")[i]
             label = plot.getAxis("left").labelText
-            side = ("left", "right")[index]
-            self.plot.setLabel(
-                side,
-                f"{source.spec.label} · {label}",
-                color=source.plot_style.readouts[index],
-            )
-            self._centered[index] = corrected and source.baseline.xData is not None
+            axis = self.plot.getAxis(side)
+            if axis.labelText != label:
+                self.plot.setLabel(side, label, color=self.style.readouts[i])
+                axis.resizeEvent(None)
+            self._centered[i] = self.role != "raw" and source.baseline.xData is not None
 
     def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
         for i, view in enumerate(self.views):
             if refit or i not in self._scaled:
                 items = [self.curves[i]]
+                if self.inputs:
+                    items.append(self.inputs[i])
                 if self.markers:
                     items.append(self.markers[i])
                 if fit_curves_y(view, items, bounds, symmetric=self._centered[i]):
@@ -96,33 +115,69 @@ class _DualAxis:
 
 
 class ReadoutOverlay(W.QWidget):
-    """Use the existing raw and corrected curves for the two-readout view."""
+    """Use the same curves and window guides for the two-readout view."""
 
     def __init__(self, style: PlotStyle) -> None:
         super().__init__()
         layout = W.QVBoxLayout(self)
+        self._stack = layout
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
         self.caption = W.QLabel()
         self.caption.setWordWrap(True)
         layout.addWidget(self.caption)
-        self.raw = _DualAxis(style, corrected=False)
-        self.corrected = _DualAxis(style, corrected=True)
-        self.corrected.plot.setXLink(self.raw.plot)
-        layout.addWidget(self.raw.plot, 1)
-        layout.addWidget(self.corrected.plot, 1)
+        self.raw = _TraceAxes(style, "raw")
+        self.corrected = _TraceAxes(style, "corrected")
+        self.detector = _TraceAxes(style, "detector")
+        self._traces = (self.raw, self.corrected, self.detector)
+        self.frequency: _DualAxis | None = None
+        self.spectra: tuple[SpectrumPanel, ...] = ()
+        self.guides = TraceGuides(tuple(axis.plot for axis in self._traces), style)
+        for axis in self._traces:
+            if axis is not self.raw:
+                axis.plot.setXLink(self.raw.plot)
+            layout.addWidget(axis.plot, 1)
+
+    def show_recording(self, model: InspectorModel) -> None:
+        """Update shared bounds before a drag or a pending measurement."""
+        self.guides.draw(model)
+        separate = "separate" in model.preferences.layers
+        time_axes(self.guides.panels, separate, model.time_unit, self.raw.style)
+        show = "spectrum" in model.preferences.layers
+        if show and self.frequency is None:
+            # Only the frequency axis is shared. The densities can have
+            # different units and peaks, and one can be unavailable.
+            self.frequency = _DualAxis(self.raw.style)
+            self.spectra = tuple(
+                SpectrumPanel(self.frequency.plot, self.raw.style, i, overlay_view=view)
+                for i, view in enumerate(self.frequency.views)
+            )
+            captions = W.QHBoxLayout()
+            for spectrum in self.spectra:
+                captions.addWidget(spectrum.caption, 1)
+            self._stack.addLayout(captions)
+            self._stack.addWidget(self.frequency.plot, 1)
+        if self.frequency:
+            self.frequency.plot.setVisible(show)
+            for spectrum in self.spectra:
+                spectrum.caption.setVisible(show)
+            if show:
+                self.spectra[0].frequency_axis(model)
+            last = self.detector if separate else self.corrected
+            for axis in (self.corrected, self.detector):
+                axis.plot.setMinimumHeight(128 if show and axis is last else 90)
 
     def show_points(self, sources: tuple[ReadoutPlots, ...]) -> None:
-        """Use the same filtered points as the separate readouts."""
-        for markers, source in zip(self.corrected.markers, sources, strict=True):
-            markers.draw(source.points)
+        """Show the selected events once, on their detector input."""
+        active = self.corrected if self.detector.plot.isHidden() else self.detector
+        for axis in (self.corrected, self.detector):
+            for markers, source in zip(axis.markers, sources, strict=True):
+                if axis is active:
+                    markers.draw(source.points)
+                elif markers.data.size:
+                    markers.draw([])
 
-    def draw(
-        self,
-        sources: tuple[ReadoutPlots, ...],
-        unit: str,
-        layers: frozenset[str],
-        bounds: tuple[float, float] | None,
-    ) -> None:
+    def draw(self, sources: tuple[ReadoutPlots, ...], layers: frozenset[str]) -> None:
         """Clear pending results, preserving both vertical scales when locked."""
         first, second = sources
         self.show_points(sources)
@@ -130,18 +185,12 @@ class ReadoutOverlay(W.QWidget):
             f"Left axis · {first.spec.label} (solid)      Right axis · "
             f"{second.spec.label} (dash-dot)     |     Independent scales"
         )
-        for axis, corrected in ((self.raw, False), (self.corrected, True)):
-            axis.bounds.setVisible(bounds is not None)
-            if bounds:
-                axis.bounds.setRegion(bounds)
-            axis.draw(
-                sources,
-                corrected=corrected,
-                unit=unit,
-                smooth="smooth" in layers,
-            )
+        for axis in self._traces:
+            if not axis.plot.isHidden():
+                axis.draw(sources, smooth="smooth" in layers)
 
     def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
         """Fit each readout independently, centering baseline corrections on zero."""
-        for axis in (self.raw, self.corrected):
-            axis.fit_y(bounds, refit=refit)
+        for axis in self._traces:
+            if not axis.plot.isHidden():
+                axis.fit_y(bounds, refit=refit)

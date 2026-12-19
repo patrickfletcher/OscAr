@@ -59,14 +59,14 @@ def test_keyboard_and_local_view_round_trip(
         model = view.model
         assert model is not None
         plots = view.plots["ratio"]
-        first = plots._regions[0][0]
+        first = plots.guides.regions[0][0]
         # The first window spans minutes 1 to 17. Its edges stay in seconds.
         assert first.getRegion() == (60, 1020)
         QTest.keyClick(view, Qt.Key.Key_Right, ctrl)
         QTest.keyClick(view.rois, Qt.Key.Key_Down, ctrl)
         assert model.selection.window_id == "w2"
         assert model.selection.roi_id == "R2"
-        assert plots._regions[0][0] is first
+        assert plots.guides.regions[0][0] is first
         assert plots._context["R2"][0].getData()[0] is None
         for roi in ("R1", "R3"):
             raw, corrected = plots._context[roi]
@@ -106,7 +106,7 @@ def test_keyboard_and_local_view_round_trip(
         assert model.selection.recording_id == "south"
         # The next recording starts at minute 2 and has no R4.
         assert first.getRegion() == (120, 1620)
-        assert len(plots._regions) == 2
+        assert len(plots.guides.regions) == 2
         for curve in plots._context["R4"]:
             assert curve.getData()[0] is None
         menu.follow.trigger()
@@ -274,6 +274,34 @@ def test_reference_spectrum_and_export(child_view: "Inspector", tmp_path: Path) 
     menu = view.view_menu
     menu.options["spectrum"].trigger()
     QApplication.processEvents()
+    overlay = view.overlay
+    assert overlay is not None
+    assert overlay.isVisible()
+    assert overlay.frequency is not None
+    assert overlay.frequency.plot.isVisible()
+    left, right = overlay.spectra
+    assert left.view is overlay.frequency.views[0]
+    assert right.view is overlay.frequency.views[1]
+    np.testing.assert_allclose(left.curve.getData(), (frequencies, density))
+    intensity = model.draft.measure("A", "R3", "intensity").result
+    assert intensity is not None
+    np.testing.assert_allclose(
+        right.curve.getData(), (intensity.spectrum.frequency_hz, intensity.spectrum.psd)
+    )
+    assert intensity.spectrum.psd_unit in right.caption.text()
+    assert left.marker.getData()[0][0] == pytest.approx(1 / 180, abs=0.0001)
+    clock = view.time_axis.viewRange()[0]
+    left.plot.setXRange(0.002, 0.01, padding=0)
+    QApplication.processEvents()
+    np.testing.assert_allclose(right.view.viewRange()[0], [0.002, 0.01], atol=0.0001)
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], clock)
+    right.view.setYRange(1, 2, padding=0)
+    menu.fit.trigger()
+    assert right.view.viewRange()[1][0] <= 0
+    assert left.plot.viewRange()[0][1] >= 1 / 12
+    assert view.result is result
+    view.overlay_button.click()
+    QApplication.processEvents()
     spec = plots.spectrum
     other = view.plots["intensity"].spectrum
     assert spec is not None
@@ -314,6 +342,11 @@ def test_reference_spectrum_and_export(child_view: "Inspector", tmp_path: Path) 
     model.finish_settings(None)
     assert not spec.bands[0].isVisible()
     assert not model.draft.dirty
+    view.overlay_button.click()
+    np.testing.assert_allclose(left.curve.getData(), (frequencies * 60, density / 60))
+    menu.options["spectrum"].trigger()
+    assert overlay.isVisible()
+    assert not overlay.frequency.plot.isVisible()
 
 
 def test_spectrum_distinguishes_an_interruption_from_zero(
@@ -403,8 +436,133 @@ def test_spectrum_zoom_with_late_and_missing_readouts(tmp_path: Path) -> None:
         # A missing y must not restore the old clock's 0.05 Hz limit.
         assert first.curve.getData()[0][-1] == 0.5
         assert first.plot.viewRange()[0][1] >= 0.5
+        view.overlay_button.click()
+        assert view.overlay is not None
+        left, right = view.overlay.spectra
+        assert left.curve.getData()[0][-1] == 0.5
+        assert right.curve.getData()[0] is None
+        assert "Missing channel" in right.caption.text()
     finally:
         view.close()
+
+
+def test_window_guides_follow_selection_in_both_layouts(
+    child_view: "Inspector",
+) -> None:
+    # The two exposures are separated by a protocol mark at 30 minutes.
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QToolTip
+
+    view = child_view
+    model, overlay = view.model, view.overlay
+    assert model is not None
+    assert overlay is not None
+    view.overlay_button.click()
+    QApplication.processEvents()
+    guides = [p.guides for p in view.plots.values()] + [overlay.guides]
+    for guide in guides:
+        (mark,) = guide.marks
+        assert mark.value() == 1800
+        assert getattr(mark, "label", None) is None
+        assert "Change" in mark.toolTip()
+        a, b = guide.regions
+        for first, second in zip(a, b, strict=True):
+            assert first.getRegion() == (60, 1620)
+            assert second.getRegion() == (1920, 3480)
+            assert 0 < second.brush.color().alpha() < first.brush.color().alpha()
+            assert all(edge.pen.color().alpha() for edge in second.lines)
+    raw = overlay.raw.plot
+    point = raw.getViewBox().mapViewToScene
+    pos = raw.mapFromScene(point(QPointF(2300, 0.78)))
+    QTest.mouseClick(raw.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    assert model.selection.window_id == "B"
+    for guide in guides:
+        a, b = guide.regions
+        assert a[0].brush.color().alpha() < b[0].brush.color().alpha()
+    assert not model.draft.dirty
+    # A 24-pixel grip otherwise obscures protocol marks underneath it.
+    try:
+        model.trim(1800, 3480)
+        for plot in (raw, view.plots["ratio"].raw):
+            QApplication.processEvents()
+            pos = plot.mapFromScene(
+                plot.getViewBox().mapViewToScene(QPointF(1800, 0.78))
+            )
+            viewport = plot.viewport()
+            event = QHelpEvent(QEvent.Type.ToolTip, pos, viewport.mapToGlobal(pos))
+            QApplication.sendEvent(viewport, event)
+            assert "Change · 1800 s" in QToolTip.text()
+            assert "Drag the start" in QToolTip.text()
+            QToolTip.hideText()
+            view.overlay_button.click()
+    finally:
+        model.undo()
+
+
+def test_coincident_mark_tooltips_retain_each_source_label() -> None:
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from oscarkit.desktop.guides import mark_tooltips
+    from oscarkit.model import ProtocolMark
+
+    marks = (
+        ProtocolMark(source_row=3, time_s=60, label="Wash"),
+        ProtocolMark(source_row=4, time_s=60, label="Start"),
+    )
+    assert mark_tooltips(marks, "min") == ((60, "Wash · 1 min\nStart · 1 min"),)
+
+
+def test_detector_panel_owns_its_markers_in_both_layouts(
+    child_view: "Inspector",
+) -> None:
+    # The comparison uses a fixed filter in both windows. Each detector
+    # panel must use the same input times and values as its overlay.
+    view = child_view
+    model, overlay = view.model, view.overlay
+    assert model is not None
+    assert overlay is not None
+    selection, result = model.selection, model.current
+    menu = view.view_menu
+    for plots in view.plots.values():
+        signal = plots.corrected_line.opts["pen"]
+        filtered = plots.detector_line.opts["pen"]
+        assert signal.widthF() > filtered.widthF()
+        assert signal.color().alpha() < filtered.color().alpha()
+    menu.options["separate"].trigger()
+    for plots in view.plots.values():
+        assert plots.detector.isVisible()
+        assert not plots.detector_line.isVisible()
+        assert plots.markers.getViewBox() is plots.detector.getViewBox()
+        assert plots.corrected_line.opts["pen"].color().alpha() == 255
+        assert [p.data() for p in plots.markers.points()] == plots.points
+    view.overlay_button.click()
+    assert overlay.detector.plot.isVisible()
+    for i, plots in enumerate(view.plots.values()):
+        assert overlay.corrected.inputs[i].getData()[0] is None
+        assert not len(overlay.corrected.markers[i].points())
+        np.testing.assert_equal(
+            overlay.detector.curves[i].getData(), plots.input_line.getData()
+        )
+        points = overlay.detector.markers[i].points()
+        assert len(points)
+        assert [p.data() for p in points] == plots.points
+    menu.options["separate"].trigger()
+    assert not overlay.detector.plot.isVisible()
+    for i, plots in enumerate(view.plots.values()):
+        assert not len(overlay.detector.markers[i].points())
+        assert len(overlay.corrected.markers[i].points())
+        np.testing.assert_equal(
+            overlay.corrected.inputs[i].getData(), plots.input_line.getData()
+        )
+        assert plots.markers.getViewBox() is plots.corrected.getViewBox()
+    menu.options["detector"].trigger()
+    assert all(c.getData()[0] is None for c in overlay.corrected.inputs)
+    assert all(c.opts["pen"].color().alpha() == 255 for c in overlay.corrected.curves)
+    assert model.selection == selection
+    assert model.current is result
+    assert not model.draft.dirty
 
 
 def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:

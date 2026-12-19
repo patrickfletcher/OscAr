@@ -45,6 +45,7 @@ from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView, frequency_scale, status_text, time_text
 from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
+from .spectrum import SpectrumPanel
 from .style import PlotStyle
 
 
@@ -302,9 +303,6 @@ class Inspector(W.QMainWindow):
             plots = ReadoutPlots(spec, index, self.plot_style)
             self.plots[spec.key] = plots
             self._attach_grips(plots.raw)
-            plots.raw.scene().sigMouseClicked.connect(
-                lambda event, panel=plots.raw: self._pick_window(panel, event)
-            )
             self.trace_layout.addWidget(plots, 1)
             for plot in plots.panels:
                 if plot is not self.time_axis:
@@ -316,6 +314,9 @@ class Inspector(W.QMainWindow):
             self.overlay.hide()
 
     def _attach_grips(self, plot: Any) -> None:
+        plot.scene().sigMouseClicked.connect(
+            lambda event: self._pick_window(plot, event)
+        )
         self._grips.append(
             Grips(plot, self.plot_style, self._preview_bounds, self._finish_drag)
         )
@@ -348,10 +349,9 @@ class Inspector(W.QMainWindow):
             grips.move(start, end)
         index = model.draft.windows.index(window)
         for plots in self.plots.values():
-            plots.preview_bounds(index, start, end)
-        if self.overlay:
-            for panel in (self.overlay.raw, self.overlay.corrected):
-                panel.bounds.setRegion((start, end))
+            plots.guides.preview_bounds(index, start, end)
+        if self.overlay and not self.overlay.isHidden():
+            self.overlay.guides.preview_bounds(index, start, end)
         self.bounds.display(model, start, end)
         if first:
             # Clear affected results immediately. Subsequent moves update only
@@ -443,16 +443,23 @@ class Inspector(W.QMainWindow):
         self._fit_on_arrival = True
         self._fit_time()
         bounds = self._active_bounds()
+        spectra = self._visible_spectra()
+        if spectra:
+            next(iter(spectra.values())).frequency_axis(self.model, refit=True)
+            for spectrum in spectra.values():
+                spectrum.fit_density()
         if self.overlay and not self.overlay.isHidden():
             self.overlay.fit_y(bounds, refit=True)
         else:
-            first = next(iter(self.plots.values())).spectrum
-            if first and not first.plot.isHidden():
-                first.frequency_axis(self.model, refit=True)
             for plots in self.plots.values():
                 plots.fit_y(bounds, refit=True)
-                if plots.spectrum:
-                    plots.spectrum.fit_density()
+
+    def _visible_spectra(self) -> dict[str, SpectrumPanel]:
+        if self.model is None or "spectrum" not in self.model.preferences.layers:
+            return {}
+        if self.overlay and not self.overlay.isHidden():
+            return dict(zip(self.plots, self.overlay.spectra, strict=True))
+        return {key: p.spectrum for key, p in self.plots.items() if p.spectrum}
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -533,6 +540,8 @@ class Inspector(W.QMainWindow):
         overlay = self.overlay is not None and "overlay" in layers
         if self.overlay:
             self.overlay.setVisible(overlay)
+            if overlay:
+                self.overlay.show_recording(model)
         for plots in self.plots.values():
             plots.setVisible(not overlay)
         _choices(
@@ -580,7 +589,7 @@ class Inspector(W.QMainWindow):
         for plots in self.plots.values():
             new_panel = plots.spectrum is None
             plots.show_recording(model)
-            if plots.spectrum:
+            if plots.spectrum and not plots.spectrum.plot.isHidden():
                 if first_frequency is None:
                     first_frequency = plots.spectrum.plot
                     plots.spectrum.frequency_axis(model)
@@ -896,6 +905,7 @@ class Inspector(W.QMainWindow):
         bounds = self._active_bounds()
         overlay = self.overlay is not None and not self.overlay.isHidden()
         changed = set()
+        spectra = self._visible_spectra()
         for key, plots in self.plots.items():
             completed = arrivals.get(key, set())
             if not arrivals or any(obs.roi_id == s.roi_id for obs in completed):
@@ -905,21 +915,14 @@ class Inspector(W.QMainWindow):
                 plots.show_context(model)
             else:
                 continue
-            if not overlay and "spectrum" in layers and plots.spectrum:
-                plots.spectrum.draw(model, key, completed)
+            if key in spectra:
+                spectra[key].draw(model, key, completed)
             if not overlay and model.moving_bounds is None:
                 plots.fit_y(bounds, refit=self._fit_on_arrival or "fit_y" in layers)
         if not changed:
             return
         if self.overlay and not self.overlay.isHidden():
-            window = model.window
-            self.overlay.draw(
-                tuple(self.plots.values()),
-                model.time_unit,
-                model.preferences.layers,
-                model.moving_bounds
-                or ((window.start_s, window.end_s) if window else None),
-            )
+            self.overlay.draw(tuple(self.plots.values()), layers)
             self.overlay.fit_y(
                 bounds,
                 refit=self._fit_on_arrival
