@@ -11,6 +11,9 @@ inspector that use the same calculation.
 
 ### Added
 
+- Select a window on a raw trace. Drag either edge, type its time or step
+  by one recorded sample. [Edit a window](docs/peaks.md#edit-a-window)
+
 - Readers for original MetaFluor `.xls`, edited `.xlsx` and CSV files. They
   keep source rows, protocol marks and the original clock. A column mapping or
   a recognized layout selects channels and ROIs, and a declared sampling

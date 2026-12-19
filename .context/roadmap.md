@@ -98,14 +98,16 @@ The desktop phase rebuilds the inspector on the
 to start it. Each slice lists its steps in order, and each step is one
 commit. A step that needs a library change says so.
 
-### Review the trace view before adding controls
+### Review the layout before moving the controls
 
 Use the [inspection examples](../tests/desktop/README.md) to review one ROI
 across two exposures, then try the interrupted and flat traces. Compare the
 same task in the prototype. Check which traces a researcher can identify at
-laptop size. Decide the next layout and navigation changes before starting
-the settings editor. In particular, distinguish zooming out from selecting
-a full recording as a measurement when the project has named windows.
+laptop size. The prototype's trace editing and measurement controls can
+proceed in the existing frame. Leave browser placement, the relative space
+for each plot and the default layers for visual review. Distinguish zooming
+out from selecting a full recording as a measurement when the project has
+named windows.
 
 ### Desktop settings
 
@@ -132,7 +134,6 @@ Edit windows and inclusion on the trace. Read the
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Bounds | Draggable bounds with a wide hit area, one-sample steps and numeric entry. A cheap preview while a bound moves, and the full calculation after a short pause. | Trim, undo, redo, save and reopen give Python's native indices. Other windows keep their events. Affected markers clear at once. |
 | Proposals, scopes and saving | Windows proposed from protocol marks and accepted explicitly. Inclusion at four scopes with reasons, and notes. **Save project** lists the pending changes before writing, and saves run off the main thread. | Each decision survives saving and reopening. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 
 If a moving bound needs a cheaper preview than a full calculation, add the

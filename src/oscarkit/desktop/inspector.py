@@ -29,6 +29,7 @@ from oscarkit.settings import (
     ReadoutSettings,
 )
 
+from .bounds import BoundsEditor, Grips
 from .dialogs import edit_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .jobs import BackgroundCompute
@@ -62,6 +63,8 @@ class Inspector(W.QMainWindow):
         self.compute = compute or BackgroundCompute(self)
         self._unsubscribe: Callable[[], None] | None = None
         self.plots: dict[str, ReadoutPlots] = {}
+        self._grips: list[Grips] = []
+        self._followed_window: str | None = None
         self.plot_style = PlotStyle()
         self._arrivals: dict[str, set[str]] = {}
         self._fit_on_arrival = False
@@ -159,6 +162,12 @@ class Inspector(W.QMainWindow):
         ):
             edits.addWidget(button)
         layout.addWidget(self.controls)
+        self.bounds = BoundsEditor()
+        self.bounds.entered.connect(self._trim)
+        self.bounds.step.connect(self._step_bound)
+        for field in self.bounds.fields:
+            field.textEdited.connect(self._update_controls)
+        rows.addWidget(self.bounds)
         self.trace_layout = W.QHBoxLayout()
         layout.addLayout(self.trace_layout, 1)
         self.summary = W.QLabel(
@@ -268,19 +277,101 @@ class Inspector(W.QMainWindow):
                 widget.hide()
                 widget.deleteLater()
         self.plots.clear()
+        self._grips.clear()
         self.overlay = None
         self.plot_style = PlotStyle.for_theme(dark="dark" in model.preferences.layers)
         for index, spec in enumerate(model.draft.readouts):
             plots = ReadoutPlots(spec, index, self.plot_style)
             self.plots[spec.key] = plots
+            self._attach_grips(plots.raw)
+            plots.raw.scene().sigMouseClicked.connect(
+                lambda event, panel=plots.raw: self._pick_window(panel, event)
+            )
             self.trace_layout.addWidget(plots, 1)
             for plot in plots.panels:
                 if plot is not self.time_axis:
                     plot.setXLink(self.time_axis)
         if len(self.plots) == 2:
             self.overlay = ReadoutOverlay(self.plot_style)
+            self._attach_grips(self.overlay.raw.plot)
             self.trace_layout.addWidget(self.overlay, 1)
             self.overlay.hide()
+
+    def _attach_grips(self, plot: Any) -> None:
+        self._grips.append(
+            Grips(plot, self.plot_style, self._preview_bounds, self._finish_drag)
+        )
+
+    def _pick_window(self, plot: Any, event: Any) -> None:
+        model = self.model
+        if (
+            not model
+            or event.button() != Qt.MouseButton.LeftButton
+            or event.isAccepted()
+            or event.double()
+        ):
+            return
+        view = plot.getViewBox()
+        if view.sceneBoundingRect().contains(event.scenePos()):
+            t = view.mapSceneToView(event.scenePos()).x()
+            matches = [
+                w.window_id for w in model.draft.windows if w.start_s <= t <= w.end_s
+            ]
+            if len(matches) == 1:
+                model.select(window_id=matches[0])
+
+    def _preview_bounds(self, start: float, end: float) -> None:
+        model = self.model
+        if model is None or (window := model.window) is None:
+            return
+        first = model.moving_bounds is None
+        model.moving_bounds = (start, end)
+        for grips in self._grips:
+            grips.move(start, end)
+        index = model.draft.windows.index(window)
+        for plots in self.plots.values():
+            plots.preview_bounds(index, start, end)
+        if self.overlay:
+            for panel in (self.overlay.raw, self.overlay.corrected):
+                panel.bounds.setRegion((start, end))
+        self.bounds.display(model, start, end)
+        if first:
+            # Clear affected results immediately. Subsequent moves update only
+            # grips, shading and the sample count until mouse release.
+            self._arrivals.clear()
+            self.draw_results()
+
+    def _finish_drag(self) -> None:
+        if self.model and self.model.moving_bounds is not None:
+            self._trim(*self.model.moving_bounds)
+
+    def _finish_bounds(self) -> bool:
+        if self.model is None or self.model.window is None:
+            return True
+        if self.model.moving_bounds is not None:
+            return False
+        pair = self.bounds.pending()
+        return not pair or self._trim(*pair)
+
+    def _trim(self, start: float, end: float) -> bool:
+        if self.model:
+            try:
+                self.model.trim(start, end)
+            except ValueError as exc:
+                self.statusBar().showMessage(str(exc))
+                return False
+            else:
+                self.statusBar().clearMessage()
+        return True
+
+    def _step_bound(self, edge: int, direction: int) -> None:
+        if self.model:
+            try:
+                self.model.step_bound(edge, direction)
+            except ValueError as exc:
+                self.statusBar().showMessage(str(exc))
+            else:
+                self.statusBar().clearMessage()
 
     @property
     def time_axis(self) -> Any:
@@ -389,6 +480,7 @@ class Inspector(W.QMainWindow):
             return
         self._redraw.stop()
         self._arrivals.clear()
+        model.moving_bounds = None
         draft, s = model.draft, model.selection
         switching = self._displayed != s.recording_id
         state = model.views.get(s.recording_id, RecordingView())
@@ -442,10 +534,18 @@ class Inspector(W.QMainWindow):
         )
         _choices(self.readouts, [(r.label, r.key) for r in draft.readouts], s.readout)
         self._show_baseline(draft.settings_for(s.readout).baseline)
+        self.bounds.setVisible(model.window is not None)
+        if window := model.window:
+            self.bounds.display(model, window.start_s, window.end_s)
+        for grips in self._grips:
+            grips.show(model)
         for plots in self.plots.values():
             plots.show_recording(model)
         self.draw_results()
-        if show_full or self._active_bounds():
+        # Keep the clock steady during trims, including repeated sample steps.
+        changed_window = self._followed_window != s.window_id
+        self._followed_window = s.window_id
+        if show_full or (self._active_bounds() and (switching or changed_window)):
             self._fit_time()
         elif switching:
             if state.time_range_s is None:
@@ -472,13 +572,19 @@ class Inspector(W.QMainWindow):
 
     def _update_controls(self) -> None:
         draft = self.draft
+        pending = self.bounds.pending() is not None
         self.export_action.setText(
             "Export project…" if self.project is not None else "Export result…"
         )
+        moving = self.model is not None and self.model.moving_bounds is not None
         self.export_action.setEnabled(
-            draft is not None and not draft.dirty
-            if self.project
-            else self.result is not None
+            not pending
+            and not moving
+            and (
+                draft is not None and not draft.dirty
+                if self.project
+                else self.result is not None
+            )
         )
         self.controls.setVisible(draft is not None)
         self.view_menu.fit.setEnabled(draft is not None)
@@ -486,7 +592,9 @@ class Inspector(W.QMainWindow):
             self.model is not None and self.model.window is not None
         )
         self.save_action.setEnabled(
-            draft is not None and (draft.dirty or self.project is None)
+            draft is not None
+            and not moving
+            and (pending or draft.dirty or self.project is None)
         )
         self.save_as_action.setEnabled(draft is not None)
         self.reimport_action.setEnabled(draft is not None)
@@ -574,6 +682,8 @@ class Inspector(W.QMainWindow):
 
     def save_project(self, *, save_as: bool = False) -> bool:
         """Save the current draft, or write a copy to a new project folder."""
+        if not self._finish_bounds():
+            return False
         draft = self.draft
         if draft is None or self.model is None:
             return False
@@ -630,6 +740,8 @@ class Inspector(W.QMainWindow):
                 self.model.apply(lambda _: changed)
 
     def _finish_editing(self) -> bool:
+        if not self._finish_bounds():
+            return False
         if self.draft is None or not self.draft.dirty:
             return True
         buttons = W.QMessageBox.StandardButton
@@ -692,7 +804,7 @@ class Inspector(W.QMainWindow):
                 plots.show_context(model)
             else:
                 continue
-            if not overlay:
+            if not overlay and model.moving_bounds is None:
                 plots.fit_y(bounds, refit=self._fit_on_arrival or "fit_y" in layers)
         if not changed:
             return
@@ -702,7 +814,8 @@ class Inspector(W.QMainWindow):
                 tuple(self.plots.values()),
                 model.time_unit,
                 model.preferences.layers,
-                (window.start_s, window.end_s) if window else None,
+                model.moving_bounds
+                or ((window.start_s, window.end_s) if window else None),
             )
             self.overlay.fit_y(
                 bounds,
@@ -713,7 +826,9 @@ class Inspector(W.QMainWindow):
             return
         self._update_controls()
         measured = model.current
-        if measured is None:
+        if model.moving_bounds is not None:
+            text = "Preview · Release to update measurements for this window."
+        elif measured is None:
             text = (
                 "Pending…"
                 if model.request(s.window_id, s.roi_id, s.readout)

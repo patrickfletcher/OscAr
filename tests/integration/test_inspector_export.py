@@ -178,7 +178,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         marks = [
             item.value()
             for item in view.plots["ratio"].raw.items()
-            if isinstance(item, pg.InfiniteLine)
+            if isinstance(item, pg.InfiniteLine) and item.isVisible()
         ]
         assert marks == [195.0]
     finally:

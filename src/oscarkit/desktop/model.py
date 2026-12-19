@@ -6,6 +6,8 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Protocol, TypedDict, Unpack
 
+import numpy as np
+
 from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, export_results
 from oscarkit.model import Window
 
@@ -103,6 +105,7 @@ class InspectorModel:
         self.views: dict[str, RecordingView] = {}
         self.preferences = preferences or DisplayPreferences()
         self.selection = self._initial(draft)
+        self.moving_bounds: tuple[float, float] | None = None
         self._refresh()
 
     @staticmethod
@@ -229,6 +232,39 @@ class InspectorModel:
         """Undo one draft edit while retaining reusable measurements."""
         self.apply(Draft.undo)
 
+    def trim(self, start: float, end: float) -> None:
+        """Commit one edit for the whole drag, retaining the window's metadata."""
+        window = self.window
+        if window is None:
+            return
+        self.moving_bounds = None
+        edited = replace(window, start_s=start, end_s=end)
+        if edited == window:
+            self._notify(ModelEvent())
+            return
+        try:
+            draft = self.draft.set_window(edited)
+        except ValueError:
+            # Restore the same selection, markers and bounds on an invalid edit.
+            self._notify(ModelEvent())
+            raise
+        self.apply(lambda _: draft)
+
+    def step_bound(self, edge: int, direction: int) -> None:
+        """Move to the next or previous actual time, including across a gap."""
+        if (w := self.window) is None:
+            return
+        bounds = [w.start_s, w.end_s]
+        t = self.draft.recording.timebase.time_s
+        index = int(
+            np.searchsorted(t, bounds[edge], side="right" if direction > 0 else "left")
+        )
+        if direction < 0:
+            index -= 1
+        if 0 <= index < len(t):
+            bounds[edge] = float(t[index])
+            self.trim(*bounds)
+
     def redo(self) -> None:
         """Redo one draft edit."""
         self.apply(Draft.redo)
@@ -254,6 +290,7 @@ class InspectorModel:
         return export_results(current.result, folder)
 
     def _refresh(self) -> None:
+        self.moving_bounds = None
         s = self.selection
         self.positions[s.recording_id] = s
         pairs = [(s.window_id, s.roi_id)]
@@ -318,6 +355,8 @@ class InspectorModel:
         self, window: str | None, roi: str, readout: str
     ) -> ProjectMeasurement | None:
         """Look up only a result for the current draft, including its bounds."""
+        if self.moving_bounds is not None and window == self.selection.window_id:
+            return None
         request = self.request(window, roi, readout)
         return self._cached(request.key) if request else None
 

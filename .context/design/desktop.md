@@ -27,8 +27,9 @@ improves. A control in an earlier inspector needs a task that justifies it.
 `oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
 sampling interval when a file's time steps have no single most common value.
 It shows the selected ROI across windows on linked raw and corrected plots
-for each readout. The detector input can also have its own panel. It adds
-and trims windows, excludes an ROI in a window with a reason, undoes and
+for each readout. The detector input can also have its own panel. The inspector adds
+windows and trims either edge by dragging, typing or stepping a sample.
+It excludes an ROI in a window with a reason, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
 active result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
@@ -127,8 +128,9 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
   is dropped, and running work finishes into the cache.
 - **Distinct empty states.** Pending, failed, excluded, unavailable with its
   reason, and measured with zero events each look different.
-- **Debounced previews.** While a bound is dragged or a value typed, show the
-  cheap preview at once and request the full calculation after a short pause.
+- **Previews.** While a bound moves, show its exact native sample range.
+  Recalculate on release so a drag makes one undoable edit. Debounce typed
+  settings changes to avoid recalculating after each keystroke.
 - **Threads.** A Qt thread pool runs one calculation job at a time, as in the
   prototype, and exports run in their own pool. Results reach Qt through a
   queued signal. Measure latency before adding workers or processes.
@@ -251,6 +253,12 @@ Pan, zoom and fit change only the view. Disable generic plot transforms
 because they can change the signal under a marker while keeping its units.
 Break all traces at a step over 1.5 sampling intervals, or the analysis gap
 limit if smaller. The visual break leaves the measured segments alone.
+
+Select a window from the list or by clicking its shading in a separate
+raw plot. Only the selected window has grips. Both edges move on the source
+clock, with a 24-pixel target. Keep the time axis still while trimming.
+Stepping chooses an actual sample time. Dragging retains off-sample times.
+Hide the affected results until the edit is either measured or canceled.
 
 Text and numeric fields keep their own editing keys. Try this arrangement with
 a new user who follows one ROI across repeated exposures.

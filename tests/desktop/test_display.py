@@ -4,7 +4,7 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock
 
 import numpy as np
@@ -154,6 +154,151 @@ def child_view(tmp_path: Path) -> Iterator["Inspector"]:
         yield view
     finally:
         view.close()
+
+
+def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
+    # Adapt the prototype drag: grab 8 pixels away from either line. The
+    # 6 s clock has a sample at each integer multiple from 0 through 3600 s.
+    import pyqtgraph as pg  # type: ignore[import-untyped]
+    from PySide6 import QtCore as C
+    from PySide6 import QtGui
+    from PySide6 import QtWidgets as W
+    from PySide6.QtTest import QTest
+
+    view = child_view
+    model = view.model
+    assert model is not None
+    assert model.window is not None
+    plot = view.plots["ratio"]
+    other = model.measurement("B", "R3", "ratio")
+    left = C.Qt.MouseButton.LeftButton
+
+    def point(panel: Any, t: float) -> C.QPoint:
+        box = panel.getViewBox()
+        y = sum(box.viewRange()[1]) / 2
+        return C.QPoint(panel.mapFromScene(box.mapViewToScene(pg.Point(t, y))))
+
+    def drag(
+        panel: Any, origin: float, target: float, offset: int, *, switch: bool = False
+    ) -> None:
+        start = point(panel, origin) + C.QPoint(offset, 0)
+        end = point(panel, target) + C.QPoint(offset, 0)
+        viewport = panel.viewport()
+        QTest.mouseMove(viewport, start)
+        W.QApplication.processEvents()
+        previous = pg.getConfigOption("mouseRateLimit")
+        pg.setConfigOption("mouseRateLimit", 0)
+        QTest.mousePress(viewport, left, pos=start)
+
+        def move() -> None:
+            event = QtGui.QMouseEvent(
+                C.QEvent.Type.MouseMove,
+                C.QPointF(end),
+                C.QPointF(viewport.mapToGlobal(end)),
+                C.Qt.MouseButton.NoButton,
+                left,
+                C.Qt.KeyboardModifier.NoModifier,
+            )
+            W.QApplication.sendEvent(viewport, event)
+
+        try:
+            move()
+            assert "Preview" in view.summary.text()
+            assert model.current is None
+            assert model.measurement("B", "R3", "ratio") is other
+            assert {p.window for p in plot.points} == {"B"}
+            for grips in view._grips:
+                assert (
+                    tuple(line.value() for line in grips.lines) == model.moving_bounds
+                )
+            if switch:
+                QTest.keyClick(
+                    view, C.Qt.Key.Key_Right, C.Qt.KeyboardModifier.ControlModifier
+                )
+                end = point(panel, 3000)
+                move()
+        finally:
+            QTest.mouseRelease(viewport, left, pos=end)
+            pg.setConfigOption("mouseRateLimit", previous)
+            W.QApplication.processEvents()
+
+    try:
+        # A keyboard selection between mouse moves must cancel that drag.
+        drag(plot.raw, 1620, 1440, -8, switch=True)
+        assert model.selection.window_id == "B"
+        assert model.window.end_s == 3480
+        assert not model.draft.dirty
+        model.select(window_id="A")
+        view.view_menu.follow.trigger()
+        W.QApplication.processEvents()
+        original = plot.raw.viewRange()[0]
+        drag(plot.raw, 60, 180, 8)
+        assert model.window.start_s == pytest.approx(180, abs=6)
+        assert model.window.end_s == 1620
+        assert plot.raw.viewRange()[0] == pytest.approx(original)
+        drag(view.plots["intensity"].raw, 1620, 1440, -8)
+        assert model.window.end_s == pytest.approx(1440, abs=6)
+        assert model.selection.roi_id == "R3"
+        assert model.measurement("B", "R3", "ratio") is other
+        view.undo_action.trigger()
+        assert model.window.end_s == 1620
+        assert model.window.start_s == pytest.approx(180, abs=6)
+        view.redo_action.trigger()
+        assert model.window.end_s == pytest.approx(1440, abs=6)
+        # The window cannot cross the 1800 s mark. Restore the exact draft.
+        before = model.draft
+        view.bounds.entered.emit(60, 1810)
+        assert model.draft is before
+        assert "protocol mark" in view.statusBar().currentMessage()
+        view.overlay_button.click()
+        W.QApplication.processEvents()
+        assert view.overlay is not None
+        drag(view.overlay.raw.plot, model.window.start_s, 300, 8)
+        assert model.window.start_s == pytest.approx(300, abs=6)
+        view.overlay_button.click()
+        view.view_menu.fit.trigger()
+        W.QApplication.processEvents()
+        QTest.mouseClick(plot.raw.viewport(), left, pos=point(plot.raw, 2300))
+        assert model.selection.window_id == "B"
+        assert model.selection.roi_id == "R3"
+        # Numeric minutes and the sample arrows share the same native clock.
+        model.select(recording_id="controls", roi_id="R1", window_id="long")
+        for action in view.view_menu._units.actions():
+            if action.data() == "min":
+                action.trigger()
+        field = view.bounds.fields[0]
+        field.setFocus()
+        field.selectAll()
+        QTest.keyClicks(field, "5.9")
+        QTest.keyClick(field, C.Qt.Key.Key_Return)
+        assert model.window.start_s == 354
+        buttons = view.bounds.findChildren(W.QToolButton)
+        buttons[1].click()
+        assert model.window.start_s == 366  # No sample at 360 s.
+        buttons[2].click()
+        assert model.window.end_s == 1494
+        assert model.current is not None
+        assert model.current.observation is not None
+        assert model.current.observation.time_s.tolist() == list(range(366, 1495, 6))
+        # An invalid pending edit cannot silently save the prior bounds.
+        field.setFocus()
+        field.selectAll()
+        QTest.keyClicks(field, "90")
+        assert not view.save_project()
+        assert view.save_action.isEnabled()
+        # Ctrl+S keeps focus in the field. Include the typed 7 min.
+        field.selectAll()
+        QTest.keyClicks(field, "7")
+        QTest.keyClick(field, C.Qt.Key.Key_S, C.Qt.KeyboardModifier.ControlModifier)
+        assert not model.draft.dirty
+        assert view.project is not None
+        reopened = Project.open(view.project.path).draft.select_recording("controls")
+        measured = reopened.measure("long", "R1", "ratio")
+        assert measured.observation is not None
+        assert measured.observation.time_s.tolist() == list(range(420, 1495, 6))
+    finally:
+        while model.draft.dirty and model.draft.can_undo:
+            model.undo()
 
 
 def test_event_layers_and_hover_preserve_edit_target(child_view: "Inspector") -> None:

@@ -337,6 +337,12 @@ class ReadoutPlots(W.QWidget):
             self.raw.addItem(line_item, ignoreBounds=True)
             self._marks.append(line_item)
 
+    def preview_bounds(self, index: int, start: float, end: float) -> None:
+        """Keep the shading aligned while the draft still holds the old bounds."""
+        for region in self._regions[index]:
+            region.setRegion((start, end))
+        self._annotation_key = ()
+
     def show_results(self, model: InspectorModel) -> None:
         """Rebuild derived curves only from measurements for the current inputs."""
         s = model.selection

@@ -71,6 +71,27 @@ readout you selected. Use the **Window** and **Readout** lists to change them.
 OscarKit remembers display choices for each saved project on your computer.
 Changing **View** leaves the project's measurements and export settings alone.
 
+### Edit a window
+
+1. Choose **Add window…** to name a window and set its start and end.
+   Use the units beside the fields. Both ends include samples at those times.
+2. Choose **Window** or click the shaded interval on a separate raw plot.
+   The two round grips belong to the selected window.
+3. Drag either edge on the raw plot. Check **Start**, **End** and the
+   number of samples. A time between samples stays where you placed it.
+   The count includes recorded times with missing values.
+4. Release the edge. The inspector updates that window for all ROIs.
+   Markers disappear during the edit and return as measurements finish.
+   **Edit → Undo** restores the previous bounds.
+
+Type a time and press Enter for an exact bound. Each arrow beside the
+field moves that bound to the previous or next recorded sample.
+The arrow skips missing times on the recording clock.
+
+Two windows cannot share a sample. If the bounds return to their previous
+positions, check the message below the plots. To cross a protocol mark,
+choose **Edit bounds…**, allow the crossing and enter a boundary note.
+
 ### Choose a minimum range
 
 Two settings answer different questions. `minimum_range` decides whether
