@@ -58,7 +58,7 @@ its first caller exists.
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
 | `export` | Column catalog and feature row (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
 | `project`, `session` | Project folder (`_project_files`), curation records and the project state (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. The file codec and the draft share the project state without importing each other. |
-| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Next: the desktop frame. Now one widget class in the `desktop` module, with dialogs in `_session_dialogs`. |
+| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working: the headless model and synchronous service. Next: connect the views and background jobs. |
 
 Dependencies point down this table. The desktop uses only the public API.
 The core installs NumPy and SciPy. The `excel` extra adds the workbook readers.
@@ -238,7 +238,7 @@ shape the core.
 | Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Working |
 | Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Working |
 | Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Working in the library; measured with the desktop frame |
-| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop caches results by key and draws only a result whose key matches the current request. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library; the desktop frame caches by it |
+| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop matches the key and the observation?s source information before reuse. A renamed file can have identical samples and a different export filename. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library and desktop model |
 | Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Working |
 | Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Working |
 

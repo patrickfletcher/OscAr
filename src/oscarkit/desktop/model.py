@@ -1,0 +1,302 @@
+"""Keep navigation, draft edits and measurement identity independent of widgets."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from enum import Enum, auto
+from pathlib import Path
+from typing import Protocol, TypedDict, Unpack
+
+from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, export_results
+from oscarkit.model import Window
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Selection:
+    """Select an ROI across readouts, with one active for details and export."""
+
+    recording_id: str
+    window_id: str | None
+    roi_id: str
+    readout: str
+
+
+class _Changes(TypedDict, total=False):
+    recording_id: str
+    window_id: str | None
+    roi_id: str
+    readout: str
+
+
+class Navigation(Enum):
+    """Move in recording, chronological window or ROI list order."""
+
+    PREVIOUS_RECORDING = auto()
+    NEXT_RECORDING = auto()
+    PREVIOUS_WINDOW = auto()
+    NEXT_WINDOW = auto()
+    PREVIOUS_ROI = auto()
+    NEXT_ROI = auto()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Request:
+    """Pair a key with the immutable inputs that produced it."""
+
+    draft: Draft
+    window_id: str | None
+    key: RequestKey
+
+    def measure(self) -> ProjectMeasurement:
+        """Keep a calculation failure beside the original samples."""
+        obs = self.key.observation
+        return self.draft.measure(
+            self.window_id, obs.roi_id, obs.readout, capture_error=True
+        )
+
+
+type Receiver = Callable[[RequestKey, ProjectMeasurement], bool]
+
+
+class ComputeService(Protocol):
+    """Replace queued work, letting any active request finish."""
+
+    def submit(self, requests: tuple[Request, ...], accept: Receiver) -> None:
+        """Schedule the missing results in priority order."""
+        ...
+
+
+class SynchronousCompute:
+    """Measure on the calling thread for headless tests."""
+
+    def submit(self, requests: tuple[Request, ...], accept: Receiver) -> None:
+        """Complete each request before returning."""
+        for request in requests:
+            accept(request.key, request.measure())
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ModelEvent:
+    """A change of draft or selection, or one newly available measurement."""
+
+    completed: RequestKey | None = None
+
+
+class InspectorModel:
+    """Own one inspection session and cache each result by its library request."""
+
+    def __init__(
+        self,
+        draft: Draft,
+        project: Project | None = None,
+        compute: ComputeService | None = None,
+    ) -> None:
+        self.draft = draft
+        self.project = project
+        self.compute = compute or SynchronousCompute()
+        self._listeners: list[Callable[[ModelEvent], None]] = []
+        self._cache: dict[RequestKey, ProjectMeasurement] = {}
+        self._requests: dict[tuple[str | None, str, str], Request] = {}
+        self.positions: dict[str, Selection] = {}
+        self.selection = self._initial(draft)
+        self._refresh()
+
+    @staticmethod
+    def _initial(draft: Draft) -> Selection:
+        return Selection(
+            recording_id=draft.recording.recording_id,
+            window_id=draft.windows[0].window_id if draft.windows else None,
+            roi_id=draft.current.rois[0].roi_id,
+            readout=draft.readouts[0].key,
+        )
+
+    @property
+    def window(self) -> Window | None:
+        """Return the selected window, or None for the full recording."""
+        return next(
+            (w for w in self.draft.windows if w.window_id == self.selection.window_id),
+            None,
+        )
+
+    @property
+    def windows(self) -> tuple[str | None, ...]:
+        """List windows to draw. Full recording is a separate measurement."""
+        if self.window is None:
+            return (None,)
+        return tuple(w.window_id for w in self.draft.windows)
+
+    def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]:
+        """Notify the view after each change and return a way to disconnect."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    def _notify(self, event: ModelEvent) -> None:
+        for listener in tuple(self._listeners):
+            listener(event)
+
+    def select(self, **changes: Unpack[_Changes]) -> None:
+        """Select by stable identifiers, remembering the last view per recording."""
+        recording = changes.get("recording_id", self.selection.recording_id)
+        draft = self.draft.select_recording(recording)
+        prior = self.positions.get(recording, self._initial(draft))
+        selected = replace(prior, **changes)
+        if selected.roi_id not in {r.roi_id for r in draft.current.rois}:
+            raise KeyError(selected.roi_id)
+        if selected.readout not in {r.key for r in draft.readouts}:
+            raise KeyError(selected.readout)
+        if selected.window_id is not None and selected.window_id not in {
+            w.window_id for w in draft.windows
+        }:
+            raise KeyError(selected.window_id)
+        if selected != self.selection:
+            self.draft = draft
+            self.selection = selected
+            self._refresh()
+
+    def navigate(self, step: Navigation) -> None:
+        """Stop at each list's ends. Include children and excluded entries."""
+        s = self.selection
+        offset = 1 if step.name.startswith("NEXT") else -1
+        if step in (Navigation.PREVIOUS_RECORDING, Navigation.NEXT_RECORDING):
+            recordings = [r.recording.recording_id for r in self.draft.recordings]
+            index = recordings.index(s.recording_id) + offset
+            if 0 <= index < len(recordings):
+                self.select(recording_id=recordings[index])
+        elif step in (Navigation.PREVIOUS_WINDOW, Navigation.NEXT_WINDOW):
+            windows = [w.window_id for w in self.draft.windows]
+            index = (windows.index(s.window_id) if s.window_id else -1) + offset
+            if 0 <= index < len(windows):
+                self.select(window_id=windows[index])
+        else:
+            rois = [r.roi_id for r in self.draft.current.rois]
+            index = rois.index(s.roi_id) + offset
+            if 0 <= index < len(rois):
+                self.select(roi_id=rois[index])
+
+    def apply(
+        self, edit: Callable[[Draft], Draft], **changes: Unpack[_Changes]
+    ) -> None:
+        """Apply one edit and reconcile selections after undo or re-import."""
+        draft = edit(self.draft)
+        self.draft = draft
+        for entry in draft.recordings:
+            name = entry.recording.recording_id
+            if name in self.positions:
+                s = self.positions[name]
+                if s.roi_id not in {r.roi_id for r in entry.rois}:
+                    s = replace(s, roi_id=entry.rois[0].roi_id)
+                if s.window_id not in {w.window_id for w in entry.windows}:
+                    s = replace(s, window_id=None)
+                self.positions[name] = s
+        self.selection = self.positions.get(
+            draft.recording.recording_id, self._initial(draft)
+        )
+        previous = self.selection
+        self.select(**changes)
+        if previous == self.selection:
+            self._refresh()
+
+    def undo(self) -> None:
+        """Undo one draft edit while retaining reusable measurements."""
+        self.apply(Draft.undo)
+
+    def redo(self) -> None:
+        """Redo one draft edit."""
+        self.apply(Draft.redo)
+
+    def save(self, path: Path | None = None) -> None:
+        """Save to a new folder or update the open project."""
+        if path is not None:
+            self.project = Project.create(path, self.draft)
+            self.draft = self.project.draft
+        elif self.project is not None:
+            self.draft = self.project.save(self.draft)
+        else:
+            raise ValueError("Choose a project folder.")
+        self._notify(ModelEvent())
+
+    def export(self, folder: Path) -> Path:
+        """Export the saved project or the active result of an unsaved recording."""
+        if self.project is not None:
+            return self.project.export(folder, draft=self.draft)
+        current = self.current
+        if current is None or current.result is None:
+            raise ValueError("Choose an available measurement.")
+        return export_results(current.result, folder)
+
+    def _refresh(self) -> None:
+        s = self.selection
+        self.positions[s.recording_id] = s
+        pairs = [(s.window_id, s.roi_id)]
+        pairs.extend(
+            (s.window_id, r.roi_id)
+            for r in self.draft.current.rois
+            if r.roi_id != s.roi_id
+        )
+        pairs.extend((w, s.roi_id) for w in self.windows if w != s.window_id)
+        self._requests.clear()
+        readouts = sorted(self.draft.readouts, key=lambda r: r.key != s.readout)
+        for window, roi in pairs:
+            for spec in readouts:
+                try:
+                    key = self.draft.request_key(window, roi, spec.key)
+                except KeyError:
+                    # A sparse file may have no such channel for this ROI.
+                    continue
+                self._requests[window, roi, spec.key] = Request(
+                    draft=self.draft, window_id=window, key=key
+                )
+        self._notify(ModelEvent())
+        missing = tuple(
+            r for r in self._requests.values() if self._cached(r.key) is None
+        )
+        self.compute.submit(missing, self.accept)
+
+    def wanted(self) -> tuple[RequestKey, ...]:
+        """Return the selection, its context ROIs, then its other windows."""
+        return tuple(r.key for r in self._requests.values())
+
+    def accept(self, key: RequestKey, measurement: ProjectMeasurement) -> bool:
+        """Keep late results for undo, notifying only for still wanted inputs."""
+        if measurement.key != key.observation:
+            raise ValueError("Measurement belongs to a different observation.")
+        # A rename or mapping change may preserve every measured value and
+        # the request key. Never export an earlier import's provenance.
+        obs = measurement.observation
+        if obs is not None and not any(
+            r.recording.recording_id == measurement.key.recording_id
+            and r.recording.source == obs.source
+            for r in self.draft.recordings
+        ):
+            return False
+        self._cache[key] = measurement
+        if key not in self.wanted():
+            return False
+        self._notify(ModelEvent(completed=key))
+        return True
+
+    def _cached(self, key: RequestKey) -> ProjectMeasurement | None:
+        measured = self._cache.get(key)
+        if (
+            measured is not None
+            and measured.observation is not None
+            and measured.observation.source != self.draft.recording.source
+        ):
+            return None
+        return measured
+
+    def request(self, window: str | None, roi: str, readout: str) -> Request | None:
+        """Return None when this ROI lacks the channel for the readout."""
+        return self._requests.get((window, roi, readout))
+
+    def measurement(
+        self, window: str | None, roi: str, readout: str
+    ) -> ProjectMeasurement | None:
+        """Look up only a result for the current draft, including its bounds."""
+        request = self.request(window, roi, readout)
+        return self._cached(request.key) if request else None
+
+    @property
+    def current(self) -> ProjectMeasurement | None:
+        """Return the active result or None while absent or pending."""
+        s = self.selection
+        return self.measurement(s.window_id, s.roi_id, s.readout)
