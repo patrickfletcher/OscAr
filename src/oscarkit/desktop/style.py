@@ -16,7 +16,7 @@ class PlotStyle:
     baseline: str = "#b36913"
     detector: str = "#6a51a3"
     context: str = "#afbdc6"
-    parent: str = "#455665"
+    parent: str = "#7a909e"
     excluded: str = "#af522b"
     window: str = "#508e9f"
     peak: str = "#b2182b"
@@ -43,10 +43,12 @@ class PlotStyle:
             window="#8bd1e2",
         )
 
-    def raw(self, index: int) -> QPen:
-        """Identify a readout by its title, color and line pattern."""
-        pattern = Qt.PenStyle.DashDotLine if index % 2 else Qt.PenStyle.SolidLine
-        return pen(self.readouts[index % len(self.readouts)], 1.7, pattern)
+    def raw(self, index: int, *, overlay: bool = False) -> QPen:
+        """Distinguish overlaid readouts by pattern. Separate traces stay solid."""
+        pattern = (
+            Qt.PenStyle.DashDotLine if overlay and index == 1 else Qt.PenStyle.SolidLine
+        )
+        return pen(self.readouts[index % len(self.readouts)], 2.1, pattern)
 
 
 def pen(color: str, width: float, pattern: Qt.PenStyle = Qt.PenStyle.SolidLine) -> QPen:

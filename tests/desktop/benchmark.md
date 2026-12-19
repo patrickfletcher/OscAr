@@ -39,21 +39,24 @@ apply to this workload.
 
 | Operation | Observed | Budget |
 | --- | ---: | ---: |
-| Calculate 300 samples | 2.39 ms | 30 ms |
-| Calculate 20,000 samples | 68.12 ms | 300 ms |
-| Export 1,000 observations | 6.072 s | 60 s |
-| Open 50 recordings | 428.82 ms | 1 s |
-| Draw a cached selection | 38.86 ms | 100 ms |
-| Draw with one new measurement | 51.61 ms | 500 ms |
-| Longest pause during background work | 47.05 ms | 50 ms |
-| Save a note in a project of 50 recordings | 1.181 s | |
+| Calculate 300 samples | 2.45 ms | 30 ms |
+| Calculate 20,000 samples | 68.84 ms | 300 ms |
+| Export 1,000 observations | 7.168 s | 60 s |
+| Open 50 recordings | 415.55 ms | 1 s |
+| Draw a cached selection | 22.11 ms | 100 ms |
+| Draw with one new measurement | 38.74 ms | 500 ms |
+| Longest pause during background work | 36.09 ms | 50 ms |
+| Save a note in a project of 50 recordings | 1.129 s | |
 
-The initial raw view took 342.12 ms. Selecting the largest recording
-took 193.61 ms to reach idle. Each ran once. A save still writes all
+The initial raw view took 265.11 ms. Selecting the largest recording
+took 170.31 ms to reach idle. Each ran once. A save still writes all
 recordings. The curation slice will move it off the main thread.
 
 Earlier runs caught an 81 ms pause during navigation and a 57 ms pause
 after the first improvements. Reusing window graphics, comparison traces
-and event symbols reduced redraw work. One open under concurrent load took
+and event symbols reduced redraw work. Antialiasing a continuous path
+raised the longest pause to 65 ms. Drawing the same pairs of adjacent
+finite samples on solid traces kept smooth edges within the budget.
+One open under concurrent load took
 1.04 s. Five isolated repeats took 491 to 543 ms, so the project still
 loads all samples when opened.

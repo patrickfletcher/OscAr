@@ -6,6 +6,7 @@ from typing import Final
 DEFAULT_LAYERS: Final = frozenset(
     {
         "fit_y",
+        "smooth",
         "context",
         "baseline",
         "detector",

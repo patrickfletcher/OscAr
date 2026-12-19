@@ -98,16 +98,14 @@ The desktop phase rebuilds the inspector on the
 to start it. Each slice lists its steps in order, and each step is one
 commit. A step that needs a library change says so.
 
-### Trace inspection
+### Review the trace view before adding controls
 
-Use the [same manufactured examples](../tests/desktop/README.md) in both
-inspectors. Check each interaction against the task before porting it.
-
-| Step | Deliverable | Check |
-| --- | --- | --- |
-| Comparison and fit | Show the parent and siblings of a child. Restore **Fit all** and **Fit active** on both axes, shortcuts and overlay scales. | Compare R3 with R1 and R4. Reset clipped scales. Follow windows per recording. Check navigation latency. |
-
-Stop for visual review before changing the browser, layout or settings.
+Use the [inspection examples](../tests/desktop/README.md) to review one ROI
+across two exposures, then try the interrupted and flat traces. Compare the
+same task in the prototype. Check which traces a researcher can identify at
+laptop size. Decide the next layout and navigation changes before starting
+the settings editor. In particular, distinguish zooming out from selecting
+a full recording as a measurement when the project has named windows.
 
 ### Desktop settings
 

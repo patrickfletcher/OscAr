@@ -69,6 +69,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- Compare a child ROI with its parent and siblings. **Fit active** (Ctrl+9)
+  follows the selected window. **Fit all** (Ctrl+0) restores the full trace.
+  Both commands fit the vertical axes too. Separate readouts use solid lines.
+  New views start with smooth line edges and reveal sample dots as you zoom.
 - Hover over a marker to inspect its sample and confirmation time.
   The selected window and readout stay in place. **Event points…** shows
   the separate readouts and controls each crossing direction. It replaces

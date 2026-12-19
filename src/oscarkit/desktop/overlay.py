@@ -3,7 +3,7 @@
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6 import QtWidgets as W
 
-from .plots import ReadoutPlots, panel
+from .plots import Bounds, ReadoutPlots, fit_curves_y, panel
 from .preferences import TIME_UNITS
 from .style import PlotStyle
 
@@ -31,10 +31,12 @@ class _DualAxis:
         left.sigResized.connect(self._resize)
         self._resize()
         self.curves = []
+        self._scaled: set[int] = set()
+        self._centered = [False, False]
         for i, (side, view) in enumerate(
             zip(("left", "right"), self.views, strict=True)
         ):
-            curve = pg.PlotDataItem(connect="finite", pen=style.raw(i))
+            curve = pg.PlotDataItem(connect="finite", pen=style.raw(i, overlay=True))
             view.addItem(curve)
             self.curves.append(curve)
             axis = self.plot.getAxis(side)
@@ -55,7 +57,6 @@ class _DualAxis:
         *,
         corrected: bool,
         unit: str,
-        fit: bool,
         smooth: bool,
     ) -> None:
         self.plot.getAxis("bottom").setScale(1 / TIME_UNITS[unit])
@@ -75,11 +76,17 @@ class _DualAxis:
                 f"{source.spec.label} · {label}",
                 color=source.plot_style.readouts[index],
             )
-            view = self.views[index]
-            if fit:
-                view.enableAutoRange(axis="y", enable=True)
-                view.updateAutoRange()
-            view.enableAutoRange(axis="y", enable=False)
+            self._centered[index] = corrected and source.baseline.xData is not None
+
+    def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
+        for i, view in enumerate(self.views):
+            if refit or i not in self._scaled:
+                if fit_curves_y(
+                    view, (self.curves[i],), bounds, symmetric=self._centered[i]
+                ):
+                    self._scaled.add(i)
+                else:
+                    self._scaled.discard(i)
 
 
 class ReadoutOverlay(W.QWidget):
@@ -97,7 +104,6 @@ class ReadoutOverlay(W.QWidget):
         self.corrected.plot.setXLink(self.raw.plot)
         layout.addWidget(self.raw.plot, 1)
         layout.addWidget(self.corrected.plot, 1)
-        self._initialized = False
 
     def draw(
         self,
@@ -112,7 +118,6 @@ class ReadoutOverlay(W.QWidget):
             f"Left axis · {first.spec.label} (solid)      Right axis · "
             f"{second.spec.label} (dash-dot)     |     Independent scales"
         )
-        fit = not self._initialized or ("fit_y" in layers and "lock" not in layers)
         for axis, corrected in ((self.raw, False), (self.corrected, True)):
             axis.bounds.setVisible(bounds is not None)
             if bounds:
@@ -121,9 +126,10 @@ class ReadoutOverlay(W.QWidget):
                 sources,
                 corrected=corrected,
                 unit=unit,
-                fit=fit,
                 smooth="smooth" in layers,
             )
-        self._initialized = self._initialized or all(
-            curve.getData()[0] is not None for curve in self.corrected.curves
-        )
+
+    def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
+        """Fit each readout independently, centering baseline corrections on zero."""
+        for axis in (self.raw, self.corrected):
+            axis.fit_y(bounds, refit=refit)

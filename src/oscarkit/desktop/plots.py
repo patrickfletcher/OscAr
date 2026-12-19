@@ -20,6 +20,40 @@ from .style import PlotStyle, pen
 
 type Array = NDArray[np.float64]
 type Trace = tuple[Array, Array]
+type Bounds = tuple[float, float]
+
+
+def fit_curves_y(
+    view: Any,
+    curves: Iterable[Any],
+    bounds: Bounds | None,
+    *,
+    symmetric: bool = False,
+) -> bool:
+    """Fit finite points on visible curves, limited to the active window if given."""
+    # Adapted from the prototype. The time margin is for drawing only.
+    arrays = []
+    for curve in curves:
+        if not curve.isVisible():
+            continue
+        x, y = curve.getData()
+        if y is None:
+            continue
+        used = np.isfinite(y)
+        if bounds is not None:
+            used &= (x >= bounds[0]) & (x <= bounds[1])
+        if used.any():
+            arrays.append(y[used])
+    if not arrays:
+        return False
+    values = np.concatenate(arrays)
+    low, high = float(values.min()), float(values.max())
+    if symmetric:
+        limit = max(abs(low), abs(high))
+        low, high = -limit, limit
+    padding = max((high - low) * 0.12, 1e-5)
+    view.setYRange(low - padding, high + padding, padding=0)
+    return True
 
 
 def display_trace(time: Array, values: Array, gap_s: float) -> Trace:
@@ -102,7 +136,7 @@ class ReadoutPlots(W.QWidget):
             pen=style.raw(index),
             connect="finite",
             symbol="o",
-            symbolSize=3,
+            symbolSize=1,
             symbolBrush=style.readouts[index % len(style.readouts)],
             symbolPen=None,
         )
@@ -113,10 +147,14 @@ class ReadoutPlots(W.QWidget):
             pen=style.raw(index),
             connect="finite",
             symbol="o",
-            symbolSize=3,
+            symbolSize=1,
             symbolPen=None,
             symbolBrush=style.readouts[index % len(style.readouts)],
         )
+        # Drawing one antialiased path for the entire trace blocked the
+        # event loop. Draw the same finite pairs on the solid lines.
+        for curve in (self.raw_line, self.corrected_line):
+            curve.curve.setSegmentedLineMode("on")
         self.detector_line = self.corrected.plot(
             pen=pen(style.detector, 1.6, Qt.PenStyle.DashLine), connect="finite"
         )
@@ -147,6 +185,24 @@ class ReadoutPlots(W.QWidget):
         self.gap_s = 0.0
         self._scaled: set[Any] = set()
         self.separate_input(False, "s")
+        view = self.raw.getViewBox()
+        view.sigXRangeChanged.connect(self._update_samples)
+        view.sigResized.connect(self._update_samples)
+
+    def _update_samples(self) -> None:
+        # A row of overlapping dots hides the line. Keep isolated samples
+        # visible at any zoom, and enlarge dots when they are easy to separate.
+        if self._source is None:
+            return
+        view = self.raw.getViewBox()
+        left, right = view.viewRange()[0]
+        step = self._source.timebase.sampling_interval_s
+        size = 4 if step * view.width() >= 8 * (right - left) else 1
+        for curve in (self.raw_line, self.corrected_line):
+            if curve.opts["symbolSize"] != size:
+                curve.setSymbolSize(size)
+        for mark in self._marks:
+            mark.label.setVisible(left <= mark.value() <= right)
 
     def separate_input(self, visible: bool, unit: str) -> None:
         """Offer a separate detector panel while keeping events on the signal."""
@@ -184,21 +240,22 @@ class ReadoutPlots(W.QWidget):
         gap_s = min(1.5, gap) * rec.timebase.sampling_interval_s
         refresh = self._source is not rec or self.gap_s != gap_s
         self._source, self.gap_s = rec, gap_s
-        parent = next(r.parent_id for r in draft.current.rois if r.roi_id == s.roi_id)
+        parent = model.parent_id
+        comparisons = set(model.comparison_rois) if "context" in layers else set()
+        peers = set()
         present = any(
             c.channel == self.spec.expr.channel and c.roi_id == s.roi_id
             for c in rec.columns
         )
         if not present:
             self.raw_line.clear()
-        peers = set()
         for col in rec.columns:
             if not present or col.channel != self.spec.expr.channel:
                 continue
             if col.roi_id == s.roi_id:
                 curve = self.raw_line
             else:
-                if "context" not in layers:
+                if col.roi_id not in comparisons:
                     continue
                 peers.add(col.roi_id)
                 if col.roi_id not in self._context:
@@ -210,10 +267,13 @@ class ReadoutPlots(W.QWidget):
                 is_parent = col.roi_id == parent
                 line = pen(
                     self.plot_style.parent if is_parent else self.plot_style.context,
-                    1.5 if is_parent else 1,
-                    Qt.PenStyle.DashLine if is_parent else Qt.PenStyle.DotLine,
+                    1.4 if is_parent else 1,
+                    Qt.PenStyle.DashLine if is_parent else Qt.PenStyle.SolidLine,
                 )
                 for item in pair:
+                    if item.opts["antialias"] != ("smooth" in layers):
+                        item.opts["antialias"] = "smooth" in layers
+                        item.updateItems()
                     if item.opts["pen"] != line:
                         item.setPen(line)
                         item.setZValue(-2)
@@ -225,6 +285,7 @@ class ReadoutPlots(W.QWidget):
             if roi not in peers and raw.xData is not None:
                 raw.clear()
         self._annotate(model)
+        self._update_samples()
 
     def _annotate(self, model: InspectorModel) -> None:
         # Rebuilding region graphics on every ROI change exceeded the UI budget.
@@ -251,7 +312,7 @@ class ReadoutPlots(W.QWidget):
             color = QColor(
                 self.plot_style.excluded if excluded[index] else self.plot_style.window
             )
-            color.setAlpha(34 if selected else 12)
+            color.setAlpha(20 if selected else 6)
             for bounds in self._regions[index]:
                 bounds.setRegion((window.start_s, window.end_s))
                 bounds.setBrush(color)
@@ -312,7 +373,15 @@ class ReadoutPlots(W.QWidget):
                     shown = len(self.points) - before
                     state = "1 marker shown" if shown == 1 else f"{shown} markers shown"
             labels.append(f"{name} · {state}")
-        self.title.setText(f"{self.spec.label}    |    " + "     ".join(labels))
+        parent = model.parent_id
+        name = self.spec.label
+        if (
+            parent
+            and parent in self._context
+            and self._context[parent][0].xData is not None
+        ):
+            name += f" · parent {parent} dashed"
+        self.title.setText(f"{name}    |    " + "     ".join(labels))
         unit = f" ({results[0].baseline.unit})" if results else ""
         for plot, role in (
             (self.corrected, "Corrected signal"),
@@ -345,23 +414,6 @@ class ReadoutPlots(W.QWidget):
             )
         )
         self.show_context(model)
-        # Newly created axes have a 0 to 1 range. Fit the first available
-        # data even when the user wants to keep the scale across selections.
-        for plot, curve in zip(
-            self.panels,
-            (self.raw_line, self.corrected_line, self.input_line),
-            strict=True,
-        ):
-            fit_y = "fit_y" in model.preferences.layers
-            if (
-                plot not in self._scaled
-                and curve.yData is not None
-                and np.isfinite(curve.yData).any()
-            ):
-                plot.enableAutoRange(axis="y", enable=True)
-                plot.getViewBox().updateAutoRange()
-                self._scaled.add(plot)
-            plot.enableAutoRange(axis="y", enable=fit_y)
         shapes = {"maximum": "t1", "minimum": "t", "up": "s", "down": "o"}
         plateau = {"maximum": "star", "minimum": "d", "up": "+", "down": "x"}
         self.corrected.getViewBox().setToolTip("")
@@ -382,17 +434,38 @@ class ReadoutPlots(W.QWidget):
             ]
         )
 
+    def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
+        """Fit the selection or the whole comparison, even on a late first draw."""
+        raw = [self.raw_line, self.baseline]
+        corrected = [self.corrected_line, self.detector_line, self.markers]
+        if bounds is None:
+            for other_raw, other_corrected in self._context.values():
+                if other_raw.xData is not None:
+                    raw.append(other_raw)
+                if other_corrected.xData is not None:
+                    corrected.append(other_corrected)
+        for panel, curves in zip(
+            self.panels, (raw, corrected, [self.input_line]), strict=True
+        ):
+            if refit or panel not in self._scaled:
+                if fit_curves_y(panel, curves, bounds):
+                    self._scaled.add(panel)
+                else:
+                    self._scaled.discard(panel)
+
     def show_context(self, model: InspectorModel) -> None:
         """Refresh only the comparison curves whose inputs have changed."""
         s, key = model.selection, self.spec.key
         active = model.measurement(s.window_id, s.roi_id, key)
-        for roi, (_, curve) in self._context.items():
+        # Only children have corrected comparisons, from the selected window.
+        parent = model.parent_id
+        for roi, (raw, curve) in self._context.items():
             peer = model.measurement(s.window_id, roi, key)
             if (
-                "context" in model.preferences.layers
+                parent is not None
+                and raw.xData is not None
                 and active
                 and active.result
-                and roi != s.roi_id
                 and peer
                 and peer.result
             ):

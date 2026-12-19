@@ -121,8 +121,8 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
   soon as their input changes. If the new calculation fails, show its reason
   beside the raw samples. Returning to the previous settings shows their
   cached result again.
-- **Priorities.** First the selected observation, then the other ROIs in the
-  window, then the other windows of the ROI.
+- **Priorities.** First the selected observation, then its comparison ROIs
+  in the window, then the other windows of the selected ROI.
 - **Cancellation.** A selection change keeps only wanted requests. Queued work
   is dropped, and running work finishes into the cache.
 - **Distinct empty states.** Pending, failed, excluded, unavailable with its
@@ -179,7 +179,7 @@ that change. Exports always use saved settings.
 | Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
 | Context ROIs, baseline, detector input, censored points | Shown | Layers |
 | Event layers | Peak-detector maxima and minima | Which detector points to draw |
-| Smooth line edges | Off | Anti-aliasing changes the drawing only |
+| Smooth line edges | On | Anti-aliasing changes the drawing only |
 | Plot theme | Light | The controls follow the system theme |
 | Per recording | Empty | Time range, whether the view follows the window, last window and ROI |
 
@@ -197,6 +197,11 @@ points, detector colors, and readout and condition colors from the project.
 A fallback color map covers categories without an entry. Qt views and any
 static panels read the same style. Every color has a second cue, such as a
 line pattern or marker shape. Scientific choices never live in the style.
+
+Use solid foreground lines on separate readout plots. Reserve a second
+line pattern for the overlay. Enlarge the sample dots only when they
+separate on screen. Keep a small time margin in the full view so neither
+edge cuts through a censored marker.
 
 ## Layout
 
@@ -270,9 +275,11 @@ match the edit. Explain an empty window where it appears: pending, failed, or
 measured with zero events.
 
 Compare a child ROI with its parent and siblings. Compare top-level ROIs
-with each other. **Fit active** follows the selected window in each
-recording. **Fit all** shows the entire recording without changing the
-selection. Both commands restore the vertical scales.
+only on the raw trace. Each corrected comparison covers the active window.
+**Fit active** follows the selected window in each recording and scales
+to the selected trace there. **Fit all** includes the visible comparisons
+without changing the selection. Center the overlay's baseline corrections
+on zero. Explicit fit commands override the scale lock.
 
 Show samples excluded from one readout on that readout's raw trace, with
 their count and reason. Draw a bridge distinctly from observed samples.

@@ -1,15 +1,21 @@
 """Exercise the desktop's display choices independently of project data."""
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 from tests.desktop.traces import create_trace_project
 
 from oscarkit import Project
-from oscarkit.desktop.model import SynchronousCompute
+from oscarkit.desktop.model import ComputeService, SynchronousCompute
+
+if TYPE_CHECKING:
+    from oscarkit.desktop import Inspector
 
 
 def test_keyboard_and_local_view_round_trip(
@@ -63,11 +69,8 @@ def test_keyboard_and_local_view_round_trip(
             np.testing.assert_array_equal(
                 raw.getData()[1], model.draft.recording.channel_values("ratio", roi)
             )
-            expected = model.draft.measure("w2", roi, "ratio").result
-            assert expected is not None
-            np.testing.assert_array_equal(
-                corrected.getData()[1], expected.baseline.corrected
-            )
+            # Top-level peers supply raw context only.
+            assert corrected.getData()[0] is None
         draft = model.draft
         requests = model.wanted()
         result = model.current
@@ -130,14 +133,11 @@ def test_keyboard_and_local_view_round_trip(
         reopened.close()
 
 
-def test_event_layers_and_hover_preserve_edit_target(tmp_path: Path) -> None:
-    # Adapt the prototype's event inspection task. The edit target is
-    # A / R3 / ratio. The point belongs to B / R3 / intensity.
+@pytest.fixture
+def child_view(tmp_path: Path) -> Iterator["Inspector"]:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")
-    from PySide6.QtCore import Qt
-    from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
 
     from oscarkit.desktop import Inspector
@@ -148,76 +148,88 @@ def test_event_layers_and_hover_preserve_edit_target(tmp_path: Path) -> None:
     try:
         assert view.open_project(project.path)
         view.show()
+        view.activateWindow()
         view.rois.setCurrentIndex(view.rois.findData("R3"))
-        model = view.model
-        assert model is not None
-        selection, result, requests = model.selection, model.current, model.wanted()
-        assert selection.window_id == "A"
-        assert selection.readout == "ratio"
-        plots = view.plots["intensity"]
-        assert {p.window for p in plots.points} == {"A", "B"}
-        assert {p.event.kind for p in plots.points} == {"minimum", "maximum"}
-        assert all(p.event.detector == "peak" for p in plots.points)
-        for window in ("A", "B"):
-            shown = sum(p.window == window for p in plots.points)
-            assert f"{window} · {shown} markers shown" in plots.title.text()
-        assert any(p.event.censored for p in plots.points)
-        view.overlay_button.click()
-        menu = view.view_menu
-        menu.show_points.trigger()
-        dialog = menu.dialog
-        assert dialog.isVisible()
-        assert not dialog.isModal()
-        assert plots.isVisible()
-        assert not menu.options["overlay"].isChecked()
-        dialog.checkboxes["up"].click()
-        dialog.checkboxes["censored"].click()
-        menu.options["plateau"].trigger()
-        assert {p.event.detector for p in plots.points} == {"peak", "plateau"}
-        assert not any(p.event.censored for p in plots.points)
-        assert not any(p.event.kind == "down" for p in plots.points)
-        dialog.close()
         app.processEvents()
-        spot = next(
-            s
-            for s in plots.markers.points()
-            if s.data().window == "B"
-            and s.data().event.kind == "up"
-            and s.data().event.detector == "peak"
-        )
-        event = spot.data().event
-        other = project.draft.measure("B", "R3", "intensity").result
-        assert other is not None
-        assert event in other.peak.events
-        assert event.threshold is not None
-        plots.markers.hoverEvent(SimpleNamespace(exit=False, pos=spot.pos))
-        assert model.selection == selection
-        tip = plots.corrected.getViewBox().toolTip()
-        for label in (
-            "Window B",
-            "ROI R3",
-            "intensity",
-            f"Sample {event.sample}",
-            f"Time {event.time_s:.6g} s",
-            f"Threshold {event.threshold:.6g} 1",
-            f"Cycle {event.cycle}",
-        ):
-            assert label in tip
-        hits = []
-        plots.markers.sigClicked.connect(lambda *_: hits.append(True))
-        pos = plots.corrected.mapFromScene(plots.markers.mapToScene(spot.pos()))
-        QTest.mouseClick(plots.corrected.viewport(), Qt.MouseButton.LeftButton, pos=pos)
-        assert hits
-        assert model.selection == selection
-        menu.options["events"].setChecked(False)
-        assert not plots.points
-        assert "markers hidden" in plots.title.text()
-        assert not plots.corrected.getViewBox().toolTip()
-        assert model.current is result
-        assert model.wanted() == requests
-        assert not model.draft.dirty
+        yield view
     finally:
         view.close()
+
+
+def test_event_layers_and_hover_preserve_edit_target(child_view: "Inspector") -> None:
+    # The edit target is A / R3 / ratio. The point belongs to B / R3 / intensity.
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    view = child_view
+    model = view.model
+    assert model is not None
+    selection, result, requests = model.selection, model.current, model.wanted()
+    assert selection.window_id == "A"
+    assert selection.readout == "ratio"
+    plots = view.plots["intensity"]
+    assert {p.window for p in plots.points} == {"A", "B"}
+    assert {p.event.kind for p in plots.points} == {"minimum", "maximum"}
+    assert all(p.event.detector == "peak" for p in plots.points)
+    for window in ("A", "B"):
+        shown = sum(p.window == window for p in plots.points)
+        assert f"{window} · {shown} markers shown" in plots.title.text()
+    assert any(p.event.censored for p in plots.points)
+    view.overlay_button.click()
+    menu = view.view_menu
+    menu.show_points.trigger()
+    dialog = menu.dialog
+    assert dialog.isVisible()
+    assert not dialog.isModal()
+    assert plots.isVisible()
+    assert not menu.options["overlay"].isChecked()
+    dialog.checkboxes["up"].click()
+    dialog.checkboxes["censored"].click()
+    menu.options["plateau"].trigger()
+    assert {p.event.detector for p in plots.points} == {"peak", "plateau"}
+    assert not any(p.event.censored for p in plots.points)
+    assert not any(p.event.kind == "down" for p in plots.points)
+    dialog.close()
+    QApplication.processEvents()
+    spot = next(
+        s
+        for s in plots.markers.points()
+        if s.data().window == "B"
+        and s.data().event.kind == "up"
+        and s.data().event.detector == "peak"
+    )
+    event = spot.data().event
+    other = model.draft.measure("B", "R3", "intensity").result
+    assert other is not None
+    assert event in other.peak.events
+    assert event.threshold is not None
+    plots.markers.hoverEvent(SimpleNamespace(exit=False, pos=spot.pos))
+    assert model.selection == selection
+    tip = plots.corrected.getViewBox().toolTip()
+    for label in (
+        "Window B",
+        "ROI R3",
+        "intensity",
+        f"Sample {event.sample}",
+        f"Time {event.time_s:.6g} s",
+        f"Threshold {event.threshold:.6g} 1",
+        f"Cycle {event.cycle}",
+    ):
+        assert label in tip
+    hits = []
+    plots.markers.sigClicked.connect(lambda *_: hits.append(True))
+    pos = plots.corrected.mapFromScene(plots.markers.mapToScene(spot.pos()))
+    QTest.mouseClick(plots.corrected.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    assert hits
+    assert model.selection == selection
+    menu.options["events"].setChecked(False)
+    assert not plots.points
+    assert "markers hidden" in plots.title.text()
+    assert not plots.corrected.getViewBox().toolTip()
+    assert model.current is result
+    assert model.wanted() == requests
+    assert not model.draft.dirty
 
 
 def test_overlay_reuses_curves_and_locks_independent_scales(
@@ -274,5 +286,175 @@ def test_overlay_reuses_curves_and_locks_independent_scales(
         # R2's intensity is 102 counts plus a sine wave of amplitude 1.
         assert lo <= 101 < 103 <= hi
         assert view.plots["ratio"].plot_style.background != "#ffffff"
+    finally:
+        view.close()
+
+
+def test_parent_and_sibling_traces(child_view: "Inspector") -> None:
+    from PySide6.QtCore import Qt
+
+    view = child_view
+    model = view.model
+    assert model is not None
+    p = view.plots["ratio"]
+    # R3 shares R1 with R4. R2 and R5 are unrelated.
+    for i in (0, 1):
+        assert {
+            roi for roi, pair in p._context.items() if pair[i].getData()[0] is not None
+        } == {"R1", "R4"}
+    for roi in ("R1", "R4"):
+        raw, corrected = p._context[roi]
+        np.testing.assert_array_equal(
+            raw.getData()[1], model.draft.recording.channel_values("ratio", roi)
+        )
+        expected = model.draft.measure("A", roi, "ratio").result
+        assert expected is not None
+        np.testing.assert_array_equal(
+            corrected.getData()[1], expected.baseline.corrected
+        )
+    assert p._context["R1"][0].opts["pen"].style() == Qt.PenStyle.DashLine
+    # Zoom reveals the individual samples without replacing them.
+    dense = p.raw_line.opts["symbolSize"]
+    view.time_axis.setXRange(120, 180, padding=0)
+    assert p.raw_line.opts["symbolSize"] > dense
+    np.testing.assert_array_equal(
+        p.raw_line.getData()[1], model.draft.recording.channel_values("ratio", "R3")
+    )
+    model.select(roi_id="R5")
+    assert {
+        roi for roi, pair in p._context.items() if pair[1].getData()[0] is not None
+    } == {"R2"}
+    model.select(roi_id="R1")
+    assert all(pair[1].getData()[0] is None for pair in p._context.values())
+
+
+def test_fit_commands_follow_the_window_in_one_recording(
+    child_view: "Inspector",
+) -> None:
+    # Use the prototype's clipped-axis check on exposures with different
+    # signal amplitudes. The active window has a 4% time margin per side.
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    view = child_view
+    model = view.model
+    assert model is not None
+    p = view.plots["ratio"]
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    # Fit the weaker window using its own data even after manual clipping.
+    view.view_menu.options["separate"].setChecked(True)
+    for panel in p.panels:
+        panel.setYRange(1e6, 1e6 + 1, padding=0)
+    QTest.keyClick(view, Qt.Key.Key_9, ctrl)
+    QApplication.processEvents()
+    assert view.view_menu.follow.isChecked()
+    for panel, curve in zip(
+        p.panels, (p.raw_line, p.corrected_line, p.input_line), strict=True
+    ):
+        x, y = curve.getData()
+        a = y[(x >= 60) & (x <= 1620)]
+        b = y[(x >= 1920) & (x <= 3480)]
+        lo, hi = panel.viewRange()[1]
+        assert lo <= min(a) <= max(a) <= hi
+        if panel is not p.raw:
+            assert hi < max(b)
+        np.testing.assert_allclose(panel.viewRange()[0], [-2.4, 1682.4], atol=1)
+    QTest.keyClick(view, Qt.Key.Key_Right, ctrl)
+    assert model.selection.window_id == "B"
+    assert model.selection.roi_id == "R3"
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [1857.6, 3542.4])
+    model.select(recording_id="controls")
+    assert not view.view_menu.follow.isChecked()
+    model.select(recording_id="comparison")
+    assert view.view_menu.follow.isChecked()
+    before = model.selection
+    for panel in p.panels:
+        panel.setYRange(1e6, 1e6 + 1, padding=0)
+    # The full view leaves a 2% margin to see both endpoint markers.
+    QTest.keyClick(view, Qt.Key.Key_0, ctrl)
+    assert not view.view_menu.follow.isChecked()
+    assert model.selection == before
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672])
+    for panel, curve in zip(
+        p.panels, (p.raw_line, p.corrected_line, p.input_line), strict=True
+    ):
+        y = curve.getData()[1]
+        lo, hi = panel.viewRange()[1]
+        assert lo <= np.nanmin(y) <= np.nanmax(y) <= hi
+    model.select(window_id="A")
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672])
+    view.view_menu.follow.trigger()
+    model.select(window_id=None)
+    assert not view.view_menu.follow.isChecked()
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672])
+
+
+def test_fit_active_resets_both_locked_overlay_scales(child_view: "Inspector") -> None:
+    # Each corrected readout has its own amplitude. The first window is weaker.
+    view = child_view
+    overlay = view.overlay
+    assert overlay is not None
+    view.overlay_button.click()
+    view.view_menu.options["lock"].setChecked(True)
+    for box in overlay.corrected.views:
+        box.setYRange(1e6, 1e6 + 1, padding=0)
+    view.view_menu.follow.trigger()
+    for box, curve in zip(
+        overlay.corrected.views, overlay.corrected.curves, strict=True
+    ):
+        x, y = curve.getData()
+        a = y[(x >= 60) & (x <= 1620)]
+        lo, hi = box.viewRange()[1]
+        assert lo == pytest.approx(-hi)
+        assert hi >= max(abs(a))
+        assert hi < np.nanmax(abs(y))
+
+
+@pytest.mark.parametrize("overlay", [False, True])
+def test_fit_all_includes_pending_windows(tmp_path: Path, *, overlay: bool) -> None:
+    # Hold the stronger B until after an explicit fit of A. The lock should
+    # resume when the ROI changes, even if more measurements are pending.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+
+    QApplication.instance() or QApplication([])
+    project = create_trace_project(tmp_path / "traces")
+    view = Inspector(Mock(spec=ComputeService))
+    try:
+        assert view.open_project(project.path)
+        model = view.model
+        assert model is not None
+        model.select(roi_id="R3")
+        assert view.overlay is not None
+        if overlay:
+            view.overlay_button.click()
+            view.view_menu.options["lock"].setChecked(True)
+            axis = view.overlay.corrected.views[0]
+        else:
+            view.view_menu.options["fit_y"].setChecked(False)
+            axis = view.plots["ratio"].corrected
+        first = model.request("A", "R3", "ratio")
+        second = model.request("B", "R3", "ratio")
+        assert first is not None
+        assert second is not None
+        assert model.accept(first.key, first.measure())
+        view.view_menu.fit.trigger()
+        later = second.measure()
+        assert later.result is not None
+        high = max(later.result.baseline.corrected)
+        assert axis.viewRange()[1][1] < high
+        assert model.accept(second.key, later)
+        assert axis.viewRange()[1][1] >= high
+        fitted = axis.viewRange()[1]
+        model.select(roi_id="R4")
+        other = model.request("A", "R4", "ratio")
+        assert other is not None
+        assert model.accept(other.key, other.measure())
+        np.testing.assert_allclose(axis.viewRange()[1], fitted)
     finally:
         view.close()

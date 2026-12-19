@@ -134,6 +134,26 @@ class InspectorModel:
             return (None,)
         return tuple(w.window_id for w in self.draft.windows)
 
+    @property
+    def parent_id(self) -> str | None:
+        """Identify the immediate parent of the selected ROI."""
+        return next(
+            r.parent_id
+            for r in self.draft.current.rois
+            if r.roi_id == self.selection.roi_id
+        )
+
+    @property
+    def comparison_rois(self) -> tuple[str, ...]:
+        """Compare top-level ROIs together, or a child with its parent and siblings."""
+        parent = self.parent_id
+        return tuple(
+            r.roi_id
+            for r in self.draft.current.rois
+            if r.roi_id != self.selection.roi_id
+            and (r.parent_id == parent or r.roi_id == parent)
+        )
+
     def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]:
         """Notify the view after each change and return a way to disconnect."""
         self._listeners.append(listener)
@@ -237,11 +257,7 @@ class InspectorModel:
         s = self.selection
         self.positions[s.recording_id] = s
         pairs = [(s.window_id, s.roi_id)]
-        pairs.extend(
-            (s.window_id, r.roi_id)
-            for r in self.draft.current.rois
-            if r.roi_id != s.roi_id
-        )
+        pairs.extend((s.window_id, roi) for roi in self.comparison_rois)
         pairs.extend((w, s.roi_id) for w in self.windows if w != s.window_id)
         self._requests.clear()
         readouts = sorted(self.draft.readouts, key=lambda r: r.key != s.readout)

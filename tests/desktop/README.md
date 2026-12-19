@@ -36,13 +36,22 @@ baseline and a smoothed detector input. The settings exercise the display.
    Choose **Event points…** and enable **Upward crossings**. The readouts
    separate. Hover over a crossing in B on the intensity plot. The point
    belongs to B, R3 and intensity. Clicking it leaves A and ratio selected.
-3. In **controls**, choose **long** and **R1**. A sine wave repeats every
+3. Close **Event points**. Press Ctrl+9, then Ctrl+Right. The view fits A,
+   then B, keeping R3. Press Ctrl+0. The full recording returns with B
+   still selected. Only the selected ROI has corrected traces in both windows.
+4. In **controls**, choose **long** and **R1**. A sine wave repeats every
    240 s. The source clock jumps from 354 s to 366 s. Zoom in and check
    that the line breaks. This step is within the analysis gap limit of 60 s.
-4. Select **R2**. The trapezoid has no values between 720 s and 840 s.
+5. Select **R2**. The trapezoid has no values between 720 s and 840 s.
    This exceeds the baseline interpolation limit. The raw samples remain
    visible on both sides. Select **R3** and check for zero peak events.
 
 Compare coordinates and units, then inspect the rendered plots at the same
 window size. A screenshot can show clipping or clutter. It cannot establish
 the sample index or the identity of an event.
+
+On 18 December 2026, the two inspectors matched on R3's raw samples, fitted
+baseline in A, corrected signals, detector inputs and marker coordinates
+for both readouts of **comparison**. The prototype draws the baseline only
+in the active window. OscarKit keeps each calculated window's baseline
+visible so it can be compared with the corrected signal below.

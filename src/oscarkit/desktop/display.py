@@ -114,8 +114,10 @@ class DisplayMenu(W.QMenu):
         super().__init__("View", parent)
         self._loading = False
         self.options: dict[str, QAction] = {}
-        self.fit = self.addAction("Fit recording")
-        self.follow = self.addAction("Follow window")
+        self.fit = self.addAction("Fit all")
+        self.fit.setShortcut("Ctrl+0")
+        self.follow = self.addAction("Fit active")
+        self.follow.setShortcut("Ctrl+9")
         self.follow.setCheckable(True)
         self._option(self, "fit_y", "Fit vertical axes on selection")
         self._option(self, "overlay", "Overlay readouts")

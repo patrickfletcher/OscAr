@@ -34,7 +34,7 @@ from .display import DisplayMenu, restore_display, save_display
 from .jobs import BackgroundCompute
 from .model import ComputeService, InspectorModel, ModelEvent, Navigation
 from .overlay import ReadoutOverlay
-from .plots import ReadoutPlots
+from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView, time_text
 from .sources import MappingOptions, read_path
 from .style import PlotStyle
@@ -64,6 +64,7 @@ class Inspector(W.QMainWindow):
         self.plots: dict[str, ReadoutPlots] = {}
         self.plot_style = PlotStyle()
         self._arrivals: dict[str, set[str]] = {}
+        self._fit_on_arrival = False
         self._redraw = QTimer(self)
         self._redraw.setSingleShot(True)
         self._redraw.timeout.connect(self.draw_results)
@@ -94,8 +95,8 @@ class Inspector(W.QMainWindow):
         self.view_menu = DisplayMenu(self)
         self.menuBar().addMenu(self.view_menu)
         self.view_menu.changed.connect(self._display_changed)
-        self.view_menu.fit.triggered.connect(self._fit_recording)
-        self.view_menu.follow.triggered.connect(self._follow_window)
+        self.view_menu.fit.triggered.connect(lambda: self._fit_view(active=False))
+        self.view_menu.follow.triggered.connect(lambda: self._fit_view(active=True))
         self.overlay: ReadoutOverlay | None = None
         self._displayed: str | None = None
         app = W.QApplication.instance()
@@ -295,20 +296,33 @@ class Inspector(W.QMainWindow):
         self._displayed = None
         self._changed(ModelEvent())
 
-    def _fit_recording(self) -> None:
-        self.view_menu.follow.setChecked(False)
-        self._follow_window(False)
+    def _active_bounds(self) -> Bounds | None:
+        if self.model and self.model.window and self.view_menu.follow.isChecked():
+            return self.model.window.start_s, self.model.window.end_s
+        return None
 
-    def _follow_window(self, checked: bool) -> None:
-        if not self.model:
+    def _fit_time(self) -> None:
+        if self.model is None:
             return
-        window = self.model.window
-        if checked and window:
-            bounds = (window.start_s, window.end_s)
+        if bounds := self._active_bounds():
+            self.time_axis.setXRange(*bounds, padding=0.04)
         else:
             t = self.model.draft.recording.timebase.time_s
-            bounds = (float(t[0]), float(t[-1]))
-        self.time_axis.setXRange(*bounds, padding=0.02)
+            # Leave room for censored markers at both recording edges.
+            self.time_axis.setXRange(float(t[0]), float(t[-1]), padding=0.02)
+
+    def _fit_view(self, *, active: bool) -> None:
+        # Explicit commands also reset clipped axes when scale locks are on.
+        self.view_menu.follow.setChecked(active)
+        # A fit includes later results for this selection, even when locked.
+        self._fit_on_arrival = True
+        self._fit_time()
+        bounds = self._active_bounds()
+        if self.overlay and not self.overlay.isHidden():
+            self.overlay.fit_y(bounds, refit=True)
+        else:
+            for plots in self.plots.values():
+                plots.fit_y(bounds, refit=True)
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -373,9 +387,17 @@ class Inspector(W.QMainWindow):
         self._arrivals.clear()
         draft, s = model.draft, model.selection
         switching = self._displayed != s.recording_id
+        state = model.views.get(s.recording_id, RecordingView())
         if switching:
             self._capture()
             self._displayed = s.recording_id
+            self.view_menu.follow.setChecked(state.follow)
+        # A new selection ends the previous fit. Leaving a followed window
+        # for Full recording should also bring the complete trace into view.
+        show_full = self.view_menu.follow.isChecked() and model.window is None
+        self._fit_on_arrival = show_full
+        if show_full:
+            self.view_menu.follow.setChecked(False)
         layers = model.preferences.layers
         overlay = self.overlay is not None and "overlay" in layers
         if self.overlay:
@@ -419,15 +441,13 @@ class Inspector(W.QMainWindow):
         for plots in self.plots.values():
             plots.show_recording(model)
         self.draw_results()
-        if switching:
-            state = model.views.get(s.recording_id, RecordingView())
-            self.view_menu.follow.setChecked(state.follow)
-            if state.time_range_s is not None:
-                self.time_axis.setXRange(*state.time_range_s, padding=0)
+        if show_full or self._active_bounds():
+            self._fit_time()
+        elif switching:
+            if state.time_range_s is None:
+                self._fit_time()
             else:
-                self._follow_window(False)
-        if self.view_menu.follow.isChecked():
-            self._follow_window(True)
+                self.time_axis.setXRange(*state.time_range_s, padding=0)
 
     def _show_baseline(self, choice: BaselineSettings) -> None:
         self.baseline.blockSignals(True)
@@ -457,6 +477,10 @@ class Inspector(W.QMainWindow):
             else self.result is not None
         )
         self.controls.setVisible(draft is not None)
+        self.view_menu.fit.setEnabled(draft is not None)
+        self.view_menu.follow.setEnabled(
+            self.model is not None and self.model.window is not None
+        )
         self.save_action.setEnabled(
             draft is not None and (draft.dirty or self.project is None)
         )
@@ -652,6 +676,9 @@ class Inspector(W.QMainWindow):
         s = model.selection
         arrivals, self._arrivals = self._arrivals, {}
         # A peer completing does not change the foreground or its markers.
+        layers = model.preferences.layers
+        bounds = self._active_bounds()
+        overlay = self.overlay is not None and not self.overlay.isHidden()
         changed = set()
         for key, plots in self.plots.items():
             if not arrivals or s.roi_id in arrivals.get(key, ()):
@@ -659,6 +686,10 @@ class Inspector(W.QMainWindow):
                 changed.add(key)
             elif key in arrivals:
                 plots.show_context(model)
+            else:
+                continue
+            if not overlay:
+                plots.fit_y(bounds, refit=self._fit_on_arrival or "fit_y" in layers)
         if not changed:
             return
         if self.overlay and not self.overlay.isHidden():
@@ -668,6 +699,11 @@ class Inspector(W.QMainWindow):
                 model.time_unit,
                 model.preferences.layers,
                 (window.start_s, window.end_s) if window else None,
+            )
+            self.overlay.fit_y(
+                bounds,
+                refit=self._fit_on_arrival
+                or ("fit_y" in layers and "lock" not in layers),
             )
         if s.readout not in changed:
             return

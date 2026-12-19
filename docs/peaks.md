@@ -9,8 +9,9 @@ to locate the peak on the trace.
 ## Read a pulse on screen
 
 Choose a **Recording**, **Window** and **ROI**. Each readout has its own
-plots. The small dots in the upper plot are recorded samples. The lower plot
-shows the corrected signal. Choose **Readout** to see that signal's peak
+plots. The upper plot shows the recorded samples. Zoom in to see the
+individual dots. The lower plot shows the corrected signal.
+Choose **Readout** to see that signal's peak
 measurements below the plots. **Pending** means the calculation is running.
 A failed calculation leaves the recorded samples visible.
 
@@ -41,11 +42,21 @@ and marks it as censored.
 | ROIs, including children | Ctrl+Up or Ctrl+Down |
 | Recordings | Alt+Left or Alt+Right |
 
-Choose **View → Follow window** to zoom to each selected window.
-**View → Fit recording** shows the full trace again.
-With two readouts, choose **Overlay readouts** to compare their timing.
+Choose **View → Fit active** (Ctrl+9) to fit both axes to the selected window.
+The view follows the window as you move between exposures in this recording.
+**View → Fit all** (Ctrl+0) shows the full recording and stops following.
+The selected window stays the same.
+
+With **View → Context ROIs** on, a child ROI appears alongside its parent
+and siblings. The dashed gray trace is its parent. The corrected comparisons
+cover the selected window. For a top-level ROI, the upper plot shows other
+top-level ROIs.
+
+Choose **Overlay readouts** to compare timing on two independent scales.
 Read the solid line on the left axis and the dash-dot line on the right.
-Each axis has its own scale.
+After baseline correction, each vertical axis centers on zero when fitted.
+**Lock overlay scales** holds the scales as you change ROIs.
+Both fit commands reset the scales even when locked.
 
 Choose **Event points…** to show crossings or points from the plateau detector.
 This opens the separate plots if you were comparing readouts in the overlay.
