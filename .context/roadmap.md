@@ -98,23 +98,6 @@ The desktop phase rebuilds the inspector on the
 to start it. Each slice lists its steps in order, and each step is one
 commit. A step that needs a library change says so.
 
-### Desktop frame
-
-Replace the one-class inspector with a Qt-free view model and thin Qt views.
-Every action the inspector offers now keeps working. Read the
-[view model](design/desktop.md#a-view-model-without-qt),
-[background computation](design/desktop.md#background-computation-and-stale-results)
-and [parts to lift](design/desktop.md#parts-to-lift-and-parts-to-leave).
-
-| Step | Deliverable | Check |
-| --- | --- | --- |
-| Benchmark | The prototype's latency benchmark, adapted to the manufactured project | The [budgets](design/architecture.md#performance-budgets) hold on a named machine. The machine, versions, workload and median times are kept beside the benchmark. |
-
-A project loads every recording's samples when it opens. If opening misses
-its budget, load each recording's samples on first use instead. That is a
-library change
-([deferred features](design/architecture.md#deferred-with-the-need-that-would-justify-each)).
-
 ### Desktop settings
 
 Change a setting and see its effect on the selected observation at once. Read

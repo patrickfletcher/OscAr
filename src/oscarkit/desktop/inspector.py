@@ -64,6 +64,7 @@ class Inspector(W.QMainWindow):
         self._unsubscribe: Callable[[], None] | None = None
         self.plots: dict[str, ReadoutPlots] = {}
         self.plot_style = PlotStyle()
+        self._arrivals: dict[str, set[str]] = {}
         self._redraw = QTimer(self)
         self._redraw.setSingleShot(True)
         self._redraw.timeout.connect(self.draw_results)
@@ -379,6 +380,8 @@ class Inspector(W.QMainWindow):
         if model is None:
             return
         if event.completed:
+            obs = event.completed.observation
+            self._arrivals.setdefault(obs.readout, set()).add(obs.roi_id)
             # Coalesce completions but clear superseded items on edits immediately.
             if isinstance(self.compute, BackgroundCompute):
                 if not self._redraw.isActive():
@@ -387,6 +390,7 @@ class Inspector(W.QMainWindow):
                 self.draw_results()
             return
         self._redraw.stop()
+        self._arrivals.clear()
         draft, s = model.draft, model.selection
         switching = self._displayed != s.recording_id
         if switching:
@@ -653,6 +657,9 @@ class Inspector(W.QMainWindow):
         if self._finish_editing():
             self._remember_view()
             self._redraw.stop()
+            app = W.QApplication.instance()
+            if app:
+                app.removeEventFilter(self)
             if isinstance(self.compute, BackgroundCompute):
                 self.compute.stop()
             event.accept()
@@ -664,10 +671,18 @@ class Inspector(W.QMainWindow):
         model = self.model
         if model is None:
             return
-        self._update_controls()
         s = model.selection
-        for plots in self.plots.values():
-            plots.show_results(model)
+        arrivals, self._arrivals = self._arrivals, {}
+        # A peer completing does not change the foreground or its event list.
+        changed = set()
+        for key, plots in self.plots.items():
+            if not arrivals or s.roi_id in arrivals.get(key, ()):
+                plots.show_results(model)
+                changed.add(key)
+            elif key in arrivals:
+                plots.show_context(model)
+        if not changed:
+            return
         if self.overlay and not self.overlay.isHidden():
             window = model.window
             self.overlay.draw(
@@ -676,6 +691,9 @@ class Inspector(W.QMainWindow):
                 model.preferences.layers,
                 (window.start_s, window.end_s) if window else None,
             )
+        if s.readout not in changed:
+            return
+        self._update_controls()
         active = self.plots[s.readout]
         previous = self.events.currentData()
         with QSignalBlocker(self.events):

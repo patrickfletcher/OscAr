@@ -1,0 +1,59 @@
+# Inspector latency
+
+Run `uv run python -m tests.desktop.benchmark --samples 3` from the checkout.
+Use `--navigation-only` for the drawing checks. Run the benchmark on its own.
+It uses temporary projects and reports wall times in milliseconds.
+
+## Workload
+
+- The [manufactured project](../manufactured.py) has four recordings, two
+  readouts and 241 samples per recording. The initial raw view includes
+  inspector construction. Switch to the recording with five ROIs and wait
+  for its measurements and drawing. Prime two ROIs before alternating
+  between them.
+- The single-readout recording has two ROIs and two windows of 300 samples
+  each. Start each trial in the first window on the first ROI. Wait for the
+  other window and the other ROI to finish. Switch both at once. Check that
+  exactly one new measurement completes.
+- Navigation includes painting the corrected signal. The first timestamp
+  follows a viewport paint with a result and a populated curve. A 2 ms
+  timer measures gaps between callbacks from selection to idle and first
+  paint on trials with background work. Initial timing starts after the raw
+  view opens. Each gap includes operating system scheduling delays.
+- The default calculation uses a 60 s sine wave sampled every 1 s.
+  The large project contains 50 recordings with 10 ROIs, two readouts and
+  300 samples each. Open the saved project, save a different recording
+  note each time, then export all 1,000 observations serially.
+
+## Windows measurements
+
+The Dell Precision 7560 has an Intel Core i9-11950H and 64 GB of memory.
+It ran Windows 11 Enterprise build 26100 on 18 December 2026. The benchmark
+used Python 3.13.5, OscarKit 0.2.0.dev0, NumPy 2.5.5, SciPy 1.18.1,
+PySide6 6.12.1 with Qt offscreen and pyqtgraph 0.14.0.
+
+The table gives medians of three trials. The longest pause is the maximum
+across all timed selections with background work. The
+[performance budgets](../../.context/design/architecture.md#performance-budgets)
+apply to this workload.
+
+| Operation | Observed | Budget |
+| --- | ---: | ---: |
+| Calculate 300 samples | 2.39 ms | 30 ms |
+| Calculate 20,000 samples | 68.12 ms | 300 ms |
+| Export 1,000 observations | 6.072 s | 60 s |
+| Open 50 recordings | 428.82 ms | 1 s |
+| Draw a cached selection | 38.86 ms | 100 ms |
+| Draw with one new measurement | 51.61 ms | 500 ms |
+| Longest pause during background work | 47.05 ms | 50 ms |
+| Save a note in a project of 50 recordings | 1.181 s | |
+
+The initial raw view took 342.12 ms. Selecting the largest recording
+took 193.61 ms to reach idle. Each ran once. A save still writes all
+recordings. The curation slice will move it off the main thread.
+
+Earlier runs caught an 81 ms pause during navigation and a 57 ms pause
+after the first improvements. Reusing window graphics, comparison traces
+and event symbols reduced redraw work. One open under concurrent load took
+1.04 s. Five isolated repeats took 491 to 543 ms, so the project still
+loads all samples when opened.

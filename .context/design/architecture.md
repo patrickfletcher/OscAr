@@ -237,8 +237,8 @@ shape the core.
 | --- | --- | --- |
 | Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Working |
 | Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Working |
-| Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | Working in the library; measured with the desktop frame |
-| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop matches the key and the observation?s source information before reuse. A renamed file can have identical samples and a different export filename. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library and desktop model |
+| Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | [Measured on Windows](../../tests/desktop/benchmark.md) |
+| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop matches the key and the observation's source information before reuse. A renamed file can have identical samples and a different export filename. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library and desktop model |
 | Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Working |
 | Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Working |
 
@@ -469,13 +469,13 @@ A plug-in registry waits until a second package needs to add methods.
 
 ## Performance budgets
 
-These targets are proposed for a named lab machine. A typical project holds
-about 20 recordings, each with up to a few dozen ROIs, one or two readouts and
-a few windows. Measure the targets with the desktop benchmark adapted from the
-prototype, on the manufactured project. The desktop should also respond at
-least as quickly as the prototype's own benchmark on a project of similar
-size. Measure file reading, computation and drawing separately. Record the
-machine, library versions, workload and median wall time.
+A typical project holds about 20 recordings, each with up to a few dozen
+ROIs, one or two readouts and a few windows. The
+[desktop benchmark](../../tests/desktop/benchmark.md) measures reading,
+computation and drawing separately on manufactured projects. It records the
+machine, versions, workload, median wall times and longest pause. Compare desktop
+response times with the prototype on projects of similar size. The target
+is to match or improve on its times.
 
 | Operation | Budget |
 | --- | --- |

@@ -46,10 +46,26 @@ def test_events_keyboard_and_local_view_round_trip(
         app.processEvents()
         model = view.model
         assert model is not None
+        plots = view.plots["ratio"]
+        first = plots._regions[0][0]
+        # The first window spans minutes 1 to 17. Its edges stay in seconds.
+        assert first.getRegion() == (60, 1020)
         QTest.keyClick(view, Qt.Key.Key_Right, ctrl)
         QTest.keyClick(view.rois, Qt.Key.Key_Down, ctrl)
         assert model.selection.window_id == "w2"
         assert model.selection.roi_id == "R2"
+        assert plots._regions[0][0] is first
+        assert plots._context["R2"][0].getData()[0] is None
+        for roi in ("R1", "R3"):
+            raw, corrected = plots._context[roi]
+            np.testing.assert_array_equal(
+                raw.getData()[1], model.draft.recording.channel_values("ratio", roi)
+            )
+            expected = model.draft.measure("w2", roi, "ratio").result
+            assert expected is not None
+            np.testing.assert_array_equal(
+                corrected.getData()[1], expected.baseline.corrected
+            )
         draft = model.draft
         requests = model.wanted()
         result = model.current
@@ -72,7 +88,6 @@ def test_events_keyboard_and_local_view_round_trip(
         menu.options["events"].setChecked(False)
         assert view.detail.toolTip() == ""
         menu.options["events"].setChecked(True)
-        plots = view.plots["ratio"]
         assert plots.corrected.getAxis("bottom").scale == 1 / 60
         assert {p.event.detector for p in plots.points} == {"peak", "plateau"}
         assert all(not p.event.censored for p in plots.points)
@@ -100,6 +115,11 @@ def test_events_keyboard_and_local_view_round_trip(
         view.time_axis.setXRange(1350, 1650, padding=0)
         QTest.keyClick(view, Qt.Key.Key_Right, alt)
         assert model.selection.recording_id == "south"
+        # The next recording starts at minute 2 and has no R4.
+        assert first.getRegion() == (120, 1620)
+        assert len(plots._regions) == 2
+        for curve in plots._context["R4"]:
+            assert curve.getData()[0] is None
         menu.follow.trigger()
         assert menu.follow.isChecked()
         QTest.keyClick(view, Qt.Key.Key_Left, alt)
