@@ -45,7 +45,7 @@ def joined(traces: Iterable[Trace]) -> Trace:
     return np.concatenate(times), np.concatenate(values)
 
 
-def detector_trace(results: Iterable[ObservationResult]) -> Trace:
+def detector_trace(results: Iterable[ObservationResult], gap_s: float) -> Trace:
     """Keep the detector's own retained runs and native sample offsets."""
     traces = []
     for result in results:
@@ -53,13 +53,16 @@ def detector_trace(results: Iterable[ObservationResult]) -> Trace:
         for segment in result.prepared.segments:
             for start, stop in segment.runs:
                 part = slice(start - obs.sample_offset, stop - obs.sample_offset)
-                traces.append((obs.time_s[part], result.prepared.values[part]))
+                traces.append(
+                    display_trace(obs.time_s[part], result.prepared.values[part], gap_s)
+                )
     return joined(traces)
 
 
 def panel(style: PlotStyle) -> Any:
     """Make a trace axis with fixed margins so the time coordinates align."""
-    plot = pg.PlotWidget(background=style.background)
+    # Generic transforms change a curve without updating its units or events.
+    plot = pg.PlotWidget(background=style.background, enableMenu=False)
     plot.showGrid(x=True, y=True, alpha=0.12)
     plot.setMinimumSize(160, 90)
     plot.getAxis("left").setWidth(84)
@@ -178,7 +181,9 @@ class ReadoutPlots(W.QWidget):
         self.detector_line.setVisible("detector" in layers)
         self.baseline.setVisible("baseline" in layers)
         gap = draft.settings_for(self.spec.key).sampling.max_gap_intervals
-        gap_s = gap * rec.timebase.sampling_interval_s
+        # As in the prototype, never draw across a skipped acquisition.
+        # Honor a stricter analysis limit too. Neither changes the samples.
+        gap_s = min(1.5, gap) * rec.timebase.sampling_interval_s
         refresh = self._source is not rec or self.gap_s != gap_s
         self._source, self.gap_s = rec, gap_s
         parent = next(r.parent_id for r in draft.current.rois if r.roi_id == s.roi_id)
@@ -326,10 +331,15 @@ class ReadoutPlots(W.QWidget):
                 for r in results
             )
         )
-        self.input_line.setData(*detector_trace(results))
+        self.input_line.setData(*detector_trace(results, self.gap_s))
         self.detector_line.setData(
             *detector_trace(
-                r for r in results if any(seg.cutoff_hz for seg in r.prepared.segments)
+                (
+                    r
+                    for r in results
+                    if any(seg.cutoff_hz for seg in r.prepared.segments)
+                ),
+                self.gap_s,
             )
         )
         self.show_context(model)

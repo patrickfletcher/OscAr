@@ -14,6 +14,10 @@ shows the corrected signal. Choose **Readout** to see that signal's peak
 measurements below the plots. **Pending** means the calculation is running.
 A failed calculation leaves the recorded samples visible.
 
+A line breaks when the time step exceeds 1.5 sampling intervals.
+A shorter analysis gap limit also breaks the line.
+A longer gap limit can keep the samples on both sides in one measured segment.
+
 Choose **View** and **Separate detector input panel** to see the samples
 used for detection. A missing or excluded sample, or a long gap between samples,
 starts a new segment. By default the detector uses the longest segment by

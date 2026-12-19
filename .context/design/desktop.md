@@ -18,8 +18,9 @@ A researcher who opens one recording should be able to answer "what happened
 here?" on the first screen. A researcher who measures many recordings should
 use the same screen to explain any row of the exported feature table. The
 interface should suit recordings with different readouts, conditions and
-biological units. A convention from the prototype needs a reason to carry
-forward.
+biological units. Start with the prototype's interaction for the same task. Use the
+[inspection examples](../../tests/desktop/README.md) to show what a change
+improves. A control in an earlier inspector needs a task that justifies it.
 
 ## Working now
 
@@ -225,7 +226,7 @@ a low-pass filter whose cutoff comes from the segment's spectrum.
 Keep units on each axis. On the full recording, show protocol marks, gaps,
 saved bounds and draggable draft edges. Use the full width for a single
 readout. Start with the peak detector's maxima and minima, and offer the other
-event kinds in the event selector.
+event kinds under **Event points**.
 
 | Placement | Content |
 | --- | --- |
@@ -241,6 +242,11 @@ event kinds in the event selector.
 | Ctrl+Up, Ctrl+Down | Previous or next ROI in the ROI list, including children |
 | Alt+Left, Alt+Right | Previous or next recording |
 
+Pan, zoom and fit change only the view. Disable generic plot transforms
+because they can change the signal under a marker while keeping its units.
+Break all traces at a step over 1.5 sampling intervals, or the analysis gap
+limit if smaller. The visual break leaves the measured segments alone.
+
 Text and numeric fields keep their own editing keys. Try this arrangement with
 a new user who follows one ROI across repeated exposures.
 
@@ -251,15 +257,22 @@ top:
 2. The selected ROI's corrected samples.
 3. The detector input, when a filter was applied. It is the signal the
    detectors received.
-4. The enabled event markers. Keep a hovered or selected point legible where
+4. The enabled event markers. Keep a hovered point legible where
    lines cross.
 
 Every calculated window shows the selected ROI's enabled markers and detector
 input, also when a child ROI is selected. Each marker identifies its window.
-Crossing times and plateau events are available under **Event points**. After
+Inspect a point by hovering. The selected window and readout stay the
+targets for editing. **Event points** controls layers on the separate
+readout plots and brings them into view from the overlay. After
 an edit, clear the affected layers and restore them from calculations that
 match the edit. Explain an empty window where it appears: pending, failed, or
 measured with zero events.
+
+Compare a child ROI with its parent and siblings. Compare top-level ROIs
+with each other. **Fit active** follows the selected window in each
+recording. **Fit all** shows the entire recording without changing the
+selection. Both commands restore the vertical scales.
 
 Show samples excluded from one readout on that readout's raw trace, with
 their count and reason. Draw a bridge distinctly from observed samples.

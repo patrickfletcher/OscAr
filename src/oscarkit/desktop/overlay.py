@@ -20,7 +20,7 @@ class _DualAxis:
         self.plot.addItem(self.bounds, ignoreBounds=True)
         self.bounds.setZValue(-3)
         left = self.plot.getViewBox()
-        right = pg.ViewBox()
+        right = pg.ViewBox(enableMenu=False)
         self.plot.scene().addItem(right)
         self.plot.getAxis("right").linkToView(right)
         # Put the dash-dot curve above the solid line when traces coincide.

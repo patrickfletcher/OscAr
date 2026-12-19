@@ -3,9 +3,11 @@
 import os
 import threading
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.desktop.traces import create_trace_project
 
 from oscarkit import Draft, Project, ProjectMeasurement, Recording
 from oscarkit.desktop.model import Request, SynchronousCompute
@@ -150,5 +152,78 @@ def test_missing_channel_never_displays_another_roi() -> None:
                 item.getData()[0] is None or not len(item.getData()[0])
                 for item in panel.listDataItems()
             )
+    finally:
+        view.close()
+
+
+def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+
+    app = QApplication.instance() or QApplication([])
+    project = create_trace_project(tmp_path / "traces")
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        view.show()
+        view.recordings.setCurrentText("controls")
+        app.processEvents()
+        # The sine is sampled every 6 s except at 360 s. Both sides of the
+        # skipped time belong to one measured run under the 60 s gap limit.
+        result = view.result
+        assert result is not None
+        times = np.delete(np.arange(60.0, 1501, 6), 50)
+        np.testing.assert_array_equal(result.observation.time_s, times)
+        assert len(result.prepared.segments) == 1
+        assert len(result.prepared.segments[0].runs) == 1
+        plots = view.plots["ratio"]
+        for curve, expected in (
+            (plots.baseline, result.baseline.fitted),
+            (plots.corrected_line, result.baseline.corrected),
+            (plots.detector_line, result.prepared.values),
+            (plots.input_line, result.prepared.values),
+        ):
+            assert expected is not None
+            x, y = curve.getData()
+            # The second window follows a break at the end of the first.
+            np.testing.assert_equal(
+                x[:242], np.r_[times[:50], np.nan, times[50:], np.nan]
+            )
+            np.testing.assert_equal(y[:241], np.insert(expected, 50, np.nan))
+        raw_time, raw_values = plots.raw_line.getData()
+        clock = np.arange(0.0, 1861, 6)
+        clock[60] = np.nan
+        np.testing.assert_equal(raw_time, clock)
+        np.testing.assert_allclose(
+            raw_values, 0.8 + 0.04 * np.sin(2 * np.pi * clock / 240)
+        )
+        assert view.overlay is not None
+        # Generic plot transformations can silently invalidate units and markers.
+        for group in view.plots.values():
+            for panel in group.panels:
+                assert not panel.plotItem.menuEnabled()
+                assert not panel.getViewBox().menuEnabled()
+        for axis in (view.overlay.raw, view.overlay.corrected):
+            assert not axis.plot.plotItem.menuEnabled()
+            assert not any(box.menuEnabled() for box in axis.views)
+
+        view.rois.setCurrentIndex(view.rois.findData("R2"))
+        # R2 has 19 recorded times without values between 12 and 14 min.
+        x, y = plots.raw_line.getData()
+        missing = (x > 720) & (x < 840)
+        assert missing.sum() == 19
+        assert np.isnan(y[missing]).all()
+        missing_result = view.result
+        assert missing_result is not None
+        assert missing_result.peak.n_events is None
+        assert all(p.window == "short" for p in plots.points)
+        view.rois.setCurrentIndex(view.rois.findData("R3"))
+        flat = view.result
+        assert flat is not None
+        assert flat.peak.n_events == 0
     finally:
         view.close()

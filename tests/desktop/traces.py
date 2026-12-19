@@ -1,0 +1,120 @@
+"""Make the saved project used for trace inspection tests and visual comparisons.
+
+Run uv run python -m tests.desktop.traces .scratch/traces from the checkout.
+Open it with uv run oscarkit-inspect .scratch/traces. Use a new folder each time.
+"""
+
+import argparse
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+from numpy.typing import NDArray
+
+from oscarkit import Draft, Project, ProjectSettings, Recording, Roi
+from oscarkit.model import ProtocolMark, Window
+from oscarkit.settings import (
+    AnchoredButterworthFit,
+    BaselineSettings,
+    DetectorInputSettings,
+    ReadoutSettings,
+    SamplingSettings,
+)
+
+_UNITS = {"ratio": "ratio", "intensity": "counts"}
+
+
+def _comparison() -> Recording:
+    # Reproduce the same two exposures in both inspectors. Shift the phases
+    # so drawing a sibling in place of the child is visible after correction.
+    minutes = np.arange(601) / 10
+    rng = np.random.default_rng(20261218)
+    ratio: dict[str, NDArray[np.float64]] = {}
+    intensity: dict[str, NDArray[np.float64]] = {}
+    envelope = (1 + 0.2 * np.sin(0.22 * minutes)) * (1 - 0.51 * (minutes < 30))
+    for i, offset in enumerate((0, 1, 0.45, 1.3, 2.1), start=1):
+        roi = f"R{i}"
+        other = i in (2, 5)
+        phase = 2 * np.pi * minutes / (3.7 if other else 3) + offset
+        wave = np.sin(phase) + 0.18 * np.sin(2 * phase + 0.4)
+        ratio[roi] = (
+            0.77
+            + (0.064 if other else 0)
+            + 0.017 * np.cos(minutes / 21)
+            + 0.027 * wave * envelope
+            + rng.normal(0, 0.0017, minutes.size)
+        )
+        intensity[roi] = (
+            (2200 if other else 1800)
+            - minutes * 3.4
+            - 58 * np.roll(wave, 4) * envelope
+            + rng.normal(0, 3, minutes.size)
+        )
+    return Recording.from_arrays(
+        minutes * 60,
+        {"ratio": ratio, "intensity": intensity},
+        recording_id="comparison",
+        units=_UNITS,
+        marks=(ProtocolMark(source_row=301, time_s=1800, label="Change"),),
+    )
+
+
+def _controls() -> Recording:
+    # Adapt the prototype's 4 min sine, trapezoid and flat control. A skipped
+    # time affects every ROI. Missing values at recorded times affect R2 only.
+    time = np.delete(np.arange(0.0, 1861, 6), 60)  # No sample at 360 s.
+    step = np.interp(time % 240, [0, 60, 120, 180, 240], [0, 1, 1, 0, 0])
+    step[(time > 720) & (time < 840)] = np.nan
+    waves = {"R1": np.sin(2 * np.pi * time / 240), "R2": step, "R3": 0 * time}
+    return Recording.from_arrays(
+        time,
+        {
+            "ratio": {roi: 0.8 + 0.04 * wave for roi, wave in waves.items()},
+            "intensity": {roi: 1800 + 180 * wave for roi, wave in waves.items()},
+        },
+        recording_id="controls",
+        units=_UNITS,
+        marks=(ProtocolMark(source_row=270, time_s=1620, label="Change"),),
+    )
+
+
+def create_trace_project(path: Path) -> Project:
+    """Write a fresh project. These settings exercise the display only."""
+    fit = AnchoredButterworthFit(
+        transition_hz=0.07 / 60, max_interpolation_gap_s=60, grid_interval_s=6
+    )
+    ratio = ReadoutSettings(
+        baseline=BaselineSettings(fit=fit, correction="subtract"),
+        detector_input=DetectorInputSettings(
+            lowpass_cutoff_hz=1 / 60, minimum_range=0.01
+        ),
+        # A 12 s step on the 6 s clock stays inside one analysis segment.
+        sampling=SamplingSettings(max_gap_intervals=10),
+    )
+    intensity = replace(
+        ratio, baseline=BaselineSettings(fit=fit, correction="fractional")
+    )
+    settings = ProjectSettings.from_readouts({"ratio": ratio, "intensity": intensity})
+    draft = Draft.start(_comparison(), settings)
+    for child, parent in (("R3", "R1"), ("R4", "R1"), ("R5", "R2")):
+        draft = draft.set_roi(Roi(roi_id=child, label=child, parent_id=parent))
+    for name, start, end in (("A", 60, 1620), ("B", 1920, 3480)):
+        draft = draft.set_window(
+            Window(window_id=name, condition=name, start_s=start, end_s=end)
+        )
+    draft = draft.add_recording(_controls()).select_recording("controls")
+    for name, start, end in (("long", 60, 1500), ("short", 1740, 1830)):
+        draft = draft.set_window(
+            Window(window_id=name, condition=name, start_s=start, end_s=end)
+        )
+    return Project.create(path, draft.select_recording("comparison"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    try:
+        create_trace_project(args.folder)
+    except FileExistsError as exc:
+        parser.error(str(exc))

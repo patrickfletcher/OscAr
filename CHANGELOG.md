@@ -69,6 +69,9 @@ inspector that use the same calculation.
 
 ### Changed
 
+- The inspector breaks lines at skipped sample times even with a longer
+  analysis gap limit. Plot menus no longer offer transformations that can
+  change a curve under its event markers.
 - Crossing timing measures each slope between two adjacent retained samples.
   Beside a bridge, a pair that includes an excluded sample supplies no slope.
 - Exports identify the code by the package version and source-control

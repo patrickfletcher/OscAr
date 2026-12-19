@@ -98,6 +98,18 @@ The desktop phase rebuilds the inspector on the
 to start it. Each slice lists its steps in order, and each step is one
 commit. A step that needs a library change says so.
 
+### Trace inspection
+
+Use the [same manufactured examples](../tests/desktop/README.md) in both
+inspectors. Check each interaction against the task before porting it.
+
+| Step | Deliverable | Check |
+| --- | --- | --- |
+| Event inspection | Keep **Event points** for layer selection. Remove individual event navigation and the duplicate crossing control. | Opening from the overlay reveals the traces. Inspect a point in B while editing A. Match the starter's sample and confirmation to the export. |
+| Comparison and fit | Show the parent and siblings of a child. Restore **Fit all** and **Fit active** on both axes, shortcuts and overlay scales. | Compare R3 with R1 and R4. Reset clipped scales. Follow windows per recording. Check navigation latency. |
+
+Stop for visual review before changing the browser, layout or settings.
+
 ### Desktop settings
 
 Change a setting and see its effect on the selected observation at once. Read
