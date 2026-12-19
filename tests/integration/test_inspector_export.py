@@ -119,7 +119,8 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         with (gui_run / "events.csv").open(newline="", encoding="utf-8") as stream:
             assert list(csv.DictReader(stream)) == rows
         rows = [row for row in rows if row["detector"] == "peak"]
-        view.crossings.setChecked(True)
+        for kind in ("up", "down"):
+            view.view_menu.options[kind].setChecked(True)
         xs, ys = view.plots["ratio"].markers.getData()
         np.testing.assert_allclose(
             xs, [float(row["time_s"]) for row in rows], atol=1e-9
@@ -130,10 +131,24 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         assert [
             (e.kind, e.sample) for e in (p.event for p in view.plots["ratio"].points)
         ] == [(r["kind"], int(r["sample_index"])) for r in rows]
-        view.events.setCurrentIndex(3)
-        chosen_x, chosen_y = view.plots["ratio"].focus.getData()
-        assert chosen_x[0] == float(rows[3]["time_s"])
-        assert chosen_y[0] == float(rows[3]["value"])
+        # The second pulse in the starter peaks at sample 12. Its fall
+        # reaches the reversal threshold two 15 s samples later.
+        row = next(
+            r for r in rows if r["kind"] == "maximum" and float(r["time_s"]) == 195
+        )
+        assert int(row["sample_index"]) == 12
+        assert float(row["value"]) == 7
+        assert float(row["confirmed_s"]) == 225
+        for action in view.view_menu._units.actions():
+            if action.data() == "s":
+                action.trigger()
+        point = next(
+            p
+            for p in view.plots["ratio"].points
+            if p.event.kind == "maximum" and p.event.time_s == 195
+        )
+        for label in ("Sample 12", "Time 195 s", "Value 7 ratio", "Confirmed at 225 s"):
+            assert label in point.tooltip
         view.rois.setCurrentIndex(1)
         control = view.result
         assert control is not None

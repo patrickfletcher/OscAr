@@ -150,8 +150,15 @@ class DisplayMenu(W.QMenu):
         self._option(self, "smooth", "Smooth line edges")
         self._option(self, "dark", "Dark plots")
         self.dialog = EventPointsDialog(self.options, parent)
-        self.show_points.triggered.connect(self.dialog.show)
+        self.show_points.triggered.connect(self._show_points)
         self.restore(DisplayPreferences(), 0)
+
+    def _show_points(self) -> None:
+        # Only the separate readouts display event markers.
+        self.options["overlay"].setChecked(False)
+        self.dialog.show()
+        self.dialog.raise_()
+        self.dialog.activateWindow()
 
     def _option(self, menu: W.QMenu, key: str, text: str) -> None:
         action = menu.addAction(text)

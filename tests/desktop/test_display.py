@@ -2,15 +2,17 @@
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.desktop.traces import create_trace_project
 
 from oscarkit import Project
 from oscarkit.desktop.model import SynchronousCompute
 
 
-def test_events_keyboard_and_local_view_round_trip(
+def test_keyboard_and_local_view_round_trip(
     manufactured_project: Project,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -79,34 +81,12 @@ def test_events_keyboard_and_local_view_round_trip(
         assert not dialog.checkboxes["censored"].isChecked()
         menu.options["plateau"].trigger()
         dialog.close()
-        view.events.setCurrentIndex(2)
-        selected = view.events.currentData()
         for action in menu._units.actions():
             if action.data() == "min":
                 action.trigger()
-        assert view.events.currentData() == selected
-        menu.options["events"].setChecked(False)
-        assert view.detail.toolTip() == ""
-        menu.options["events"].setChecked(True)
         assert plots.corrected.getAxis("bottom").scale == 1 / 60
-        assert {p.event.detector for p in plots.points} == {"peak", "plateau"}
-        assert all(not p.event.censored for p in plots.points)
-        point = next(
-            p
-            for p in plots.points
-            if p.window == "w2" and p.event.kind == "up" and p.event.detector == "peak"
-        )
-        e = point.event
-        assert e.threshold is not None
-        tip = plots.markers.opts["tip"](x=e.time_s, y=e.value, data=point)
-        for label in (
-            "Window w2",
-            "ROI R2",
-            f"{e.time_s / 60:.6g} min",
-            f"Threshold {e.threshold:.6g} ratio",
-            f"Cycle {e.cycle}",
-        ):
-            assert label in tip
+        point = next(p for p in plots.points if p.window == "w2")
+        assert f"Time {point.event.time_s / 60:.6g} min" in point.tooltip
         assert model.draft is draft
         assert model.wanted() == requests
         assert model.current is result
@@ -148,6 +128,96 @@ def test_events_keyboard_and_local_view_round_trip(
         np.testing.assert_allclose(reopened.time_axis.viewRange()[0], (1350, 1650))
     finally:
         reopened.close()
+
+
+def test_event_layers_and_hover_preserve_edit_target(tmp_path: Path) -> None:
+    # Adapt the prototype's event inspection task. The edit target is
+    # A / R3 / ratio. The point belongs to B / R3 / intensity.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+
+    app = QApplication.instance() or QApplication([])
+    project = create_trace_project(tmp_path / "traces")
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        view.show()
+        view.rois.setCurrentIndex(view.rois.findData("R3"))
+        model = view.model
+        assert model is not None
+        selection, result, requests = model.selection, model.current, model.wanted()
+        assert selection.window_id == "A"
+        assert selection.readout == "ratio"
+        plots = view.plots["intensity"]
+        assert {p.window for p in plots.points} == {"A", "B"}
+        assert {p.event.kind for p in plots.points} == {"minimum", "maximum"}
+        assert all(p.event.detector == "peak" for p in plots.points)
+        for window in ("A", "B"):
+            shown = sum(p.window == window for p in plots.points)
+            assert f"{window} · {shown} markers shown" in plots.title.text()
+        assert any(p.event.censored for p in plots.points)
+        view.overlay_button.click()
+        menu = view.view_menu
+        menu.show_points.trigger()
+        dialog = menu.dialog
+        assert dialog.isVisible()
+        assert not dialog.isModal()
+        assert plots.isVisible()
+        assert not menu.options["overlay"].isChecked()
+        dialog.checkboxes["up"].click()
+        dialog.checkboxes["censored"].click()
+        menu.options["plateau"].trigger()
+        assert {p.event.detector for p in plots.points} == {"peak", "plateau"}
+        assert not any(p.event.censored for p in plots.points)
+        assert not any(p.event.kind == "down" for p in plots.points)
+        dialog.close()
+        app.processEvents()
+        spot = next(
+            s
+            for s in plots.markers.points()
+            if s.data().window == "B"
+            and s.data().event.kind == "up"
+            and s.data().event.detector == "peak"
+        )
+        event = spot.data().event
+        other = project.draft.measure("B", "R3", "intensity").result
+        assert other is not None
+        assert event in other.peak.events
+        assert event.threshold is not None
+        plots.markers.hoverEvent(SimpleNamespace(exit=False, pos=spot.pos))
+        assert model.selection == selection
+        tip = plots.corrected.getViewBox().toolTip()
+        for label in (
+            "Window B",
+            "ROI R3",
+            "intensity",
+            f"Sample {event.sample}",
+            f"Time {event.time_s:.6g} s",
+            f"Threshold {event.threshold:.6g} 1",
+            f"Cycle {event.cycle}",
+        ):
+            assert label in tip
+        hits = []
+        plots.markers.sigClicked.connect(lambda *_: hits.append(True))
+        pos = plots.corrected.mapFromScene(plots.markers.mapToScene(spot.pos()))
+        QTest.mouseClick(plots.corrected.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+        assert hits
+        assert model.selection == selection
+        menu.options["events"].setChecked(False)
+        assert not plots.points
+        assert "markers hidden" in plots.title.text()
+        assert not plots.corrected.getViewBox().toolTip()
+        assert model.current is result
+        assert model.wanted() == requests
+        assert not model.draft.dirty
+    finally:
+        view.close()
 
 
 def test_overlay_reuses_curves_and_locks_independent_scales(

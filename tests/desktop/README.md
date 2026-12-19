@@ -32,10 +32,14 @@ baseline and a smoothed detector input. The settings exercise the display.
    32–58 min. Each has 261 samples including both ends. The signal drifts.
    The intensity wave is inverted and delayed by four samples. Compare the
    selected ROI and the other traces after correction too.
-2. In **controls**, choose **long** and **R1**. A sine wave repeats every
+2. With **A** and **ratio** selected, turn on **Overlay readouts**.
+   Choose **Event points…** and enable **Upward crossings**. The readouts
+   separate. Hover over a crossing in B on the intensity plot. The point
+   belongs to B, R3 and intensity. Clicking it leaves A and ratio selected.
+3. In **controls**, choose **long** and **R1**. A sine wave repeats every
    240 s. The source clock jumps from 354 s to 366 s. Zoom in and check
    that the line breaks. This step is within the analysis gap limit of 60 s.
-3. Select **R2**. The trapezoid has no values between 720 s and 840 s.
+4. Select **R2**. The trapezoid has no values between 720 s and 840 s.
    This exceeds the baseline interpolation limit. The raw samples remain
    visible on both sides. Select **R3** and check for zero peak events.
 

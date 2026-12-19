@@ -13,12 +13,15 @@ to find one peak, then check its time against the exported Excel-readable table.
    `recording.xlsx`. Keep the example folder for this exercise.
 3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
 4. Select **R1** under **ROI** and **ratio** under **Readout**. Leave
-   **Baseline** at **None**. Turn on **Show crossings**.
-5. In **Event**, select **Peak · maximum · 195 s**. The circle moves to the
-   second peak. At 195 seconds (3 min 15 s), the ratio reached 7. By
-   225 seconds it had fallen far enough for the detector to confirm the peak.
+   **Baseline** at **None**.
+5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
+   Choose **Close**.
+6. In the lower plot, hover over the second maximum. Look for the triangle
+   below **Protocol mark**. Check for **Sample 12** and **Time 195 s**.
+   The ratio reached 7 at 195 s. By 225 s the signal had fallen far enough
+   to confirm the peak.
 
-![The circled R1 peak reaches a ratio of 7 at 195 seconds. The event line below the plot identifies sample 12 and confirmation at 225 seconds.](images/inspector-peak.png)
+![The second maximum on the lower plot lies below the protocol mark at 195 s. Hovering outlines the triangle.](images/inspector-peak.png)
 
 The dashed line labeled **Protocol mark** comes from a protocol mark in the recording.
 In this example it happens to coincide with the peak. The triangles come
@@ -35,8 +38,8 @@ shows zero complete cycles and unavailable timing.
 1. Select **R1** again. Choose **Export result…** and select a
    destination folder. The status bar shows the new `export-…` folder.
 2. Open `events.csv` from that folder in Excel or another spreadsheet
-   program. Find the row with `kind` equal to `maximum` and `time_s`
-   equal to 195.
+   program. Find the peak detector row with `kind` equal to `maximum`
+   and `time_s` equal to 195.
 3. Compare `value` (7) and `confirmed_s` (225) with the screen.
    `source_row` is 15 in the example worksheet. `sample_index` is 12
    because sample numbering starts at zero and skips the heading and the protocol mark.
@@ -73,7 +76,7 @@ Keep the practice recording open. The **Window** list starts at
 
 | Select | Check |
 | --- | --- |
-| **First**, **R1** | The window shows 30 to 165 seconds. Select **Peak · maximum · 75 s** to see sample 4, a ratio of 7, and confirmation at 105 seconds. |
+| **First**, **R1** | The window shows 30 to 165 seconds. Hover over the maximum at 75 s. Check for sample 4, a ratio of 7 and confirmation at 105 s. |
 | **First**, **R2** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
 | **Second**, **R2** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
 

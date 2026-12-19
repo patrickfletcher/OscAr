@@ -1,7 +1,7 @@
-"""Event identities and labels shared by the markers and event selector."""
+"""Event identities and labels for hovering over a marker."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from oscarkit.model import ObservationKey
 from oscarkit.results import DetectorEvent, ObservationResult
@@ -11,12 +11,12 @@ from .preferences import DisplayPreferences, time_text
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Point:
-    """Keep the window and readout attached to each clickable event."""
+    """Keep the window and readout attached to each marker."""
 
     window: str | None
     observation: ObservationKey
     event: DetectorEvent
-    tooltip: str = field(compare=False)
+    tooltip: str
 
 
 def event_point_tooltip(x: float, y: float, data: Point) -> str:
@@ -54,7 +54,7 @@ def event_points(
                     f"Recording {key.recording_id} · "
                     f"Window {window or 'Full recording'}",
                     f"ROI {key.roi_id} · {key.readout}",
-                    f"Time {time_text(event.time_s, unit)} · "
+                    f"Sample {event.sample} · Time {time_text(event.time_s, unit)} · "
                     f"Value {event.value:.6g} {detector.unit}",
                 ]
                 if threshold is not None:
@@ -70,7 +70,11 @@ def event_points(
                 cycle = str(event.cycle) if event.cycle is not None else "unassigned"
                 lines.append(f"Segment {event.segment} · Cycle {cycle}")
                 if event.censored:
-                    lines.append("Censored")
+                    lines.append(
+                        "Censored · unconfirmed"
+                        if event.confirmed_s is None
+                        else "Censored"
+                    )
                 if event.confirmed_s is not None:
                     lines.append(f"Confirmed at {time_text(event.confirmed_s, unit)}")
                 yield Point(

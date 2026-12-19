@@ -135,10 +135,8 @@ class ReadoutPlots(W.QWidget):
             for name, color in (("peak", style.peak), ("plateau", style.plateau))
         }
         self._hollow = pg.mkBrush(None)
-        self.focus = pg.ScatterPlotItem(size=17, pen=pen(style.focus, 2), brush=None)
-        for item in (self.markers, self.focus):
-            self.corrected.addItem(item)
-            item.setZValue(10)
+        self.corrected.addItem(self.markers)
+        self.markers.setZValue(10)
         self.points: list[Point] = []
         self._regions: list[tuple[Any, ...]] = []
         self._marks: list[Any] = []
@@ -301,14 +299,18 @@ class ReadoutPlots(W.QWidget):
             else:
                 result = measured.result
                 results.append(result)
-                state = (
-                    f"{result.peak.n_events} peak events"
-                    if result.peak.n_events is not None
-                    else result.peak.status.description
-                )
+                # Counts in the export include crossings even when hidden.
+                before = len(self.points)
                 self.points.extend(
                     event_points(result, window, model.preferences, model.time_unit)
                 )
+                if result.peak.n_events is None:
+                    state = result.peak.status.description
+                elif "events" not in model.preferences.layers:
+                    state = "markers hidden"
+                else:
+                    shown = len(self.points) - before
+                    state = "1 marker shown" if shown == 1 else f"{shown} markers shown"
             labels.append(f"{name} · {state}")
         self.title.setText(f"{self.spec.label}    |    " + "     ".join(labels))
         unit = f" ({results[0].baseline.unit})" if results else ""
@@ -360,7 +362,6 @@ class ReadoutPlots(W.QWidget):
                 plot.getViewBox().updateAutoRange()
                 self._scaled.add(plot)
             plot.enableAutoRange(axis="y", enable=fit_y)
-        self.focus.clear()
         shapes = {"maximum": "t1", "minimum": "t", "up": "s", "down": "o"}
         plateau = {"maximum": "star", "minimum": "d", "up": "+", "down": "x"}
         self.corrected.getViewBox().setToolTip("")

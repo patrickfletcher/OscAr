@@ -48,9 +48,14 @@ Read the solid line on the left axis and the dash-dot line on the right.
 Each axis has its own scale.
 
 Choose **Event points…** to show crossings or points from the plateau detector.
-Hover over a point to see the window, ROI, time, threshold and cycle.
+This opens the separate plots if you were comparing readouts in the overlay.
+The count above each plot gives the number of markers shown per window.
+The summary below the plots reports the peak detector's measurements.
+
+Hover over a point to see its window, ROI, sample, time, threshold and cycle.
 **Cycle unassigned** means the detector assigned no cycle number to that point.
-Click the point to select its window and readout.
+You can inspect points in other windows without changing the window or
+readout you selected. Use the **Window** and **Readout** lists to change them.
 
 OscarKit remembers display choices for each saved project on your computer.
 Changing **View** leaves the project's measurements and export settings alone.
@@ -118,8 +123,9 @@ trace. The [glossary](glossary.md) defines the adaptive peak.
 
 A complete cycle runs from one confirmed trough to the next, with a confirmed
 peak in between. Its amplitude is the peak value minus the average of those
-two troughs. With **Show crossings** selected, the extra points show where
-the signal crosses a chosen fraction of that amplitude above the troughs.
+two troughs. In **Event points…**, check **Upward crossings** and
+**Downward crossings**. The extra points show where the signal crosses
+a chosen fraction of that amplitude above the troughs.
 The default is halfway up the pulse. A crossing time can fall between two
 recorded samples.
 

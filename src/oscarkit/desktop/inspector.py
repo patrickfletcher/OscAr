@@ -35,7 +35,6 @@ from .jobs import BackgroundCompute
 from .model import ComputeService, InspectorModel, ModelEvent, Navigation
 from .overlay import ReadoutOverlay
 from .plots import ReadoutPlots
-from .points import Point
 from .preferences import RecordingView, time_text
 from .sources import MappingOptions, read_path
 from .style import PlotStyle
@@ -136,10 +135,8 @@ class Inspector(W.QMainWindow):
             "Subtract constant",
             BaselineSettings(fit=PolynomialFit(), correction="subtract"),
         )
-        self.crossings = W.QCheckBox("Show crossings")
         edits.addWidget(W.QLabel("Baseline"))
         edits.addWidget(self.baseline)
-        edits.addWidget(self.crossings)
         points = W.QPushButton("Event points…")
         points.clicked.connect(self.view_menu.show_points.trigger)
         edits.addWidget(points)
@@ -165,22 +162,10 @@ class Inspector(W.QMainWindow):
         self.summary.setWordWrap(True)
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
-        self.events = W.QComboBox()
-        self.events.setAccessibleName("Selected event")
-        self.detail = W.QLabel()
-        self.detail.setWordWrap(True)
-        self.detail.setTextFormat(Qt.TextFormat.PlainText)
-        event_row = W.QHBoxLayout()
-        event_row.addWidget(W.QLabel("Event"))
-        event_row.addWidget(self.events)
-        event_row.addWidget(self.detail, 1)
-        layout.addLayout(event_row)
         self.baseline.currentIndexChanged.connect(self._set_baseline)
         self.add_window_button.clicked.connect(lambda: self._edit_window(add=True))
         self.edit_window_button.clicked.connect(lambda: self._edit_window())
         self.exclude_button.clicked.connect(self._exclude_roi)
-        self.crossings.toggled.connect(self._crossings)
-        self.events.currentIndexChanged.connect(self.show_event)
         self._update_controls()
 
     @property
@@ -284,7 +269,6 @@ class Inspector(W.QMainWindow):
             plots = ReadoutPlots(spec, index, self.plot_style)
             self.plots[spec.key] = plots
             self.trace_layout.addWidget(plots, 1)
-            plots.markers.sigClicked.connect(self._select_marker)
             for plot in plots.panels:
                 if plot is not self.time_axis:
                     plot.setXLink(self.time_axis)
@@ -299,10 +283,6 @@ class Inspector(W.QMainWindow):
         if self.overlay and not self.overlay.isHidden():
             return self.overlay.raw.plot
         return next(iter(self.plots.values())).raw
-
-    def _crossings(self, checked: bool) -> None:
-        for kind in ("up", "down"):
-            self.view_menu.options[kind].setChecked(checked)
 
     def _display_changed(self) -> None:
         if self.model is None:
@@ -397,8 +377,6 @@ class Inspector(W.QMainWindow):
             self._capture()
             self._displayed = s.recording_id
         layers = model.preferences.layers
-        with QSignalBlocker(self.crossings):
-            self.crossings.setChecked({"up", "down"} <= layers)
         overlay = self.overlay is not None and "overlay" in layers
         if self.overlay:
             self.overlay.setVisible(overlay)
@@ -673,7 +651,7 @@ class Inspector(W.QMainWindow):
             return
         s = model.selection
         arrivals, self._arrivals = self._arrivals, {}
-        # A peer completing does not change the foreground or its event list.
+        # A peer completing does not change the foreground or its markers.
         changed = set()
         for key, plots in self.plots.items():
             if not arrivals or s.roi_id in arrivals.get(key, ()):
@@ -694,24 +672,6 @@ class Inspector(W.QMainWindow):
         if s.readout not in changed:
             return
         self._update_controls()
-        active = self.plots[s.readout]
-        previous = self.events.currentData()
-        with QSignalBlocker(self.events):
-            self.events.clear()
-            for point in active.points:
-                if point.window != s.window_id:
-                    continue
-                e = point.event
-                self.events.addItem(
-                    f"{e.detector.capitalize()} · {e.kind} · "
-                    f"{time_text(e.time_s, model.time_unit)}",
-                    point,
-                )
-                if point == previous:
-                    self.events.setCurrentIndex(self.events.count() - 1)
-        self.detail.clear()
-        self.detail.setToolTip("")
-        self.show_event(self.events.currentIndex())
         measured = model.current
         if measured is None:
             text = (
@@ -754,33 +714,8 @@ class Inspector(W.QMainWindow):
         status = peak.status.description.rstrip(".")
         if skipped := peak.n_unanalyzed_segments:
             status += f"  ·  {skipped} of {len(peak.segments)} segments skipped"
-        return f"{samples}{counts}  ·  {status}  ·  {timing}{smoothing}"
-
-    def _select_marker(self, _item: object, points: list[Any], _event: object) -> None:
-        if len(points) and self.model:
-            point: Point = points[0].data()
-            self.model.select(window_id=point.window, readout=point.observation.readout)
-            for i in range(self.events.count()):
-                if self.events.itemData(i) == point:
-                    self.events.setCurrentIndex(i)
-                    break
-
-    def show_event(self, index: int) -> None:
-        """Show the original sample and confirmation for the selected event."""
-        point = self.events.itemData(index)
-        if not isinstance(point, Point) or not self.model:
-            return
-        e = point.event
-        self.plots[point.observation.readout].focus.setData([e.time_s], [e.value])
-        confirmation = (
-            "unconfirmed"
-            if e.confirmed_s is None
-            else f"confirmed at {time_text(e.confirmed_s, self.model.time_unit)}"
-        )
-        self.detail.setToolTip(point.tooltip)
-        self.detail.setText(
-            f"Sample {e.sample}  ·  value {e.value:.6g}  ·  {confirmation}"
-            + ("  ·  censored" if e.censored else "")
+        return (
+            f"{samples}Peak detector  ·  {counts}  ·  {status}  ·  {timing}{smoothing}"
         )
 
     def choose_export(self) -> None:

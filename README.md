@@ -2,7 +2,7 @@
 
 OscarKit lets you open a fluorescence recording, pick a region of interest
 (ROI) and inspect the peaks in its trace. You can see a mark you made during
-acquisition, select a detected peak and find that same point in a table you
+acquisition, hover over a detected peak and find that same point in a table you
 can open in Excel. The desktop and Python use the same calculation. Each
 export also includes plateau states, and the power spectrum of the trace on
 request.

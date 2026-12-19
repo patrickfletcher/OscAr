@@ -69,6 +69,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- Hover over a marker to inspect its sample and confirmation time.
+  The selected window and readout stay in place. **Event points…** shows
+  the separate readouts and controls each crossing direction. It replaces
+  the event list and **Show crossings** checkbox.
 - The inspector breaks lines at skipped sample times even with a longer
   analysis gap limit. Plot menus no longer offer transformations that can
   change a curve under its event markers.
