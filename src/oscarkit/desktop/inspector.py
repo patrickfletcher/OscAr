@@ -209,18 +209,19 @@ class Inspector(W.QMainWindow):
         self._space_for_window = False
         self.add_window_button = W.QPushButton("Add window…")
         self.edit_window_button = W.QPushButton("Edit window…")
+        self.exclude_window_button = W.QPushButton("Exclude window…")
         self.exclude_button = W.QPushButton("Exclude ROI…")
         self.edit_window_button.setToolTip(
             "Edit bounds, label the condition or exclude the window for all ROIs"
         )
-        self.exclude_button.setToolTip(
-            "Exclude the selected ROI in this window for all readouts"
-        )
         for button in (
             self.add_window_button,
             self.edit_window_button,
+            self.exclude_window_button,
             self.exclude_button,
         ):
+            # Keep the time fields in place when Include replaces Exclude.
+            button.setMinimumWidth(button.sizeHint().width())
             edits.addWidget(button)
         self.bounds = BoundsEditor()
         self.bounds.entered.connect(self._trim)
@@ -236,7 +237,12 @@ class Inspector(W.QMainWindow):
         charts.addLayout(row)
         self.add_window_button.clicked.connect(lambda: self._edit_window(add=True))
         self.edit_window_button.clicked.connect(lambda: self._edit_window())
-        self.exclude_button.clicked.connect(self._exclude_roi)
+        self.exclude_window_button.clicked.connect(
+            lambda: self._toggle_inclusion(whole_window=True)
+        )
+        self.exclude_button.clicked.connect(
+            lambda: self._toggle_inclusion(whole_window=False)
+        )
 
     @property
     def draft(self) -> Draft | None:
@@ -525,6 +531,13 @@ class Inspector(W.QMainWindow):
                 Qt.KeyboardModifier.ControlModifier,
                 Qt.KeyboardModifier.AltModifier,
             )
+            # Qt also steps a focused tree or list on Alt+Up/Down.
+            if (
+                event.modifiers() == alt
+                and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)
+                and self.explorer.isAncestorOf(watched)
+            ):
+                return True
             step = {
                 (ctrl, Qt.Key.Key_Left): Navigation.PREVIOUS_WINDOW,
                 (ctrl, Qt.Key.Key_Right): Navigation.NEXT_WINDOW,
@@ -709,10 +722,8 @@ class Inspector(W.QMainWindow):
         has_window = not editing and self.model is not None
         self.add_window_button.setEnabled(has_window and self._space_for_window)
         self.edit_window_button.setEnabled(has_window)
-        self.exclude_button.setEnabled(
-            not editing and self.model is not None and self.model.window.include
-        )
         if draft is not None and self.model is not None:
+            self._inclusion_controls(self.model, enabled=not editing and not moving)
             name = (
                 draft.recording.source.filename
                 if self.project is None
@@ -735,26 +746,70 @@ class Inspector(W.QMainWindow):
                 draft, name = edited
                 self.model.apply(lambda _: draft, window_id=name)
 
-    def _exclude_roi(self) -> None:
+    def _inclusion_controls(self, model: InspectorModel, *, enabled: bool) -> None:
+        window, local = model.window, model.window_roi
+        active = model.draft.current.include
+        self.exclude_window_button.setText(
+            "Exclude window…" if window.include else "Include window"
+        )
+        self.exclude_window_button.setEnabled(enabled and active)
+        self.exclude_window_button.setToolTip(
+            "The recording is excluded."
+            if not active
+            else "Exclude this window for all ROIs and readouts."
+            if window.include
+            else "Include this window. Separate ROI exclusions still apply."
+        )
+        self.exclude_button.setText("Exclude ROI…" if local.include else "Include ROI")
+        blocked = ""
+        if not active:
+            blocked = "The recording is excluded."
+        elif not window.include:
+            blocked = "Include this window before changing an ROI."
+        elif not model.roi.include:
+            blocked = "This ROI is excluded throughout the recording."
+        self.exclude_button.setEnabled(enabled and not blocked)
+        action = "Exclude" if local.include else "Include"
+        self.exclude_button.setToolTip(
+            blocked
+            or f"{action} {local.roi_id} in {local.window_id} only, for all readouts."
+        )
+
+    def _toggle_inclusion(self, *, whole_window: bool) -> None:
         model = self.model
-        if model is None:
+        if model is None or not self._finish_bounds():
             return
-        roi, window = model.selection.roi_id, model.window.window_id
-        reason = model.draft.exclusion_reason(window, roi) or ""
+        window, local = model.window, model.window_roi
+        include = not (window.include if whole_window else local.include)
+        title = "Exclude window" if whole_window else "Exclude ROI"
+        target = (
+            f"{window.window_id} (all ROIs and readouts)"
+            if whole_window
+            else f"{local.roi_id} in {local.window_id} (all readouts)"
+        )
+        reason = ""
         while True:
-            reason, ok = W.QInputDialog.getText(
-                self,
-                "Exclude ROI",
-                f"Reason for excluding {roi} in {window} (all readouts)",
-                text=reason,
-            )
-            if not ok:
-                return
+            if not include:
+                reason, ok = W.QInputDialog.getText(
+                    self, title, f"Reason for excluding {target}", text=reason
+                )
+                if not ok:
+                    return
             try:
-                edited = model.draft.exclude(window, roi, reason)
-                break
+                if whole_window:
+                    edited = model.draft.set_window(
+                        replace(window, include=include, reason=reason.strip())
+                    )
+                else:
+                    edited = model.draft.set_window_roi(
+                        replace(local, include=include, reason=reason.strip())
+                    )
             except ValueError as exc:
-                W.QMessageBox.information(self, "Exclude ROI", str(exc))
+                W.QMessageBox.information(self, title, str(exc))
+                if include:
+                    return
+            else:
+                break
         model.apply(lambda _: edited)
 
     def _settings(self) -> None:

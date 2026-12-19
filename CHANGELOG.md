@@ -81,6 +81,13 @@ inspector that use the same calculation.
 
 ### Changed
 
+- **Exclude window…** and **Exclude ROI…** switch to **Include window**
+  and **Include ROI** after exclusion. Restore either after reopening a
+  project. A separate ROI exclusion survives restoring its window.
+  Alt+Up and Alt+Down no longer move the selection in the explorer.
+- `Draft.window_roi` returns the local decision for one window and ROI.
+  `Draft.exclude` keeps its notes. Restoring inclusion with no notes or
+  reason removes the local row from `window_rois.csv`.
 - Each project recording now starts with named windows from its protocol
   marks. A mark starts the next window. Without interior marks, **W1**
   covers the recording. **Edit window…** sets the condition and can exclude

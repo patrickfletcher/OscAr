@@ -8,7 +8,15 @@ from typing import ClassVar, Protocol, TypedDict, Unpack
 
 import numpy as np
 
-from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, Roi, export_results
+from oscarkit import (
+    Draft,
+    Project,
+    ProjectMeasurement,
+    RequestKey,
+    Roi,
+    WindowRoi,
+    export_results,
+)
 from oscarkit.model import Window
 from oscarkit.settings import BaselineSettings, PolynomialFit, ProjectSettings
 
@@ -178,13 +186,22 @@ class InspectorModel:
         return tuple(w.window_id for w in self.draft.windows)
 
     @property
+    def roi(self) -> Roi:
+        """Return the recording-wide decision for this ROI."""
+        return next(
+            r for r in self.draft.current.rois if r.roi_id == self.selection.roi_id
+        )
+
+    @property
+    def window_roi(self) -> WindowRoi:
+        """Return only the local decision, independent of broader exclusions."""
+        s = self.selection
+        return self.draft.window_roi(s.window_id, s.roi_id)
+
+    @property
     def parent_id(self) -> str | None:
         """Identify the immediate parent of the selected ROI."""
-        return next(
-            r.parent_id
-            for r in self.draft.current.rois
-            if r.roi_id == self.selection.roi_id
-        )
+        return self.roi.parent_id
 
     @property
     def comparison_rois(self) -> tuple[str, ...]:

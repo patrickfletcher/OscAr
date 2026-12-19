@@ -245,7 +245,13 @@ distinguish a local exclusion from one that spans a recording.
   parent is collapsed or the selected row scrolls out of sight.
 - Put the view commands over the plots. Put window edits on a separate
   line with **Start**, **End** and sample arrows. **Edit window…** also
-  accepts a boundary note, a condition and a window exclusion. Keep both edges draggable on the raw trace.
+  accepts a boundary note, a condition and a window exclusion. Keep both
+  edges draggable on the raw trace.
+- Each [inclusion button](../../docs/peaks.md#exclude-or-restore-measurements)
+  shows the next action for its own scope. Read its state from the draft
+  so a saved exclusion can be reversed without undo history. Keep local
+  decisions and notes when excluding a window. A broader exclusion
+  disables a narrower button and its tooltip explains why.
 - **Settings** groups the project measurement dialog and baseline shortcut
   separately from event point visibility. Give the often used dialogs a
   toolbar action too. Keep saving and export under **File**.
@@ -319,7 +325,9 @@ clock, with a 24-pixel target. Keep the time axis still while trimming.
 Stepping chooses an actual sample time. Dragging retains off-sample times.
 Hide the affected results until the edit is either measured or canceled.
 
-Text and numeric fields keep their own editing keys. Try this arrangement with
+Reserve Alt+Up and Alt+Down in the explorer so a focused list cannot
+interpret either as navigation. Text and numeric fields keep their own
+editing keys. Try this arrangement with
 a new user who follows one ROI across repeated exposures.
 
 Draw these layers in order on the corrected panel. When the detector

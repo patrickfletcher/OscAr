@@ -347,13 +347,35 @@ class Draft:
         return self._edit(replace(self._current, settings=settings))
 
     def exclude(self, window_id: str, roi_id: str, reason: str) -> Draft:
-        """Exclude an ROI in the named window, or update its reason."""
-        return self.set_window_roi(WindowRoi(window_id, roi_id, reason.strip()))
+        """Exclude an ROI in the named window, keeping any local notes."""
+        current = self.window_roi(window_id, roi_id)
+        return self.set_window_roi(
+            replace(current, include=False, reason=reason.strip())
+        )
+
+    def window_roi(self, window_id: str, roi_id: str) -> WindowRoi:
+        """Return the local decision, independent of broader exclusions."""
+        for row in self.current.window_rois:
+            if row.window_id == window_id and row.roi_id == roi_id:
+                return row
+        if not any(w.window_id == window_id for w in self.windows) or not any(
+            r.roi_id == roi_id for r in self.current.rois
+        ):
+            raise ProjectError("Choose an existing window and ROI.")
+        return WindowRoi(window_id, roi_id, include=True)
 
     def set_window_roi(self, decision: WindowRoi) -> Draft:
-        """Set the inclusion, reason and notes for an ROI in a window."""
+        """Set a local decision, omitting included rows without notes or a reason."""
+        key = decision.window_id, decision.roi_id
         rows = {(r.window_id, r.roi_id): r for r in self.current.window_rois}
-        rows[decision.window_id, decision.roi_id] = decision
+        if decision.include is True and not decision.reason and not decision.notes:
+            # Empty rows would incorrectly require a match on later re-import.
+            if key not in rows:
+                self.window_roi(*key)  # Check both IDs even for a no-op.
+                return self
+            del rows[key]
+        else:
+            rows[key] = decision
         return self._edit_recording(
             replace(self.current, window_rois=tuple(rows.values()))
         )

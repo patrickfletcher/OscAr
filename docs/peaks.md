@@ -134,18 +134,31 @@ positions, check the message below the plots.
 It suggests the first unused stretch. An excluded window still occupies
 its samples.
 
-Choose **Edit window…** to enter a **Condition** or exclude an entire
-window. Check **Exclude window for all ROIs and readouts** and enter
-an **Exclusion reason**. Clear the check to include it again.
-**Export result…** is unavailable for an excluded window.
-Choose **Save project**, then **Export project…** to keep the affected
-rows and their reasons. Their measurements are blank.
+Choose **Edit window…** to enter a **Condition** or change a boundary note.
 
 To move an edge past a protocol mark, choose **Edit window…**.
 Check **Allow crossing a protocol mark** and enter a **Boundary note**
 explaining why. You can then drag the edge past the mark.
 If a mark falls inside the window, **OK** requires both the check mark
 and the note. A mark exactly at either end needs no note.
+
+### Exclude or restore measurements
+
+Select the window and ROI first. Both buttons affect every readout.
+
+| What happened | Exclude and enter a reason | Restore later |
+| --- | --- | --- |
+| An object moved out of its ROI during this window | **Exclude ROI…** affects only that ROI in this window. | **Include ROI** |
+| A problem affected the whole exposure | **Exclude window…** affects every ROI in this window. | **Include window** |
+
+The same button restores measurements, even after you save and reopen the
+project. Restoring a window keeps any separate ROI exclusions.
+If both were excluded, choose **Include window** first, then **Include ROI**.
+The explorer shows which ROIs remain excluded. The summary gives the reason.
+
+**Export result…** is unavailable for an excluded selection.
+Choose **Save project**, then **Export project…** to keep excluded rows
+and their reasons. Their measurements are blank.
 
 ### Change measurement settings
 

@@ -426,6 +426,106 @@ def test_save_close_reopen_and_reimport_through_inspector(
         reopened.close()
 
 
+def test_restore_saved_exclusions_one_scope_at_a_time(
+    manufactured_project: Project, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Movement affects R2 in w2. A later window exclusion must leave that
+    # decision intact, even when both decisions are restored from disk.
+    import csv
+
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit import WindowRoi
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    W.QApplication.instance() or W.QApplication([])
+    view = Inspector(SynchronousCompute())
+    answers = iter(
+        [("", False), ("  ", True), ("Moved.", True), ("Bad solution.", True)]
+    )
+    prompts = []
+    errors = []
+
+    def answer(
+        _parent: object, title: str, prompt: str, **_: object
+    ) -> tuple[str, bool]:
+        prompts.append((title, prompt))
+        return next(answers)
+
+    monkeypatch.setattr(W.QInputDialog, "getText", answer)
+    monkeypatch.setattr(
+        W.QMessageBox, "information", lambda *args: errors.append(args[-1])
+    )
+    monkeypatch.setattr(
+        W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
+    )
+    try:
+        assert view.open_project(manufactured_project.path)
+        model = view.model
+        assert model is not None
+        model.select(recording_id="north", window_id="w2", roi_id="R2")
+        local = WindowRoi("w2", "R2", include=True, notes="Check motion.")
+        model.apply(lambda d: d.set_window_roi(local))
+        before = model.draft
+        view.exclude_button.click()
+        assert model.draft is before
+        view.exclude_button.click()
+        assert len(errors) == 1
+        assert "reason" in errors[0]
+        assert view.exclude_button.text() == "Include ROI"
+        assert prompts[-1][0] == "Exclude ROI"
+        assert "R2" in prompts[-1][1]
+        assert "w2" in prompts[-1][1]
+        assert model.draft.exclusion_reason("w2", "R2") == "Moved."
+        assert model.draft.exclusion_reason("w1", "R2") is None
+        assert model.draft.exclusion_reason("w2", "R1") is None
+        view.exclude_window_button.click()
+        assert prompts[-1][0] == "Exclude window"
+        assert "w2" in prompts[-1][1]
+        assert "all ROIs" in prompts[-1][1]
+        assert not view.exclude_button.isEnabled()
+        assert model.draft.exclusion_reason("w2", "R1") == "Bad solution."
+        model.save()
+
+        assert view.open_project(manufactured_project.path)
+        model = view.model
+        assert model is not None
+        assert not model.draft.can_undo
+        model.select(recording_id="north", window_id="w2", roi_id="R2")
+        assert view.exclude_window_button.text() == "Include window"
+        view.exclude_window_button.click()
+        assert view.exclude_window_button.text() == "Exclude window…"
+        assert view.exclude_button.isEnabled()
+        assert view.exclude_button.text() == "Include ROI"
+        assert "Moved." in view.summary.text()
+        assert "Bad solution." not in view.summary.text()
+        model.save()
+        with (model.export(tmp_path / "results") / "features.csv").open(
+            encoding="utf8"
+        ) as stream:
+            excluded = [
+                (r["window_id"], r["roi_id"], r["readout_key"], r["exclusion_reason"])
+                for r in csv.DictReader(stream)
+                if r["recording_id"] == "north" and r["status"] == "excluded"
+            ]
+        assert sorted(excluded) == [
+            ("w2", "R2", key, "Moved.") for key in ("intensity", "ratio")
+        ]
+        view.exclude_button.click()
+        assert view.exclude_button.text() == "Exclude ROI…"
+        assert view.result is not None
+        assert len(prompts) == 4
+        model.save()
+        saved = Project.open(manufactured_project.path).draft.select_recording("north")
+        assert saved.current.window_rois == (local,)
+        assert saved.exclusion_reason("w2", "R2") is None
+    finally:
+        view.close()
+
+
 def test_edit_bounds_preserves_window_condition_and_exclusion(
     manufactured_project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:

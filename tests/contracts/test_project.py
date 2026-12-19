@@ -23,6 +23,7 @@ from oscarkit import (
     Recording,
     RequestKey,
     Roi,
+    WindowRoi,
     analyze,
     create_example,
 )
@@ -400,6 +401,43 @@ def test_recovery_preserves_external_edit_and_journal(
     windows.write_bytes(recoverable)
     assert not project.save(pending).dirty
     assert Project.open(project.path).draft.exclusions == pending.exclusions
+
+
+def test_restoring_an_roi_leaves_only_meaningful_decisions(tmp_path: Path) -> None:
+    # The replacement omits R2. Only a note or an exclusion needs a match.
+    axis = [0, 1, 2]
+    signals = {"R1": [0, 1, 2], "R2": [2, 1, 0]}
+    rec = Recording.from_arrays(axis, {"a": signals}, recording_id="example")
+    replacement = Recording.from_arrays(
+        axis, {"a": {"R1": signals["R1"]}}, recording_id="example"
+    )
+    mapping = {"R1": "R1", "R2": None}
+    draft = Draft.start(rec)
+    included = WindowRoi("W1", "R2", include=True)
+    assert draft.set_window_roi(included) is draft
+    with pytest.raises(ProjectError, match="existing window and ROI"):
+        draft.set_window_roi(replace(included, roi_id="missing"))
+
+    excluded = draft.exclude("W1", "R2", "Movement.")
+    with pytest.raises(ProjectError, match="Map R2"):
+        excluded.reimport_recording(replacement, roi_mapping=mapping)
+    restored = excluded.set_window_roi(included)
+    assert restored.current.window_rois == ()
+    assert not restored.dirty
+    assert restored.undo().exclusion_reason("W1", "R2") == "Movement."
+    assert (
+        restored.reimport_recording(replacement, roi_mapping=mapping).recording
+        == replacement
+    )
+
+    annotated = draft.set_window_roi(replace(included, notes="Check motion."))
+    excluded = annotated.exclude("W1", "R2", "Movement.")
+    assert excluded.window_roi("W1", "R2").notes == "Check motion."
+    saved = Project.create(tmp_path / "saved", annotated)
+    with pytest.raises(ProjectError, match="Map R2"):
+        Project.open(saved.path).draft.reimport_recording(
+            replacement, roi_mapping=mapping
+        )
 
 
 def test_reimport_reorders_named_rois_and_requires_explicit_mapping(

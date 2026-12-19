@@ -79,6 +79,11 @@ Keep the practice recording open. Check the [initial windows](import.md#check-th
 | **W1**, **R2** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
 | **W2**, **R2** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
 
+To restore **R2** in **W1**, select both and choose **Include ROI**.
+The summary returns to zero complete cycles. Choose **Save project** to
+keep the change. See [Exclude or restore measurements](peaks.md#exclude-or-restore-measurements)
+for exclusions that affect a whole window.
+
 Keep the entire project folder together. It contains the samples and your edits.
 You can reopen it even if you move the original workbook.
 

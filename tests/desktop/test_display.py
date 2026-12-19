@@ -63,9 +63,16 @@ def test_keyboard_and_local_view_round_trip(
         # The first window spans minutes 1 to 17. Its edges stay in seconds.
         assert first.getRegion() == (60, 1020)
         QTest.keyClick(view, Qt.Key.Key_Right, ctrl)
-        QTest.keyClick(view.explorer.rois, Qt.Key.Key_Down, ctrl)
+        tree = view.explorer.rois
+        tree.setFocus()
+        QTest.keyClick(tree, Qt.Key.Key_Down, ctrl)
         assert model.selection.window_id == "w2"
         assert model.selection.roi_id == "R2"
+        # Qt's default tree navigation also accepts modified arrows.
+        for arrow in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            QTest.keyClick(tree, arrow, alt)
+            assert tree.currentItem() is view.explorer.roi_items["R2"]
+            assert model.selection.roi_id == "R2"
         assert plots.guides.regions[0][0] is first
         assert plots._context["R2"][0].getData()[0] is None
         for roi in ("R1", "R3"):

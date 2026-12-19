@@ -62,7 +62,7 @@ the screen and the corresponding test in the table above.
 | Display and navigation | Fit A, fit all, hide **Explorer**, compare separate and overlaid traces. Toggle **Detector panel** and **Spectrum** independently. | Can you identify the selected window, its other exposures and the signal used for each point? |
 | Measurement settings | Preview a change to the ratio baseline or smoothing. Check intensity, switch windows, revert, then apply and undo. | Is it clear which readout changes and which settings affect the project? |
 | Underlying measurement | Trace one event back to a detector sample and one spectral peak back to its frequency bin. Compare with the interrupted and flat controls. | Can you explain a gap or missing value from the displayed evidence? Check values against the library and export. |
-| Curation | Trim both edges, check a mark crossing on the workbook, then exclude one ROI in one window. | Is the scope of each change clear before accepting it? |
+| Curation | Trim both edges and check a mark crossing on the workbook. Exclude an ROI, then its window. Restore just the window. | Is the scope of each change clear before accepting it? Can you find the remaining exclusion? |
 | Single recording and saved project | Start with the practice recording. Export one readout, save a project and reopen it. Compare a preview, applied settings, saved settings and local view choices. | Can you predict which observations, settings and exclusions the next export will contain? |
 
 Run the last pass separately with a disposable project. Follow the
@@ -81,7 +81,8 @@ uv run oscarkit-inspect .scratch/inspector-cohort
 
 1. In **Run-01**, expand **R1** and select **R8**. The first recording has
    seven top-level ROIs and three children each. Ctrl+Down should take
-   you to **R9**. Press Ctrl+Up to return.
+   you to **R9**. Press Alt+Up and Alt+Down with the tree focused.
+   Neither should move the selection. Press Ctrl+Up to return.
 2. Select **W2**, then **W4**. Both say **Low**. Only the first excludes
    R8. Hover over its tree row in W2 for the reason. Check that W4 has
    a measurement for R8. Check both summaries.

@@ -176,13 +176,14 @@ def reconcile_source(
         form.addRow(W.QLabel("ROI matches to confirm: " + ", ".join(plan.ambiguous)))
     choices = {}
     targets = sorted({column.roi_id for column in recording.columns})
-    excluded = {e.roi_id for e in draft.exclusions}
+    # Re-import needs a target for local notes as well as exclusions.
+    local = {row.roi_id for row in draft.current.window_rois}
     for roi in sorted(set(plan.missing) | set(plan.ambiguous)):
         choice = W.QComboBox()
         choice.addItem("Choose a match")
         for target in targets:
             choice.addItem(target, target)
-        if roi not in excluded:
+        if roi not in local:
             choice.addItem("Accept removal")
         choices[roi] = choice
         form.addRow(f"Match {roi} to", choice)

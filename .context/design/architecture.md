@@ -349,13 +349,19 @@ in the user's configuration folder, keyed by project.
 | Recording inclusion | `recordings.csv` | Excluding a recording needs a reason | Working |
 | Window bounds, condition and inclusion | `windows.csv` | The bounds apply to all ROIs. The notes say why the bounds are where they are. Excluding a window needs a reason. | Working |
 | ROI parent and inclusion | `rois.csv` | Excluding an ROI excludes it in every window of the recording, with a reason | Working |
-| ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason | Working |
+| ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason. An included ROI can have a note. | Working |
 | Sample exclusion | `sample_exclusions.csv` | A closed time span, or a number of samples after every acquisition gap, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | Working |
 
 An observation is included when its recording, window, ROI and ROI in that
 window are all included. Inclusion is the same for every readout. A narrower
 scope never re-includes what a broader one excludes. The desktop can still
 show excluded data for inspection, and exports keep it out with its reason.
+
+`Draft.window_roi(window_id, roi_id)` returns the local decision alone.
+The default is included. `Draft.exclude` preserves local notes.
+Use `set_window_roi` to restore inclusion and clear the exclusion reason.
+An included decision without notes or a reason needs no saved row.
+An empty row would require a match for an otherwise removable ROI on re-import.
 
 **Draft and save.** One project draft holds the settings and the curation of
 every recording, with undo and redo across them. Each edit validates its
