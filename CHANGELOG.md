@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- **View → Reference spectrum** shows the spectral peak, search range and
+  named bands alongside the traces. A gap that prevents baseline fitting
+  now has an explanation above the plot.
+  [Check the selected window](docs/spectrum.md#check-the-selected-window)
+
 - **Measurement settings…** previews the baseline, detector input and both
   detectors for each readout. Sampling, support, spectrum and agreement
   settings apply across readouts. [Change measurement settings](docs/peaks.md#change-measurement-settings)

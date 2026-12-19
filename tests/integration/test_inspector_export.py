@@ -47,6 +47,11 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
             settings_file,
         )
         app.processEvents()
+        # The starter's clock is in minutes. The stored 0.01 Hz is 0.6 cycles/min.
+        assert "0.6 cycles/min" in view.summary.text()
+        for action in view.view_menu._units.actions():
+            if action.data() == "s":
+                action.trigger()
         assert "0.01 Hz" in view.summary.text()
         assert view.result is not None
         direct = analyze(view.result.observation, settings.for_readout("ratio"))

@@ -123,7 +123,9 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         monkeypatch.setattr(
             W.QFileDialog, "getOpenFileName", lambda *_: (str(path), "")
         )
-        file_menu = view.menuBar().actions()[0].menu()
+        # Qt 6.8 ties the Python menu wrapper to its action's lifetime.
+        file_action = view.menuBar().actions()[0]
+        file_menu = file_action.menu()
         assert isinstance(file_menu, W.QMenu)
         assert view.open_action in file_menu.actions()
 

@@ -5,6 +5,31 @@ strongest spectral component at 8 seconds. Sharp or double-peaked pulses
 put power at multiples of the repetition frequency. Check the original
 trace alongside the spectrum before assigning a period.
 
+## Check the selected window
+
+1. Choose **Window** and **ROI**. Choose **View → Reference spectrum**.
+   Each readout opens separately. The spectrum uses the longest segment of
+   the selected window, before detector smoothing.
+2. Find the hollow circle on the spectrum. **Peak period** gives the period
+   at that frequency. Compare it with the spacing between pulses on the
+   corrected signal. The crossing interval below the plots comes from the
+   peak detector.
+3. Check the shaded search range. Dashed edges mark named frequency bands.
+   Hover over the spectrum heading for limits and band availability.
+   Use [Measurement settings…](peaks.md#change-measurement-settings) to
+   preview a different target range or band.
+
+Choose **View → Time unit → min** to read frequency in cycles per minute.
+Otherwise the inspector uses hertz (Hz). The density scale changes with
+the frequency unit. The area under the curve stays the same.
+Zooming in on frequency leaves the trace times alone.
+
+If the circle is missing, read the reason above the spectrum.
+A gap can prevent baseline fitting and leave the spectrum blank.
+A flat signal can have zero power and still show a line at zero.
+
+## Calculate a spectrum in Python
+
 The Python function `estimate_spectrum` measures one ROI, readout and
 window at a time. It uses the same baseline correction as the detectors, on
 the window's reference segment: its longest segment. You can compute it

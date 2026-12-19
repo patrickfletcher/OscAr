@@ -33,7 +33,11 @@ It excludes an ROI in a window with a reason, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
 active result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
-keyboard navigation and local preferences. [Measurement settings](../../docs/peaks.md#change-measurement-settings)
+keyboard navigation and local preferences. The optional
+[reference spectrum](../../docs/spectrum.md#check-the-selected-window)
+shows the selected window's search range, named bands and spectral peak.
+Its frequency axes share zoom independently of source time.
+[Measurement settings](../../docs/peaks.md#change-measurement-settings)
 previews shared settings and each readout's processing. **Apply to draft**
 creates one undoable edit. **Save project** writes the draft.
 The [model](../../src/oscarkit/desktop/model.py)
@@ -187,6 +191,7 @@ An unsaved recording must apply or cancel before exporting.
 | Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
 | Context ROIs, baseline, detector input, censored points | Shown | Layers |
 | Event layers | Peak-detector maxima and minima | Which detector points to draw |
+| Reference spectrum | Hidden | Compare readouts in the selected window on separate plots |
 | Smooth line edges | On | Anti-aliasing changes the drawing only |
 | Plot theme | Light | The controls follow the system theme |
 | Per recording | Empty | Time range, whether the view follows the window, last window and ROI |

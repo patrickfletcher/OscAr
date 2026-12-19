@@ -18,7 +18,7 @@ from oscarkit.settings import (
     check_settings,
 )
 
-from .preferences import TIME_UNITS
+from .preferences import TIME_UNITS, frequency_scale
 
 type Control = W.QLineEdit | W.QComboBox | W.QCheckBox
 
@@ -147,8 +147,7 @@ class _Section(W.QGroupBox):
         self._read: dict[str, Callable[[], Any]] = {}
         self._advanced: set[str] = set()
         self._unit = unit
-        self._hz = 60.0 if unit == "min" else 1.0
-        self._frequency = "cycles/min" if unit == "min" else "Hz"
+        self._hz, self._frequency = frequency_scale(unit)
         defaults: dict[str, Any] = {
             f.name: f.default
             for fit in (PolynomialFit, AnchoredButterworthFit)

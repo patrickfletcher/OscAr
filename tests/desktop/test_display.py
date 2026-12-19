@@ -1,7 +1,9 @@
 """Exercise the desktop's display choices independently of project data."""
 
+import csv
 import os
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -11,8 +13,10 @@ import numpy as np
 import pytest
 from tests.desktop.traces import create_trace_project
 
-from oscarkit import Project
+from oscarkit import Draft, Project, Recording, export_results
 from oscarkit.desktop.model import ComputeService, SynchronousCompute
+from oscarkit.model import Window
+from oscarkit.settings import FrequencyBand
 
 if TYPE_CHECKING:
     from oscarkit.desktop import Inspector
@@ -152,6 +156,159 @@ def child_view(tmp_path: Path) -> Iterator["Inspector"]:
         view.rois.setCurrentIndex(view.rois.findData("R3"))
         app.processEvents()
         yield view
+    finally:
+        view.close()
+
+
+def test_reference_spectrum_and_export(child_view: "Inspector", tmp_path: Path) -> None:
+    # R3 repeats every 3 min in A. Its extra harmonic is at 2/3 cycles/min.
+    from PySide6.QtWidgets import QApplication
+
+    view = child_view
+    model = view.model
+    assert model is not None
+    plots = view.plots["ratio"]
+    assert view.plots["ratio"].spectrum is None
+    result = view.result
+    assert result is not None
+    folder = export_results(result, tmp_path / "bins", include_spectra=True)
+    with (folder / "spectra.csv").open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    frequencies = np.array([float(row["frequency_hz"]) for row in rows])
+    density = np.array([float(row["density"]) for row in rows])
+    view.overlay_button.click()
+    menu = view.view_menu
+    menu.options["spectrum"].trigger()
+    QApplication.processEvents()
+    spec = plots.spectrum
+    other = view.plots["intensity"].spectrum
+    assert spec is not None
+    assert other is not None
+    assert spec.plot.isVisible()
+    assert other.plot.isVisible()
+    assert rows[0]["density_unit"] in spec.caption.text()
+    np.testing.assert_allclose(spec.curve.getData(), (frequencies, density))
+    for action in menu._units.actions():
+        if action.data() == "min":
+            action.trigger()
+    # Bins become 60 times wider. The power in each bin stays the same.
+    np.testing.assert_allclose(spec.curve.getData(), (frequencies * 60, density / 60))
+    assert "cycles/min" in spec.caption.text()
+    assert "1 cycle/min" in view.summary.text()
+    assert spec.marker.getData()[0][0] == pytest.approx(1 / 3, abs=0.005)
+    assert spec.marker.getData()[1][0] == pytest.approx(max(density) / 60)
+    assert view.result is result
+    clock = view.time_axis.viewRange()[0]
+    spec.plot.setXRange(0.15, 0.45, padding=0)
+    QApplication.processEvents()
+    np.testing.assert_allclose(other.plot.viewRange()[0], [0.15, 0.45], atol=0.002)
+    np.testing.assert_allclose(view.time_axis.viewRange()[0], clock)
+    spec.plot.setYRange(1, 2, padding=0)
+    menu.fit.trigger()
+    assert spec.plot.viewRange()[1][0] <= 0
+    assert spec.plot.viewRange()[0][1] >= 5  # Nyquist on the 6 s sample clock.
+    saved = model.draft.settings_file
+    updated = replace(
+        saved.spectrum,
+        bands=(FrequencyBand(name="primary", low_hz=0.18 / 60, high_hz=0.43 / 60),),
+        target_hz=(0.1 / 60, 1 / 60),
+    )
+    model.preview_settings(replace(saved, spectrum=updated))
+    assert spec.search.getRegion() == pytest.approx([0.1, 1])
+    assert spec.bands[0].getRegion() == pytest.approx([0.18, 0.43])
+    assert "primary" in spec.caption.toolTip()
+    model.finish_settings(None)
+    assert not spec.bands[0].isVisible()
+    assert not model.draft.dirty
+
+
+def test_spectrum_distinguishes_an_interruption_from_zero(
+    child_view: "Inspector",
+) -> None:
+    # The missing part of R2 exceeds the 60 s interpolation limit. R3 is flat.
+    view = child_view
+    model = view.model
+    assert model is not None
+    view.view_menu.options["spectrum"].trigger()
+    plots = view.plots["ratio"]
+    spec = plots.spectrum
+    assert spec is not None
+    assert spec.peers["R1"].getData()[0] is not None
+    model.select(recording_id="controls", window_id="long", roi_id="R2")
+    assert plots.raw_line.getData()[0] is not None
+    assert spec.curve.getData()[0] is None
+    assert spec.marker.getData()[0] is None
+    assert spec.peers["R1"].getData()[0] is None
+    assert not spec.search.isVisible()
+    assert "gap exceeds" in view.summary.text()
+    assert "gap exceeds" in spec.caption.text()
+    model.select(roi_id="R3")
+    assert "0 complete cycles" in view.summary.text()
+    assert "zero" in spec.caption.text()
+    assert spec.marker.getData()[0] is None
+    assert spec.curve.getData()[0].size > 0
+    np.testing.assert_allclose(spec.curve.getData()[1], 0, atol=1e-20)
+
+
+def test_spectrum_zoom_with_late_and_missing_readouts(tmp_path: Path) -> None:
+    # A spans 90 s. Two cycles need at least 2/90 Hz, above the 1/50 Hz
+    # limit for five samples per cycle. There is no range to shade.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+
+    app = QApplication.instance() or QApplication([])
+    samples = np.arange(20)
+    wave = {"R1": np.sin(samples)}
+    slow = Recording.from_arrays(
+        samples * 10,
+        {"x": wave, "y": wave},
+        recording_id="slow",
+        sampling_interval_s=10,
+    )
+    fast = Recording.from_arrays(
+        samples, {"x": wave}, recording_id="fast", sampling_interval_s=1
+    )
+    draft = Draft.start(slow).set_window(Window(window_id="A", start_s=0, end_s=90))
+    draft = draft.set_window(Window(window_id="B", start_s=100, end_s=190))
+    project = Project.create(tmp_path / "clocks", draft.add_recording(fast))
+    view = Inspector(Mock(spec=ComputeService))
+    try:
+        assert view.open_project(project.path)
+        view.show()
+        view.view_menu.options["spectrum"].trigger()
+        model = view.model
+        assert model is not None
+        first = view.plots["x"].spectrum
+        assert first is not None
+        request = model.request("A", "R1", "x")
+        assert request is not None
+        assert model.accept(request.key, request.measure())
+        app.processEvents()
+        assert "No supported frequency range" in first.caption.text()
+        assert not first.search.isVisible()
+        assert "Search" not in first.caption.toolTip()
+        first.plot.setRange(xRange=(0.01, 0.03), yRange=(0.5, 1.5), padding=0)
+        for window, readout in (("A", "y"), ("B", "x")):
+            late = model.request(window, "R1", readout)
+            assert late is not None
+            assert model.accept(late.key, late.measure())
+            app.processEvents()
+            np.testing.assert_allclose(
+                first.plot.viewRange(), [[0.01, 0.03], [0.5, 1.5]]
+            )
+        model.select(recording_id="fast")
+        active = model.request(None, "R1", "x")
+        assert active is not None
+        assert model.accept(active.key, active.measure())
+        view.view_menu.fit.trigger()
+        app.processEvents()
+        # A missing y must not restore the old clock's 0.05 Hz limit.
+        assert first.curve.getData()[0][-1] == 0.5
+        assert first.plot.viewRange()[0][1] >= 0.5
     finally:
         view.close()
 

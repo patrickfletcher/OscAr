@@ -20,7 +20,7 @@ from oscarkit.io import (
     load_settings,
     reimport_channel_keys,
 )
-from oscarkit.model import Recording
+from oscarkit.model import ObservationKey, Recording
 from oscarkit.results import ObservationResult
 from oscarkit.settings import (
     BaselineSettings,
@@ -36,7 +36,7 @@ from .jobs import BackgroundCompute
 from .model import ComputeService, InspectorModel, ModelEvent, Navigation
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
-from .preferences import RecordingView, time_text
+from .preferences import RecordingView, frequency_scale, status_text, time_text
 from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
 from .style import PlotStyle
@@ -67,7 +67,7 @@ class Inspector(W.QMainWindow):
         self._grips: list[Grips] = []
         self._followed_window: str | None = None
         self.plot_style = PlotStyle()
-        self._arrivals: dict[str, set[str]] = {}
+        self._arrivals: dict[str, set[ObservationKey]] = {}
         self._fit_on_arrival = False
         self._redraw = QTimer(self)
         self._redraw.setSingleShot(True)
@@ -415,6 +415,8 @@ class Inspector(W.QMainWindow):
             self.time_axis.setXRange(float(t[0]), float(t[-1]), padding=0.02)
 
     def _fit_view(self, *, active: bool) -> None:
+        if self.model is None:
+            return
         # Explicit commands also reset clipped axes when scale locks are on.
         self.view_menu.follow.setChecked(active)
         # A fit includes later results for this selection, even when locked.
@@ -424,8 +426,13 @@ class Inspector(W.QMainWindow):
         if self.overlay and not self.overlay.isHidden():
             self.overlay.fit_y(bounds, refit=True)
         else:
+            first = next(iter(self.plots.values())).spectrum
+            if first and not first.plot.isHidden():
+                first.frequency_axis(self.model, refit=True)
             for plots in self.plots.values():
                 plots.fit_y(bounds, refit=True)
+                if plots.spectrum:
+                    plots.spectrum.fit_density()
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -478,7 +485,7 @@ class Inspector(W.QMainWindow):
             return
         if event.completed:
             obs = event.completed.observation
-            self._arrivals.setdefault(obs.readout, set()).add(obs.roi_id)
+            self._arrivals.setdefault(obs.readout, set()).add(obs)
             # Coalesce completions but clear superseded items on edits immediately.
             if isinstance(self.compute, BackgroundCompute):
                 if not self._redraw.isActive():
@@ -547,8 +554,16 @@ class Inspector(W.QMainWindow):
             self.bounds.display(model, window.start_s, window.end_s)
         for grips in self._grips:
             grips.show(model)
+        first_frequency = None
         for plots in self.plots.values():
+            new_panel = plots.spectrum is None
             plots.show_recording(model)
+            if plots.spectrum:
+                if first_frequency is None:
+                    first_frequency = plots.spectrum.plot
+                    plots.spectrum.frequency_axis(model)
+                elif new_panel:
+                    plots.spectrum.plot.setXLink(first_frequency)
         self.draw_results()
         # Keep the clock steady during trims, including repeated sample steps.
         changed_window = self._followed_window != s.window_id
@@ -866,13 +881,16 @@ class Inspector(W.QMainWindow):
         overlay = self.overlay is not None and not self.overlay.isHidden()
         changed = set()
         for key, plots in self.plots.items():
-            if not arrivals or s.roi_id in arrivals.get(key, ()):
+            completed = arrivals.get(key, set())
+            if not arrivals or any(obs.roi_id == s.roi_id for obs in completed):
                 plots.show_results(model)
                 changed.add(key)
             elif key in arrivals:
                 plots.show_context(model)
             else:
                 continue
+            if not overlay and "spectrum" in layers and plots.spectrum:
+                plots.spectrum.draw(model, key, completed)
             if not overlay and model.moving_bounds is None:
                 plots.fit_y(bounds, refit=self._fit_on_arrival or "fit_y" in layers)
         if not changed:
@@ -928,14 +946,20 @@ class Inspector(W.QMainWindow):
                 else " · too few adjacent intervals"
             )
             if period is not None
-            else f"Timing unavailable · {peak.timing.status.description}"
+            else f"Timing unavailable · {status_text(result, peak.timing.status)}"
         )
         samples = f"{obs.time_s.size} samples  ·  "
         cutoff = result.settings.detector_input.lowpass_cutoff_hz
-        smoothing = (
-            f"  ·  Detector low-pass {cutoff:g} Hz" if cutoff is not None else ""
-        )
-        status = peak.status.description.rstrip(".")
+        smoothing = ""
+        if cutoff is not None:
+            factor, frequency = frequency_scale(unit)
+            value = f"{cutoff * factor:g}"
+            if value == "1" and unit == "min":
+                frequency = "cycle/min"
+            smoothing = f"  ·  Detector low-pass {value} {frequency}"
+        status = status_text(result, peak.status).rstrip(".")
+        if peak.n_cycles is None:
+            return f"{samples}Peak detector  ·  {counts}  ·  {status}{smoothing}"
         if skipped := peak.n_unanalyzed_segments:
             status += f"  ·  {skipped} of {len(peak.segments)} segments skipped"
         return (

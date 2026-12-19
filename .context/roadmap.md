@@ -102,12 +102,11 @@ commit. A step that needs a library change says so.
 
 Use the [inspection examples](../tests/desktop/README.md) to review one ROI
 across two exposures, then try the interrupted and flat traces. Compare the
-same task in the prototype. Check which traces a researcher can identify at
-laptop size. The prototype's trace editing and measurement controls can
-proceed in the existing frame. Leave browser placement, the relative space
-for each plot and the default layers for visual review. Distinguish zooming
-out from selecting a full recording as a measurement when the project has
-named windows.
+same task in the prototype. At laptop size, trim each edge, preview settings
+and compare the detector input with the optional reference spectrum.
+Review browser placement, the space for each plot and which layers should
+open by default. Distinguish zooming out from selecting a full recording as
+a measurement when the project has named windows.
 
 ### Desktop curation
 
@@ -119,9 +118,6 @@ Edit windows and inclusion on the trace. Read the
 | --- | --- | --- |
 | Proposals, scopes and saving | Windows proposed from protocol marks and accepted explicitly. Inclusion at four scopes with reasons, and notes. **Save project** lists the pending changes before writing, and saves run off the main thread. | Each decision survives saving and reopening. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 
-If a moving bound needs a cheaper preview than a full calculation, add the
-deferred `steps` argument
-([deferred features](design/architecture.md#deferred-with-the-need-that-would-justify-each)).
 If a save still blocks, encode only the recordings that changed.
 
 ### Desktop spectra and availability
@@ -130,7 +126,7 @@ Show what was analyzed, what was not and why, and export from the desktop.
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Spectrum and availability | A spectrum panel with bands and the search range. Plateau states, segments, bridges and excluded spans. Blanks explained in place. | Each drawn element matches its exported record. Pending, failed, excluded, unavailable and zero-event states look different. |
+| Availability | Plateau states, segments, bridges and excluded spans. Blanks explained in place. | Each drawn element matches its exported record. Pending, failed, excluded, unavailable and zero-event states look different. |
 | Export | Export from the desktop in its own thread pool. The library also writes the feature table as `features.xlsx` on request, with the `excel` extra. Every string cell gets the data type `s`; otherwise openpyxl stores a string that starts with `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. The desktop responds at least as quickly as the prototype on a project of similar size. |
 
 ## After the desktop

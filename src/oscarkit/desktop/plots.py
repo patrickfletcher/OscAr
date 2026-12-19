@@ -15,7 +15,8 @@ from oscarkit.results import ObservationResult
 
 from .model import InspectorModel
 from .points import Point, event_point_tooltip, event_points
-from .preferences import TIME_UNITS
+from .preferences import TIME_UNITS, status_text
+from .spectrum import SpectrumPanel
 from .style import PlotStyle, pen
 
 type Array = NDArray[np.float64]
@@ -121,6 +122,8 @@ class ReadoutPlots(W.QWidget):
         self.title.setWordWrap(True)
         self.title.setStyleSheet("font-weight: 600; padding: 3px")
         layout = W.QVBoxLayout(self)
+        self._stack = layout
+        self.spectrum: SpectrumPanel | None = None
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
         layout.addWidget(self.title)
@@ -207,6 +210,9 @@ class ReadoutPlots(W.QWidget):
     def separate_input(self, visible: bool, unit: str) -> None:
         """Offer a separate detector panel while keeping events on the signal."""
         self.detector.setVisible(visible)
+        ticks = self.corrected.getAxis("bottom")
+        if ticks.style["showValues"] == visible:
+            ticks.setStyle(showValues=not visible)
         for plot in self.panels:
             axis = plot.getAxis("bottom")
             if axis.scale != 1 / TIME_UNITS[unit]:
@@ -232,6 +238,22 @@ class ReadoutPlots(W.QWidget):
         ):
             curve.opts["antialias"] = "smooth" in layers
         self.separate_input("separate" in layers, model.time_unit)
+        if "spectrum" in layers and self.spectrum is None:
+            self.spectrum = SpectrumPanel(
+                panel(self.plot_style), self.plot_style, self.index
+            )
+            # Keep all plots in one layout so they share the available height.
+            self._stack.addWidget(self.spectrum.caption)
+            self._stack.addWidget(self.spectrum.plot, 1)
+        if self.spectrum is not None:
+            self.spectrum.caption.setVisible("spectrum" in layers)
+            self.spectrum.plot.setVisible("spectrum" in layers)
+            # The last time plot also needs space for its ticks and axis title.
+            last = self.detector if "separate" in layers else self.corrected
+            for plot in (self.corrected, self.detector):
+                plot.setMinimumHeight(
+                    128 if "spectrum" in layers and plot is last else 90
+                )
         self.detector_line.setVisible("detector" in layers)
         self.baseline.setVisible("baseline" in layers)
         gap = model.analysis.settings_for(self.spec.key).sampling.max_gap_intervals
@@ -372,7 +394,7 @@ class ReadoutPlots(W.QWidget):
                     event_points(result, window, model.preferences, model.time_unit)
                 )
                 if result.peak.n_events is None:
-                    state = result.peak.status.description
+                    state = status_text(result, result.peak.status)
                 elif "events" not in model.preferences.layers:
                     state = "markers hidden"
                 else:
@@ -388,7 +410,8 @@ class ReadoutPlots(W.QWidget):
         ):
             name += f" · parent {parent} dashed"
         self.title.setText(f"{name}    |    " + "     ".join(labels))
-        unit = f" ({results[0].baseline.unit})" if results else ""
+        gap = "<br>" if "spectrum" in model.preferences.layers else " "
+        unit = f"{gap}({results[0].baseline.unit})" if results else ""
         for plot, role in (
             (self.corrected, "Corrected signal"),
             (self.detector, "Detector input"),

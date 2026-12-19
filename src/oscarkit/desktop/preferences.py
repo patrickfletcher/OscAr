@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Final
 
+from oscarkit.results import ObservationResult, Status
+
 DEFAULT_LAYERS: Final = frozenset(
     {
         "fit_y",
@@ -43,3 +45,20 @@ class RecordingView:
 def time_text(seconds: float, unit: str) -> str:
     """Label a time on the displayed scale."""
     return f"{seconds / TIME_UNITS[unit]:.6g} {unit}"
+
+
+def frequency_scale(time_unit: str) -> tuple[float, str]:
+    """Convert Hz for the settings, plots and measurement summary."""
+    return (60.0, "cycles/min") if time_unit == "min" else (1.0, "Hz")
+
+
+def status_text(result: ObservationResult, status: Status) -> str:
+    """Show the failed baseline when it prevented a downstream measurement."""
+    if (
+        status == Status.UPSTREAM_UNAVAILABLE
+        and result.support.reference_segment is None
+    ):
+        cause = result.baseline.status
+        if cause not in (Status.OK, Status.NOT_REQUESTED):
+            return cause.description
+    return status.description
