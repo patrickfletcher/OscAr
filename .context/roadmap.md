@@ -117,7 +117,6 @@ Change a setting and see its effect on the selected observation at once. Read
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Editor | A settings editor generated from `SETTING_FIELDS` for the baseline, detector input, detectors and spectrum, with one field for each shared setting. Display units convert to seconds and hertz. **Save** and **Revert**. | One shared value changed for two readouts appears in both detector inputs and in the exported settings. A value typed in minutes is stored in seconds. |
 | Live preview | `preview_settings` measures on a preview draft, and its results are labelled **Preview**. Reverting draws the saved result from the cache. | A changed setting redraws the selected observation within the budget. An export during a preview writes the saved settings. |
 
 If the preview misses its budget, profile it first. Then let `analyze` reuse a

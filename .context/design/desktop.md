@@ -33,7 +33,10 @@ It excludes an ROI in a window with a reason, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
 active result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
-keyboard navigation and local preferences. The [model](../../src/oscarkit/desktop/model.py)
+keyboard navigation and local preferences. [Measurement settings](../../docs/peaks.md#change-measurement-settings)
+edits the shared settings and each readout's processing. **Apply to draft**
+creates one undoable edit. **Save project** writes the draft.
+The [model](../../src/oscarkit/desktop/model.py)
 schedules measurements on one worker. The
 [desktop tests](../../tests/desktop/) check late results and navigation.
 The [inspector comparison](../../tests/integration/test_inspector_export.py)
@@ -170,8 +173,8 @@ edits a candidate value and calls `preview_settings`. The model then measures
 on a preview draft, which is never saved. Its request keys carry the
 candidate's settings identity, so preview and saved results share one cache
 without mixing. Results under a candidate are labelled **Preview**.
-**Save settings** writes through the project draft and names the readouts
-that change. Exports always use saved settings.
+**Apply to draft** names the affected readouts and recording count. Keep
+one save path for settings and curation. Project exports use saved settings.
 
 ### Display preferences
 
@@ -327,8 +330,7 @@ samples and axes. Include a short or interrupted window beside clearer
 examples. Show slow waves absorbed by the baseline, edge excursions, shifts in
 event timing and lost measurements. Distinguish display smoothing, detector
 smoothing and the baseline fit. When comparing spectra, state which input each
-used. One explicit **Save for this project** action names the affected
-readouts and recordings.
+used. **Apply to draft** names the affected readouts and recording count.
 
 ## Color and figure panels
 

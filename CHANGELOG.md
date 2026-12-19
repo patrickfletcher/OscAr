@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- **Measurement settings…** edits the baseline, detector input and both
+  detectors for each readout. Sampling, support, spectrum and agreement
+  settings apply across readouts. [Change measurement settings](docs/peaks.md#change-measurement-settings)
+
 - Select a window on a raw trace. Drag either edge, type its time or step
   by one recorded sample. [Edit a window](docs/peaks.md#edit-a-window)
 

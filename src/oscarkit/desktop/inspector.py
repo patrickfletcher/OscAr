@@ -37,6 +37,7 @@ from .model import ComputeService, InspectorModel, ModelEvent, Navigation
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView, time_text
+from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
 from .style import PlotStyle
 
@@ -95,6 +96,12 @@ class Inspector(W.QMainWindow):
             "Re-import source…", self.choose_reimport
         )
         edit_menu = self.menuBar().addMenu("Edit")
+        self.settings_dialog: SettingsDialog | None = None
+        self.settings_action = toolbar.addAction(
+            "Measurement settings…", self._settings
+        )
+        edit_menu.addAction(self.settings_action)
+        edit_menu.addSeparator()
         self.undo_action = edit_menu.addAction("Undo", self._undo)
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.redo_action = edit_menu.addAction("Redo", self._redo)
@@ -597,6 +604,7 @@ class Inspector(W.QMainWindow):
             and (pending or draft.dirty or self.project is None)
         )
         self.save_as_action.setEnabled(draft is not None)
+        self.settings_action.setEnabled(draft is not None and not moving)
         self.reimport_action.setEnabled(draft is not None)
         self.undo_action.setEnabled(draft is not None and draft.can_undo)
         self.redo_action.setEnabled(draft is not None and draft.can_redo)
@@ -640,6 +648,25 @@ class Inspector(W.QMainWindow):
             except ValueError as exc:
                 W.QMessageBox.information(self, "Exclude ROI", str(exc))
         model.apply(lambda _: edited)
+
+    def _settings(self) -> None:
+        model = self.model
+        if model is None or not self._finish_bounds():
+            return
+        dialog = SettingsDialog(
+            self, model.draft, model.selection.readout, model.time_unit
+        )
+        self.settings_dialog = dialog
+
+        def finish(code: int) -> None:
+            candidate = dialog.candidate
+            self.settings_dialog = None
+            if code == W.QDialog.DialogCode.Accepted and candidate is not None:
+                model.apply(lambda d: d.set_settings(candidate))
+            dialog.deleteLater()
+
+        dialog.finished.connect(finish)
+        dialog.open()
 
     def _set_baseline(self, index: int) -> None:
         if self.model:

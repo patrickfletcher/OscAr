@@ -1,0 +1,179 @@
+"""Read the candidate from real controls and check the saved settings and export."""
+
+import os
+from dataclasses import replace
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pytest
+from tests.desktop.traces import create_trace_project
+
+from oscarkit import Draft, Project, Recording, load_settings
+from oscarkit.settings import AnchoredButterworthFit, PolynomialFit, SectionNote
+
+if TYPE_CHECKING:
+    from oscarkit.desktop.settings import SettingsDialog
+
+
+def _enter(
+    dialog: "SettingsDialog", scope: str | None, section: str, name: str, value: str
+) -> None:
+    from PySide6 import QtWidgets as W
+
+    control = dialog.sections[scope, section].controls[name]
+    if isinstance(control, W.QComboBox):
+        index = control.findData(value)
+        assert index >= 0
+        control.setCurrentIndex(index)
+    else:
+        assert isinstance(control, W.QLineEdit)
+        control.setText(value)
+
+
+def test_shared_and_local_settings_follow_the_draft(tmp_path: Path) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    app = W.QApplication.instance() or W.QApplication([])
+    project = create_trace_project(tmp_path / "source")
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        view.show()
+        model = view.model
+        assert model is not None
+        for action in view.view_menu._units.actions():
+            if action.data() == "min":
+                action.trigger()
+        before = model.draft.settings_file
+        view.settings_action.trigger()
+        dialog = view.settings_dialog
+        assert dialog is not None
+        app.processEvents()
+        # Opening and reverting keep all values, including the non-decimal
+        # cutoff and grid interval in the original project.
+        assert dialog.candidate == before
+        _enter(dialog, "ratio", "baseline", "fit.method", "polynomial")
+        _enter(dialog, "ratio", "baseline", "fit.degree", "2")
+        _enter(dialog, "ratio", "peak", "reversal_fraction", "1.1")
+        assert not dialog.apply_button.isEnabled()
+        dialog.revert.click()
+        assert dialog.candidate == before
+        assert not dialog.apply_button.isEnabled()
+        _enter(dialog, "ratio", "baseline", "fit.method", "polynomial")
+        _enter(dialog, "ratio", "baseline", "fit.degree", "2")
+        _enter(dialog, "ratio", "detector_input", "lowpass_cutoff_hz", "0.75")
+        _enter(dialog, "ratio", "peak", "reversal_fraction", "0.25")
+        _enter(dialog, "ratio", "plateau", "up_threshold", "0.6")
+        # Two minutes allow a bridge of 120 s across an explicit exclusion.
+        _enter(dialog, None, "sampling", "bridge_max_s", "2")
+        _enter(dialog, None, "spectrum", "target_hz", "1, 10")
+        dialog.advanced.setChecked(True)
+        _enter(dialog, None, "sampling", "note", "Test both readouts")
+        assert dialog.apply_button.isEnabled(), dialog.message.text()
+        assert "intensity" in dialog.message.text()
+        dialog.apply_button.click()
+        app.processEvents()
+        assert model.draft.dirty
+        for readout in ("ratio", "intensity"):
+            m = model.measurement("A", "R1", readout)
+            assert m is not None
+            assert m.result is not None
+            assert m.result.settings.sampling.bridge_max_s == 120
+            assert m.result.settings.spectrum.target_hz == (1 / 600, 1 / 60)
+        updated = model.draft.settings_file
+        first, second = updated.readouts
+        assert first.baseline.fit == PolynomialFit(degree=2)
+        assert first.detector_input.lowpass_cutoff_hz == 0.75 / 60
+        assert first.peak.reversal_fraction == 0.25
+        assert first.plateau.up_threshold == 0.6
+        assert isinstance(second.baseline.fit, AnchoredButterworthFit)
+        assert second == before.readouts[1]
+        model.undo()
+        assert model.draft.settings_file == before
+        model.redo()
+        assert view.save_project()
+        assert Project.open(project.path).draft.settings_file == updated
+        exported = model.export(tmp_path / "export")
+        assert load_settings(exported / "project" / "settings.toml") == updated
+    finally:
+        if view.settings_dialog:
+            view.settings_dialog.reject()
+        if view.model and view.model.draft.dirty:
+            view.model.undo()
+        view.close()
+
+
+def test_start_from_one_readout_without_settings() -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop.settings import SettingsDialog
+
+    W.QApplication.instance() or W.QApplication([])
+    parent = W.QWidget()
+    # A declared 2 s interval limits a fixed cutoff to less than 0.25 Hz.
+    draft = Draft.start(
+        Recording.from_arrays(
+            [0, 2, 4],
+            {"x": {"R1": [3, 4, 3]}},
+            recording_id="trial",
+            sampling_interval_s=2,
+        )
+    )
+    # A slower file lacks the x channel. It cannot limit this readout.
+    draft = draft.add_recording(
+        Recording.from_arrays(
+            [0, 10, 20],
+            {"y": {"R1": [2, 3, 2]}},
+            recording_id="other",
+            sampling_interval_s=10,
+        )
+    )
+    draft = draft.set_settings(
+        replace(
+            draft.settings_file,
+            notes=(SectionNote(section="peak", readout="x", text=""),),
+        )
+    )
+    dialog = SettingsDialog(parent, draft, "x", "s")
+    assert dialog.candidate == draft.settings_file
+    _enter(dialog, "x", "baseline", "fit.method", "anchored_butterworth")
+    assert not dialog.apply_button.isEnabled()
+    _enter(dialog, "x", "baseline", "fit.transition_hz", "0.01")
+    _enter(dialog, "x", "baseline", "fit.max_interpolation_gap_s", "6")
+    _enter(dialog, "x", "baseline", "correction", "fractional")
+    _enter(dialog, "x", "detector_input", "smoothing", "spectrum_guided")
+    _enter(dialog, "x", "detector_input", "guide_multiplier", "-")
+    assert not dialog.apply_button.isEnabled()
+    _enter(dialog, "x", "detector_input", "smoothing", "fixed")
+    _enter(dialog, "x", "detector_input", "lowpass_cutoff_hz", "0.25")
+    assert "sampling limit" in dialog.message.text()
+    _enter(dialog, "x", "detector_input", "lowpass_cutoff_hz", "0.1")
+    assert "1 recording." in dialog.message.text()
+    assert "sampling limit" not in dialog.message.text()
+    bands = dialog.sections[None, "spectrum"].bands
+    bands.findChildren(W.QPushButton)[0].click()
+    for j, text in enumerate(("primary", "0.02", "0.1")):
+        item = bands.table.item(0, j)
+        assert item is not None
+        item.setText(text)
+    candidate = dialog.candidate
+    assert candidate is not None, dialog.message.text()
+    local = candidate.for_readout("x")
+    assert local.baseline.fit == AnchoredButterworthFit(
+        transition_hz=0.01, max_interpolation_gap_s=6
+    )
+    assert local.baseline.correction == "fractional"
+    assert local.detector_input.lowpass_cutoff_hz == 0.1
+    assert not local.detector_input.spectrum_guided
+    assert local.spectrum.bands[0].high_hz == 0.1
+    dialog.reject()
+    parent.close()

@@ -92,6 +92,27 @@ Two windows cannot share a sample. If the bounds return to their previous
 positions, check the message below the plots. To cross a protocol mark,
 choose **Edit bounds…**, allow the crossing and enter a boundary note.
 
+### Change measurement settings
+
+1. Choose **Measurement settings…**. Select the tab for the readout you
+   want to change. **Shared** affects every readout.
+2. Choose a **Baseline method** and **Correction**. A fit with no
+   correction shows the baseline and leaves the measured values on their
+   original scale.
+3. Choose **Detector smoothing** to change the input to both detectors.
+   **Fixed** needs a cutoff. Use the unit beside the field. With time in
+   minutes, 1 cycle/min equals 1/60 Hz.
+4. Check the readout names and the number of recordings affected.
+   **Revert** restores the settings from when you opened the dialog.
+   **Apply to draft** makes one edit. **Edit → Undo** reverses it.
+5. Choose **Save project** to keep the settings with the recordings.
+
+Under **Shared**, enter the shortest and longest target periods, separated
+by a comma. With time in minutes, `1, 10` covers periods from 1 to 10 min.
+Leave the range blank to remove the target. The target limits the search
+for the spectral peak. Each fixed band has its own frequency limits.
+**Advanced** shows additional parameters and space for a settings note.
+
 ### Choose a minimum range
 
 Two settings answer different questions. `minimum_range` decides whether
