@@ -24,11 +24,12 @@ from oscarkit.io import ColumnMapping, load_column_mapping
 
 def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> None:
     pytest.importorskip("PySide6")
-    pg = pytest.importorskip("pyqtgraph")
+    pytest.importorskip("pyqtgraph")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     folder = create_example(tmp_path / "starter")
     settings_file = tmp_path / "fixed.toml"
@@ -38,7 +39,7 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
     )
     settings = load_settings(settings_file)
     app = QApplication.instance() or QApplication([])
-    view = Inspector()
+    view = Inspector(SynchronousCompute())
     try:
         assert view.open_path(
             folder / "recording.xlsx",
@@ -50,11 +51,8 @@ def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> 
         assert view.result is not None
         direct = analyze(view.result.observation, settings.for_readout("ratio"))
         assert direct == view.result
-        lines = [
-            item.getData()[1]
-            for item in view.plot.listDataItems()
-            if isinstance(item, pg.PlotDataItem)
-        ]
+        plots = view.plots["ratio"]
+        lines = [plots.corrected_line.getData()[1], plots.detector_line.getData()[1]]
         np.testing.assert_array_equal(lines[0], direct.baseline.corrected)
         np.testing.assert_allclose(lines[1], direct.prepared.values)
         assert not np.allclose(lines[0], lines[1])
@@ -70,11 +68,12 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, filename: str
 ) -> None:
     pytest.importorskip("PySide6")
-    pg = pytest.importorskip("pyqtgraph")
+    pytest.importorskip("pyqtgraph")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     app = QApplication.instance() or QApplication([])
     folder = create_example(tmp_path / "starter")
@@ -95,7 +94,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         text=True,
     )
     script_export = Path(measured.stdout.strip())
-    view = Inspector()
+    view = Inspector(SynchronousCompute())
     try:
         assert view.open_path(
             folder / filename,
@@ -121,27 +120,27 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
             assert list(csv.DictReader(stream)) == rows
         rows = [row for row in rows if row["detector"] == "peak"]
         view.crossings.setChecked(True)
-        xs, ys = view.markers.getData()
+        xs, ys = view.plots["ratio"].markers.getData()
         np.testing.assert_allclose(
             xs, [float(row["time_s"]) for row in rows], atol=1e-9
         )
         np.testing.assert_allclose(
             ys, [float(row["value"]) for row in rows], atol=1e-12
         )
-        assert [(e.kind, e.sample) for e in view.visible_events] == [
-            (r["kind"], int(r["sample_index"])) for r in rows
-        ]
+        assert [
+            (e.kind, e.sample) for e in (p.event for p in view.plots["ratio"].points)
+        ] == [(r["kind"], int(r["sample_index"])) for r in rows]
         view.events.setCurrentIndex(3)
-        chosen_x, chosen_y = view.selected_marker.getData()
+        chosen_x, chosen_y = view.plots["ratio"].focus.getData()
         assert chosen_x[0] == float(rows[3]["time_s"])
         assert chosen_y[0] == float(rows[3]["value"])
-        view.columns.setCurrentIndex(1)
+        view.rois.setCurrentIndex(1)
         control = view.result
         assert control is not None
         assert control.peak.status == "below_minimum_range"
-        assert len(view.markers.points()) == 0
+        assert len(view.plots["ratio"].markers.points()) == 0
         assert view.export_action.isEnabled()
-        view.columns.setCurrentIndex(0)
+        view.rois.setCurrentIndex(0)
 
         def fail(*args: object, **kwargs: object) -> None:
             raise ValueError("test rerun failed")
@@ -149,20 +148,21 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         monkeypatch.setattr("oscarkit.session.analyze", fail)
         view.baseline.setCurrentIndex(1)
         assert view.result is None
-        assert len(view.markers.points()) == 0
+        assert len(view.plots["ratio"].markers.points()) == 0
         assert not view.export_action.isEnabled()
         assert "test rerun failed" in view.summary.text()
-        (raw,) = [
-            item
-            for item in view.plot.listDataItems()
-            if isinstance(item, pg.PlotDataItem)
-        ]
+        plots = view.plots["ratio"]
+        assert plots.corrected_line.getData()[0] is None
+        assert plots.input_line.getData()[0] is None
+        raw = plots.raw_line
         times, values = raw.getData()
         np.testing.assert_array_equal(times, initial.observation.time_s)
         np.testing.assert_array_equal(values, initial.observation.values)
+        import pyqtgraph as pg  # type: ignore[import-untyped]
+
         marks = [
             item.value()
-            for item in view.plot.items()
+            for item in view.plots["ratio"].raw.items()
             if isinstance(item, pg.InfiniteLine)
         ]
         assert marks == [195.0]
@@ -176,11 +176,12 @@ def test_reopened_project_draws_and_exports_the_two_segments(
     tmp_path: Path, *, fractional: bool
 ) -> None:
     pytest.importorskip("PySide6")
-    pg = pytest.importorskip("pyqtgraph")
+    pytest.importorskip("pyqtgraph")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     times = [0, 15, 30, 45, 60, 150, 165, 180, 195, 210]
     csv_path = tmp_path / "pulses.csv"
@@ -208,27 +209,33 @@ def test_reopened_project_draws_and_exports_the_two_segments(
         Draft.start(rec, load_settings(settings_file)),
     )
     app = QApplication.instance() or QApplication([])
-    view = Inspector()
+    view = Inspector(SynchronousCompute())
     try:
         assert view.open_project(project.path)
         app.processEvents()
         result = view.result
         assert result is not None
-        lines = [
-            item.getData()
-            for item in view.plot.listDataItems()
-            if isinstance(item, pg.PlotDataItem)
-        ]
-        assert [t.tolist() for t, _ in lines] == [times, times[:5], times[5:]]
+        plots = view.plots["ratio"]
+        lines = [plots.corrected_line.getData(), plots.input_line.getData()]
+        # One explicit line break between the two five-sample segments.
+        for clock, values in lines:
+            np.testing.assert_equal(
+                clock, np.insert(np.array(times, dtype=float), 5, np.nan)
+            )
+            assert np.isnan(values[5])
         if fractional:
             expected = (np.array([4, 0, 4, 0, 4]) - 2.4) / 2.4
             assert (
                 view.baseline.currentData()
                 == load_settings(settings_file).for_readout("ratio").baseline
             )
-            assert view.plot.getAxis("left").labelText.endswith("(1)")
-            np.testing.assert_allclose(lines[0][1], np.tile(expected, 2))
-            np.testing.assert_allclose(lines[1][1], expected)
+            assert (
+                view.plots["ratio"].corrected.getAxis("left").labelText.endswith("(1)")
+            )
+            np.testing.assert_allclose(
+                lines[0][1], np.insert(np.tile(expected, 2), 5, np.nan)
+            )
+            np.testing.assert_allclose(lines[1][1][:5], expected)
         assert result.peak.n_cycles == 2
         assert result.peak.timing.crossing_to_crossing_mean_s is None
         output = export_results(result, tmp_path / "exports")

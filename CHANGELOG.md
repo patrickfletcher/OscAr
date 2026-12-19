@@ -55,7 +55,10 @@ inspector that use the same calculation.
   settings and curation, and optionally its samples.
 - The `oscarkit-inspect` desktop inspector. It opens a recording, the example
   or a project, adds and trims windows, excludes an ROI in a window with a
-  reason, undoes, saves, re-imports and exports.
+  reason, undoes, saves, re-imports and exports. Linked plots show the
+  raw samples, fitted baseline, corrected signal and detector input for
+  each readout. Measurements run in the background as you select recordings,
+  windows and ROIs.
 - A manufactured practice recording with a measurement script, and a
   walkthrough from a peak on screen to its row in Excel.
   [Walkthrough](docs/getting-started.md)

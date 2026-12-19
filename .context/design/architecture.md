@@ -58,7 +58,7 @@ its first caller exists.
 | `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
 | `export` | Column catalog and feature row (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
 | `project`, `session` | Project folder (`_project_files`), curation records and the project state (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. The file codec and the draft share the project state without importing each other. |
-| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working: the headless model and synchronous service. Next: connect the views and background jobs. |
+| `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working: headless model, linked readout plots and background measurements. Next: overlay, event display and preferences. |
 
 Dependencies point down this table. The desktop uses only the public API.
 The core installs NumPy and SciPy. The `excel` extra adds the workbook readers.

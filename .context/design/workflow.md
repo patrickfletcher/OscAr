@@ -7,7 +7,7 @@ Update when: the starter, a supported input layout, the meaning or scope of a sa
 ## Opening a recording
 
 **Open recording…** reads one Excel file or CSV into memory. The inspector
-opens on the full recording and shows the selected ROI and channel, the
+opens on the full recording and shows all readouts of the selected ROI, the
 protocol marks and the peak result. **Baseline** starts at **None** unless
 settings were supplied. Scripts and the desktop use the same reader.
 [Import guide](../../docs/import.md)

@@ -1,0 +1,37 @@
+"""Visual roles shared by the trace panels and comparison view."""
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPen
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlotStyle:
+    """Keep colors and redundant line and marker cues together."""
+
+    background: str = "#ffffff"
+    foreground: str = "#283d4c"
+    readouts: tuple[str, ...] = ("#116782", "#983b40", "#00785e", "#745192")
+    baseline: str = "#b36913"
+    detector: str = "#6a51a3"
+    context: str = "#afbdc6"
+    parent: str = "#455665"
+    excluded: str = "#af522b"
+    window: str = "#508e9f"
+    peak: str = "#b2182b"
+    plateau: str = "#2166ac"
+    focus: str = "#212a32"
+    marker_size: int = 9
+
+    def raw(self, index: int) -> QPen:
+        """Identify a readout by its title, color and line pattern."""
+        pattern = Qt.PenStyle.DashDotLine if index % 2 else Qt.PenStyle.SolidLine
+        return pen(self.readouts[index % len(self.readouts)], 1.7, pattern)
+
+
+def pen(color: str, width: float, pattern: Qt.PenStyle = Qt.PenStyle.SolidLine) -> QPen:
+    """Keep the line width in screen pixels under zoom."""
+    line = QPen(QColor(color), width, pattern)
+    line.setCosmetic(True)
+    return line

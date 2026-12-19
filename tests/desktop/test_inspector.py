@@ -20,6 +20,7 @@ def test_inspector_asks_for_an_undeclared_sampling_interval(
     from PySide6 import QtWidgets as W
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     W.QApplication.instance() or W.QApplication([])
@@ -35,7 +36,7 @@ def test_inspector_asks_for_an_undeclared_sampling_interval(
         return 2.5, True
 
     monkeypatch.setattr(W.QInputDialog, "getDouble", answer)
-    view = Inspector()
+    view = Inspector(SynchronousCompute())
     try:
         assert view.open_path(path, mapping)
         assert view.recording is not None
@@ -55,11 +56,12 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
     from PySide6.QtCore import QTimer
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = W.QApplication.instance() or W.QApplication([])
     folder = create_example(tmp_path / "example")
-    view = Inspector()
+    view = Inspector(SynchronousCompute())
 
     def accept_roles() -> None:
         dialog = W.QApplication.activeModalWidget()
@@ -106,13 +108,14 @@ def test_save_close_reopen_and_reimport_through_inspector(
     from PySide6.QtCore import QTimer
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = W.QApplication.instance() or W.QApplication([])
     folder = create_example(tmp_path / "example")
     source = folder / "recording.xlsx"
     project_path = tmp_path / "practice"
-    view = Inspector()
+    view = Inspector(SynchronousCompute())
 
     def check_excluded() -> None:
         assert view.result is None
@@ -146,7 +149,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         QTimer.singleShot(0, lambda: dialog().accept())
         dialog().accept()
 
-    reopened = Inspector()
+    reopened = Inspector(SynchronousCompute())
     try:
         assert view.open_path(
             source,
@@ -170,7 +173,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         assert first.observation.time_s.tolist() == list(range(30, 166, 15))
         assert any(e.sample == 4 and e.time_s == 75 for e in first.peak.events)
 
-        view.columns.setCurrentText("R2 · ratio")
+        view.rois.setCurrentText("R2")
         monkeypatch.setattr(
             W.QInputDialog, "getText", lambda *_, **__: ("Movement.", True)
         )
@@ -194,17 +197,17 @@ def test_save_close_reopen_and_reimport_through_inspector(
         )
         view.save_action.trigger()
         assert project_path.is_dir()
-        view.plot.setXRange(20, 180, padding=0)
+        view.time_axis.setXRange(20, 180, padding=0)
         assert view.close()
         monkeypatch.setattr(
             W.QFileDialog, "getExistingDirectory", lambda *_: str(project_path)
         )
         reopened.choose_project()
-        assert reopened.columns.currentText() == "R2 · ratio"
+        assert reopened.rois.currentText() == "R2"
         assert reopened.windows.currentData() == "First"
-        np.testing.assert_allclose(reopened.plot.viewRange()[0], (20, 180))
+        np.testing.assert_allclose(reopened.time_axis.viewRange()[0], (20, 180))
         assert "Movement." in reopened.summary.text()
-        reopened.columns.setCurrentText("R1 · ratio")
+        reopened.rois.setCurrentText("R1")
         assert reopened.result == first
         reopened.windows.setCurrentIndex(reopened.windows.findData("Second"))
         assert reopened.result == second
@@ -222,7 +225,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         )
         QTimer.singleShot(0, accept_reimport_rows)
         reopened.reimport_action.trigger()
-        reopened.columns.setCurrentText("R2 · ratio")
+        reopened.rois.setCurrentText("R2")
         reopened.windows.setCurrentIndex(reopened.windows.findData("First"))
         assert "Movement." in reopened.summary.text()
         reopened.save_action.trigger()
@@ -244,7 +247,7 @@ def test_edit_bounds_preserves_window_condition_and_exclusion(
     pytest.importorskip("PySide6")
     from PySide6 import QtWidgets as W
 
-    from oscarkit._session_dialogs import edit_window
+    from oscarkit.desktop.dialogs import edit_window
 
     app = W.QApplication.instance() or W.QApplication([])
     parent = W.QWidget()

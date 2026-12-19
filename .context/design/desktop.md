@@ -25,14 +25,15 @@ forward.
 
 `oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
 sampling interval when a file's time steps have no single most common value.
-It shows one channel of one ROI with its protocol marks, windows, peak events
-and optional crossings, and exports the displayed result or the saved project.
-It adds and trims windows, excludes an ROI in a window with a reason, undoes
-and redoes, saves and reopens, and re-imports a changed source. It calculates
-synchronously inside one widget class, and its summary line shows each
-status's description. The [inspector tests](../../tests/integration/test_inspector_export.py) force a
-failed recalculation after a successful one, and match plotted landmarks to
-the script export. The desktop-frame slice replaces this structure.
+It shows the selected ROI across windows on linked raw and corrected plots
+for each readout. The detector input can also have its own panel. It adds
+and trims windows, excludes an ROI in a window with a reason, undoes and
+redoes, saves and reopens, re-imports a changed source and exports the
+active result or the saved project. The [model](../../src/oscarkit/desktop/model.py)
+schedules measurements on one worker. The
+[desktop tests](../../tests/desktop/) check late results and navigation.
+The [inspector comparison](../../tests/integration/test_inspector_export.py)
+matches plotted events to the script export and checks failed recalculation.
 
 ## Lessons from the prototype
 

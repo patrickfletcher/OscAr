@@ -83,11 +83,11 @@ def reconcile_source(
     form = W.QFormLayout(dialog)
     form.addRow(W.QLabel(f"Replace the source with {recording.source.filename}?"))
     if plan.added:
-        form.addRow(W.QLabel("New region labels: " + ", ".join(plan.added)))
+        form.addRow(W.QLabel("New ROI labels: " + ", ".join(plan.added)))
     if plan.missing:
-        form.addRow(W.QLabel("Missing region labels: " + ", ".join(plan.missing)))
+        form.addRow(W.QLabel("Missing ROI labels: " + ", ".join(plan.missing)))
     if plan.ambiguous:
-        form.addRow(W.QLabel("Region matches to confirm: " + ", ".join(plan.ambiguous)))
+        form.addRow(W.QLabel("ROI matches to confirm: " + ", ".join(plan.ambiguous)))
     choices = {}
     targets = sorted({column.roi_id for column in recording.columns})
     excluded = {e.roi_id for e in draft.exclusions}
@@ -108,7 +108,7 @@ def reconcile_source(
     while dialog.exec() == W.QDialog.DialogCode.Accepted:
         try:
             if any(choice.currentIndex() == 0 for choice in choices.values()):
-                raise ValueError("Choose how to match each listed region.")
+                raise ValueError("Choose how to match each listed ROI.")
             return draft.reimport_recording(
                 recording,
                 roi_mapping={

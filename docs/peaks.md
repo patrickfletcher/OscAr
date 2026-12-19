@@ -8,8 +8,14 @@ to locate the peak on the trace.
 
 ## Read a pulse on screen
 
-The small dots are recorded samples. A line connects samples used for
-detection. A missing or excluded sample, or a long gap between samples,
+Choose a **Recording**, **Window** and **ROI**. Each readout has its own
+plots. The small dots in the upper plot are recorded samples. The lower plot
+shows the corrected signal. Choose **Readout** to see that signal's peak
+measurements below the plots. **Pending** means the calculation is running.
+A failed calculation leaves the recorded samples visible.
+
+Choose **View** and **Separate detector input panel** to see the samples
+used for detection. A missing or excluded sample, or a long gap between samples,
 starts a new segment. By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
@@ -64,9 +70,8 @@ lowpass_cutoff_hz = 0.02
 This is a second-order Butterworth filter applied forward and backward.
 A steady sine wave at the cutoff retains half its amplitude away from
 the ends. Inspect whether the filter also reduces pulses you care about.
-In the inspector the dots show the original or baseline-corrected samples.
-The line and the peak markers use the detector input. The summary shows
-the cutoff. The [power spectrum](spectrum.md) uses the signal before detector smoothing.
+The dashed line over the corrected signal shows the filtered detector
+input. The peak markers use that input. The summary shows the fixed cutoff. The [power spectrum](spectrum.md) uses the signal before detector smoothing.
 
 Each measured segment has its own filter grid. A long gap ends a segment.
 A segment too short for the filter, or sampled too slowly for the cutoff,

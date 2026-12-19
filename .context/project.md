@@ -48,7 +48,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Multi-recording projects with ROI parents, window conditions, declared metadata, notes, inclusion at four scopes with reasons, and full-clock sample exclusions.
 - Settings files with shared project sections, processing for each readout, section notes and a reproducible settings identity.
 - Project exports with landmark-named features, detector records, reference spectrum bins on request, an inventory, a column dictionary and a copy of the saved curation.
-- The inspector over the same calls, and a manufactured starter.
+- A [desktop inspector](design/desktop.md#working-now) with linked readout
+  plots and background measurement, and a manufactured starter.
 
 [Getting started](../docs/getting-started.md)
 
