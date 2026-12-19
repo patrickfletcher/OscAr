@@ -234,7 +234,7 @@ class ReadoutPlots(W.QWidget):
         self.separate_input("separate" in layers, model.time_unit)
         self.detector_line.setVisible("detector" in layers)
         self.baseline.setVisible("baseline" in layers)
-        gap = draft.settings_for(self.spec.key).sampling.max_gap_intervals
+        gap = model.analysis.settings_for(self.spec.key).sampling.max_gap_intervals
         # As in the prototype, never draw across a skipped acquisition.
         # Honor a stricter analysis limit too. Neither changes the samples.
         gap_s = min(1.5, gap) * rec.timebase.sampling_interval_s

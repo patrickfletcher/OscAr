@@ -34,7 +34,7 @@ redoes, saves and reopens, re-imports a changed source and exports the
 active result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
 keyboard navigation and local preferences. [Measurement settings](../../docs/peaks.md#change-measurement-settings)
-edits the shared settings and each readout's processing. **Apply to draft**
+previews shared settings and each readout's processing. **Apply to draft**
 creates one undoable edit. **Save project** writes the draft.
 The [model](../../src/oscarkit/desktop/model.py)
 schedules measurements on one worker. The
@@ -77,7 +77,7 @@ class InspectorModel:
     def apply(self, edit: Callable[[Draft], Draft]) -> None: ...  # one draft edit
     def undo(self) -> None: ...
     def redo(self) -> None: ...
-    # The settings slice adds preview_settings for a temporary draft.
+    def preview_settings(self, settings: ProjectSettings | None) -> None: ...
     def wanted(self) -> tuple[RequestKey, ...]: ...
     def accept(self, key: RequestKey, measurement: ProjectMeasurement) -> bool: ...
     def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]: ...
@@ -164,7 +164,8 @@ inspection session, until formal sensitivity evidence exists. A changed
 baseline, detector-input or detector setting recalculates the selected
 observation at once and redraws it on the same axes, within the
 [budgets](architecture.md#performance-budgets). The other windows of the ROI
-follow in the background. Reverting restores the cached saved result at once.
+follow in the background. Reverting restores the opening draft's cached result,
+including any earlier unsaved edits.
 
 The settings editor is generated from the settings field metadata, so the
 editor, the loader and the guides share one definition. Values typed in a
@@ -174,7 +175,9 @@ on a preview draft, which is never saved. Its request keys carry the
 candidate's settings identity, so preview and saved results share one cache
 without mixing. Results under a candidate are labelled **Preview**.
 **Apply to draft** names the affected readouts and recording count. Keep
-one save path for settings and curation. Project exports use saved settings.
+one save path for settings and curation. During a preview, allow navigation
+but suspend edits. Only a clean project can export its saved settings.
+An unsaved recording must apply or cancel before exporting.
 
 ### Display preferences
 

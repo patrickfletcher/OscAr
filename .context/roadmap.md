@@ -109,22 +109,6 @@ for each plot and the default layers for visual review. Distinguish zooming
 out from selecting a full recording as a measurement when the project has
 named windows.
 
-### Desktop settings
-
-Change a setting and see its effect on the selected observation at once. Read
-[settings preview](design/desktop.md#settings-preview) and
-[which controls belong together](design/desktop.md#which-controls-belong-together).
-
-| Step | Deliverable | Check |
-| --- | --- | --- |
-| Live preview | `preview_settings` measures on a preview draft, and its results are labelled **Preview**. Reverting draws the saved result from the cache. | A changed setting redraws the selected observation within the budget. An export during a preview writes the saved settings. |
-
-If the preview misses its budget, profile it first. Then let `analyze` reuse a
-prepared input when only detector settings change. Under the `all_segments`
-policy, a segment's spectrum can also be skipped when no guide needs it, as
-long as the segment keeps its search range
-([decision register](design/decisions.md#questions-with-a-later-trigger)).
-
 ### Desktop curation
 
 Edit windows and inclusion on the trace. Read the

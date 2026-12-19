@@ -102,10 +102,17 @@ choose **Edit bounds…**, allow the crossing and enter a boundary note.
 3. Choose **Detector smoothing** to change the input to both detectors.
    **Fixed** needs a cutoff. Use the unit beside the field. With time in
    minutes, 1 cycle/min equals 1/60 Hz.
-4. Check the readout names and the number of recordings affected.
+4. Pause after typing to see **Preview** below the plots. Move between
+   windows and ROIs to compare the effect. Check which readouts and
+   how many recordings the change affects.
    **Revert** restores the settings from when you opened the dialog.
    **Apply to draft** makes one edit. **Edit → Undo** reverses it.
 5. Choose **Save project** to keep the settings with the recordings.
+
+**Cancel** closes the dialog and removes the preview. Finish the dialog
+before trimming windows. During a preview, **Export saved project…**
+uses the last saved settings. It is available only for a project without
+unsaved edits. For a single recording, finish the dialog before exporting.
 
 Under **Shared**, enter the shortest and longest target periods, separated
 by a comma. With time in minutes, `1, 10` covers periods from 1 to 10 min.

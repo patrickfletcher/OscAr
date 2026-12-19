@@ -1,17 +1,77 @@
 """Headless checks for the desktop's navigation and result ownership."""
 
+import json
 import subprocess
 import sys
 from dataclasses import replace
+from pathlib import Path
+
+import pytest
 
 from oscarkit import Draft, Project, Recording
 from oscarkit.desktop.model import InspectorModel, Navigation, Receiver, Request
+from oscarkit.model import Window
+from oscarkit.settings import SectionNote
 
 
 class ManualCompute:
     def submit(self, requests: tuple[Request, ...], accept: Receiver) -> None:
         self.queued = requests
         self.accept = accept
+
+
+def test_late_preview_never_overwrites_an_unsaved_recording(tmp_path: Path) -> None:
+    # Changing the peak threshold changes the request, not the samples. Simulate
+    # completion after Revert while an ordinary unsaved window edit is present.
+    compute = ManualCompute()
+    recording = Recording.from_arrays(
+        [0, 1, 2, 3], {"x": {"R1": [0, 1, 0, 1]}}, recording_id="raw"
+    )
+    draft = Draft.start(recording).set_window(Window(window_id="A", start_s=0, end_s=2))
+    model = InspectorModel(draft, compute=compute)
+    initial = compute.queued[0]
+    result = initial.measure()
+    compute.accept(initial.key, result)
+    settings = draft.settings_for("x")
+    candidate = replace(settings, peak=replace(settings.peak, reversal_fraction=0.25))
+    model.preview_settings(draft.set_settings(candidate, readout="x").settings_file)
+    pending = compute.queued[0]
+    assert pending.key != initial.key
+    assert model.measurement("A", "R1", "x") is None
+    with pytest.raises(ValueError, match="preview"):
+        model.export(tmp_path / "export")
+    with pytest.raises(ValueError, match="preview"):
+        model.save(tmp_path / "temp")
+    model.preview_settings(None)
+    assert not compute.queued
+    assert not compute.accept(pending.key, pending.measure())
+    assert model.current is result
+    assert model.draft is draft
+    model.undo()
+    assert not model.draft.windows
+
+
+def test_canceled_preview_notes_never_enter_an_export(tmp_path: Path) -> None:
+    # A note alone does not change the request key. Reuse the numerical
+    # result for the identical threshold but export only the applied note.
+    recording = Recording.from_arrays(
+        [0, 1, 2, 3], {"x": {"R1": [0, 1, 0, 1]}}, recording_id="raw"
+    )
+    model = InspectorModel(Draft.start(recording))
+    settings = model.draft.settings_for("x")
+    changed = replace(settings, peak=replace(settings.peak, reversal_fraction=0.25))
+    candidate = model.draft.set_settings(changed, readout="x").settings_file
+    note = SectionNote(section="peak", readout="x", text="Canceled")
+    model.preview_settings(replace(candidate, notes=(note,)))
+    model.finish_settings(None)
+    model.finish_settings(candidate)
+    current = model.current
+    assert current is not None
+    assert current.result is not None
+    assert not current.result.peak.settings.section_notes
+    path = model.export(tmp_path / "active")
+    info = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    assert info["readouts"][0]["notes"] == {}
 
 
 def test_model_import_needs_no_gui() -> None:

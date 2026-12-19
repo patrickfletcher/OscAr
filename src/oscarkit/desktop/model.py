@@ -10,6 +10,7 @@ import numpy as np
 
 from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, export_results
 from oscarkit.model import Window
+from oscarkit.settings import ProjectSettings
 
 from .preferences import DisplayPreferences, RecordingView
 
@@ -96,6 +97,8 @@ class InspectorModel:
         preferences: DisplayPreferences | None = None,
     ) -> None:
         self.draft = draft
+        self.preview: ProjectSettings | None = None
+        self.analysis = draft
         self.project = project
         self.compute = compute or SynchronousCompute()
         self._listeners: list[Callable[[ModelEvent], None]] = []
@@ -271,6 +274,8 @@ class InspectorModel:
 
     def save(self, path: Path | None = None) -> None:
         """Save to a new folder or update the open project."""
+        if self.preview is not None:
+            raise ValueError("Apply or revert the settings preview before saving.")
         if path is not None:
             self.project = Project.create(path, self.draft)
             self.draft = self.project.draft
@@ -278,12 +283,31 @@ class InspectorModel:
             self.draft = self.project.save(self.draft)
         else:
             raise ValueError("Choose a project folder.")
+        self.analysis = self.draft
         self._notify(ModelEvent())
+
+    def preview_settings(self, settings: ProjectSettings | None) -> None:
+        """Measure a candidate without editing the draft, its history or its notes."""
+        if settings == self.draft.settings_file:
+            settings = None
+        if self.preview != settings:
+            self.preview = settings
+            self._refresh()
+
+    def finish_settings(self, settings: ProjectSettings | None) -> None:
+        """Apply one edit or immediately restore the original measurements."""
+        if settings is None or settings == self.draft.settings_file:
+            self.preview_settings(None)
+        else:
+            self.preview = None
+            self.apply(lambda draft: draft.set_settings(settings))
 
     def export(self, folder: Path) -> Path:
         """Export the saved project or the active result of an unsaved recording."""
         if self.project is not None:
             return self.project.export(folder, draft=self.draft)
+        if self.preview is not None:
+            raise ValueError("Apply or revert the settings preview before exporting.")
         current = self.current
         if current is None or current.result is None:
             raise ValueError("Choose an available measurement.")
@@ -291,22 +315,30 @@ class InspectorModel:
 
     def _refresh(self) -> None:
         self.moving_bounds = None
+        self.analysis = (
+            self.draft.set_settings(self.preview)
+            if self.preview is not None
+            else self.draft
+        )
         s = self.selection
         self.positions[s.recording_id] = s
         pairs = [(s.window_id, s.roi_id)]
         pairs.extend((s.window_id, roi) for roi in self.comparison_rois)
         pairs.extend((w, s.roi_id) for w in self.windows if w != s.window_id)
         self._requests.clear()
+        self._resolved = {
+            r.key: self.analysis.settings_for(r.key) for r in self.draft.readouts
+        }
         readouts = sorted(self.draft.readouts, key=lambda r: r.key != s.readout)
         for window, roi in pairs:
             for spec in readouts:
                 try:
-                    key = self.draft.request_key(window, roi, spec.key)
+                    key = self.analysis.request_key(window, roi, spec.key)
                 except KeyError:
                     # A sparse file may have no such channel for this ROI.
                     continue
                 self._requests[window, roi, spec.key] = Request(
-                    draft=self.draft, window_id=window, key=key
+                    draft=self.analysis, window_id=window, key=key
                 )
         self._notify(ModelEvent())
         missing = tuple(
@@ -345,6 +377,23 @@ class InspectorModel:
             and measured.observation.source != self.draft.recording.source
         ):
             return None
+        # Notes and preset names are outside the numerical identity. Reuse
+        # the measured arrays, never the annotations of a canceled preview.
+        if measured is not None and (result := measured.result) is not None:
+            settings = self._resolved[key.observation.readout]
+            if (
+                result.settings.section_notes != settings.section_notes
+                or result.settings.based_on != settings.based_on
+            ):
+                support = replace(result.support, settings=settings)
+                annotated = replace(
+                    result,
+                    prepared=replace(result.prepared, support=support),
+                    peak=replace(result.peak, settings=settings),
+                    plateau=replace(result.plateau, settings=settings),
+                )
+                measured = replace(measured, result=annotated)
+                self._cache[key] = measured
         return measured
 
     def request(self, window: str | None, roi: str, readout: str) -> Request | None:

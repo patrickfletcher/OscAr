@@ -76,8 +76,9 @@ class Inspector(W.QMainWindow):
         toolbar.setMovable(False)
         self.open_action = toolbar.addAction("Open recording…", self.choose_recording)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
-        toolbar.addAction("Open example…", self.open_example)
+        open_example = toolbar.addAction("Open example…", self.open_example)
         open_project = toolbar.addAction("Open project…", self.choose_project)
+        self._open_actions = (self.open_action, open_example, open_project)
         self.save_action = toolbar.addAction(
             "Save project", lambda: self.save_project()
         )
@@ -540,7 +541,7 @@ class Inspector(W.QMainWindow):
             s.roi_id,
         )
         _choices(self.readouts, [(r.label, r.key) for r in draft.readouts], s.readout)
-        self._show_baseline(draft.settings_for(s.readout).baseline)
+        self._show_baseline(model.analysis.settings_for(s.readout).baseline)
         self.bounds.setVisible(model.window is not None)
         if window := model.window:
             self.bounds.display(model, window.start_s, window.end_s)
@@ -565,6 +566,8 @@ class Inspector(W.QMainWindow):
         if self.baseline.count() > 2:
             self.baseline.removeItem(2)
         index = next((i for i in range(2) if self.baseline.itemData(i) == choice), -1)
+        if choice.fit is None:
+            index = 0
         if index < 0:
             fit = choice.fit
             label = (
@@ -579,9 +582,27 @@ class Inspector(W.QMainWindow):
 
     def _update_controls(self) -> None:
         draft = self.draft
+        editing = self.settings_dialog is not None
+        preview = self.model is not None and self.model.preview is not None
+        for action in self._open_actions:
+            action.setEnabled(not editing)
+        self.bounds.setEnabled(not editing)
+        self.baseline.setEnabled(not editing)
+        self.add_window_button.setEnabled(not editing)
+        for grips in self._grips:
+            for line in grips.lines:
+                line.setVisible(
+                    not editing
+                    and self.model is not None
+                    and self.model.window is not None
+                )
         pending = self.bounds.pending() is not None
         self.export_action.setText(
-            "Export project…" if self.project is not None else "Export result…"
+            "Export saved project…"
+            if editing and self.project
+            else "Export project…"
+            if self.project is not None
+            else "Export result…"
         )
         moving = self.model is not None and self.model.moving_bounds is not None
         self.export_action.setEnabled(
@@ -590,7 +611,7 @@ class Inspector(W.QMainWindow):
             and (
                 draft is not None and not draft.dirty
                 if self.project
-                else self.result is not None
+                else not editing and self.result is not None
             )
         )
         self.controls.setVisible(draft is not None)
@@ -600,15 +621,24 @@ class Inspector(W.QMainWindow):
         )
         self.save_action.setEnabled(
             draft is not None
+            and not editing
             and not moving
             and (pending or draft.dirty or self.project is None)
         )
-        self.save_as_action.setEnabled(draft is not None)
-        self.settings_action.setEnabled(draft is not None and not moving)
-        self.reimport_action.setEnabled(draft is not None)
-        self.undo_action.setEnabled(draft is not None and draft.can_undo)
-        self.redo_action.setEnabled(draft is not None and draft.can_redo)
-        has_window = self.model is not None and self.model.window is not None
+        self.save_as_action.setEnabled(draft is not None and not editing)
+        self.settings_action.setEnabled(
+            draft is not None and not moving and not editing
+        )
+        self.reimport_action.setEnabled(draft is not None and not editing)
+        self.undo_action.setEnabled(
+            not editing and draft is not None and draft.can_undo
+        )
+        self.redo_action.setEnabled(
+            not editing and draft is not None and draft.can_redo
+        )
+        has_window = (
+            not editing and self.model is not None and self.model.window is not None
+        )
         self.edit_window_button.setEnabled(has_window)
         self.exclude_button.setEnabled(has_window)
         if draft is not None:
@@ -617,7 +647,10 @@ class Inspector(W.QMainWindow):
                 if self.project is None
                 else self.project.path.name
             )
-            self.setWindowTitle(f"{name}{' *' if draft.dirty else ''} — OscarKit")
+            prefix = "Preview · " if preview else ""
+            self.setWindowTitle(
+                f"{prefix}{name}{' *' if draft.dirty else ''} — OscarKit"
+            )
 
     def _edit_window(self, *, add: bool = False) -> None:
         if self.model:
@@ -657,16 +690,20 @@ class Inspector(W.QMainWindow):
             self, model.draft, model.selection.readout, model.time_unit
         )
         self.settings_dialog = dialog
+        self._update_controls()
+        dialog.preview.connect(model.preview_settings)
 
         def finish(code: int) -> None:
-            candidate = dialog.candidate
             self.settings_dialog = None
-            if code == W.QDialog.DialogCode.Accepted and candidate is not None:
-                model.apply(lambda d: d.set_settings(candidate))
+            model.finish_settings(
+                dialog.candidate if code == W.QDialog.DialogCode.Accepted else None
+            )
+            self._update_controls()
             dialog.deleteLater()
 
         dialog.finished.connect(finish)
-        dialog.open()
+        # Leave navigation and the plots accessible during comparison.
+        dialog.show()
 
     def _set_baseline(self, index: int) -> None:
         if self.model:
@@ -767,6 +804,11 @@ class Inspector(W.QMainWindow):
                 self.model.apply(lambda _: changed)
 
     def _finish_editing(self) -> bool:
+        if self.settings_dialog is not None:
+            self.settings_dialog.raise_()
+            self.settings_dialog.activateWindow()
+            self.statusBar().showMessage("Apply or cancel measurement settings first.")
+            return False
         if not self._finish_bounds():
             return False
         if self.draft is None or not self.draft.dirty:
@@ -867,7 +909,7 @@ class Inspector(W.QMainWindow):
             text = "Excluded · " + "; ".join(reason for _, reason in measured.scopes)
         else:
             text = self._summary(measured.result, model.time_unit)
-        self.summary.setText(text)
+        self.summary.setText(("Preview · " if model.preview else "") + text)
 
     @staticmethod
     def _summary(result: ObservationResult, unit: str) -> str:

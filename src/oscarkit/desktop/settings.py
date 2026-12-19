@@ -5,7 +5,7 @@ from dataclasses import MISSING, fields, replace
 from typing import Any
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 
 from oscarkit import Draft
 from oscarkit.settings import (
@@ -349,6 +349,8 @@ class _Section(W.QGroupBox):
 class SettingsDialog(W.QDialog):
     """Collect one validated edit for the entire project or open recording."""
 
+    preview = Signal(object)
+
     def __init__(
         self, parent: W.QWidget, draft: Draft, readout: str, unit: str
     ) -> None:
@@ -358,6 +360,10 @@ class SettingsDialog(W.QDialog):
         self.original = draft.settings_file
         self.unit = unit
         self.candidate: ProjectSettings | None = None
+        self._delay = QTimer(self)
+        self._delay.setSingleShot(True)
+        self._delay.timeout.connect(lambda: self.preview.emit(self.candidate))
+        self.finished.connect(lambda: self._delay.stop())
         self.recordings = {
             spec.key: {
                 row.recording.recording_id: row.recording.timebase.sampling_interval_s
@@ -451,16 +457,22 @@ class SettingsDialog(W.QDialog):
         )
 
     def _validate(self) -> None:
+        self._delay.stop()
         for section in self.sections.values():
             section.update_rows(self.advanced.isChecked())
         try:
             settings = self._value()
         except ValueError as exc:
             self.candidate = None
+            self.preview.emit(None)
             self.apply_button.setEnabled(False)
             self.message.setText(str(exc))
             return
         self.candidate = settings
+        if settings == self.original:
+            self.preview.emit(None)
+        else:
+            self._delay.start(160)
         changed = [
             r.key
             for r in settings.readouts
@@ -471,7 +483,7 @@ class SettingsDialog(W.QDialog):
         if changed:
             count = len({name for key in changed for name in self.recordings[key]})
             noun = "recording" if count == 1 else "recordings"
-            text = f"Changes {', '.join(changed)} in {count} {noun}."
+            text = f"Preview · Changes {', '.join(changed)} in {count} {noun}."
         limits = [
             f"{name} · {key} · {issue}"
             for key in changed

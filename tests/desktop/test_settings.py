@@ -109,6 +109,92 @@ def test_shared_and_local_settings_follow_the_draft(tmp_path: Path) -> None:
         view.close()
 
 
+def test_live_preview_is_temporary_and_uses_saved_project_for_export(
+    tmp_path: Path,
+) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+    from PySide6.QtTest import QTest
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    W.QApplication.instance() or W.QApplication([])
+    project = create_trace_project(tmp_path / "source")
+    local = project.draft.settings_for("ratio")
+    # A saved split survives turning the fit off. None must still read None.
+    project.save(
+        project.draft.set_settings(
+            replace(local, baseline=replace(local.baseline, split="at_breaks")),
+            readout="ratio",
+        )
+    )
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        view.show()
+        model = view.model
+        assert model is not None
+        model.select(roi_id="R3")
+        before = model.current
+        assert before is not None
+        assert before.result is not None
+        saved = model.draft.settings_file
+        second = model.measurement("A", "R3", "intensity")
+        view.settings_action.trigger()
+        dialog = view.settings_dialog
+        assert dialog is not None
+        # Adapt the prototype's detector-only preview. A cutoff change must
+        # update markers, leaving the spectrum of the corrected signal intact.
+        cutoff = 0.75 / 60
+        value = "0.75" if model.time_unit == "min" else str(cutoff)
+        _enter(dialog, "ratio", "detector_input", "lowpass_cutoff_hz", value)
+        _enter(dialog, "ratio", "peak", "reversal_fraction", "0.25")
+        QTest.qWait(300)
+        assert "Preview" in view.summary.text()
+        assert not model.draft.dirty
+        assert not view.save_action.isEnabled()
+        assert not view.bounds.isEnabled()
+        current = model.current
+        assert current is not None
+        assert current.result is not None
+        assert current.result.settings.peak.reversal_fraction == 0.25
+        assert current.result.settings.detector_input.lowpass_cutoff_hz == cutoff
+        assert (
+            current.result.spectrum.psd.tolist() == before.result.spectrum.psd.tolist()
+        )
+        assert model.measurement("A", "R3", "intensity") is second
+        markers = [p.event for p in view.plots["ratio"].points if p.window == "A"]
+        assert markers
+        assert all(e in current.result.peak.events for e in markers)
+        assert view.export_action.text() == "Export saved project…"
+        assert view.export_action.isEnabled()
+        exported = model.export(tmp_path / "saved")
+        assert load_settings(exported / "project" / "settings.toml") == saved
+        model.select(window_id="B")
+        assert view.result is not None
+        assert view.result.settings.peak.reversal_fraction == 0.25
+        model.select(window_id="A")
+        dialog.revert.click()
+        assert model.current is before
+        _enter(dialog, "ratio", "baseline", "fit.method", "none")
+        QTest.qWait(300)
+        assert model.analysis.settings_for("ratio").baseline.split == "at_breaks"
+        assert view.baseline.currentText() == "None"
+        _enter(dialog, "ratio", "peak", "reversal_fraction", "0.5")
+        dialog.reject()
+        QTest.qWait(200)
+        assert model.current is before
+        assert view.bounds.isEnabled()
+        assert "Preview" not in view.summary.text()
+    finally:
+        if view.settings_dialog is not None:
+            view.settings_dialog.reject()
+        view.close()
+
+
 def test_start_from_one_readout_without_settings() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
