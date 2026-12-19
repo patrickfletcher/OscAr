@@ -18,6 +18,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Channel | A signal column in the source file, such as an acquired intensity or a ratio calculated by the instrument. | |
 | Readout | A signal measured for every region of interest. Each readout reads one channel and has its own units and processing settings. | |
 | Region of interest (ROI) | The part of an image you outlined for measurement. | Region |
+| ROI box | The rectangle given by the top-left location, width and height of an ROI in pixels. The ROI map uses it to estimate the outline. | |
 | Parent ROI | An ROI that contains other ROIs. A child ROI names its parent in the project's ROI table. A top-level ROI has no parent. | ROI family |
 | Trace | The samples of one readout for one ROI, as drawn on the screen. | |
 | Window | The part of a recording selected for measurement. Its bounds are in seconds, and samples at both bounds are included. Every ROI in the recording shares the window. | Segment, in the MATLAB OscAr toolbox |

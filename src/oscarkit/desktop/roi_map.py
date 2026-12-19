@@ -1,0 +1,183 @@
+"""Fit measured ROIs to the explorer without inventing an image boundary."""
+
+from typing import override
+
+from PySide6 import QtWidgets as W
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPaintEvent
+
+from oscarkit import Recording, RoiBounds, resolve_roi_bounds
+
+from .model import InspectorModel
+from .style import PlotStyle, pen
+
+
+def _fit(boxes: tuple[RoiBounds, ...], area: QRectF) -> dict[str, QRectF]:
+    """Use one scale for both pixel axes and keep the source origin at top left."""
+    left = min(b.x_px for b in boxes)
+    top = min(b.y_px for b in boxes)
+    width = max(b.x_px + b.width_px for b in boxes) - left
+    height = max(b.y_px + b.height_px for b in boxes) - top
+    scale = min(area.width() / width, area.height() / height)
+    x = area.center().x() - width * scale / 2
+    y = area.center().y() - height * scale / 2
+    return {
+        b.roi_id: QRectF(
+            x + (b.x_px - left) * scale,
+            y + (b.y_px - top) * scale,
+            b.width_px * scale,
+            b.height_px * scale,
+        )
+        for b in boxes
+    }
+
+
+class RoiMap(W.QWidget):
+    """Show approximate positions while the tree owns selection."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setMinimumHeight(max(108, 2 * self.fontMetrics().height() + 60))
+        self.setAccessibleName("Approximate ROI map")
+        self._recording: Recording | None = None
+        self.boxes: tuple[RoiBounds, ...] = ()
+        self.selected = ""
+        self._parent: str | None = None
+        self._peers: tuple[str, ...] = ()
+        self._style = PlotStyle()
+        self.hide()
+
+    def display(self, model: InspectorModel, style: PlotStyle) -> None:
+        """Follow recording changes, including replacement of the current source."""
+        recording = model.draft.recording
+        if self._recording is not recording:
+            self._recording = recording
+            self.boxes = resolve_roi_bounds(recording)
+            self.setVisible(bool(self.boxes))
+        self.selected = model.selection.roi_id
+        if not self.boxes:
+            self.setToolTip("")
+            self.setAccessibleDescription("")
+            return
+        self._parent = model.parent_id
+        self._peers = model.comparison_rois
+        self._style = style
+        box = next((b for b in self.boxes if b.roi_id == self.selected), None)
+        info = (
+            f"{self.selected} · top left ({box.x_px}, {box.y_px}) px · "
+            f"size {box.width_px} by {box.height_px} px"
+            if box
+            else f"No matching box for {self.selected}"
+        )
+        count = len(model.draft.current.rois)
+        tip = (
+            f"{info}\n{len(self.boxes)} of {count} ROIs have a matching box.\n"
+            "Ellipses estimate positions from the reported boxes. "
+            "The original outlines can differ."
+        )
+        self.setToolTip(tip)
+        self.setAccessibleDescription(tip)
+        self.update()
+
+    def _draw_title(self, painter: QPainter) -> int:
+        """Give the selected ID and a missing match priority at narrow widths."""
+        font = self.font()
+        painter.setFont(font)
+        regular = painter.fontMetrics()
+        caption = "Approximate"
+        width = regular.horizontalAdvance(caption)
+        located = any(b.roi_id == self.selected for b in self.boxes)
+        heading = ("ROI map   " if located else "No box for ") + self.selected
+        font.setBold(True)
+        painter.setFont(font)
+        bold = painter.fontMetrics()
+        height = max(bold.height(), regular.height())
+        # Reserve a second line for both states so moving to an unmapped ROI
+        # never squeezes the ID between the heading and the caption.
+        stack = (
+            bold.horizontalAdvance("No box for " + self.selected) + 8 + width
+            > self.width()
+        )
+        title = QRectF(0, 0, self.width(), height)
+        room = self.width() if stack else self.width() - width - 8
+        text = bold.elidedText(heading, Qt.TextElideMode.ElideRight, room)
+        painter.setPen(self.palette().windowText().color())
+        painter.drawText(title, Qt.AlignmentFlag.AlignLeft, text)
+        font.setBold(False)
+        painter.setFont(font)
+        if stack:
+            title.moveTop(height)
+        painter.drawText(
+            title,
+            Qt.AlignmentFlag.AlignLeft if stack else Qt.AlignmentFlag.AlignRight,
+            caption,
+        )
+        return int(title.bottom()) + 3
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Use the same display theme as the traces."""
+        if not self.boxes:
+            return
+        style = self._style
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            panel = QRectF(self.rect())
+            panel.setTop(self._draw_title(painter))
+            if panel.height() <= 20:
+                return
+            painter.fillRect(panel, QColor(style.background))
+            rects = _fit(self.boxes, panel.adjusted(10, 10, -10, -10))
+            # The selected ROI is always in front of nested or overlapping boxes.
+            order = sorted(rects, key=lambda key: key == self.selected)
+            for key in order:
+                active = key == self.selected
+                peer = self._parent is not None and key in self._peers
+                color = (
+                    style.readouts[0]
+                    if active
+                    else style.parent
+                    if peer
+                    else style.context
+                )
+                pattern = (
+                    Qt.PenStyle.DashLine
+                    if key == self._parent
+                    else Qt.PenStyle.SolidLine
+                )
+                painter.setPen(pen(color, 2.5 if active else 1.4, pattern))
+                fill = QColor(color)
+                fill.setAlpha(76 if active else 28)
+                painter.setBrush(fill)
+                painter.drawEllipse(rects[key])
+            self._labels(painter, rects)
+
+    def _labels(self, painter: QPainter, rects: dict[str, QRectF]) -> None:
+        # Keep a label inside its own ellipse. The heading can always identify
+        # a small selection, even among overlapping boxes.
+        occupied: list[QRectF] = []
+        for key in sorted(rects, key=lambda k: k != self.selected):
+            rect = rects[key]
+            active = key == self.selected
+            font = painter.font()
+            font.setBold(active)
+            painter.setFont(font)
+            metrics = painter.fontMetrics()
+            label = QRectF(
+                0, 0, metrics.horizontalAdvance(key) + 6, metrics.height() + 2
+            )
+            label.moveCenter(rect.center())
+            if (
+                not rect.contains(label)
+                or any(label.intersects(r) for r in occupied)
+                or any(
+                    other != key
+                    and bounds.intersects(label)
+                    and not bounds.contains(rect)
+                    for other, bounds in rects.items()
+                )
+            ):
+                continue
+            occupied.append(label)
+            painter.setPen(QColor(self._style.foreground))
+            painter.drawText(label, Qt.AlignmentFlag.AlignCenter, key)

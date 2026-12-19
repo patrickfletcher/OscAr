@@ -65,6 +65,9 @@ and marks it as censored.
 
 ### Follow one ROI across windows
 
+Choose the ROI in the tree. The [ROI map](import.md#locate-an-roi) follows
+your selection when the recording has matching boxes.
+
 | To move between | Use these keys |
 | --- | --- |
 | Windows in time order | Ctrl+Left or Ctrl+Right |

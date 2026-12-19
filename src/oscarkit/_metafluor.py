@@ -15,6 +15,48 @@ from oscarkit._reader_layout import (
 
 _TIME = re.compile(r"time\s*(?:\((min|s|ms)\)|\[(min|s|ms)\]|_(min|s|ms))", re.I)
 _SIGNAL = re.compile(r"(R\d+)\s+(.+)", re.I)
+_REGION = re.compile(r"Region (\d+):", re.I)
+_FIELDS = re.compile(r"\b(?:region|location|size)\b")
+_BOX = re.compile(
+    r"Location:\s*\(\s*(\d{1,9})\s*,\s*(\d{1,9})\s*\).*?"
+    r"Size:\s*\(\s*(\d{1,9})\s*,\s*(\d{1,9})\s*\)",
+    re.I,
+)
+
+
+def _roi_key(number: str) -> str:
+    return "R" + (number.lstrip("0") or "0")
+
+
+def roi_key(label: str) -> str | None:
+    """Use the exported ROI number even if the channel or project ID changed."""
+    names = source_names(label)
+    return _roi_key(names[0][1:]) if names else None
+
+
+def roi_boxes(headers: tuple[str, ...]) -> dict[str, tuple[int, int, int, int]]:
+    """Read top-left pixel locations and sizes, omitting repeated source IDs."""
+    boxes: dict[str, tuple[int, int, int, int]] = {}
+    seen: set[str] = set()
+    for line in headers:
+        # Pasted cells may contain multiple records. Do not take an ID from
+        # one record and dimensions from another, or trust a repeated header.
+        keys = [_roi_key(n) for n in _REGION.findall(line)]
+        if len(keys) != 1 or keys[0] in seen:
+            for key in keys:
+                boxes.pop(key, None)
+            seen.update(keys)
+            continue
+        key = keys[0]
+        seen.add(key)
+        if _FIELDS.findall(line.casefold()) != ["region", "location", "size"]:
+            continue
+        match = _BOX.search(line)
+        if match:
+            x, y, width, height = map(int, match.groups())
+            if width and height:
+                boxes[key] = x, y, width, height
+    return boxes
 
 
 def _acquisition(rows: Table, header: int) -> bool:
@@ -103,7 +145,7 @@ def _attributes(rows: Table, header: int) -> tuple[tuple[str, tuple[str, ...]], 
         for v in line.split(":", 1)[1].strip().split("\t")
         if v
     )
-    roi_lines = tuple(line for line in preamble if re.match(r"Region \d+:", line, re.I))
+    roi_lines = tuple(line for line in preamble if _REGION.match(line))
     return tuple(
         (key, values)
         for key, values in (("wavelengths", wavelengths), ("roi_headers", roi_lines))

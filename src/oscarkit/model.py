@@ -245,6 +245,18 @@ class SourceInfo:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class RoiBounds:
+    """Source box in pixels, with x increasing rightward and y downward."""
+
+    roi_id: str
+    source_roi_id: str
+    x_px: int
+    y_px: int
+    width_px: int
+    height_px: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Recording:
     """Immutable sample columns, source marks and recording time base."""
 

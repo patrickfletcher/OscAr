@@ -39,6 +39,23 @@ Column A is 1, B is 2 and C is 3. Check whether the first row contains labels.
 If **Sampling interval** opens, no single step between samples is the most
 common one. Enter the interval from your acquisition settings, in seconds.
 
+## Locate an ROI
+
+**Recordings** shows the recording name even when you open one file.
+Select a region under **ROIs**. If the workbook contains matching ROI
+boxes, look below the tree for **ROI map**. The selected ellipse has
+a heavier outline and a stronger fill. Hover over the map to check the
+top-left location and size in pixels.
+
+The map fits the available boxes. The top of the map corresponds to the
+top of the image. The ellipses are estimates. Your original outlines can
+differ, especially if you drew them freehand. A dashed ellipse identifies
+the selected ROI's assigned parent. Overlap alone cannot identify a parent.
+
+**No box for** means the selected ROI lacks a unique match. If no ROI
+matches, the lists use the space. You can still measure the traces.
+**Save project** keeps the information needed to redraw the map.
+
 ## Keep the protocol marks you made during acquisition
 
 A protocol mark records something you annotated during acquisition, such as a
@@ -136,6 +153,21 @@ OscarKit takes the sampling interval from the most common step between
 samples. If no single step is most common, the recording does not open until
 you declare the interval: pass `sampling_interval_s` to either reader, in
 seconds.
+
+### Locate an ROI from Python
+
+Use the recording from the original workbook.
+`resolve_roi_bounds` returns a tuple of `RoiBounds` in signal order.
+Each item identifies the project ROI and the original source ROI.
+An empty tuple means no measured ROI has a matching box.
+
+```python
+from oscarkit import read_workbook, resolve_roi_bounds
+
+rec = read_workbook("example.xls", recording_id="trial").recording
+for box in resolve_roi_bounds(rec):
+    print(box.roi_id, box.source_roi_id, box.x_px, box.y_px, box.width_px, box.height_px)
+```
 
 ## Clock resets
 

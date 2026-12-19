@@ -55,7 +55,7 @@ its first caller exists.
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. It imports no export code. |
 | `_rules` | Named numerical tolerances | Working |
 | `_support`, `_analysis_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
-| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. MetaFluor is a recognized layout in `_metafluor`. |
+| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. `_metafluor` recognizes the table and [ROI boxes](#bringing-in-roi-geometry). |
 | `export` | Column catalog and feature row (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
 | `project`, `session` | Project folder (`_project_files`), curation records and the project state (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. The file codec and the draft share the project state without importing each other. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working. The [desktop design](desktop.md#working-now) describes the available controls. |
@@ -346,24 +346,42 @@ It can build the same recording without manufacturing spreadsheet rows.
 
 ### Bringing in ROI geometry
 
-The workbook reader retains the original ROI header text. A header can give
-location, size and area. A box alone cannot establish an outline, an ellipse
-or a parent ROI. An accompanying MetaFluor `.RGN` file can provide polygon
-vertices, including freehand outlines.
+**Workbook boxes.** `resolve_roi_bounds(recording)` returns one `RoiBounds`
+per uniquely matched signal ROI. `_metafluor` reads the source ROI number
+from each original signal heading and the location and size from its
+corresponding header. Use the saved headings even when a researcher mapped
+columns by position or gave an ROI a different ID. Reject a match if
+channels disagree, the same source ROI maps to multiple IDs, or the header
+is repeated, malformed or has a nonpositive size. A local ID assigned to
+a sole ratio is insufficient.
 
-For the [optional map](desktop.md#optional-roi-map), first import the measured
-traces. Let a researcher attach geometry separately. `SourceInfo` currently
-describes one trace source. When adding geometry, save its source identity,
-digest, reader version, image dimensions, coordinate origin, axes and units
-alongside the shapes. Expose coordinates and shapes to the inspector in
-one common form. Keep estimates distinguishable from recorded outlines.
+The saved project already retains the headings and headers. Derive the boxes
+from that single source on reopen and from the replacement on re-import.
+Keep both identifiers and the top-left location, width and height in pixels.
+The [map](desktop.md#optional-roi-map) estimates an ellipse in each box.
+Size and reported area cannot establish an outline or a parent ROI. A box
+without a signal adds no observation. A trace without a box remains usable.
 
-Match the acquisition and source ROI number to the signal columns. Check
-the bounding box where available. Verify inclusive pixel extents on a
-manufactured polygon. A local ID such as an assigned `R1` gives no evidence
-of a match. Flag missing or conflicting matches and recheck them after
-re-import, including reordered columns. An outline without a signal adds
-no observation. A trace without geometry remains usable.
+**Future MetaFluor region files.** Attach outlines to measured traces
+independently of reading a movie. Keep this optional.
+
+1. Put the table and region readers together in the private MetaFluor
+   package. Check a manufactured `.RGN` file against the observed text
+   layout. Each line has numbered fields separated by commas. Field 6
+   gives the vertex count followed by x and y pairs. Check counts, shape
+   types and coordinate conventions before accepting polygons. Test a
+   freehand outline, a truncated line and an unsupported shape.
+2. Confirm which acquisition and coordinate frame the file describes.
+   Treat line order as a candidate source ROI number. Check against the
+   signal heading and workbook box. Verify inclusive pixel extents on both
+   axes (`max - min + 1`). Test reordered, conflicting and missing matches.
+   Require an explicit choice if candidate files differ. Leave uncertain
+   matches unlinked and report them. Never choose by folder proximity.
+3. Save the normalized outlines with their own file identity, digest,
+   reader version, image dimensions, origin, axes and units. Keep the trace
+   source separate. Verify reopening without the original files. Recheck
+   matches when either source changes. Distinguish recorded outlines from
+   estimates on the map. Verify unchanged sample selection and measurements.
 
 ## Projects and curation
 

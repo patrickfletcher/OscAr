@@ -32,6 +32,15 @@ script can supply the curated windows when starting or adding a recording.
 Keep these decisions intact on reopening and re-import. A replacement
 clock must support all saved bounds. If it ends too early, trim first.
 
+Without interior marks, open one editable window for every source type.
+This gives an immediate measurement and preserves a common unit of analysis.
+Trimming and adding a window suits disjoint time ranges. For adjacent
+ranges, consider a **Split window** action when revisiting window editing.
+Let the researcher specify the first sample of the second window and end
+the first on its predecessor. Preview both ranges and make one undoable
+edit. Keep the original protocol marks. Decide how to handle existing
+conditions, notes and exclusions before splitting curated windows.
+
 **Fit all** shows the full recording. Keep measurements tied to the same
 windows across the inspector, the script and the project export.
 [Window controls](../../docs/peaks.md#edit-a-window)

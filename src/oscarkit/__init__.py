@@ -31,9 +31,11 @@ from oscarkit.io import (
     ReaderError,
     read_csv,
     read_workbook,
+    resolve_roi_bounds,
 )
 from oscarkit.model import (
     Recording,
+    RoiBounds,
     SourceSelection,
     build_observation,
     infer_sampling_interval,
@@ -74,6 +76,7 @@ __all__ = [
     "Recording",
     "RequestKey",
     "Roi",
+    "RoiBounds",
     "SettingsError",
     "SourceSelection",
     "Status",
@@ -97,6 +100,7 @@ __all__ = [
     "prepare_detector_input",
     "read_csv",
     "read_workbook",
+    "resolve_roi_bounds",
     "save_settings",
     "settings_identity",
 ]

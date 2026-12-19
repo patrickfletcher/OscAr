@@ -23,6 +23,7 @@ from oscarkit._reader_layout import ReaderError as ReaderError
 from oscarkit.model import (
     ProtocolMark,
     Recording,
+    RoiBounds,
     SelectedColumn,
     SignalColumn,
     SourceInfo,
@@ -602,6 +603,45 @@ def load_column_mapping(path: Path | str) -> ColumnMapping:
     return ColumnMapping(**data)
 
 
+def resolve_roi_bounds(recording: Recording) -> tuple[RoiBounds, ...]:
+    """Match saved ROI headers to the original signal headings.
+
+    Return the available boxes in pixels, ordered by first signal column.
+    Each match must be unique in both directions across all channels.
+    An assigned ROI ID or a column position alone cannot locate a signal.
+    """
+    boxes = _metafluor.roi_boxes(recording.source.roi_headers)
+    if not boxes:
+        return ()
+    sources: dict[str, set[str | None]] = {}
+    targets: dict[str, set[str]] = {}
+    for column in recording.columns:
+        source = _metafluor.roi_key(column.label)
+        sources.setdefault(column.roi_id, set()).add(source)
+        if source is not None:
+            targets.setdefault(source, set()).add(column.roi_id)
+
+    matched = []
+    for roi, candidates in sources.items():
+        if len(candidates) != 1:
+            continue
+        (key,) = candidates
+        if key is None or key not in boxes or len(targets[key]) != 1:
+            continue
+        x, y, width, height = boxes[key]
+        matched.append(
+            RoiBounds(
+                roi_id=roi,
+                source_roi_id=key,
+                x_px=x,
+                y_px=y,
+                width_px=width,
+                height_px=height,
+            )
+        )
+    return tuple(matched)
+
+
 def _named_rois(recording: Recording) -> set[str]:
     """Find ROIs whose source labels establish identity across imports."""
     selection = recording.source.selection
@@ -654,4 +694,5 @@ __all__ = [
     "read_csv",
     "read_workbook",
     "reimport_channel_keys",
+    "resolve_roi_bounds",
 ]

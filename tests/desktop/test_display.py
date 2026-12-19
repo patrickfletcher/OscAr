@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from tests.desktop.traces import create_trace_project
+from tests.desktop.traces import create_roi_workbook, create_trace_project
 
 from oscarkit import Draft, Project, Recording, export_results
 from oscarkit.desktop.model import ComputeService, SynchronousCompute
@@ -170,6 +170,78 @@ def child_view(tmp_path: Path) -> Iterator["Inspector"]:
         yield view
     finally:
         view.close()
+
+
+def test_roi_map_tracks_signals_and_releases_space(
+    child_view: "Inspector", tmp_path: Path
+) -> None:
+    # This workbook has seven boxes with measured signals. R8 has no box,
+    # R9 has no signal and the first column belongs to R3.
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop.roi_map import _fit
+
+    view, explorer = child_view, child_view.explorer
+    panel = explorer.roi_map
+    assert panel.isHidden()
+    path = tmp_path / "Trial.xlsx"
+    create_roi_workbook(path)
+    assert view.open_path(path)
+    QApplication.processEvents()
+    assert explorer.recordings.count() == 1
+    assert explorer.recordings.item(0).text() == "Trial"
+    assert explorer.windows.count() == 1
+    assert panel.isVisible()
+    assert panel.selected == "R1"
+    top = panel.mapTo(explorer, panel.rect().topLeft()).y()
+    assert top > explorer.rois.mapTo(explorer, explorer.rois.rect().bottomLeft()).y()
+    boxes = _fit(panel.boxes, QRectF(0, 0, 200, 130))
+    assert set(boxes) == {f"R{i}" for i in range(1, 8)}
+    assert boxes["R1"].width() / boxes["R1"].height() == pytest.approx(170 / 145)
+    assert boxes["R1"].x() < boxes["R2"].x()
+    assert boxes["R1"].y() > boxes["R2"].y()
+    first = panel.grab().toImage().scaled(panel.size())
+    QTest.keyClick(explorer.rois, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)
+    assert panel.selected == "R2"
+    assert "(240, 15)" in panel.toolTip()
+    second = panel.grab().toImage().scaled(panel.size())
+    # Ignore the title. Both outlines must change as the selection moves.
+    top = panel.fontMetrics().height() + 3
+    area = _fit(panel.boxes, QRectF(panel.rect()).adjusted(10, top + 10, -10, -10))
+    for key in ("R1", "R2"):
+        region = area[key].toAlignedRect()
+        assert first.copy(region) != second.copy(region)
+    explorer.rois.setCurrentItem(explorer.roi_items["R8"])
+    assert panel.selected == "R8"
+    assert "No matching box" in panel.toolTip()
+    assert panel.grab().toImage().scaled(panel.size()) != second
+
+    rec = view.recording
+    assert rec is not None
+    plain = replace(rec, source=replace(rec.source, attributes=()))
+    draft = Draft.start(rec).add_recording(replace(plain, recording_id="plain"))
+    project = Project.create(tmp_path / "mixed", draft.select_recording("plain"))
+    assert view.open_project(project.path)
+    model = view.model
+    assert model is not None
+    model.select(recording_id="plain")
+    QApplication.processEvents()
+    assert panel.isHidden()
+    assert explorer.splitter.sizes()[-1] == 0
+    assert not panel.boxes
+    assert not panel.toolTip()
+    model.select(recording_id="Trial")
+    QApplication.processEvents()
+    assert panel.isVisible()
+    assert panel.height() > 0
+    assert panel.selected == model.selection.roi_id
+    model.apply(lambda d: d.reimport_recording(plain))
+    assert panel.isHidden()
+    model.undo()
+    assert panel.isVisible()
+    assert panel.selected == model.selection.roi_id
 
 
 def test_explorer_keeps_one_family_across_windows(child_view: "Inspector") -> None:

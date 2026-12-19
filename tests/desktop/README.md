@@ -51,6 +51,20 @@ It should have kept the overlay. Leave private recordings out of reports.
 | Tell a missing value from a measured zero | **controls** below | R2 has missing samples. R3 is flat. |
 | Measure navigation time | [Benchmark](benchmark.md) | Keep the timed workload fixed so runs stay comparable. |
 
+## Check ROI positions
+
+```powershell
+uv run python -m tests.desktop.traces --roi-map .scratch/inspector-map.xlsx
+uv run oscarkit-inspect .scratch/inspector-map.xlsx
+```
+
+Check the file name under **Recordings** and one full-length window.
+Choose R1, then R2. The highlight moves up and to the right. R4 and R5
+lie inside R1 but remain separate top-level entries. R8 has a trace and
+no box. R9 has a box and no trace, so it has no entry. Save the project
+and reopen it without the workbook. Check the same positions. Switch to
+a recording without geometry and check that the lists fill the pane.
+
 ## Keep the review passes separate
 
 Use the same selection in **comparison** for the first three passes.

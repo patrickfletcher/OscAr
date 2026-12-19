@@ -18,9 +18,11 @@ from oscarkit import (
     LayoutOptions,
     Project,
     Recording,
+    RoiBounds,
     build_observation,
     read_csv,
     read_workbook,
+    resolve_roi_bounds,
 )
 from oscarkit.io import (
     AmbiguousRowsError,
@@ -154,6 +156,107 @@ def test_only_acquisition_headings_make_a_partial_row_ambiguous(
     replay = read(path, column_mapping(result), recording_id="trial").recording
     assert replay.marks == result.marks
     assert replay.columns == result.columns
+
+
+@pytest.mark.parametrize("suffix", [".xls", ".xlsx"])
+def test_boxes_follow_named_signals_across_save_and_reimport(
+    tmp_path: Path, suffix: str
+) -> None:
+    # The first signal belongs to the last box. R7 has two channels.
+    # R3 has no signal and the area of R7 does not define its outline.
+    path = tmp_path / ("boxes" + suffix)
+    headers = [
+        ["Region 3: [Location: (0, 2), Size: (4, 3)]"],
+        ["Region 1: [Location: (8, 9), Size: (3, 5)]"],
+        ["Region 7: [Location: (27, 0), Size: (13, 21), Area: 103]"],
+    ]
+
+    def read(order: tuple[int, ...]) -> Recording:
+        data: list[list[object]] = [
+            ["Time (s)", "R7 W1 Avg", "R1 W1 Avg", "R7 R1", "R1 R1"],
+            [0, 1, 2, 3, 4],
+            [1, 5, 6, 7, 8],
+        ]
+        rows: list[list[object]] = [list(row) for row in headers]
+        rows.extend([[row[i] for i in order] for row in data])
+        write_book(path, {"Signals": rows})
+        return read_workbook(path, recording_id="test").recording
+
+    rec = read((0, 1, 2, 3, 4))
+    seven = RoiBounds(
+        roi_id="R7", source_roi_id="R7", x_px=27, y_px=0, width_px=13, height_px=21
+    )
+    one = RoiBounds(
+        roi_id="R1", source_roi_id="R1", x_px=8, y_px=9, width_px=3, height_px=5
+    )
+    assert resolve_roi_bounds(rec) == (seven, one)
+    explicit = ColumnMapping(
+        header=True, time_column=1, time_unit="s", channels={"signal": {"Left": 4}}
+    )
+    named = read_workbook(path, explicit, recording_id="mapped").recording
+    assert resolve_roi_bounds(named) == (replace(seven, roi_id="Left"),)
+    project = Project.create(tmp_path / "saved", Draft.start(rec))
+    path.unlink()
+    reopened = Project.open(project.path).draft
+    assert resolve_roi_bounds(reopened.recording) == (seven, one)
+    headers[1] = ["Region 1: Location: (11, 9), Size: (3, 5)"]
+    moved = read((0, 4, 3, 2, 1))
+    updated = reopened.reimport_recording(moved)
+    assert resolve_roi_bounds(updated.recording) == (replace(one, x_px=11), seven)
+    assert updated.recording.channel_values("R1", "R7").tolist() == [3, 7]
+    assert len(updated.windows) == 1
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "Region 1: missing\nRegion 2: [Location: (10, 20), Size: (50, 30)]",
+        "Region 1: Location: (1, 2), Size: missing, Location: (10, 20), Size: (5, 6)",
+        "Region 1: Location: (1, 2), Size: (3, 4), Location: (5, 6), Size: (7, 8)",
+    ],
+)
+def test_merged_headers_never_supply_a_box(tmp_path: Path, header: str) -> None:
+    # Each cell above has either multiple ROI numbers or multiple locations.
+    path = tmp_path / "merged.xlsx"
+    write_book(path, {"Signals": [[header], ["Time (s)", "R1 R1"], [0, 1], [1, 2]]})
+    rec = read_workbook(path, recording_id="trial").recording
+    assert not resolve_roi_bounds(rec)
+    assert rec.source.sample_rows == (3, 4)
+
+
+def test_missing_or_conflicting_geometry_does_not_locate_an_roi(tmp_path: Path) -> None:
+    # A local R1 and a box numbered 1 give no evidence of a match.
+    path = tmp_path / "local.xlsx"
+    line = "Region 1: Location: (1, 2), Size: (3, 4)"
+    write_book(path, {"Signals": [[line], ["Time (s)", "Ratio"], [0, 1], [1, 2]]})
+    local = read_workbook(path, recording_id="trial").recording
+    assert not resolve_roi_bounds(local)
+
+    # Headers must supply a unique positive box, and all channels must agree.
+    rows: list[list[object]] = [
+        [line],
+        ["Region 2: Location: (5, 6), Size: (3, 4)"],
+        ["Region 3: Location: (7, 8), Size: (0, 1)"],
+        ["Region 4: missing"],
+        ["Region 5: Location: (0, 1), Size: (2, 3)"],
+        ["Region 5: Location: (0, 2), Size: (2, 3)"],
+        ["Time (s)", "R1 W1", "R1 W2", "R2 W2", "R3 W1", "R4 W1", "R5 W1"],
+        [0, 1, 2, 3, 4, 5, 6],
+        [1, 2, 3, 4, 5, 6, 7],
+    ]
+    write_book(path, {"Signals": rows})
+    recognized = read_workbook(path, recording_id="trial").recording
+    assert [b.roi_id for b in resolve_roi_bounds(recognized)] == ["R1", "R2"]
+    for channels in (
+        {"A": {"left": 2}, "B": {"left": 4}},
+        {"A": {"left": 2, "right": 3}},
+    ):
+        mapping = ColumnMapping(
+            header=True, time_column=1, time_unit="s", channels=channels
+        )
+        rec = read_workbook(path, mapping, recording_id="trial").recording
+        assert not resolve_roi_bounds(rec)
+        assert rec.source.sample_rows == (8, 9)
 
 
 def test_channel_alias_renames_a_sole_ratio_column(tmp_path: Path) -> None:

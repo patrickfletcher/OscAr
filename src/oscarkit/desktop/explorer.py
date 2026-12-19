@@ -7,6 +7,8 @@ from PySide6.QtCore import QSignalBlocker, QSize, Qt
 
 from .model import InspectorModel, roi_tree_order
 from .preferences import time_text
+from .roi_map import RoiMap
+from .style import PlotStyle
 
 _ID = Qt.ItemDataRole.UserRole
 
@@ -90,6 +92,8 @@ class Explorer(W.QWidget):
         self.recording_title = _section(self.splitter, self.recordings, "Recordings")
         self.window_title = _section(self.splitter, self.windows, "Windows")
         self.roi_title = _section(self.splitter, self.rois, "ROIs")
+        self.roi_map = RoiMap()
+        self.splitter.addWidget(self.roi_map)
         self.recordings.currentItemChanged.connect(self._select)
         self.windows.currentItemChanged.connect(self._select)
         self.rois.currentItemChanged.connect(self._select)
@@ -109,7 +113,7 @@ class Explorer(W.QWidget):
                 roi_id=roi.data(0, _ID),
             )
 
-    def display(self, model: InspectorModel) -> str:
+    def display(self, model: InspectorModel, style: PlotStyle) -> str:
         """Mirror the current selection and return a caption for the hidden explorer."""
         draft, s = model.draft, model.selection
         opening = model is not self._model
@@ -122,9 +126,18 @@ class Explorer(W.QWidget):
             recordings.append((name, label, "\n".join(filter(None, details))))
         _rows(self.recordings, recordings, s.recording_id)
         self.recording_title.setText(f"Recordings   {len(recordings)}")
+        self.roi_map.display(model, style)
         if opening:
-            # A file opened on its own needs only one row for its name.
-            self.splitter.setSizes([218 if len(recordings) > 1 else 60, 175, 235])
+            # Leave room for the longest protocol when switching recordings.
+            multiple_windows = any(len(r.windows) > 1 for r in draft.recordings)
+            self.splitter.setSizes(
+                [
+                    218 if len(recordings) > 1 else 60,
+                    175 if multiple_windows else 60,
+                    235,
+                    220,
+                ]
+            )
         windows: list[tuple[str, str, str]] = []
         for window in draft.windows:
             label = window.window_id

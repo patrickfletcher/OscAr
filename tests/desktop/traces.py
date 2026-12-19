@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import openpyxl  # type: ignore[import-untyped]
 from numpy.typing import NDArray
 
 from oscarkit import Draft, Project, ProjectSettings, Recording, Roi
@@ -78,10 +79,48 @@ def _controls() -> Recording:
     )
 
 
+def create_roi_workbook(path: Path) -> None:
+    """Write unmarked traces with shuffled signal headings and partial geometry."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book = openpyxl.Workbook()
+    # R4 and R5 lie inside R1. Their parentage needs an explicit decision.
+    boxes = {
+        1: (20, 70, 170, 145),
+        2: (240, 15, 118, 100),
+        3: (350, 200, 130, 119),
+        4: (49, 95, 60, 63),
+        5: (121, 133, 41, 50),
+        6: (191, 242, 75, 82),
+        7: (405, 68, 48, 66),
+        9: (50, 254, 59, 61),
+    }
+    try:
+        sheet = book.active
+        for key, (x, y, width, height) in boxes.items():
+            sheet.append(
+                [f"Region {key}: [Location: ({x}, {y}), Size: ({width}, {height})]"]
+            )
+        # R8 has no header and R9 has no signal.
+        order = (3, 4, 7, 1, 5, 2, 8, 6)
+        sheet.append(["Time (s)", *(f"R{k} R1" for k in order)])
+        for t in range(0, 1201, 6):
+            sheet.append(
+                [
+                    t,
+                    *(
+                        0.85 + 0.04 * np.sin(2 * np.pi * t / (89 + 8 * k))
+                        for k in order
+                    ),
+                ]
+            )
+        with path.open("xb") as stream:
+            book.save(stream)
+    finally:
+        book.close()
+
+
 def create_marked_workbook(path: Path) -> None:
     """Write two protocol marks and one missed sample as ambiguous worksheet rows."""
-    import openpyxl  # type: ignore[import-untyped]
-
     path.parent.mkdir(parents=True, exist_ok=True)
     book = openpyxl.Workbook()
     try:
@@ -216,10 +255,15 @@ if __name__ == "__main__":
     kind.add_argument(
         "--cohort", action="store_true", help="Write a larger practice project."
     )
+    kind.add_argument(
+        "--roi-map", action="store_true", help="Write an .xlsx file with ROI boxes."
+    )
     args = parser.parse_args()
     try:
         if args.workbook:
             create_marked_workbook(args.destination)
+        elif args.roi_map:
+            create_roi_workbook(args.destination)
         elif args.cohort:
             create_cohort_project(args.destination)
         else:

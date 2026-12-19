@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- The [ROI map](docs/import.md#locate-an-roi) highlights the selected ROI
+  below the explorer tree when a workbook provides its location and size.
+  `resolve_roi_bounds` returns the matched pixel boxes as `RoiBounds`.
+
 - **View → Reference spectrum** shows the spectral peak, search range and
   named bands alongside the traces. A gap that prevents baseline fitting
   now has an explanation above the plot.

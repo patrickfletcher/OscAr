@@ -584,7 +584,7 @@ class Inspector(W.QMainWindow):
                 self.overlay.show_recording(model)
         for plots in self.plots.values():
             plots.setVisible(not overlay)
-        self.selection_caption.setText(self.explorer.display(model))
+        self.selection_caption.setText(self.explorer.display(model, self.plot_style))
         self._space_for_window = model.draft.unused_bounds() is not None
         self.add_window_button.setToolTip(
             "Add a window over unassigned samples"

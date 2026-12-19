@@ -174,7 +174,7 @@ checkout:
 | --- | --- |
 | Exact closed bounds. Two included windows cannot share a sample, and the editor reports that conflict. | [On-sample, off-sample and final bounds](../../tests/numerics/test_sampling.py) |
 | The first sample of a tied extremum is kept, and a reversal must strictly exceed the threshold. A complete pulse is counted separately from the intervals that timing needs. | [Ties and threshold equality](../../tests/numerics/test_compute.py) and the [three reference cases](../../tests/reference/test_peak_reference.py) |
-| Source samples, clocks and ambiguous mark rows are preserved. A named ROI is matched after its column moves. A changed sheet can require a fresh mapping. | [Reader cases](../../tests/contracts/test_readers.py) and the [saved-session exercise](workflow.md#saving-decisions) |
+| Source samples, clocks and ambiguous mark rows are preserved. A named ROI and its [box](architecture.md#bringing-in-roi-geometry) follow the original heading when columns move. A changed sheet can require a fresh mapping. | [Reader cases](../../tests/contracts/test_readers.py) and the [saved-session exercise](workflow.md#saving-decisions) |
 | A failed recalculation clears its old markers. An export carries the settings and coordinates of the stored result. | [Inspector failure case](../../tests/integration/test_inspector_export.py) and the [script export](../../tests/integration/test_starter.py) |
 
 For the remaining ports, keep cycle amplitude, same-direction crossing
