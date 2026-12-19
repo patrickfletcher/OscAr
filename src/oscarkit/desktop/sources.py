@@ -1,10 +1,14 @@
 """Collect the mapping, row roles and sampling interval a reader needs."""
 
+import ntpath
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal, cast
+from zipfile import BadZipFile
 
 from PySide6 import QtWidgets as W
+from PySide6.QtCore import Qt
 
 from oscarkit import DataError
 from oscarkit.io import (
@@ -23,16 +27,53 @@ from .dialogs import dialog_buttons
 type MappingOptions = ColumnMapping | LayoutOptions
 
 
-def _column_dialog(parent: W.QWidget) -> ColumnMapping | None:
+def _recording_id(path: Path) -> str:
+    # A valid file like "run .xlsx" can have an invalid directory stem.
+    # Only the suggested ID changes. The reader keeps the source name.
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", path.stem).rstrip(" .")
+    if not stem:
+        return "recording"
+    return f"_{stem}" if ntpath.isreserved(stem) else stem
+
+
+def _column_dialog(
+    parent: W.QWidget,
+    path: Path,
+    sheet: str | None,
+    previous: ColumnMapping | None = None,
+) -> ColumnMapping | None:
     dialog = W.QDialog(parent)
     dialog.setWindowTitle("Map recording columns")
     form = W.QFormLayout(dialog)
+    source = W.QLabel()
+    source.setTextFormat(Qt.TextFormat.PlainText)
+    source.setText(f"{path.name}  ·  {sheet}" if sheet else path.name)
+    source.setWordWrap(True)
+    form.addRow(source)
+    if previous is not None:
+        form.addRow(
+            W.QLabel(
+                "No table matched those columns. Check the header box,\n"
+                "the time column and the ratio column numbers."
+            )
+        )
     has_header = W.QCheckBox("First row contains column labels")
     clock = W.QSpinBox()
     clock.setRange(1, 16384)
     units = W.QComboBox()
     units.addItems(["Choose time unit", "min", "s", "ms"])
     signals = W.QLineEdit("R1=2")
+    if previous is not None:
+        has_header.setChecked(previous.header)
+        units.setCurrentText(previous.time_unit)
+        if isinstance(previous.time_column, int):
+            clock.setValue(previous.time_column)
+        if "ratio" in previous.channels:
+            signals.setText(
+                ", ".join(
+                    f"{roi}={col}" for roi, col in previous.channels["ratio"].items()
+                )
+            )
     form.addRow(has_header)
     form.addRow("Time column (1-based)", clock)
     form.addRow("Recorded time unit", units)
@@ -138,20 +179,20 @@ def read_path(
         try:
             if path.suffix.lower() == ".csv":
                 if not isinstance(mapping, ColumnMapping):
-                    mapping = _column_dialog(parent)
+                    mapping = _column_dialog(parent, path, None)
                     if mapping is None:
                         return None
                 return read_csv(
                     path,
                     mapping,
-                    recording_id=path.stem,
+                    recording_id=_recording_id(path),
                     sampling_interval_s=interval,
                 )
             return read_workbook(
                 path,
                 mapping,
                 sheet=sheet,
-                recording_id=path.stem,
+                recording_id=_recording_id(path),
                 sampling_interval_s=interval,
             )
         except SheetSelectionError as exc:
@@ -167,7 +208,14 @@ def read_path(
                 )
                 if not ok:
                     return None
-            mapping = _column_dialog(parent)
+            if sheet is None and exc.sheets:
+                sheet = exc.sheets[0]
+            mapping = _column_dialog(
+                parent,
+                path,
+                sheet,
+                mapping if isinstance(mapping, ColumnMapping) else None,
+            )
             if mapping is None:
                 return None
         except AmbiguousRowsError as exc:
@@ -183,6 +231,16 @@ def read_path(
             )
             if not ok:
                 return None
+        # An incomplete Excel archive can lack a required entry or contain
+        # invalid XML. Both supported XML parsers raise SyntaxError subclasses.
+        except (BadZipFile, KeyError, SyntaxError) as exc:
+            W.QMessageBox.warning(
+                parent,
+                "Could not open recording",
+                f"{path.name} could not be read as an Excel workbook. "
+                f"Check that it opens in Excel and save a new .xlsx copy.\n\n{exc}",
+            )
+            return None
         except (ValueError, OSError, ImportError) as exc:
             W.QMessageBox.warning(parent, "Could not open recording", str(exc))
             return None

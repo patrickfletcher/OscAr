@@ -69,6 +69,11 @@ inspector that use the same calculation.
 
 ### Changed
 
+- Use **File → Open recording…** (Ctrl+O on Windows) to choose an Excel or
+  CSV file. For Excel, the column dialog names the sheet and keeps entries
+  when the selected columns do not match.
+  A space or period before the extension no longer prevents opening a recording.
+
 - Compare a child ROI with its parent and siblings. **Fit active** (Ctrl+9)
   follows the selected window. **Fit all** (Ctrl+0) restores the full trace.
   Both commands fit the vertical axes too. Separate readouts use solid lines.

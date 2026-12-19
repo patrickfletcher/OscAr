@@ -1,9 +1,14 @@
 # Open a recording
 
-Choose **Open recording…** in the inspector and select your Excel file or
-CSV. If several sheets match, choose the one with the recording times and
+Choose **File → Open recording…** (Ctrl+O on Windows) and select your Excel
+file or CSV. **Open project…** selects a saved project folder.
+If several sheets match, choose the one with the recording times and
 signal values. OscarKit reads the source file. An export goes into a new
 folder you choose.
+
+The inspector uses the filename without its extension as the recording ID.
+It removes trailing spaces and periods from this ID so the project can
+use it as a folder name. The project keeps the original source filename.
 
 ## Choose the ROI and signal
 
@@ -20,6 +25,9 @@ heading box clear. That row is your first sample. Use the unit from the
 acquisition settings or recording notes. The inspector starts in the file's time unit.
 Use **View → Time unit** to change the axis, window fields and event labels.
 Exported times use seconds.
+
+If **Map recording columns** opens again, check the sheet name and columns.
+Column A is 1, B is 2 and C is 3. Check whether the first row contains labels.
 
 If **Sampling interval** opens, no single step between samples is the most
 common one. Enter the interval from your acquisition settings, in seconds.

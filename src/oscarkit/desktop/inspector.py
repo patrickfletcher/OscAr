@@ -70,9 +70,10 @@ class Inspector(W.QMainWindow):
         self._redraw.timeout.connect(self.draw_results)
         toolbar = self.addToolBar("Recording")
         toolbar.setMovable(False)
-        toolbar.addAction("Open recording…", self.choose_recording)
+        self.open_action = toolbar.addAction("Open recording…", self.choose_recording)
+        self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         toolbar.addAction("Open example…", self.open_example)
-        toolbar.addAction("Open project…", self.choose_project)
+        open_project = toolbar.addAction("Open project…", self.choose_project)
         self.save_action = toolbar.addAction(
             "Save project", lambda: self.save_project()
         )
@@ -80,6 +81,9 @@ class Inspector(W.QMainWindow):
         self.export_action = toolbar.addAction("Export result…", self.choose_export)
         self.export_action.setEnabled(False)
         file_menu = self.menuBar().addMenu("File")
+        file_menu.addAction(self.open_action)
+        file_menu.addAction(open_project)
+        file_menu.addSeparator()
         file_menu.addAction(self.save_action)
         self.save_as_action = file_menu.addAction(
             "Save as project…", lambda: self.save_project(save_as=True)
@@ -575,7 +579,7 @@ class Inspector(W.QMainWindow):
             return False
         try:
             if self.project is None or save_as:
-                name = Path(draft.recording.source.filename).stem + "-project"
+                name = draft.recording.recording_id + "-project"
                 path, _ = W.QFileDialog.getSaveFileName(
                     self, "Name a new project folder", name
                 )

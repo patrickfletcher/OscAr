@@ -3,6 +3,7 @@
 import os
 from dataclasses import replace
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -48,6 +49,7 @@ def test_inspector_asks_for_an_undeclared_sampling_interval(
 
 def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")
@@ -76,6 +78,22 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         unit.setCurrentText("min")
         dialog.accept()
 
+    def retry_columns() -> None:
+        dialog = W.QApplication.activeModalWidget()
+        assert isinstance(dialog, W.QDialog)
+        labels = " ".join(label.text() for label in dialog.findChildren(W.QLabel))
+        retried.append(
+            (
+                "My recording .xlsx" in labels and "Sheet" in labels,
+                "No table matched" in labels,
+            )
+        )
+        # Correct the header choice without re-entering the time unit.
+        dialog.findChildren(W.QCheckBox)[0].setChecked(True)
+        dialog.accept()
+
+    retried: list[tuple[bool, bool]] = []
+
     try:
         QTimer.singleShot(0, accept_roles)
         assert view.open_path(folder / "recording.xlsx")
@@ -93,6 +111,54 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         assert headerless is not None
         assert headerless.observation.time_s.tolist() == [15.0, 30.0]
         assert headerless.observation.values.tolist() == [4, 6]
+        # Choose a different file from the File menu. The first attempt
+        # omits the header, which is text rather than a sample time.
+        path = folder / "My recording .xlsx"
+        book = openpyxl.Workbook()
+        book.active.append(["Clock", "Value"])
+        book.active.append([1, 7])
+        book.active.append([2, 9])
+        book.save(path)
+        book.close()
+        monkeypatch.setattr(
+            W.QFileDialog, "getOpenFileName", lambda *_: (str(path), "")
+        )
+        file_menu = view.menuBar().actions()[0].menu()
+        assert isinstance(file_menu, W.QMenu)
+        assert view.open_action in file_menu.actions()
+
+        def first_attempt() -> None:
+            map_columns()
+            QTimer.singleShot(0, retry_columns)
+
+        QTimer.singleShot(0, first_attempt)
+        view.open_action.trigger()
+        assert retried == [(True, True)]
+        assert view.result is not None
+        assert view.result.observation.time_s.tolist() == [60, 120]
+        assert view.result.observation.values.tolist() == [7, 9]
+        # The stem ends in a space. Only the project folder ID loses it.
+        assert view.draft is not None
+        saved = Project.create(tmp_path / "copy", view.draft)
+        reopened = Project.open(saved.path).draft.recording
+        assert reopened.recording_id == "My recording"
+        assert reopened.source.filename == path.name
+        # A truncated workbook must leave the previous result in place.
+        warnings: list[str] = []
+        monkeypatch.setattr(
+            W.QMessageBox,
+            "warning",
+            lambda _parent, _title, message: warnings.append(message),
+        )
+        broken = folder / "broken.xlsx"
+        broken.write_bytes(b"PK")
+        assert not view.open_path(broken)
+        assert "broken.xlsx" in warnings[0]
+        with ZipFile(broken, "w") as archive:
+            archive.writestr("[Content_Types].xml", b"<Types>")
+        assert not view.open_path(broken)
+        assert "broken.xlsx" in warnings[1]
+        assert view.result.observation.values.tolist() == [7, 9]
         app.processEvents()
     finally:
         view.close()
