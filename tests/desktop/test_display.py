@@ -199,7 +199,8 @@ def test_explorer_keeps_one_family_across_windows(child_view: "Inspector") -> No
         QTest.mouseClick(items.viewport(), Qt.MouseButton.LeftButton, pos=rect.center())
         QApplication.processEvents()
 
-    click(explorer.windows, 2)
+    assert explorer.windows.count() == 2
+    click(explorer.windows, 1)
     assert model.selection.window_id == "B"
     assert tree.currentItem() is child
     assert view.bounds.fields[0].text() == "1920.0"
@@ -209,24 +210,32 @@ def test_explorer_keeps_one_family_across_windows(child_view: "Inspector") -> No
     assert root.isExpanded()
     assert tree.currentItem() is explorer.roi_items["R4"]
     assert model.selection.roi_id == "R4"
-    explorer.readouts.setCurrentIndex(1)
+    assert {"ratio", "intensity"} == {
+        line.split()[0] for line in view.summary.text().splitlines()
+    }
     previous = model.selection
     click(explorer.recordings, 1)
     assert model.selection.recording_id == "controls"
     assert tree.topLevelItemCount() == 3
     assert explorer.roi_items["R3"].parent() is None
     assert explorer.windows.currentItem().text().startswith("long")
-    assert explorer.readouts.currentData() == "ratio"
     click(explorer.recordings, 0)
     assert model.selection == previous
     assert tree.currentItem() is explorer.roi_items["R4"]
-    assert explorer.windows.currentRow() == 2
-    assert explorer.readouts.currentData() == "intensity"
+    assert explorer.windows.currentRow() == 1
     click(explorer.windows, 0)
-    assert model.window is None
+    assert model.selection.window_id == "A"
     assert model.selection.roi_id == "R4"
-    assert not view.edit_window_button.isEnabled()
+    assert view.edit_window_button.isEnabled()
     assert not model.draft.dirty
+    # Blank space belongs to the right of the time fields on a wide screen.
+    view.resize(1800, 700)
+    QApplication.processEvents()
+    click(explorer.windows, 1)
+    start, end = view.bounds.fields
+    assert end.x() - start.x() < 350
+    assert start.x() < 130
+    click(explorer.windows, 0)
     # The numeric editor may need a line of its own at large font sizes.
     view.resize(960, 700)
     QApplication.processEvents()
@@ -244,7 +253,7 @@ def test_view_toolbar_and_hidden_explorer_keep_the_same_edit_target(
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QAction
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication, QToolButton
+    from PySide6.QtWidgets import QApplication, QMenu, QToolButton
 
     view = child_view
     model = view.model
@@ -268,8 +277,12 @@ def test_view_toolbar_and_hidden_explorer_keep_the_same_edit_target(
     assert view.settings_action in view.view_bar.actions()
     assert view.settings_action in view.settings_menu.actions()
     assert menu.show_points in view.settings_menu.actions()
-    assert view.baseline_menu.menuAction() in view.settings_menu.actions()
-    assert "ratio" in view.baseline_menu.title()
+    assert set(view.baselines) == {"ratio", "intensity"}
+    for key, group in view.baselines.items():
+        submenu = group.parent()
+        assert isinstance(submenu, QMenu)
+        assert submenu.menuAction() in view.settings_menu.actions()
+        assert key in submenu.title()
     # Font metrics vary across platforms. On narrow screens every control
     # can also be reached by its ordinary View menu action.
     for action in (
@@ -330,20 +343,19 @@ def test_baseline_shortcut_returns_to_each_readouts_fit(
     original = view.result
     assert original is not None
     ratio = original.settings.baseline
-    off, constant, custom = view.baselines.actions()
+    _, constant, custom = view.baselines["ratio"].actions()
     try:
         constant.trigger()
         assert view.result is not None
         assert view.result.settings.baseline.fit == PolynomialFit()
         assert custom.isVisible()
         assert custom.data() == ratio
-        model.select(readout="intensity")
-        intensity = view.baselines.checkedAction().data()
+        other = view.baselines["intensity"]
+        intensity = other.checkedAction().data()
         assert intensity.correction == "fractional"
-        off.trigger()
-        assert custom.data() == intensity
-        custom.trigger()
-        model.select(readout="ratio")
+        other.actions()[0].trigger()
+        assert other.actions()[2].data() == intensity
+        other.actions()[2].trigger()
         assert constant.isChecked()
         # Canceling a preview must not replace the shortcut's saved fit.
         fit = BaselineSettings(fit=PolynomialFit(degree=2), correction="subtract")
@@ -351,7 +363,7 @@ def test_baseline_shortcut_returns_to_each_readouts_fit(
         model.preview_settings(
             model.draft.settings_file.with_readout("ratio", settings)
         )
-        assert view.baselines.checkedAction().data() == fit
+        assert view.baselines["ratio"].checkedAction().data() == fit
         model.finish_settings(None)
         assert custom.data() == ratio
         custom.trigger()
@@ -361,7 +373,7 @@ def test_baseline_shortcut_returns_to_each_readouts_fit(
         view.undo_action.trigger()
         assert constant.isChecked()
         view.redo_action.trigger()
-        assert view.baselines.checkedAction().data() == ratio
+        assert view.baselines["ratio"].checkedAction().data() == ratio
     finally:
         model.finish_settings(None)
         while model.draft.dirty and model.draft.can_undo:
@@ -371,7 +383,7 @@ def test_baseline_shortcut_returns_to_each_readouts_fit(
 def test_baseline_shortcuts_cover_unselected_and_disabled_fits(
     child_view: "Inspector",
 ) -> None:
-    # The settings dialog can change intensity while ratio stays selected.
+    # The settings dialog can change intensity independently of ratio.
     # The saved ratio has no fit but does specify where a fit would split.
     view = child_view
     assert view.model is not None
@@ -385,22 +397,20 @@ def test_baseline_shortcuts_cover_unselected_and_disabled_fits(
     assert view.open_project(project.path)
     model = view.model
     assert model is not None
-    assert model.selection.readout == "ratio"
     before = model.draft.settings_file
     intensity = model.draft.settings_for("intensity")
     changed = replace(intensity, baseline=BaselineSettings())
-    off, constant, custom = view.baselines.actions()
+    off, constant, custom = view.baselines["ratio"].actions()
     try:
         model.finish_settings(before.with_readout("intensity", changed))
-        model.select(readout="intensity")
-        assert off.isChecked()
-        assert custom.data() == intensity.baseline
-        custom.trigger()
-        model.select(readout="ratio")
+        other_off, _, other_custom = view.baselines["intensity"].actions()
+        assert other_off.isChecked()
+        assert other_custom.data() == intensity.baseline
+        other_custom.trigger()
         assert not custom.isVisible()
         constant.trigger()
         off.trigger()
-        assert view.baselines.checkedAction().data() == ratio.baseline
+        assert view.baselines["ratio"].checkedAction().data() == ratio.baseline
         assert model.draft.settings_file == before
         assert not model.draft.dirty
     finally:
@@ -889,7 +899,6 @@ def test_event_layers_and_hover_preserve_edit_target(child_view: "Inspector") ->
     assert model is not None
     selection, result, requests = model.selection, model.current, model.wanted()
     assert selection.window_id == "A"
-    assert selection.readout == "ratio"
     plots = view.plots["intensity"]
     assert {p.window for p in plots.points} == {"A", "B"}
     assert {p.event.kind for p in plots.points} == {"minimum", "maximum"}
@@ -1158,7 +1167,11 @@ def test_fit_commands_follow_the_window_in_one_recording(
     model.select(window_id="A")
     np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672])
     view.view_menu.follow.trigger()
-    model.select(window_id=None)
+    with pytest.raises(KeyError):
+        model.select(window_id=None)
+    assert model.selection.window_id == "A"
+    assert {k.observation.window_id for k in model.wanted()} == {"A", "B"}
+    view.view_menu.fit.trigger()
     assert not view.view_menu.follow.isChecked()
     np.testing.assert_allclose(view.time_axis.viewRange()[0], [-72, 3672])
 

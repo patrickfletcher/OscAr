@@ -18,7 +18,7 @@ from oscarkit.settings import (
     check_settings,
 )
 
-from .preferences import TIME_UNITS, frequency_scale
+from .preferences import TIME_UNITS, frequency_scale, readout_names
 
 type Control = W.QLineEdit | W.QComboBox | W.QCheckBox
 
@@ -357,6 +357,7 @@ class SettingsDialog(W.QDialog):
         self.setWindowTitle("Measurement settings")
         self.resize(540, 610)
         self.original = draft.settings_file
+        self._names = readout_names(draft.readouts)
         self.unit = unit
         self.candidate: ProjectSettings | None = None
         self._delay = QTimer(self)
@@ -442,7 +443,8 @@ class SettingsDialog(W.QDialog):
             section.changed.connect(self._validate)
         column.addStretch()
         scroll.setWidget(page)
-        self.tabs.addTab(scroll, key or "Shared")
+        name = self._names[key] if key else "Shared"
+        self.tabs.addTab(scroll, name.replace("&", "&&"))
 
     def _value(self) -> ProjectSettings:
         values: dict[str | None, dict[str, Any]] = {}

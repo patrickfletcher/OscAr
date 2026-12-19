@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Final
 
+from oscarkit.model import ReadoutSpec
 from oscarkit.results import ObservationResult, Status
 
 DEFAULT_LAYERS: Final = frozenset(
@@ -20,6 +21,16 @@ DEFAULT_LAYERS: Final = frozenset(
     }
 )
 TIME_UNITS: Final = {"s": 1.0, "min": 60.0, "ms": 0.001}
+
+
+def readout_names(readouts: tuple[ReadoutSpec, ...]) -> dict[str, str]:
+    """Keep readable labels unless they would make a choice ambiguous."""
+    names = {
+        r.key: r.key if r.label == r.key else f"{r.label} ({r.key})" for r in readouts
+    }
+    if len(set(names.values())) != len(names):
+        return {r.key: r.key for r in readouts}
+    return names
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

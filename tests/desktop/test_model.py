@@ -117,18 +117,21 @@ def test_navigation_and_priorities(manufactured_project: Project) -> None:
     # R1 and R2 are the only top-level ROIs in east. R3 and R4 share R1.
     model.select(recording_id="east", roi_id="R1")
     assert set(model.comparison_rois) == {"R2"}
-    # The source lists R2 before R3. In the tree R3 and R4 follow R1.
+    # Shortcuts stay among top-level ROIs until a child is selected.
     model.navigate(Navigation.NEXT_ROI)
-    assert model.selection.roi_id == "R3"
+    assert model.selection.roi_id == "R2"
+    model.navigate(Navigation.NEXT_ROI)
+    assert model.selection.roi_id == "R2"
+    model.select(roi_id="R3")
     model.navigate(Navigation.NEXT_ROI)
     assert model.selection.roi_id == "R4"
     assert set(model.comparison_rois) == {"R1", "R3"}
     assert {k.observation.roi_id for k in model.wanted()} == {"R1", "R3", "R4"}
     model.navigate(Navigation.NEXT_ROI)
-    assert model.selection.roi_id == "R2"
-    model.navigate(Navigation.NEXT_ROI)
-    model.navigate(Navigation.NEXT_ROI)
-    assert model.selection.roi_id == "R5"  # Last child, no wrap.
+    assert model.selection.roi_id == "R4"  # Last sibling, no wrap.
+    model.select(roi_id="R5")
+    model.navigate(Navigation.PREVIOUS_ROI)
+    assert model.selection.roi_id == "R5"
     model.navigate(Navigation.NEXT_RECORDING)
     model.navigate(Navigation.PREVIOUS_RECORDING)
     assert model.selection.roi_id == "R5"
@@ -199,7 +202,21 @@ def test_full_recording_and_missing_channel() -> None:
     assert model.current is not None
     assert model.current.result is not None
     assert model.request(None, "R1", "b") is None
-    model.select(roi_id="R2", readout="b")
-    assert model.current is not None
-    assert model.current.observation is not None
-    assert model.current.observation.values.tolist() == [3, 4, 5]
+    model.select(roi_id="R2")
+    assert model.for_readout("a") is None
+    measured = model.for_readout("b")
+    assert measured is not None
+    assert measured.observation is not None
+    assert measured.observation.values.tolist() == [3, 4, 5]
+
+
+def test_readout_names_do_not_mask_an_export_choice() -> None:
+    # A source key may already look like another signal's formatted label.
+    from oscarkit.desktop.preferences import readout_names
+    from oscarkit.model import FromChannel, ReadoutSpec
+
+    specs = tuple(
+        ReadoutSpec(key=k, label=label, expr=FromChannel(k), unit="unknown")
+        for k, label in (("A", "Ratio"), ("Ratio (A)", "Ratio (A)"))
+    )
+    assert readout_names(specs) == {"A": "A", "Ratio (A)": "Ratio (A)"}

@@ -82,10 +82,13 @@ inspector that use the same calculation.
 ### Changed
 
 - **Explorer** shows the project's recordings, each recording's windows
-  and a tree of ROIs. Ctrl+Up and Ctrl+Down follow the tree. View commands
+  and a tree of ROIs. Ctrl+Up and Ctrl+Down move among top-level ROIs or
+  siblings of a selected child. View commands
   and window edits sit above the plots. **Settings** opens measurement
-  settings, baseline choices for the selected readout and event point
-  options. **File** holds the open, save and export commands.
+  settings, baseline choices by readout and event point options.
+  The inspector shows a summary for each readout. Choose a readout when
+  exporting a single result. With named windows, **Fit all** shows the
+  full trace and keeps measurements within those windows. **File** holds the open, save and export commands.
 - Both trace layouts show faint edges for unselected windows. Hover over
   a dashed protocol mark to see its label and time. Event points follow
   the detector input to its own panel. Overlaid readouts can also show

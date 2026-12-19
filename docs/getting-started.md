@@ -12,7 +12,7 @@ to find one peak, then check its time against the exported Excel-readable table.
    OscarKit creates a new `oscarkit-example` folder there and opens
    `recording.xlsx`. Keep the example folder for this exercise.
 3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
-4. In the explorer, select **R1** under **ROIs** and **ratio** under **Readout**.
+4. In the explorer, select **R1** under **ROIs**. Look for **ratio** below the plots.
    Leave the example's baseline at **None**.
 5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
    Choose **Close**.

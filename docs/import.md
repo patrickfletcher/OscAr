@@ -14,7 +14,7 @@ use it as a folder name. The project keeps the original source filename.
 
 | What you see in the file | What to do in the inspector |
 | --- | --- |
-| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Choose the region of interest under **ROI** and the signal under **Readout**. For a heading such as `R2 R1`, the first label identifies ROI 2 and the second is the instrument's ratio channel. Choose ROI **R2** and readout **R1** to inspect the ratio. |
+| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Choose the region of interest under **ROIs**. For a heading such as `R2 R1`, the first label identifies ROI 2 and the second is the instrument's ratio channel. Select **R2** and look for the **R1** plot. |
 | Edited `.xlsx` with a time heading and surviving ROI headings | Open it directly. The reader uses the saved ratio values. If the only signal heading is `Ratio`, the inspector gives it the local ROI name `R1`. Use your recording notes to identify the original ROI. |
 | Edited `.xlsx` starting with numbers, or a CSV | In **Map recording columns**, enter the time column, its recorded unit and the column for each ROI's ratio. Tick **First row contains column labels** only if the first row holds headings. |
 
@@ -55,7 +55,7 @@ worksheet and recording notes.
 For example, choose **Protocol mark** as the default if most time-only rows
 record solution changes. Set a missed measurement to **Sample** in its own row.
 
-After opening, check **ROI**, **Readout**, the number of **Protocol marks**
+After opening, check the ROI, readout labels, the number of **Protocol marks**
 in the status bar, and the positions of the dashed lines. The horizontal
 axis uses the recording clock. Its first sample can be later than zero.
 If a colleague reordered an unlabeled sheet, check the column assignments

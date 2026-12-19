@@ -96,7 +96,7 @@ class SpectrumPanel:
         measurement = model.measurement(s.window_id, s.roi_id, key)
         label = f"{s.window_id or 'Full recording'} · Spectrum"
         if self._overlay:
-            label = f"{self._side.title()} · {key} · {label}"
+            label = f"{self._side.title()} · {model.readout_names[key]} · {label}"
         factor, unit = frequency_scale(model.time_unit)
         axis = f"Frequency ({unit})"
         if self.plot.getAxis("bottom").labelText != axis:

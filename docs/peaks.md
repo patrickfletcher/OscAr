@@ -13,7 +13,7 @@ ROI tree. Drag the dividers to resize them. Choose a recording, then
 expand a parent under **ROIs** to see its children. Selecting a window
 keeps the same ROI. Returning to a recording restores its last selection.
 
-The window title identifies the current recording, window, ROI and readout.
+The window title identifies the current recording, window and ROI.
 Hide **Explorer** to give the plots more space. Your selection then appears
 above the traces too.
 
@@ -28,9 +28,10 @@ above the traces too.
 Each readout starts with its own plots. The upper plot shows the recorded samples.
 Zoom in to see the
 individual dots. The lower plot shows the corrected signal.
-Choose **Readout** to see that signal's peak
-measurements below the plots. **Pending** means the calculation is running.
+Read each signal's peak measurements below the plots. **Pending** means the calculation is running.
 A failed calculation leaves the recorded samples visible.
+For a single file with several readouts, **File → Export result…** asks which readout to export.
+**Export project…** uses all saved readouts.
 
 A line breaks when the time step exceeds 1.5 sampling intervals.
 A shorter analysis gap limit also breaks the line.
@@ -46,7 +47,7 @@ A missing or excluded sample, or a long gap between samples,
 starts a new segment. By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
-Under **Settings**, open **Baseline** for the selected readout.
+Under **Settings**, choose the **Baseline** menu named for the readout you want to change.
 **Subtract constant** subtracts the mean of the usable samples in each
 observation. The shortcut changes the draft across all recordings for that
 readout. Use **Edit → Undo** to reverse it. The menu keeps the last custom
@@ -67,14 +68,17 @@ and marks it as censored.
 | To move between | Use these keys |
 | --- | --- |
 | Windows in time order | Ctrl+Left or Ctrl+Right |
-| ROIs in tree order, including children of collapsed parents | Ctrl+Up or Ctrl+Down |
+| Top-level ROIs, or siblings of the selected child | Ctrl+Up or Ctrl+Down |
 | Recordings | Alt+Left or Alt+Right |
 
 Choose **Fit active** (Ctrl+9) to fit both axes to the selected window.
 The view follows the window as you move between exposures in this recording.
 **Fit all** (Ctrl+0) shows the full recording and stops following.
-The selected window stays the same. To measure the entire trace,
-choose **Full recording** under **Windows**. **Fit active** is then unavailable.
+The selected window stays the same. With named windows, the inspector
+only measures those windows. The raw plot keeps the entire trace visible
+when you choose **Fit all**.
+
+Expand a parent and select a child to move among its siblings. Select a top-level ROI to resume moving among top-level ROIs.
 
 With **View → Context ROIs** on, a child ROI appears alongside its parent
 and siblings. The dashed gray trace is its parent. The corrected comparisons
@@ -99,7 +103,7 @@ The summary below the plots reports the peak detector's measurements.
 Hover over a point to see its window, ROI, sample, time, threshold and cycle.
 **Cycle unassigned** means the detector assigned no cycle number to that point.
 You can inspect points in other windows without changing the window or
-readout you selected. Use **Windows** and **Readout** to change them.
+ROI you selected.
 
 OscarKit remembers display choices for each saved project on your computer.
 Changing **View** leaves the project's measurements and export settings alone.

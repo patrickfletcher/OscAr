@@ -90,20 +90,9 @@ class Explorer(W.QWidget):
         self.recording_title = _section(self.splitter, self.recordings, "Recordings")
         self.window_title = _section(self.splitter, self.windows, "Windows")
         self.roi_title = _section(self.splitter, self.rois, "ROIs")
-        self.readouts = W.QComboBox()
-        self.readouts.setSizeAdjustPolicy(
-            W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
-        self.readouts.setAccessibleName("Readout")
-        self.readouts.setMinimumContentsLength(5)
-        row = W.QHBoxLayout()
-        row.addWidget(W.QLabel("Readout"))
-        row.addWidget(self.readouts, 1)
-        layout.addLayout(row)
         self.recordings.currentItemChanged.connect(self._select)
         self.windows.currentItemChanged.connect(self._select)
         self.rois.currentItemChanged.connect(self._select)
-        self.readouts.currentIndexChanged.connect(self._select)
 
     def _select(self) -> None:
         model = self._model
@@ -112,13 +101,12 @@ class Explorer(W.QWidget):
             return
         name = self.recordings.currentItem().data(_ID)
         if name != model.selection.recording_id:
-            # Restore this recording's own window, ROI and readout.
+            # Restore this recording's own window and ROI.
             model.select(recording_id=name)
         else:
             model.select(
                 window_id=self.windows.currentItem().data(_ID),
                 roi_id=roi.data(0, _ID),
-                readout=self.readouts.currentData(),
             )
 
     def display(self, model: InspectorModel) -> str:
@@ -137,9 +125,15 @@ class Explorer(W.QWidget):
         if opening:
             # A file opened on its own needs only one row for its name.
             self.splitter.setSizes([218 if len(recordings) > 1 else 60, 175, 235])
-        windows: list[tuple[str | None, str, str]] = [
-            (None, "Full recording", "Measure the whole recording as one interval")
-        ]
+        windows: list[tuple[str | None, str, str]] = []
+        if not draft.windows:
+            windows.append(
+                (
+                    None,
+                    "Full recording",
+                    "The project measures one interval until you add windows.",
+                )
+            )
         for window in draft.windows:
             label = window.window_id
             if window.condition and window.condition != label:
@@ -152,20 +146,13 @@ class Explorer(W.QWidget):
             tip = "\n".join(filter(None, (label, window.reason, window.notes)))
             windows.append((window.window_id, label, tip))
         _rows(self.windows, windows, s.window_id)
-        self.window_title.setText(f"Windows   {len(draft.windows)}")
+        self.window_title.setText(f"Windows   {len(windows)}")
         with QSignalBlocker(self.rois):
             self._families(model, opening or self._recording != s.recording_id)
         self._recording = s.recording_id
-        with QSignalBlocker(self.readouts):
-            if opening:
-                self.readouts.clear()
-                for spec in draft.readouts:
-                    self.readouts.addItem(spec.label, spec.key)
-            self.readouts.setCurrentIndex(self.readouts.findData(s.readout))
-            self.readouts.setToolTip(self.readouts.currentText())
         return (
             f"{s.recording_id}  ·  {self.windows.currentItem().text()}  ·  "
-            f"ROI {self.roi_items[s.roi_id].text(0)}  ·  {self.readouts.currentText()}"
+            f"ROI {self.roi_items[s.roi_id].text(0)}"
         )
 
     def _families(self, model: InspectorModel, rebuild: bool) -> None:
@@ -184,7 +171,6 @@ class Explorer(W.QWidget):
                 )
                 self.roi_items[roi.roi_id] = W.QTreeWidgetItem(parent)
                 self.roi_items[roi.roi_id].setData(0, _ID, roi.roi_id)
-            self.rois.expandAll()
         top = self.rois.topLevelItemCount()
         children = len(rois) - top
         self.roi_title.setText(

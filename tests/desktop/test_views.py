@@ -1,5 +1,6 @@
 """Cross-check the running Qt inspector against scripted project measurements."""
 
+import csv
 import os
 import threading
 import time
@@ -127,7 +128,9 @@ def test_worker_drops_queued_recording_and_draws_only_current_readouts(
     assert not view.compute.busy
 
 
-def test_missing_channel_never_displays_another_roi() -> None:
+def test_missing_channel_never_displays_another_roi(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # The only samples for channel b belong to R2, not the selected R1.
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
@@ -142,17 +145,54 @@ def test_missing_channel_never_displays_another_roi() -> None:
         {"a": {"R1": [1, 2, 3]}, "b": {"R2": [4, 5, 6]}},
         recording_id="sparse",
     )
+    from oscarkit.model import FromChannel, ReadoutSpec
+
+    # Swapped labels must never point an action at the other signal.
+    specs = tuple(
+        ReadoutSpec(key=k, label=label, expr=FromChannel(k), unit="unknown")
+        for k, label in (("a", "b"), ("b", "a"))
+    )
     view = Inspector(SynchronousCompute())
     try:
-        view._open(Draft.start(recording), None)
-        view.explorer.readouts.setCurrentText("b")
+        view._open(Draft.start(recording, readouts=specs), None)
+        assert view.summary.text().splitlines()[1].startswith("a (b) ")
+        assert view.plots["b"].title.text().startswith("a (b)")
+        view.settings_action.trigger()
+        assert view.settings_dialog is not None
+        assert view.settings_dialog.tabs.tabText(1) == "a (b)"
+        view.settings_dialog.reject()
         assert "Missing channel" in view.summary.text()
+        # The file has two readouts. Only a exists here, and only b on R2.
+        assert view.model is not None
+        with pytest.raises(ValueError, match="Choose a readout"):
+            view.model.export(tmp_path)
         plots = view.plots["b"]
         for panel in plots.panels:
             assert all(
                 item.getData()[0] is None or not len(item.getData()[0])
                 for item in panel.listDataItems()
             )
+        view.model.select(roi_id="R2")
+        choices = []
+
+        def choose(
+            parent: object, title: str, label: str, keys: list[str], *_: object
+        ) -> tuple[str, bool]:
+            choices.extend(keys)
+            return keys[0], True
+
+        monkeypatch.setattr("PySide6.QtWidgets.QInputDialog.getItem", choose)
+        monkeypatch.setattr(
+            "PySide6.QtWidgets.QFileDialog.getExistingDirectory",
+            lambda *_: str(tmp_path),
+        )
+        view.choose_export()
+        assert choices == ["a (b)"]
+
+        with next(tmp_path.glob("*/features.csv")).open(encoding="utf-8-sig") as stream:
+            (feature,) = csv.DictReader(stream)
+        assert feature["readout_key"] == "b"
+        assert feature["roi_id"] == "R2"
     finally:
         view.close()
 

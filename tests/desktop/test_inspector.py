@@ -329,7 +329,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         view.add_window_button.click()
         second = view.result
         assert second is not None
-        view.explorer.windows.setCurrentRow(1)
+        view.explorer.windows.setCurrentRow(0)
         QTimer.singleShot(0, lambda: enter_bounds("First", "30", "165", "Trim edges."))
         view.edit_window_button.click()
         first = view.result
@@ -347,10 +347,10 @@ def test_save_close_reopen_and_reimport_through_inspector(
         item = view.explorer.roi_items["R2"]
         assert "excluded in First" in item.text(0)
         assert "Movement." in item.toolTip(0)
-        view.explorer.windows.setCurrentRow(2)
+        view.explorer.windows.setCurrentRow(1)
         assert "excluded" not in item.text(0)
         assert "Movement." not in item.toolTip(0)
-        view.explorer.windows.setCurrentRow(1)
+        view.explorer.windows.setCurrentRow(0)
         check_excluded()
         view.undo_action.trigger()
         assert "excluded" not in item.text(0)
@@ -383,7 +383,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         assert "Movement." in reopened.summary.text()
         reopened.explorer.rois.setCurrentItem(reopened.explorer.roi_items["R1"])
         assert reopened.result == first
-        reopened.explorer.windows.setCurrentRow(2)
+        reopened.explorer.windows.setCurrentRow(1)
         assert reopened.result == second
 
         reordered = folder / "reordered.xlsx"
@@ -400,7 +400,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         QTimer.singleShot(0, accept_reimport_rows)
         reopened.reimport_action.trigger()
         reopened.explorer.rois.setCurrentItem(reopened.explorer.roi_items["R2"])
-        reopened.explorer.windows.setCurrentRow(1)
+        reopened.explorer.windows.setCurrentRow(0)
         assert "Movement." in reopened.summary.text()
         reopened.save_action.trigger()
         saved = Project.open(project_path).draft

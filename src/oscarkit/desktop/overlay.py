@@ -182,8 +182,8 @@ class ReadoutOverlay(W.QWidget):
         first, second = sources
         self.show_points(sources)
         self.caption.setText(
-            f"Left axis · {first.spec.label} (solid)      Right axis · "
-            f"{second.spec.label} (dash-dot)     |     Independent scales"
+            f"Left axis · {first.name} (solid)      Right axis · "
+            f"{second.name} (dash-dot)     |     Independent scales"
         )
         for axis in self._traces:
             if not axis.plot.isHidden():

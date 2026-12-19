@@ -31,7 +31,7 @@ for each readout. The detector input can also have its own panel. The inspector 
 windows and trims either edge by dragging, typing or stepping a sample.
 It excludes an ROI in a window with a reason, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
-active result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
+chosen result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
 keyboard navigation and local preferences. The optional
 [reference spectrum](../../docs/spectrum.md#check-the-selected-window)
@@ -75,7 +75,7 @@ class InspectorModel:
     """Qt-free state for one draft, saved as a project or not yet."""
     def __init__(self, draft: Draft, project: Project | None, compute: ComputeService,
                  preferences: DisplayPreferences) -> None: ...
-    selection: Selection                 # recording, window, ROI, active readout
+    selection: Selection                 # recording, window, ROI
     def select(self, **changes: str | None) -> None: ...
     def navigate(self, step: Navigation) -> None: ...      # next or previous window, ROI, recording
     def apply(self, edit: Callable[[Draft], Draft]) -> None: ...  # one draft edit
@@ -224,6 +224,16 @@ It occupies the left side from the menu down. Resize each list independently.
 Changing recordings restores that recording's last selection. Changing
 windows keeps the ROI. A single recording needs no metadata or project setup.
 
+The inspector shows every readout and its summary together. Choose a
+readout at the action that needs it, such as a settings tab, a baseline
+shortcut or exporting a single result. A project export uses all readouts.
+
+The raw trace and marks give context before and after the windows. Draw
+baselines, corrected signals, detector landmarks and feature values only for
+intervals that occur in the project plan. **Fit all** changes the axes.
+Settings previews stay labelled until applied or discarded. Excluded rows
+show their reasons. Keep raw context and comparison traces visually distinct.
+
 The selected recording has two independent selections. Repeating each ROI
 under every window would hide which edit affects every ROI. Link the lists
 by stable IDs, including when two exposures have the same condition or
@@ -262,6 +272,13 @@ those operations are available.
 
 ### Optional ROI map
 
+Start with top-level ROIs. Expand a parent to choose a child. The shortcut
+then stays among siblings. Top-level means no parent has been assigned.
+It does not establish that the ROI covers a whole biological unit.
+Keep each ROI's measurement and inclusion independent. Separate top-level
+and child rows in summaries, and carry the parent link into comparisons
+before deciding how to pool measurements.
+
 The prototype fits an approximate map in pixel coordinates with equal axis
 scales and the image origin at the top. Try a small map below the tree when
 a recording supplies geometry. Highlight the selected ROI, its parent and
@@ -269,7 +286,11 @@ siblings. Leave the space to the lists otherwise. OscarKit currently saves
 identities, labels and parent links. Before adding the map, define how to
 import and preserve the coordinate system, source identities and outlines.
 Check alignment after reordering or replacing columns. Geometry alone cannot
-establish parentage.
+establish parentage. A MetaFluor workbook can give location, size and area
+without an outline. An accompanying region file can give polygon vertices,
+including freehand outlines. Check the region number, bounding box and
+signal column together. A region can lack a signal column. Test the inclusive
+pixel extent with a manufactured polygon before using it for a map.
 
 ## Navigation and drawing
 
@@ -282,7 +303,7 @@ the edit target and any preview.
 | Keys | Moves to |
 | --- | --- |
 | Ctrl+Left, Ctrl+Right | Previous or next window in time |
-| Ctrl+Up, Ctrl+Down | Previous or next ROI in tree order, expanding ancestors as needed |
+| Ctrl+Up, Ctrl+Down | Previous or next ROI with the same parent, including top-level ROIs |
 | Alt+Left, Alt+Right | Previous or next recording |
 
 Pan, zoom and fit change only the view. Disable generic plot transforms
@@ -314,8 +335,7 @@ input has its own panel, move the last two layers there together.
 
 Every calculated window shows the selected ROI's enabled markers and detector
 input, also when a child ROI is selected. Each marker identifies its window.
-Inspect a point by hovering. The selected window and readout stay the
-targets for editing. **Show points** controls visibility. **Event points…**
+Inspect a point by hovering. Keep the selected window and ROI as the edit targets. **Show points** controls visibility. **Event points…**
 chooses which markers to draw, even while hidden. Apply choices live on
 both layouts. The prototype opens the separate readouts for this dialog.
 Here, preserve the layout and zoom so a researcher can compare the same
@@ -362,7 +382,7 @@ change one shared value and compare both detector inputs with the exported
 settings.
 
 **Baseline choices.** The shortcut keeps one applied custom fit for each
-readout in the open session, including readouts edited before selection.
+readout in the open session.
 Keep the saved split rule when returning to **None**.
 A canceled preview cannot replace these settings. Show
 the full active processing for each readout. Give

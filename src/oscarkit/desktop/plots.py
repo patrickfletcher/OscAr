@@ -185,9 +185,12 @@ class EventMarkers(pg.ScatterPlotItem):  # type: ignore[misc]
 class ReadoutPlots(W.QWidget):
     """Own the reusable plots and items for one declared readout."""
 
-    def __init__(self, spec: ReadoutSpec, index: int, style: PlotStyle) -> None:
+    def __init__(
+        self, spec: ReadoutSpec, name: str, index: int, style: PlotStyle
+    ) -> None:
         super().__init__()
         self.spec = spec
+        self.name = name
         self.plot_style = style
         self.index = index
         self.title = W.QLabel()
@@ -395,7 +398,7 @@ class ReadoutPlots(W.QWidget):
                     state = "1 marker" if shown == 1 else f"{shown} markers"
             labels.append(f"{name} · {state}")
         parent = model.parent_id
-        name = self.spec.label
+        name = self.name
         if (
             parent
             and parent in self._context

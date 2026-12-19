@@ -9,7 +9,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 
 | Task | Expected change | What to protect | Automated checks |
 | --- | --- | --- | --- |
-| Follow a child through a [project](#browse-a-larger-project) | Expand a family, switch windows, visit another recording and return | Tree order, recording-specific selections, exclusion scope and preview settings | [Navigation](test_model.py), [explorer](test_display.py), [settings](test_settings.py) and [edits](test_inspector.py) |
+| Follow a child through a [project](#browse-a-larger-project) | Expand a family, switch windows, visit another recording and return | Navigation among siblings, recording-specific selections, exclusion scope and preview settings | [Navigation](test_model.py), [explorer](test_display.py), [settings](test_settings.py) and [edits](test_inspector.py) |
 | Open the [marked workbook](#open-the-marked-workbook) | Resolve one missed sample and two protocol marks | Preserve worksheet rows, coincident samples and missing values on reopen | [Import and re-import](test_inspector.py) |
 | Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
@@ -63,7 +63,7 @@ the screen and the corresponding test in the table above.
 | Measurement settings | Preview a change to the ratio baseline or smoothing. Check intensity, switch windows, revert, then apply and undo. | Is it clear which readout changes and which settings affect the project? |
 | Underlying measurement | Trace one event back to a detector sample and one spectral peak back to its frequency bin. Compare with the interrupted and flat controls. | Can you explain a gap or missing value from the displayed evidence? Check values against the library and export. |
 | Curation | Trim both edges, check a mark crossing on the workbook, then exclude one ROI in one window. | Is the scope of each change clear before accepting it? |
-| Single recording and saved project | Start with the practice recording. Export the active result, save a project and reopen it. Compare a preview, applied settings, saved settings and local view choices. | Can you predict which observations, settings and exclusions the next export will contain? |
+| Single recording and saved project | Start with the practice recording. Export one readout, save a project and reopen it. Compare a preview, applied settings, saved settings and local view choices. | Can you predict which observations, settings and exclusions the next export will contain? |
 
 Run the last pass separately with a disposable project. Follow the
 [saved project example](../../docs/getting-started.md#save-and-reopen-your-edits)
@@ -84,12 +84,12 @@ uv run oscarkit-inspect .scratch/inspector-cohort
    you to **R9**. Press Ctrl+Up to return.
 2. Select **W2**, then **W4**. Both say **Low**. Only the first excludes
    R8. Hover over its tree row in W2 for the reason. Check that W4 has
-   a measurement for R8. Switch to **intensity**.
+   a measurement for R8. Check both summaries.
 3. Select **Run-02**. Its R8 belongs to R2. Switch to **Run-25**.
    Its four marks are visible and it has no windows. Return to **Run-01**
-   and check **W4**, **R8** and **intensity**.
+   and check **W4**, **R8** and both readouts.
 4. Choose **Settings → Measurement settings…**. Preview one change for
-   intensity. Visit another recording and switch readouts. Check the
+   intensity. Visit another recording and switch settings tabs. Check the
    scope shown by the dialog. Cancel and check that the draft is clean.
 5. At laptop size, resize the three lists. Hide **Explorer**. Confirm
    you can identify the target before editing. Close and reopen the
@@ -113,7 +113,7 @@ baseline and a smoothed detector input. The settings exercise the display.
    32–58 min. Each has 261 samples including both ends. The signal drifts.
    The intensity wave is inverted and delayed by four samples. Compare the
    selected ROI and the other traces after correction too.
-2. With **A** and **ratio** selected, open **Settings → Baseline for ratio**.
+2. With **A** selected, open **Settings → Baseline for ratio**.
    Choose **Subtract constant**. Reopen the submenu.
    Choose **Anchored filter, subtract** again. The corrected trace returns.
    Intensity still uses fractional change.

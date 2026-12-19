@@ -157,7 +157,9 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         assert not model.draft.dirty
         assert not view.save_action.isEnabled()
         assert not view.bounds.isEnabled()
-        assert not view.baseline_menu.isEnabled()
+        submenu = view.baselines["ratio"].parent()
+        assert isinstance(submenu, W.QMenu)
+        assert not submenu.isEnabled()
         current = model.current
         assert current is not None
         assert current.result is not None
@@ -200,13 +202,13 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         _enter(dialog, "ratio", "baseline", "fit.method", "none")
         QTest.qWait(300)
         assert model.analysis.settings_for("ratio").baseline.split == "at_breaks"
-        assert view.baselines.checkedAction().text() == "None"
+        assert view.baselines["ratio"].checkedAction().text() == "None"
         _enter(dialog, "ratio", "peak", "reversal_fraction", "0.5")
         dialog.reject()
         QTest.qWait(200)
         assert model.current is before
         assert view.bounds.isEnabled()
-        assert view.baseline_menu.isEnabled()
+        assert submenu.isEnabled()
         assert "Preview" not in view.summary.text()
     finally:
         if view.settings_dialog is not None:

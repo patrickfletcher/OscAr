@@ -12,17 +12,16 @@ from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, Roi, export
 from oscarkit.model import Window
 from oscarkit.settings import BaselineSettings, PolynomialFit, ProjectSettings
 
-from .preferences import DisplayPreferences, RecordingView
+from .preferences import DisplayPreferences, RecordingView, readout_names
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Selection:
-    """Select an ROI across readouts, with one active for details and export."""
+    """Select one ROI and window across all readouts."""
 
     recording_id: str
     window_id: str | None
     roi_id: str
-    readout: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -48,11 +47,10 @@ class _Changes(TypedDict, total=False):
     recording_id: str
     window_id: str | None
     roi_id: str
-    readout: str
 
 
 class Navigation(Enum):
-    """Move in recording, chronological window or ROI tree order."""
+    """Move among recordings, chronological windows or sibling ROIs."""
 
     PREVIOUS_RECORDING = auto()
     NEXT_RECORDING = auto()
@@ -138,6 +136,7 @@ class InspectorModel:
         self._listeners: list[Callable[[ModelEvent], None]] = []
         self._cache: dict[RequestKey, ProjectMeasurement] = {}
         self._requests: dict[tuple[str | None, str, str], Request] = {}
+        self.readout_names = readout_names(draft.readouts)
         self._baselines = {r.key: BaselineShortcuts() for r in draft.readouts}
         self.positions: dict[str, Selection] = {}
         self.views: dict[str, RecordingView] = {}
@@ -152,13 +151,10 @@ class InspectorModel:
             recording_id=draft.recording.recording_id,
             window_id=draft.windows[0].window_id if draft.windows else None,
             roi_id=roi_tree_order(draft.current.rois)[0].roi_id,
-            readout=draft.readouts[0].key,
         )
 
-    @property
-    def baseline_shortcuts(self) -> BaselineShortcuts:
+    def baseline_shortcuts(self, key: str) -> BaselineShortcuts:
         """Show the active preview without replacing the applied choices."""
-        key = self.selection.readout
         choices = self._baselines[key]
         if self.preview is None:
             return choices
@@ -179,8 +175,8 @@ class InspectorModel:
 
     @property
     def windows(self) -> tuple[str | None, ...]:
-        """List windows to draw. Full recording is a separate measurement."""
-        if self.window is None:
+        """Use the same intervals as the project export."""
+        if not self.draft.windows:
             return (None,)
         return tuple(w.window_id for w in self.draft.windows)
 
@@ -221,11 +217,8 @@ class InspectorModel:
         selected = replace(prior, **changes)
         if selected.roi_id not in {r.roi_id for r in draft.current.rois}:
             raise KeyError(selected.roi_id)
-        if selected.readout not in {r.key for r in draft.readouts}:
-            raise KeyError(selected.readout)
-        if selected.window_id is not None and selected.window_id not in {
-            w.window_id for w in draft.windows
-        }:
+        windows: set[str | None] = {w.window_id for w in draft.windows}
+        if selected.window_id not in (windows or {None}):
             raise KeyError(selected.window_id)
         if selected != self.selection:
             self.draft = draft
@@ -233,7 +226,7 @@ class InspectorModel:
             self._refresh()
 
     def navigate(self, step: Navigation) -> None:
-        """Stop at each list's ends. Include children and excluded entries."""
+        """Keep top-level ROIs together and children with their own siblings."""
         s = self.selection
         offset = 1 if step.name.startswith("NEXT") else -1
         if step in (Navigation.PREVIOUS_RECORDING, Navigation.NEXT_RECORDING):
@@ -247,7 +240,8 @@ class InspectorModel:
             if 0 <= index < len(windows):
                 self.select(window_id=windows[index])
         else:
-            rois = [r.roi_id for r in roi_tree_order(self.draft.current.rois)]
+            parent = self.parent_id
+            rois = [r.roi_id for r in self.draft.current.rois if r.parent_id == parent]
             index = rois.index(s.roi_id) + offset
             if 0 <= index < len(rois):
                 self.select(roi_id=rois[index])
@@ -265,7 +259,10 @@ class InspectorModel:
                 if s.roi_id not in {r.roi_id for r in entry.rois}:
                     s = replace(s, roi_id=roi_tree_order(entry.rois)[0].roi_id)
                 if s.window_id not in {w.window_id for w in entry.windows}:
-                    s = replace(s, window_id=None)
+                    s = replace(
+                        s,
+                        window_id=entry.windows[0].window_id if entry.windows else None,
+                    )
                 self.positions[name] = s
         self.selection = self.positions.get(
             draft.recording.recording_id, self._initial(draft)
@@ -346,13 +343,17 @@ class InspectorModel:
             self.preview = None
             self.apply(lambda draft: draft.set_settings(settings))
 
-    def export(self, folder: Path) -> Path:
-        """Export the saved project or the active result of an unsaved recording."""
+    def export(self, folder: Path, *, readout: str | None = None) -> Path:
+        """Export the saved project or one named result of an unsaved recording."""
         if self.project is not None:
             return self.project.export(folder, draft=self.draft)
         if self.preview is not None:
             raise ValueError("Apply or revert the settings preview before exporting.")
-        current = self.current
+        if readout is None:
+            if len(self.draft.readouts) != 1:
+                raise ValueError("Choose a readout to export.")
+            readout = self.draft.readouts[0].key
+        current = self.for_readout(readout)
         if current is None or current.result is None:
             raise ValueError("Choose an available measurement.")
         return export_results(current.result, folder)
@@ -373,14 +374,12 @@ class InspectorModel:
         self._resolved = {
             r.key: self.analysis.settings_for(r.key) for r in self.draft.readouts
         }
-        # The settings dialog can change a readout before it is ever selected.
         if self.preview is None:
             for readout, settings in self._resolved.items():
                 previous = self._baselines[readout]
                 self._baselines[readout] = previous.including(settings.baseline)
-        readouts = sorted(self.draft.readouts, key=lambda r: r.key != s.readout)
         for window, roi in pairs:
-            for spec in readouts:
+            for spec in self.draft.readouts:
                 try:
                     key = self.analysis.request_key(window, roi, spec.key)
                 except KeyError:
@@ -458,8 +457,12 @@ class InspectorModel:
         request = self.request(window, roi, readout)
         return self._cached(request.key) if request else None
 
+    def for_readout(self, key: str) -> ProjectMeasurement | None:
+        """Return a readout's result at the selected window and ROI."""
+        s = self.selection
+        return self.measurement(s.window_id, s.roi_id, key)
+
     @property
     def current(self) -> ProjectMeasurement | None:
-        """Return the active result or None while absent or pending."""
-        s = self.selection
-        return self.measurement(s.window_id, s.roi_id, s.readout)
+        """Return the first readout in project order for single-trace callers."""
+        return self.for_readout(self.draft.readouts[0].key)

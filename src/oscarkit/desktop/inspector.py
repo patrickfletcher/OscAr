@@ -43,7 +43,12 @@ from .model import (
 )
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
-from .preferences import RecordingView, frequency_scale, status_text, time_text
+from .preferences import (
+    RecordingView,
+    frequency_scale,
+    status_text,
+    time_text,
+)
 from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
 from .spectrum import SpectrumPanel
@@ -108,14 +113,8 @@ class Inspector(W.QMainWindow):
         )
         self.settings_action.setIconText("Settings…")
         self.settings_action.setToolTip("Preview measurement settings for the project")
-        self.baseline_menu = self.settings_menu.addMenu("Baseline")
-        self.baselines = QActionGroup(self.baseline_menu)
-        for name in ("None", "Subtract constant", "Custom fit"):
-            action = self.baseline_menu.addAction(name)
-            action.setCheckable(True)
-            self.baselines.addAction(action)
-        self.baselines.triggered.connect(self._set_baseline)
-        self.settings_menu.addSection("Display only")
+        self.baselines: dict[str, QActionGroup] = {}
+        self._display_section = self.settings_menu.addSection("Display only")
         self.settings_menu.addAction(self.view_menu.show_points)
         self.view_menu.changed.connect(self._display_changed)
         self.view_menu.points_changed.connect(self._points_changed)
@@ -250,7 +249,7 @@ class Inspector(W.QMainWindow):
 
     @property
     def result(self) -> ObservationResult | None:
-        """Return only the active observation's result."""
+        """Return the first readout in project order for single-trace callers."""
         measured = self.model.current if self.model else None
         return measured.result if measured else None
 
@@ -323,6 +322,7 @@ class Inspector(W.QMainWindow):
         self.view_menu.options["overlay"].setVisible(len(draft.readouts) == 2)
         self._unsubscribe = self.model.subscribe(self._changed)
         self._displayed = None
+        self._baseline_menus(self.model)
         self._build_plots(self.model)
         self._changed(ModelEvent())
 
@@ -337,7 +337,9 @@ class Inspector(W.QMainWindow):
         self.overlay = None
         self.plot_style = PlotStyle.for_theme(dark="dark" in model.preferences.layers)
         for index, spec in enumerate(model.draft.readouts):
-            plots = ReadoutPlots(spec, index, self.plot_style)
+            plots = ReadoutPlots(
+                spec, model.readout_names[spec.key], index, self.plot_style
+            )
             self.plots[spec.key] = plots
             self._attach_grips(plots.raw)
             self.trace_layout.addWidget(plots, 1)
@@ -572,9 +574,12 @@ class Inspector(W.QMainWindow):
         for plots in self.plots.values():
             plots.setVisible(not overlay)
         self.selection_caption.setText(self.explorer.display(model))
-        self._show_baseline(
-            model.baseline_shortcuts, model.analysis.settings_for(s.readout).baseline
-        )
+        for key, group in self.baselines.items():
+            self._show_baseline(
+                group,
+                model.baseline_shortcuts(key),
+                model.analysis.settings_for(key).baseline,
+            )
         self.bounds.setVisible(model.window is not None)
         if window := model.window:
             self.bounds.display(model, window.start_s, window.end_s)
@@ -602,12 +607,38 @@ class Inspector(W.QMainWindow):
             else:
                 self.time_axis.setXRange(*state.time_range_s, padding=0)
 
+    def _baseline_menus(self, model: InspectorModel) -> None:
+        """Give each readout its own shortcuts alongside the settings dialog."""
+        for group in self.baselines.values():
+            menu = group.parent()
+            assert isinstance(menu, W.QMenu)
+            self.settings_menu.removeAction(menu.menuAction())
+            menu.deleteLater()
+        self.baselines.clear()
+        for spec in model.draft.readouts:
+            label = model.readout_names[spec.key].replace("&", "&&")
+            menu = W.QMenu(
+                f"Baseline for {label} · all recordings",
+                self.settings_menu,
+            )
+            self.settings_menu.insertMenu(self._display_section, menu)
+            group = QActionGroup(menu)
+            self.baselines[spec.key] = group
+            for name in ("None", "Subtract constant", "Custom fit"):
+                action = menu.addAction(name)
+                action.setCheckable(True)
+                group.addAction(action)
+            group.triggered.connect(
+                lambda action, key=spec.key: self._set_baseline(key, action)
+            )
+            self.settings_action.enabledChanged.connect(menu.setEnabled)
+            menu.setEnabled(self.settings_action.isEnabled())
+
+    @staticmethod
     def _show_baseline(
-        self, choices: BaselineShortcuts, active: BaselineSettings
+        group: QActionGroup, choices: BaselineShortcuts, active: BaselineSettings
     ) -> None:
-        readout = self.explorer.readouts.currentText()
-        self.baseline_menu.setTitle(f"Baseline for {readout} · all recordings")
-        off, constant, custom = self.baselines.actions()
+        off, constant, custom = group.actions()
         off.setData(choices.off)
         constant.setData(choices.constant)
         custom.setVisible(choices.custom is not None)
@@ -619,7 +650,7 @@ class Inspector(W.QMainWindow):
                 else "Anchored filter"
             )
             custom.setText(f"{label}, {fit.correction}")
-        for action in self.baselines.actions():
+        for action in group.actions():
             action.setChecked(action.data() == active)
 
     def _update_controls(self) -> None:
@@ -652,7 +683,7 @@ class Inspector(W.QMainWindow):
             and (
                 draft is not None and not draft.dirty
                 if self.project
-                else not editing and self.result is not None
+                else not editing and bool(self._available_readouts())
             )
         )
         self.controls.setVisible(draft is not None)
@@ -673,7 +704,6 @@ class Inspector(W.QMainWindow):
         self.settings_action.setEnabled(
             draft is not None and not moving and not editing
         )
-        self.baseline_menu.setEnabled(self.settings_action.isEnabled())
         self.reimport_action.setEnabled(draft is not None and not editing)
         self.undo_action.setEnabled(
             not editing and draft is not None and draft.can_undo
@@ -698,7 +728,7 @@ class Inspector(W.QMainWindow):
             prefix = "Preview · " if preview else ""
             self.setWindowTitle(
                 f"{prefix}{name}{' *' if draft.dirty else ''} — "
-                f"{s.recording_id} · {window} · {s.roi_id} · {s.readout} — OscarKit"
+                f"{s.recording_id} · {window} · {s.roi_id} — OscarKit"
             )
 
     def _edit_window(self, *, add: bool = False) -> None:
@@ -736,7 +766,7 @@ class Inspector(W.QMainWindow):
         if model is None or not self._finish_bounds():
             return
         dialog = SettingsDialog(
-            self, model.draft, model.selection.readout, model.time_unit
+            self, model.draft, model.draft.readouts[0].key, model.time_unit
         )
         self.settings_dialog = dialog
         self._update_controls()
@@ -754,9 +784,8 @@ class Inspector(W.QMainWindow):
         # Leave navigation and the plots accessible during comparison.
         dialog.show()
 
-    def _set_baseline(self, action: QAction) -> None:
+    def _set_baseline(self, key: str, action: QAction) -> None:
         if self.model:
-            key = self.model.selection.readout
             self.model.apply(
                 lambda d: d.set_settings(
                     replace(d.settings_for(key), baseline=action.data()),
@@ -935,25 +964,29 @@ class Inspector(W.QMainWindow):
                 refit=self._fit_on_arrival
                 or ("fit_y" in layers and "lock" not in layers),
             )
-        if s.readout not in changed:
-            return
         self._update_controls()
         if model.moving_bounds is not None:
             return  # Keep the live sample count while other results arrive.
-        measured = model.current
-        if measured is None:
-            text = (
-                "Pending…"
-                if model.request(s.window_id, s.roi_id, s.readout)
-                else "Missing channel for this ROI."
-            )
-        elif measured.diagnostic:
-            text = f"Measurement failed · {measured.diagnostic}"
-        elif measured.result is None:
-            text = "Excluded · " + "; ".join(reason for _, reason in measured.scopes)
-        else:
-            text = self._summary(measured.result, model.time_unit)
-        self.summary.setText(("Preview · " if model.preview else "") + text)
+        lines = []
+        for spec in model.draft.readouts:
+            measured = model.for_readout(spec.key)
+            if measured is None:
+                text = (
+                    "Pending…"
+                    if model.request(s.window_id, s.roi_id, spec.key)
+                    else "Missing channel for this ROI."
+                )
+            elif measured.diagnostic:
+                text = f"Measurement failed · {measured.diagnostic}"
+            elif measured.result is None:
+                text = "Excluded · " + "; ".join(
+                    reason for _, reason in measured.scopes
+                )
+            else:
+                text = self._summary(measured.result, model.time_unit)
+            prefix = "Preview · " if model.preview else ""
+            lines.append(f"{prefix}{model.readout_names[spec.key]}  ·  {text}")
+        self.summary.setText("\n".join(lines))
 
     @staticmethod
     def _summary(result: ObservationResult, unit: str) -> str:
@@ -992,13 +1025,36 @@ class Inspector(W.QMainWindow):
             parts.append(f"Detector low-pass {value} {frequency}")
         return "  ·  ".join(parts)
 
+    def _available_readouts(self) -> dict[str, str]:
+        if self.model is None:
+            return {}
+        return {
+            self.model.readout_names[r.key]: r.key
+            for r in self.model.draft.readouts
+            if (item := self.model.for_readout(r.key)) and item.result is not None
+        }
+
     def choose_export(self) -> None:
-        """Export the saved project, or the displayed result for a single recording."""
+        """Choose a readout only when exporting one result from a single file."""
         if self.model and self.export_action.isEnabled():
+            readout = None
+            if self.project is None and len(self.model.draft.readouts) > 1:
+                choices = self._available_readouts()
+                choice, ok = W.QInputDialog.getItem(
+                    self,
+                    "Export result",
+                    "Readout",
+                    list(choices),
+                    0,
+                    False,
+                )
+                if not ok:
+                    return
+                readout = choices[choice]
             parent = W.QFileDialog.getExistingDirectory(self, "Folder for this export")
             if parent:
                 try:
-                    saved = self.model.export(Path(parent))
+                    saved = self.model.export(Path(parent), readout=readout)
                     self.statusBar().showMessage(f"Exported to {saved}")
                 except (OSError, ValueError) as exc:
                     W.QMessageBox.warning(self, "Could not export", str(exc))
