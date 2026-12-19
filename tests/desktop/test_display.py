@@ -63,7 +63,7 @@ def test_keyboard_and_local_view_round_trip(
         # The first window spans minutes 1 to 17. Its edges stay in seconds.
         assert first.getRegion() == (60, 1020)
         QTest.keyClick(view, Qt.Key.Key_Right, ctrl)
-        QTest.keyClick(view.rois, Qt.Key.Key_Down, ctrl)
+        QTest.keyClick(view.explorer.rois, Qt.Key.Key_Down, ctrl)
         assert model.selection.window_id == "w2"
         assert model.selection.roi_id == "R2"
         assert plots.guides.regions[0][0] is first
@@ -157,14 +157,86 @@ def child_view(tmp_path: Path) -> Iterator["Inspector"]:
         assert view.open_project(project.path)
         view.show()
         view.activateWindow()
-        view.rois.setCurrentIndex(view.rois.findData("R3"))
+        tree = view.explorer.rois
+        tree.setCurrentItem(view.explorer.roi_items["R3"])
         app.processEvents()
         yield view
     finally:
         view.close()
 
 
-def test_view_toolbar_and_hidden_controls_keep_the_same_edit_target(
+def test_explorer_keeps_one_family_across_windows(child_view: "Inspector") -> None:
+    # In comparison R3 and R4 belong to R1. The controls recording reuses
+    # those first three identifiers as unrelated top-level ROIs.
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QListWidget
+
+    view = child_view
+    model, explorer = view.model, view.explorer
+    assert model is not None
+    tree = explorer.rois
+    root = explorer.roi_items["R1"]
+    child = explorer.roi_items["R3"]
+    assert tree.topLevelItemCount() == 2
+    assert child.parent() is root
+    assert tree.currentItem() is child
+    # Curation always has an active target, even after a Ctrl-click.
+    before = model.selection
+    for items in (explorer.recordings, explorer.windows, tree):
+        rect = items.visualRect(items.currentIndex())
+        QTest.mouseClick(
+            items.viewport(),
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+            rect.center(),
+        )
+        assert items.selectionModel().isSelected(items.currentIndex())
+        assert model.selection == before
+
+    def click(items: QListWidget, row: int) -> None:
+        rect = items.visualItemRect(items.item(row))
+        QTest.mouseClick(items.viewport(), Qt.MouseButton.LeftButton, pos=rect.center())
+        QApplication.processEvents()
+
+    click(explorer.windows, 2)
+    assert model.selection.window_id == "B"
+    assert tree.currentItem() is child
+    assert view.bounds.fields[0].text() == "1920.0"
+    root.setExpanded(False)
+    assert "comparison · B · R3" in view.windowTitle()
+    QTest.keyClick(tree, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)
+    assert root.isExpanded()
+    assert tree.currentItem() is explorer.roi_items["R4"]
+    assert model.selection.roi_id == "R4"
+    explorer.readouts.setCurrentIndex(1)
+    previous = model.selection
+    click(explorer.recordings, 1)
+    assert model.selection.recording_id == "controls"
+    assert tree.topLevelItemCount() == 3
+    assert explorer.roi_items["R3"].parent() is None
+    assert explorer.windows.currentItem().text().startswith("long")
+    assert explorer.readouts.currentData() == "ratio"
+    click(explorer.recordings, 0)
+    assert model.selection == previous
+    assert tree.currentItem() is explorer.roi_items["R4"]
+    assert explorer.windows.currentRow() == 2
+    assert explorer.readouts.currentData() == "intensity"
+    click(explorer.windows, 0)
+    assert model.window is None
+    assert model.selection.roi_id == "R4"
+    assert not view.edit_window_button.isEnabled()
+    assert not model.draft.dirty
+    # The numeric editor may need a line of its own at large font sizes.
+    view.resize(960, 700)
+    QApplication.processEvents()
+    click(explorer.windows, 1)
+    assert view.width() <= 960
+    assert view.bounds.isVisible()
+    assert view.bounds.mapTo(view, view.bounds.rect().bottomRight()).x() < view.width()
+
+
+def test_view_toolbar_and_hidden_explorer_keep_the_same_edit_target(
     child_view: "Inspector",
 ) -> None:
     # On the manufactured 60 min clock the first window ends at 27 min.
@@ -187,12 +259,17 @@ def test_view_toolbar_and_hidden_controls_keep_the_same_edit_target(
         button.click()
         QApplication.processEvents()
 
-    assert view.sidebar.isVisible()
-    assert not view.sidebar.horizontalScrollBar().isVisible()
+    assert view.explorer.isVisible()
+    assert not view.explorer.windows.horizontalScrollBar().isVisible()
     assert "261 samples" in view.summary.text()
     assert "The measurement is available" not in view.summary.text()
     assert not view.file_bar.isVisible()
     menu = view.view_menu
+    assert view.settings_action in view.view_bar.actions()
+    assert view.settings_action in view.settings_menu.actions()
+    assert menu.show_points in view.settings_menu.actions()
+    assert view.baseline_menu.menuAction() in view.settings_menu.actions()
+    assert "ratio" in view.baseline_menu.title()
     # Font metrics vary across platforms. On narrow screens every control
     # can also be reached by its ordinary View menu action.
     for action in (
@@ -212,7 +289,8 @@ def test_view_toolbar_and_hidden_controls_keep_the_same_edit_target(
     np.testing.assert_allclose(view.time_axis.viewRange()[0], [-2.4, 1682.4], atol=1)
     width = view.plots["ratio"].width()
     click(view.panel_action)
-    assert not view.sidebar.isVisible()
+    assert not view.explorer.isVisible()
+    assert view.bounds.isVisible()
     assert view.selection_caption.isVisible()
     assert "R3" in view.selection_caption.text()
     assert view.plots["ratio"].width() > width
@@ -234,9 +312,9 @@ def test_view_toolbar_and_hidden_controls_keep_the_same_edit_target(
     assert model.selection.window_id == "B"
     assert "B" in view.selection_caption.text()
     click(view.panel_action)
-    assert view.sidebar.isVisible()
+    assert view.explorer.isVisible()
     assert not view.selection_caption.isVisible()
-    assert view.windows.currentData() == "B"
+    assert view.explorer.windows.currentItem().data(Qt.ItemDataRole.UserRole) == "B"
     assert not model.draft.dirty
 
 
@@ -252,38 +330,38 @@ def test_baseline_shortcut_returns_to_each_readouts_fit(
     original = view.result
     assert original is not None
     ratio = original.settings.baseline
-    box = view.baseline
+    off, constant, custom = view.baselines.actions()
     try:
-        box.setCurrentText("Subtract constant")
+        constant.trigger()
         assert view.result is not None
         assert view.result.settings.baseline.fit == PolynomialFit()
-        assert box.count() == 3
-        assert box.itemData(2) == ratio
+        assert custom.isVisible()
+        assert custom.data() == ratio
         model.select(readout="intensity")
-        intensity = box.currentData()
+        intensity = view.baselines.checkedAction().data()
         assert intensity.correction == "fractional"
-        box.setCurrentText("None")
-        assert box.itemData(2) == intensity
-        box.setCurrentIndex(2)
+        off.trigger()
+        assert custom.data() == intensity
+        custom.trigger()
         model.select(readout="ratio")
-        assert box.currentText() == "Subtract constant"
+        assert constant.isChecked()
         # Canceling a preview must not replace the shortcut's saved fit.
         fit = BaselineSettings(fit=PolynomialFit(degree=2), correction="subtract")
         settings = replace(model.draft.settings_for("ratio"), baseline=fit)
         model.preview_settings(
             model.draft.settings_file.with_readout("ratio", settings)
         )
-        assert box.currentData() == fit
+        assert view.baselines.checkedAction().data() == fit
         model.finish_settings(None)
-        assert box.itemData(2) == ratio
-        box.setCurrentIndex(2)
+        assert custom.data() == ratio
+        custom.trigger()
         assert model.draft.settings_file == before
         assert not model.draft.dirty
         assert view.result == original
         view.undo_action.trigger()
-        assert box.currentText() == "Subtract constant"
+        assert constant.isChecked()
         view.redo_action.trigger()
-        assert box.currentData() == ratio
+        assert view.baselines.checkedAction().data() == ratio
     finally:
         model.finish_settings(None)
         while model.draft.dirty and model.draft.can_undo:
@@ -311,18 +389,18 @@ def test_baseline_shortcuts_cover_unselected_and_disabled_fits(
     before = model.draft.settings_file
     intensity = model.draft.settings_for("intensity")
     changed = replace(intensity, baseline=BaselineSettings())
-    box = view.baseline
+    off, constant, custom = view.baselines.actions()
     try:
         model.finish_settings(before.with_readout("intensity", changed))
         model.select(readout="intensity")
-        assert box.currentText() == "None"
-        assert box.itemData(2) == intensity.baseline
-        box.setCurrentIndex(2)
+        assert off.isChecked()
+        assert custom.data() == intensity.baseline
+        custom.trigger()
         model.select(readout="ratio")
-        assert box.count() == 2
-        box.setCurrentText("Subtract constant")
-        box.setCurrentText("None")
-        assert box.currentData() == ratio.baseline
+        assert not custom.isVisible()
+        constant.trigger()
+        off.trigger()
+        assert view.baselines.checkedAction().data() == ratio.baseline
         assert model.draft.settings_file == before
         assert not model.draft.dirty
     finally:
@@ -700,13 +778,13 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
                     tuple(line.value() for line in grips.lines) == model.moving_bounds
                 )
             if switch:
-                # With Controls hidden the summary is the only visible count.
-                before = view.bounds.samples.text()
+                # With the explorer hidden the summary is the only visible count.
+                before = view.bounds.sample_text
                 assert before in view.summary.text()
                 end = point(panel, 1320)
                 move()
-                assert before != view.bounds.samples.text()
-                assert view.bounds.samples.text() in view.summary.text()
+                assert before != view.bounds.sample_text
+                assert view.bounds.sample_text in view.summary.text()
                 QTest.keyClick(
                     view, C.Qt.Key.Key_Right, C.Qt.KeyboardModifier.ControlModifier
                 )
@@ -721,7 +799,7 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
         # A keyboard selection between mouse moves must cancel that drag.
         view.panel_action.trigger()
         W.QApplication.processEvents()
-        assert not view.sidebar.isVisible()
+        assert not view.explorer.isVisible()
         drag(plot.raw, 1620, 1440, -8, switch=True)
         assert model.selection.window_id == "B"
         assert model.window.end_s == 3480
@@ -958,7 +1036,8 @@ def test_overlay_reuses_curves_and_locks_independent_scales(
         assert "(1)" in overlay.corrected.plot.getAxis("right").labelText
         view.view_menu.options["lock"].setChecked(True)
         ranges = [box.viewRange()[1] for box in overlay.raw.views]
-        view.rois.setCurrentIndex(1)
+        tree = view.explorer.rois
+        tree.setCurrentItem(view.explorer.roi_items["R2"])
         app.processEvents()
         for box, bounds in zip(overlay.raw.views, ranges, strict=True):
             np.testing.assert_allclose(box.viewRange()[1], bounds)

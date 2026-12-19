@@ -8,7 +8,7 @@ from typing import ClassVar, Protocol, TypedDict, Unpack
 
 import numpy as np
 
-from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, export_results
+from oscarkit import Draft, Project, ProjectMeasurement, RequestKey, Roi, export_results
 from oscarkit.model import Window
 from oscarkit.settings import BaselineSettings, PolynomialFit, ProjectSettings
 
@@ -52,7 +52,7 @@ class _Changes(TypedDict, total=False):
 
 
 class Navigation(Enum):
-    """Move in recording, chronological window or ROI list order."""
+    """Move in recording, chronological window or ROI tree order."""
 
     PREVIOUS_RECORDING = auto()
     NEXT_RECORDING = auto()
@@ -60,6 +60,21 @@ class Navigation(Enum):
     NEXT_WINDOW = auto()
     PREVIOUS_ROI = auto()
     NEXT_ROI = auto()
+
+
+def roi_tree_order(rois: tuple[Roi, ...]) -> tuple[Roi, ...]:
+    """Visit each parent before its descendants, keeping sibling order."""
+    children: dict[str | None, list[Roi]] = {}
+    for roi in rois:
+        children.setdefault(roi.parent_id, []).append(roi)
+    # The project validates the parent links, including nested families.
+    stack = list(reversed(children[None]))
+    ordered = []
+    while stack:
+        item = stack.pop()
+        ordered.append(item)
+        stack.extend(reversed(children.get(item.roi_id, [])))
+    return tuple(ordered)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -136,7 +151,7 @@ class InspectorModel:
         return Selection(
             recording_id=draft.recording.recording_id,
             window_id=draft.windows[0].window_id if draft.windows else None,
-            roi_id=draft.current.rois[0].roi_id,
+            roi_id=roi_tree_order(draft.current.rois)[0].roi_id,
             readout=draft.readouts[0].key,
         )
 
@@ -232,7 +247,7 @@ class InspectorModel:
             if 0 <= index < len(windows):
                 self.select(window_id=windows[index])
         else:
-            rois = [r.roi_id for r in self.draft.current.rois]
+            rois = [r.roi_id for r in roi_tree_order(self.draft.current.rois)]
             index = rois.index(s.roi_id) + offset
             if 0 <= index < len(rois):
                 self.select(roi_id=rois[index])
@@ -248,7 +263,7 @@ class InspectorModel:
             if name in self.positions:
                 s = self.positions[name]
                 if s.roi_id not in {r.roi_id for r in entry.rois}:
-                    s = replace(s, roi_id=entry.rois[0].roi_id)
+                    s = replace(s, roi_id=roi_tree_order(entry.rois)[0].roi_id)
                 if s.window_id not in {w.window_id for w in entry.windows}:
                     s = replace(s, window_id=None)
                 self.positions[name] = s

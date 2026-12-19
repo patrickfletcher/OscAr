@@ -7,7 +7,7 @@ trace alongside the spectrum before assigning a period.
 
 ## Check the selected window
 
-1. Choose **Window** and **ROI**. Choose **Spectrum** on the toolbar
+1. Select a window and an ROI in the explorer. Choose **Spectrum** on the toolbar
    or **View → Reference spectrum**.
    The spectrum uses the longest segment of
    the selected window, before detector smoothing.

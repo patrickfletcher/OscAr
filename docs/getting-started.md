@@ -12,8 +12,8 @@ to find one peak, then check its time against the exported Excel-readable table.
    OscarKit creates a new `oscarkit-example` folder there and opens
    `recording.xlsx`. Keep the example folder for this exercise.
 3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
-4. In **Navigation**, select **R1** under **ROI** and **ratio** under **Readout**.
-   In **Analysis**, leave **Baseline** at **None**.
+4. In the explorer, select **R1** under **ROIs** and **ratio** under **Readout**.
+   Leave the example's baseline at **None**.
 5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
    Choose **Close**.
 6. In the lower plot, hover over the second maximum. Look for the triangle
@@ -55,10 +55,10 @@ For help with a blank interval or the two time columns, see [Understand the peak
 
 ## Save and reopen your edits
 
-Keep the practice recording open. The **Window** list starts at
+Keep the practice recording open. The **Windows** list starts at
 **Full recording**, which lets you inspect the whole trace.
 
-1. In **Curation**, choose **Add window…**. Name it **First**, enter **15** in **Start (s)**,
+1. Above the plots, choose **Add window…**. Name it **First**, enter **15** in **Start (s)**,
    and enter **180** in **End (s)**. Choose **OK**.
 2. Add **Second** from **195** to **555** seconds. The sample at
    195 seconds belongs to **Second**.

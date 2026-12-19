@@ -117,9 +117,15 @@ def test_navigation_and_priorities(manufactured_project: Project) -> None:
     # R1 and R2 are the only top-level ROIs in east. R3 and R4 share R1.
     model.select(recording_id="east", roi_id="R1")
     assert set(model.comparison_rois) == {"R2"}
-    model.select(roi_id="R4")
+    # The source lists R2 before R3. In the tree R3 and R4 follow R1.
+    model.navigate(Navigation.NEXT_ROI)
+    assert model.selection.roi_id == "R3"
+    model.navigate(Navigation.NEXT_ROI)
+    assert model.selection.roi_id == "R4"
     assert set(model.comparison_rois) == {"R1", "R3"}
     assert {k.observation.roi_id for k in model.wanted()} == {"R1", "R3", "R4"}
+    model.navigate(Navigation.NEXT_ROI)
+    assert model.selection.roi_id == "R2"
     model.navigate(Navigation.NEXT_ROI)
     model.navigate(Navigation.NEXT_ROI)
     assert model.selection.roi_id == "R5"  # Last child, no wrap.

@@ -170,7 +170,7 @@ def test_script_and_inspector_project_exports_match_bytes(
         for action in view.view_menu._units.actions():
             if action.data() == "ms":
                 action.trigger()
-        view.rois.setCurrentIndex(1)
+        view.explorer.rois.setCurrentItem(view.explorer.roi_items["R2"])
         parent = tmp_path / "desktop"
         monkeypatch.setattr(
             "PySide6.QtWidgets.QFileDialog.getExistingDirectory", lambda *_: str(parent)

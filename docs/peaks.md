@@ -8,18 +8,22 @@ to locate the peak on the trace.
 
 ## Read a pulse on screen
 
-Choose **Controls** to show or hide the left panel.
-Drag its right edge to give the plots more space.
+Choose **Explorer** to show or hide the recording list, window list and
+ROI tree. Drag the dividers to resize them. Choose a recording, then
+expand a parent under **ROIs** to see its children. Selecting a window
+keeps the same ROI. Returning to a recording restores its last selection.
 
-| Section | Use it to |
+The window title identifies the current recording, window, ROI and readout.
+Hide **Explorer** to give the plots more space. Your selection then appears
+above the traces too.
+
+| To do this | Use |
 | --- | --- |
-| **Navigation** | Select the recording, window, ROI and readout. |
-| **Analysis** | Compare baselines and preview measurement settings. |
-| **Curation** | Add a window, adjust its bounds or exclude an ROI in that window. |
-
-When the panel is hidden, the selection appears above the traces.
-The toolbar and **View** menu control the plots. Open, save and export
-from **File**.
+| Fit the traces, compare readouts or show event points | Toolbar or **View** |
+| Trim a window or exclude an ROI | Buttons above the plots |
+| Preview project settings | **Settings → Measurement settings…** or the **Settings…** button |
+| Choose which points to show | **Settings → Event points…** |
+| Open, save or export | **File** |
 
 Each readout starts with its own plots. The upper plot shows the recorded samples.
 Zoom in to see the
@@ -42,11 +46,12 @@ A missing or excluded sample, or a long gap between samples,
 starts a new segment. By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
+Under **Settings**, open **Baseline** for the selected readout.
 **Subtract constant** subtracts the mean of the usable samples in each
-observation. A change to **Baseline** applies to the selected readout
-across the project. The list keeps the last custom fit for each readout
-while the recording or project is open. Select that fit again to restore
-its settings. **Save project** stores the active choice.
+observation. The shortcut changes the draft across all recordings for that
+readout. Use **Edit → Undo** to reverse it. The menu keeps the last custom
+fit for each readout while the project is open. Select that fit again to
+restore its settings. **Save project** stores the active choice.
 
 For fitted baselines and measurements relative to
 fluorescence intensity, see [Choose what a change in signal means](baseline.md).
@@ -62,14 +67,14 @@ and marks it as censored.
 | To move between | Use these keys |
 | --- | --- |
 | Windows in time order | Ctrl+Left or Ctrl+Right |
-| ROIs, including children | Ctrl+Up or Ctrl+Down |
+| ROIs in tree order, including children of collapsed parents | Ctrl+Up or Ctrl+Down |
 | Recordings | Alt+Left or Alt+Right |
 
 Choose **Fit active** (Ctrl+9) to fit both axes to the selected window.
 The view follows the window as you move between exposures in this recording.
 **Fit all** (Ctrl+0) shows the full recording and stops following.
 The selected window stays the same. To measure the entire trace,
-choose **Full recording** under **Window**. **Fit active** is then unavailable.
+choose **Full recording** under **Windows**. **Fit active** is then unavailable.
 
 With **View → Context ROIs** on, a child ROI appears alongside its parent
 and siblings. The dashed gray trace is its parent. The corrected comparisons
@@ -94,7 +99,7 @@ The summary below the plots reports the peak detector's measurements.
 Hover over a point to see its window, ROI, sample, time, threshold and cycle.
 **Cycle unassigned** means the detector assigned no cycle number to that point.
 You can inspect points in other windows without changing the window or
-readout you selected. Use the **Window** and **Readout** lists to change them.
+readout you selected. Use **Windows** and **Readout** to change them.
 
 OscarKit remembers display choices for each saved project on your computer.
 Changing **View** leaves the project's measurements and export settings alone.
@@ -103,12 +108,13 @@ Changing **View** leaves the project's measurements and export settings alone.
 
 1. Choose **Add window…** to name a window and set its start and end.
    Use the units beside the fields. Both ends include samples at those times.
-2. Choose **Window** or click the shaded interval on a raw plot.
+2. Choose a row under **Windows** or click the shaded interval on a raw plot.
    The selected window has stronger shading and two round grips.
    Other windows have faint edges. Hover over a dashed protocol mark
    to see its label and time.
-3. Drag either edge on the raw plot. Check **Start**, **End** and the
-   number of samples. A time between samples stays where you placed it.
+3. Drag either edge on the raw plot. Check **Start** and **End** above
+   the plots. The summary shows the sample count and included times while
+   you drag. A time between samples stays where you placed it.
    The count includes recorded times with missing values.
 4. Release the edge. The inspector updates that window for all ROIs.
    Markers disappear during the edit and return as measurements finish.
@@ -129,8 +135,9 @@ and the note. A mark exactly at either end needs no note.
 
 ### Change measurement settings
 
-1. Choose **Measurement settings…**. Select the tab for the readout you
-   want to change. **Shared** affects every readout.
+1. Choose **Settings → Measurement settings…**. Select the tab for the
+   readout you want to change. Its baseline and detector settings apply
+   across recordings. **Shared** includes the spectrum settings for every readout.
 2. Choose a **Baseline method** and **Correction**. A fit with no
    correction shows the baseline and leaves the measured values on their
    original scale.

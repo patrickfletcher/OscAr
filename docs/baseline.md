@@ -1,6 +1,6 @@
 # Choose what a change in signal means
 
-Open a recording with **Baseline** set to **None** to inspect its original
+Open a recording with the baseline set to **None** to inspect its original
 values and protocol marks. Before measuring a pulse, decide what its amplitude
 should mean. Let $F$ be the recorded value and $B$ the baseline at that time.
 

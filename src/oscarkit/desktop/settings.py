@@ -419,7 +419,14 @@ class SettingsDialog(W.QDialog):
         page = W.QWidget()
         column = W.QVBoxLayout(page)
         if key is None:
-            column.addWidget(W.QLabel("These settings apply to every readout."))
+            scope = "These settings apply to every readout in the project."
+        else:
+            count = len(self.recordings[key])
+            noun = "recording" if count == 1 else "recordings"
+            scope = f"These settings apply to this readout across {count} {noun}."
+        heading = W.QLabel(scope)
+        heading.setWordWrap(True)
+        column.addWidget(heading)
         for name in names:
             note = next(
                 (

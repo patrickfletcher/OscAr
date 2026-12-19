@@ -329,7 +329,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         view.add_window_button.click()
         second = view.result
         assert second is not None
-        view.windows.setCurrentIndex(view.windows.findData("First"))
+        view.explorer.windows.setCurrentRow(1)
         QTimer.singleShot(0, lambda: enter_bounds("First", "30", "165", "Trim edges."))
         view.edit_window_button.click()
         first = view.result
@@ -338,13 +338,22 @@ def test_save_close_reopen_and_reimport_through_inspector(
         assert first.observation.time_s.tolist() == list(range(30, 166, 15))
         assert any(e.sample == 4 and e.time_s == 75 for e in first.peak.events)
 
-        view.rois.setCurrentText("R2")
+        view.explorer.rois.setCurrentItem(view.explorer.roi_items["R2"])
         monkeypatch.setattr(
             W.QInputDialog, "getText", lambda *_, **__: ("Movement.", True)
         )
         view.exclude_button.click()
         check_excluded()
+        item = view.explorer.roi_items["R2"]
+        assert "excluded in First" in item.text(0)
+        assert "Movement." in item.toolTip(0)
+        view.explorer.windows.setCurrentRow(2)
+        assert "excluded" not in item.text(0)
+        assert "Movement." not in item.toolTip(0)
+        view.explorer.windows.setCurrentRow(1)
+        check_excluded()
         view.undo_action.trigger()
+        assert "excluded" not in item.text(0)
         assert view.result is not None
         assert view.result.peak.status == "below_minimum_range"
         view.redo_action.trigger()
@@ -368,13 +377,13 @@ def test_save_close_reopen_and_reimport_through_inspector(
             W.QFileDialog, "getExistingDirectory", lambda *_: str(project_path)
         )
         reopened.choose_project()
-        assert reopened.rois.currentText() == "R2"
-        assert reopened.windows.currentData() == "First"
+        assert reopened.explorer.rois.currentItem() is reopened.explorer.roi_items["R2"]
+        assert reopened.explorer.windows.currentItem().text().startswith("First")
         np.testing.assert_allclose(reopened.time_axis.viewRange()[0], (20, 180))
         assert "Movement." in reopened.summary.text()
-        reopened.rois.setCurrentText("R1")
+        reopened.explorer.rois.setCurrentItem(reopened.explorer.roi_items["R1"])
         assert reopened.result == first
-        reopened.windows.setCurrentIndex(reopened.windows.findData("Second"))
+        reopened.explorer.windows.setCurrentRow(2)
         assert reopened.result == second
 
         reordered = folder / "reordered.xlsx"
@@ -390,8 +399,8 @@ def test_save_close_reopen_and_reimport_through_inspector(
         )
         QTimer.singleShot(0, accept_reimport_rows)
         reopened.reimport_action.trigger()
-        reopened.rois.setCurrentText("R2")
-        reopened.windows.setCurrentIndex(reopened.windows.findData("First"))
+        reopened.explorer.rois.setCurrentItem(reopened.explorer.roi_items["R2"])
+        reopened.explorer.windows.setCurrentRow(1)
         assert "Movement." in reopened.summary.text()
         reopened.save_action.trigger()
         saved = Project.open(project_path).draft

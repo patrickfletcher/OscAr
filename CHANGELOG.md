@@ -81,10 +81,11 @@ inspector that use the same calculation.
 
 ### Changed
 
-- **Controls** shows or hides a resizable panel for navigation, analysis
-  and curation. Use **Fit all**, **Fit active**, **Detector panel** and
-  **Spectrum** above the plots. **File** holds the open, save and export
-  commands while a recording is open.
+- **Explorer** shows the project's recordings, each recording's windows
+  and a tree of ROIs. Ctrl+Up and Ctrl+Down follow the tree. View commands
+  and window edits sit above the plots. **Settings** opens measurement
+  settings, baseline choices for the selected readout and event point
+  options. **File** holds the open, save and export commands.
 - Both trace layouts show faint edges for unselected windows. Hover over
   a dashed protocol mark to see its label and time. Event points follow
   the detector input to its own panel. Overlaid readouts can also show

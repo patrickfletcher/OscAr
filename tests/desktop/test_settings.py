@@ -157,6 +157,7 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         assert not model.draft.dirty
         assert not view.save_action.isEnabled()
         assert not view.bounds.isEnabled()
+        assert not view.baseline_menu.isEnabled()
         current = model.current
         assert current is not None
         assert current.result is not None
@@ -166,6 +167,14 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
             current.result.spectrum.psd.tolist() == before.result.spectrum.psd.tolist()
         )
         assert model.measurement("A", "R3", "intensity") is second
+        # The preview follows the readout across recordings.
+        view.explorer.recordings.setCurrentRow(1)
+        assert view.result is not None
+        assert view.result.settings.detector_input.lowpass_cutoff_hz == cutoff
+        assert view.result.settings.peak.reversal_fraction == 0.25
+        view.explorer.recordings.setCurrentRow(0)
+        assert model.current is current
+        assert not model.draft.dirty
         markers = [p.event for p in view.plots["ratio"].points if p.window == "A"]
         assert markers
         assert all(e in current.result.peak.events for e in markers)
@@ -191,12 +200,13 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         _enter(dialog, "ratio", "baseline", "fit.method", "none")
         QTest.qWait(300)
         assert model.analysis.settings_for("ratio").baseline.split == "at_breaks"
-        assert view.baseline.currentText() == "None"
+        assert view.baselines.checkedAction().text() == "None"
         _enter(dialog, "ratio", "peak", "reversal_fraction", "0.5")
         dialog.reject()
         QTest.qWait(200)
         assert model.current is before
         assert view.bounds.isEnabled()
+        assert view.baseline_menu.isEnabled()
         assert "Preview" not in view.summary.text()
     finally:
         if view.settings_dialog is not None:

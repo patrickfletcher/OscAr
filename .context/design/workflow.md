@@ -74,7 +74,7 @@ installer depends on what stops a colleague from installing the wheel.
 | Project | Readout declarations with source channels, labels and units; settings for each readout; declared metadata fields | **Project setup** defines these once. An acquired intensity and a derived readout can have different sources and units. For example, show a ratio of two excitation channels and a single-channel reporter with their recorded source identities. |
 | Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The project's recording table edits common metadata in bulk and shows missing values. Selecting a recording shows its actual exposure order and raw channels. |
 | Window | One interval of a recording, with its condition, inclusive bounds and notes | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
-| ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | One ROI list throughout the inspector. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
+| ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | Use the same ROI tree for every window. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
 | Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show the selected readout's trace, events, segments and the reasons for unavailable values. Keep a readout's sample exclusions visible at their own scope. |
 | Export | A table of observations from the saved project, with the inclusion and reasons of every planned observation | Filter and compare in the cohort view. Carry each observation's identity back to its trace. Show the export population even when the view is filtered. |
 
@@ -85,33 +85,38 @@ ROI in that window can leave its other windows and its siblings usable.
 
 ## Measuring many recordings
 
-These are the decisions in their usual order. A researcher can return to the
-trace at any step.
+Treat this as a route through the proposed [views](desktop.md#layout).
+The [working inspector](desktop.md#working-now) already covers the trace
+tasks. A researcher can start with one recording, revisit any decision or
+resume a saved project without exporting.
 
-1. **Define the question and inputs.** Enter the target period range in the
-   display unit, for example 1–10 min. Map each readout to its source columns,
-   and set its label, units and order. Preview the mapping on one recording.
-   Add the recording, condition and biological-unit metadata that the intended
-   comparison needs.
-2. **Inspect and trim.** See the full recording, acquisition gaps and protocol
-   marks while adjusting window edges. When a trim removes a transient, save a
-   short scientific reason as the window's note. Record an exclusion at the
-   scope the acquisition warrants.
-3. **Choose a baseline for each readout.** Compare the saved settings with a
-   temporary alternative on typical, weak, drifting and interrupted traces. Use
-   matched scales to see whether the baseline follows a slow wave or introduces
-   edge excursions.
-4. **Adjust the measurement if needed.** Start from the saved detector and
-   spectrum settings. Inspect the detector input, the event landmarks and the
-   measured intervals beside the corrected signal. Preview the same settings on
-   other windows before saving them for the project.
-5. **Inspect the features and export.** Check values, units, reasons for
-   unavailable values and counts of biological units. Export from the saved
-   bounds, decisions and settings. The export includes the feature, event and
-   cycle tables, the provenance and the inventory of exclusions.
+1. **Check the inputs.** Start on a raw trace. Confirm the clock, source
+   channels, units, gaps and protocol marks. For a project, check the
+   recordings together. Enter metadata as it becomes available. Tabulate
+   recordings, biological units, conditions and missing fields before
+   measuring. Count repeated exposures separately from distinct units.
+2. **Set the windows.** Keep the full protocol visible. Compare commanded
+   exposures with the included samples. Trim once for all ROIs. Explain
+   a removed transient in the window note. Follow one ROI across repeated
+   exposures and compare neighboring ROIs within one exposure.
+3. **Choose the project settings.** Define the target period range and
+   compare the same candidate on typical, weak, drifting and interrupted
+   traces. Check whether the baseline absorbs slow waves or creates edge
+   excursions. Check detector input, landmarks, timing and the reference
+   spectrum. [Setting scopes](desktop.md#which-controls-belong-together)
+4. **Reconcile results with the recording.** Follow a feature row or a
+   missing value back to its window, ROI, readout and source samples. Check
+   the reason before changing an exclusion, a window or a shared setting.
+   Return to the same row and filters. Identify results awaiting recalculation.
+5. **Save and resume.** Save at any step. Reopen the project with the same
+   samples, decisions and settings. Restore navigation locally where the
+   identifiers still exist. Export a saved revision when a table or handoff
+   is needed. Show which observations the export covers.
 
-The [desktop's control groups](desktop.md#which-controls-belong-together)
-describe the controls for steps 3 and 4.
+An interruption discovered in the feature table may send the researcher
+back to the raw recording. A new recording added later may need only its
+mapping, metadata and windows checked against existing project settings.
+Neither route requires marking every ROI as inspected.
 
 ## Saving decisions
 
@@ -177,12 +182,11 @@ count opens its contributing windows, including those missing a measurement.
 These ideas are [scoped later](decisions.md#questions-with-a-later-trigger).
 The MATLAB toolbox also plotted features against each other.
 
-Make **Cohort** a project view. Start with one chosen feature and readout,
-with units, individual values, grouping and missing values. Keep repeated
-windows connected to their ROI, recording and biological unit. Selecting a
-point or an unavailable row opens the matching trace, window and settings. Use
-the same observation identifiers in the inspector, the cohort view and the
-Python API.
+Start with the [proposed recording and observation tables](desktop.md#layout).
+For a later comparison plot, choose one feature and readout. Include units,
+individual values, grouping and missing values. Keep repeated windows
+connected to their ROI, recording and biological unit. Use the same
+observation identifiers in the inspector, tables and Python API.
 
 **Models** can be a later view inside **Cohort**. A first version could open
 an existing mixed-effects fit for a saved export. A mixed-effects model is a

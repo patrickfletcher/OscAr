@@ -218,50 +218,58 @@ edge cuts through a censored marker.
 
 ## Layout
 
-The current layout is a trial. A resizable left panel groups **Navigation**,
-**Analysis** and **Curation**. The prototype used a left browser for
-recordings. Keep a compact selector for each part of the current observation
-here. **Controls** hides the panel and leaves the selection above the traces.
-Keep the sample arrows and editable times together for fine adjustments.
-**Edit bounds…** also accepts a boundary note.
+The [explorer](../../src/oscarkit/desktop/explorer.py) follows the
+prototype's recording list, chronological window list and ROI tree.
+It occupies the left side from the menu down. Resize each list independently.
+Changing recordings restores that recording's last selection. Changing
+windows keeps the ROI. A single recording needs no metadata or project setup.
 
-Give the toolbar to the opening commands until a recording is open.
-Then use it for the same actions as **View**. Keep opening, saving and
-exporting available under **File**. Hiding the panel lasts for this session.
+The selected recording has two independent selections. Repeating each ROI
+under every window would hide which edit affects every ROI. Link the lists
+by stable IDs, including when two exposures have the same condition or
+two recordings use the same ROI labels. Keep exclusions accessible and
+distinguish a local exclusion from one that spans a recording.
 
-The first view shows the selected ROI's readouts on a shared time axis, the
-protocol marks, the windows and the peak events. A recording with two readouts
-could open as below. The mock-up uses a manufactured family of ROIs: parent
-`B` and its children. Its bounds and settings are illustrative.
+- **Explorer** hides the lists for more plot width. Keep the selection
+  visible above the traces then. Keep it in the window title even when a
+  parent is collapsed or the selected row scrolls out of sight.
+- Put the view commands over the plots. Put window edits on a separate
+  line with **Start**, **End** and sample arrows. **Edit bounds…** also
+  accepts a boundary note. Keep both edges draggable on the raw trace.
+- **Settings** groups the project measurement dialog and baseline shortcut
+  separately from event point visibility. Give the often used dialogs a
+  toolbar action too. Keep saving and export under **File**.
 
-> **Recording `demo` · Window 2 of 2 · ROI `B2`, child of `B`**
->
-> | View | Readout A: ratio of two excitation channels | Readout B: single-channel reporter |
-> | --- | --- | --- |
-> | Full recording | Ratio and fitted baseline | Fluorescence and fitted baseline |
-> | Selected ROI across windows | Corrected ratio, detector input and events | Fractional change, detector input and events |
-> | Saved settings | Polynomial baseline, subtracted | Quadratic-anchored Butterworth baseline, fractional change |
->
-> **Draft window** 18 min usable · Target 1–10 min · Two 10-min periods need 20 min
->
-> **Detector smoothing** Spectrum-guided · **Change settings…**
->
-> **Included** · **Exclude…** · **Add note** · **Undo trim** · **Save project**
+### Proposed views
 
-The **Draft window** line shows the consequence of the current edit. Here, 18
-usable minutes cannot support two 10-min periods. Spectrum-guided smoothing is
-a low-pass filter whose cutoff comes from the segment's spectrum.
+Start with three destinations for the [researcher's tasks](workflow.md#measuring-many-recordings).
+Only the trace workspace exists today. Keep the explorer and selection
+shared. Add a tab with its first working task.
 
-Keep units on each axis. On the full recording, show protocol marks, gaps,
-saved bounds and draggable draft edges. Use the full width for a single
-readout. Start with the peak detector's maxima and minima, and offer the other
-event kinds under **Event points**.
+| View | Main question and scope | First useful screen |
+| --- | --- | --- |
+| **Cohort** | Which recordings and biological units are present in the project? | One row per recording with missing metadata, protocol order, window count and separate counts of top-level and child ROIs. Show counts by condition and unit before measuring. Select a recording to inspect its raw trace. |
+| **Traces** | Which samples and settings produced one observation? | Open here, including for a single file. Keep raw samples and marks above corrected signals. Fit or overlay readouts and show the detector input and spectrum independently. Keep sample diagnostics, acquired channels and parent comparisons close to the trace. |
+| **Features** | Which planned observations have usable values? | One row per planned recording, window, ROI and readout. Start with a small set of columns, units, settings identity and unavailable reasons. Keep excluded rows. Open the exact trace from a row, then restore the same table position and filters on return. |
 
-| Placement | Content |
-| --- | --- |
-| Offered from the trace | Spectrum, acquired channels, an overlay of the two readouts, and comparison with the parent and siblings |
-| One action deeper | Scoped notes, individual thresholds, sensitivity checks, noise estimates |
-| Project recording list | Metadata and grouping filters |
+Put acquisition and sample diagnostics beside the trace. Put missing-value
+and inclusion summaries beside the feature table with links to the affected
+rows. A separate diagnostics tab would need a task that spans these views.
+Keep preview values out of saved results. Mark stale rows as pending until
+their current inputs have been measured. Browser filters never change export
+membership. Offer metadata edits and project setup from **Cohort** when
+those operations are available.
+
+### Optional ROI map
+
+The prototype fits an approximate map in pixel coordinates with equal axis
+scales and the image origin at the top. Try a small map below the tree when
+a recording supplies geometry. Highlight the selected ROI, its parent and
+siblings. Leave the space to the lists otherwise. OscarKit currently saves
+identities, labels and parent links. Before adding the map, define how to
+import and preserve the coordinate system, source identities and outlines.
+Check alignment after reordering or replacing columns. Geometry alone cannot
+establish parentage.
 
 ## Navigation and drawing
 
@@ -274,7 +282,7 @@ the edit target and any preview.
 | Keys | Moves to |
 | --- | --- |
 | Ctrl+Left, Ctrl+Right | Previous or next window in time |
-| Ctrl+Up, Ctrl+Down | Previous or next ROI in the ROI list, including children |
+| Ctrl+Up, Ctrl+Down | Previous or next ROI in tree order, expanding ancestors as needed |
 | Alt+Left, Alt+Right | Previous or next recording |
 
 Pan, zoom and fit change only the view. Disable generic plot transforms
@@ -391,7 +399,7 @@ that range.
 - **ROI comparisons.** The prototype compares simultaneous samples of ROIs in
   one window with a correlation matrix and scatter plots. These are
   descriptive, and correlation from shared drift is not synchrony.
-- **Feature inspection.** A feature table, feature plots as in the MATLAB
+- **Further feature inspection.** Feature plots as in the MATLAB
   toolbox, and mixed-effects model results
   ([scoped later](decisions.md#questions-with-a-later-trigger),
   [workflow](workflow.md#cohort-results-and-models)).

@@ -129,18 +129,24 @@ class BoundsEditor(W.QWidget):
         self._seconds = (0.0, 0.0)
         self.fields: list[W.QLineEdit] = []
         self.labels: list[W.QLabel] = []
-        layout = W.QGridLayout(self)
+        self.sample_text = ""
+        layout = W.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(3)
         for i, edge in enumerate(("Start", "End")):
+            if i:
+                layout.addSpacing(6)
             label = W.QLabel(edge)
             self.labels.append(label)
-            layout.addWidget(label, i, 0)
+            layout.addWidget(label)
             field = W.QLineEdit()
             field.setAccessibleName(edge)
-            field.setMaximumWidth(146)
+            field.setMinimumWidth(54)
+            field.setMaximumWidth(108)
+            label.setBuddy(field)
             field.editingFinished.connect(self._entered)
             self.fields.append(field)
-            layout.addWidget(field, i, 1)
+            layout.addWidget(field)
             for direction, arrow, word in (
                 (-1, Qt.ArrowType.LeftArrow, "previous"),
                 (1, Qt.ArrowType.RightArrow, "next"),
@@ -155,10 +161,7 @@ class BoundsEditor(W.QWidget):
                         edge, delta
                     )
                 )
-                layout.addWidget(button, i, 2 if direction == -1 else 3)
-        self.samples = W.QLabel()
-        self.samples.setWordWrap(True)
-        layout.addWidget(self.samples, 2, 0, 1, 4)
+                layout.addWidget(button)
 
     def display(self, model: InspectorModel, start: float, end: float) -> None:
         """Count original samples using the library's inclusive window rule."""
@@ -174,13 +177,14 @@ class BoundsEditor(W.QWidget):
         try:
             span = clock.index_range(start, end)
         except ValueError:
-            self.samples.setText("Invalid bounds")
-            return
-        t = clock.time_s[span]
-        self.samples.setText(
-            f"{len(t)} samples  ·  {time_text(t[0], self._unit)} to "
-            f"{time_text(t[-1], self._unit)}"
-        )
+            self.sample_text = "Invalid bounds"
+        else:
+            t = clock.time_s[span]
+            self.sample_text = (
+                f"{len(t)} samples  ·  {time_text(t[0], self._unit)} to "
+                f"{time_text(t[-1], self._unit)}"
+            )
+        self.setToolTip(self.sample_text)
 
     def _entered(self) -> None:
         if pair := self.pending():

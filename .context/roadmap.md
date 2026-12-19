@@ -128,12 +128,22 @@ Show what was analyzed, what was not and why, and export from the desktop.
 | Plateau states and unavailable values | Show plateau states and explain blank results in place. | Check state boundaries against the export. Distinguish pending, failed, excluded, unavailable and zero events on interrupted and flat traces. |
 | Export | Export from the desktop in its own thread pool. The library also writes the feature table as `features.xlsx` on request, with the `excel` extra. Every string cell gets the data type `s`; otherwise openpyxl stores a string that starts with `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. The desktop responds at least as quickly as the prototype on a project of similar size. |
 
-### Review the layout with the core controls in place
+### Project views to scope with the trace workflow
 
-Use the [inspection examples](../tests/desktop/README.md) at laptop size.
-Compare the width of the time plots with the panel open and hidden. Decide
-whether fine time adjustments belong beside the trace or only in **Edit
-bounds…**. Review the default layers after adding the remaining annotations.
+Review the [proposed views](design/desktop.md#proposed-views) with the
+[larger example](../tests/desktop/README.md#browse-a-larger-project).
+Keep the same explorer as the recording list grows. Try revisiting one
+child in two repeated exposures at laptop size. Check whether the numeric
+fields earn their space and whether the baseline shortcut is easy to find.
+
+The first project view to try is a read-only recording table. Count
+recordings, units, windows and ROI families directly from the draft.
+Check a missing field and a recording without windows. Before editing
+metadata, settle how to add recordings, reconcile their readouts and
+save edits across the project. Before adding the feature table, check
+row identity, coverage, unavailable reasons and return to the selected
+trace against a saved export. Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
+for project persistence and export distinct from layout review.
 
 ## After the desktop
 

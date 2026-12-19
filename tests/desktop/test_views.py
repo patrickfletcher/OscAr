@@ -52,8 +52,9 @@ def test_worker_drops_queued_recording_and_draws_only_current_readouts(
                 delivered.append(threading.get_ident()) if event.completed else None
             )
         )
-        view.recordings.setCurrentText("east")
-        view.rois.setCurrentIndex(view.rois.findData("R3"))
+        view.explorer.recordings.setCurrentRow(2)
+        tree = view.explorer.rois
+        tree.setCurrentItem(view.explorer.roi_items["R3"])
         assert view.result is None
         assert "Pending" in view.summary.text()
         assert view.plots["ratio"].corrected_line.getData()[0] is None
@@ -115,7 +116,7 @@ def test_worker_drops_queued_recording_and_draws_only_current_readouts(
                 np.testing.assert_allclose(panel.viewRange()[0], [500, 900], atol=2)
         # A new measurement can finish before or after close. Even a
         # delivery already in Qt's queue must not restart the redraw timer.
-        view.recordings.setCurrentText("west")
+        view.explorer.recordings.setCurrentRow(3)
         waiting = view.compute.busy
         assert waiting
     finally:
@@ -144,7 +145,7 @@ def test_missing_channel_never_displays_another_roi() -> None:
     view = Inspector(SynchronousCompute())
     try:
         view._open(Draft.start(recording), None)
-        view.readouts.setCurrentText("b")
+        view.explorer.readouts.setCurrentText("b")
         assert "Missing channel" in view.summary.text()
         plots = view.plots["b"]
         for panel in plots.panels:
@@ -170,7 +171,7 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
     try:
         assert view.open_project(project.path)
         view.show()
-        view.recordings.setCurrentText("controls")
+        view.explorer.recordings.setCurrentRow(1)
         app.processEvents()
         # The sine is sampled every 6 s except at 360 s. Both sides of the
         # skipped time belong to one measured run under the 60 s gap limit.
@@ -211,7 +212,8 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
             assert not axis.plot.plotItem.menuEnabled()
             assert not any(box.menuEnabled() for box in axis.views)
 
-        view.rois.setCurrentIndex(view.rois.findData("R2"))
+        tree = view.explorer.rois
+        tree.setCurrentItem(view.explorer.roi_items["R2"])
         # R2 has 19 recorded times without values between 12 and 14 min.
         x, y = plots.raw_line.getData()
         missing = (x > 720) & (x < 840)
@@ -221,7 +223,7 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
         assert missing_result is not None
         assert missing_result.peak.n_events is None
         assert all(p.window == "short" for p in plots.points)
-        view.rois.setCurrentIndex(view.rois.findData("R3"))
+        tree.setCurrentItem(view.explorer.roi_items["R3"])
         flat = view.result
         assert flat is not None
         assert flat.peak.n_events == 0

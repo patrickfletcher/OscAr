@@ -100,8 +100,8 @@ def create_marked_workbook(path: Path) -> None:
         book.close()
 
 
-def create_trace_project(path: Path) -> Project:
-    """Write a fresh project. These settings exercise the display only."""
+def _settings() -> ProjectSettings:
+    """Exercise two correction rules and the detector input display."""
     fit = AnchoredButterworthFit(
         transition_hz=0.07 / 60, max_interpolation_gap_s=60, grid_interval_s=6
     )
@@ -116,8 +116,12 @@ def create_trace_project(path: Path) -> Project:
     intensity = replace(
         ratio, baseline=BaselineSettings(fit=fit, correction="fractional")
     )
-    settings = ProjectSettings.from_readouts({"ratio": ratio, "intensity": intensity})
-    draft = Draft.start(_comparison(), settings)
+    return ProjectSettings.from_readouts({"ratio": ratio, "intensity": intensity})
+
+
+def create_trace_project(path: Path) -> Project:
+    """Write a fresh project. These settings exercise the display only."""
+    draft = Draft.start(_comparison(), _settings())
     for child, parent in (("R3", "R1"), ("R4", "R1"), ("R5", "R2")):
         draft = draft.set_roi(Roi(roi_id=child, label=child, parent_id=parent))
     for name, start, end in (("A", 60, 1620), ("B", 1920, 3480)):
@@ -132,16 +136,87 @@ def create_trace_project(path: Path) -> Project:
     return Project.create(path, draft.select_recording("comparison"))
 
 
+def create_cohort_project(path: Path) -> Project:
+    """Exercise scrolling, repeated identifiers and unequal numbers of windows."""
+    time = np.arange(0, 3601, 6, dtype=float)
+    marks = tuple(
+        ProtocolMark(source_row=i * 120 + 1, time_s=i * 720, label=f"Step {i}")
+        for i in range(1, 5)
+    )
+    draft: Draft | None = None
+    for i in range(1, 26):
+        # Alternate the number of families. IDs restart in each recording.
+        parents = 7 if i % 2 else 4
+        waves = {
+            f"R{j}": np.sin(2 * np.pi * time / (120 + 6 * i) + j / 4)
+            for j in range(1, 4 * parents + 1)
+        }
+        name = f"Run-{i:02d}"
+        rec = Recording.from_arrays(
+            time,
+            {
+                "ratio": {
+                    roi: 0.75 + 0.04 * wave + time / 50000
+                    for roi, wave in waves.items()
+                },
+                "intensity": {
+                    roi: 1800 - 80 * np.roll(wave, 3) for roi, wave in waves.items()
+                },
+            },
+            recording_id=name,
+            units=_UNITS,
+            marks=marks,
+        )
+        if draft is None:
+            draft = Draft.start(
+                rec, _settings(), project_id="practice", metadata_fields=("batch",)
+            )
+        else:
+            draft = draft.add_recording(rec).select_recording(name)
+        if i < 25:
+            draft = draft.set_recording(
+                include=True, metadata={"batch": str((i - 1) // 5 + 1)}
+            )
+        for j in range(parents + 1, 4 * parents + 1):
+            parent = (j - parents - 1) // 3 + 1
+            draft = draft.set_roi(
+                Roi(roi_id=f"R{j}", label=f"R{j}", parent_id=f"R{parent}")
+            )
+        if i == 25:
+            continue  # The newest recording still needs metadata and windows.
+        for index, condition in enumerate(("Rest", "Low", "High", "Low", "Wash")):
+            if index == 4 and i % 2 == 0:
+                break
+            draft = draft.set_window(
+                Window(
+                    window_id=f"W{index + 1}",
+                    condition=condition,
+                    start_s=720 * index + 30,
+                    end_s=720 * (index + 1) - 30,
+                )
+            )
+        if i == 1:
+            draft = draft.exclude("W2", "R8", "Movement during the first low exposure.")
+    assert draft is not None
+    return Project.create(path, draft.select_recording("Run-01"))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    parser.add_argument(
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument(
         "--workbook", action="store_true", help="Write a marked .xlsx file for import."
+    )
+    kind.add_argument(
+        "--cohort", action="store_true", help="Write a larger practice project."
     )
     args = parser.parse_args()
     try:
         if args.workbook:
             create_marked_workbook(args.destination)
+        elif args.cohort:
+            create_cohort_project(args.destination)
         else:
             create_trace_project(args.destination)
     except FileExistsError as exc:

@@ -154,19 +154,19 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         )
         for label in ("Sample 12", "Time 195 s", "Value 7 ratio", "Confirmed at 225 s"):
             assert label in point.tooltip
-        view.rois.setCurrentIndex(1)
+        view.explorer.rois.setCurrentItem(view.explorer.roi_items["R2"])
         control = view.result
         assert control is not None
         assert control.peak.status == "below_minimum_range"
         assert len(view.plots["ratio"].markers.points()) == 0
         assert view.export_action.isEnabled()
-        view.rois.setCurrentIndex(0)
+        view.explorer.rois.setCurrentItem(view.explorer.roi_items["R1"])
 
         def fail(*args: object, **kwargs: object) -> None:
             raise ValueError("test rerun failed")
 
         monkeypatch.setattr("oscarkit.session.analyze", fail)
-        view.baseline.setCurrentIndex(1)
+        view.baselines.actions()[1].trigger()
         assert view.result is None
         assert len(view.plots["ratio"].markers.points()) == 0
         assert not view.export_action.isEnabled()
@@ -187,7 +187,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
         ]
         assert marks == [195.0]
     finally:
-        view.baseline.setCurrentIndex(0)
+        view.baselines.actions()[0].trigger()
         view.close()
 
 
@@ -246,7 +246,7 @@ def test_reopened_project_draws_and_exports_the_two_segments(
         if fractional:
             expected = (np.array([4, 0, 4, 0, 4]) - 2.4) / 2.4
             assert (
-                view.baseline.currentData()
+                view.baselines.checkedAction().data()
                 == load_settings(settings_file).for_readout("ratio").baseline
             )
             assert (

@@ -9,6 +9,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 
 | Task | Expected change | What to protect | Automated checks |
 | --- | --- | --- | --- |
+| Follow a child through a [project](#browse-a-larger-project) | Expand a family, switch windows, visit another recording and return | Tree order, recording-specific selections, exclusion scope and preview settings | [Navigation](test_model.py), [explorer](test_display.py), [settings](test_settings.py) and [edits](test_inspector.py) |
 | Open the [marked workbook](#open-the-marked-workbook) | Resolve one missed sample and two protocol marks | Preserve worksheet rows, coincident samples and missing values on reopen | [Import and re-import](test_inspector.py) |
 | Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
@@ -46,6 +47,7 @@ It should have kept the overlay. Leave private recordings out of reports.
 | Find one event and its export row | [Practice recording](../../docs/getting-started.md) | R1 reaches 7 at 195 s. The peak detector confirms the maximum at 225 s. |
 | Distinguish a mark from a missed sample | [Marked workbook](#open-the-marked-workbook) | Two marks and one break in the trace |
 | Compare two exposures | **comparison** below | R3 has a weaker signal in A than B. Its parent is R1 and its sibling is R4. R2 and R5 belong together. |
+| Browse many recordings | [Larger project](#browse-a-larger-project) | Repeated exposures, local exclusions, different ROI families, one recording without windows |
 | Tell a missing value from a measured zero | **controls** below | R2 has missing samples. R3 is flat. |
 | Measure navigation time | [Benchmark](benchmark.md) | Keep the timed workload fixed so runs stay comparable. |
 
@@ -57,7 +59,7 @@ the screen and the corresponding test in the table above.
 
 | Pass | Try | Human judgment |
 | --- | --- | --- |
-| Display and navigation | Fit A, fit all, hide **Controls**, compare separate and overlaid traces. Toggle **Detector panel** and **Spectrum** independently. | Can you identify the selected window, its other exposures and the signal used for each point? |
+| Display and navigation | Fit A, fit all, hide **Explorer**, compare separate and overlaid traces. Toggle **Detector panel** and **Spectrum** independently. | Can you identify the selected window, its other exposures and the signal used for each point? |
 | Measurement settings | Preview a change to the ratio baseline or smoothing. Check intensity, switch windows, revert, then apply and undo. | Is it clear which readout changes and which settings affect the project? |
 | Underlying measurement | Trace one event back to a detector sample and one spectral peak back to its frequency bin. Compare with the interrupted and flat controls. | Can you explain a gap or missing value from the displayed evidence? Check values against the library and export. |
 | Curation | Trim both edges, check a mark crossing on the workbook, then exclude one ROI in one window. | Is the scope of each change clear before accepting it? |
@@ -66,6 +68,32 @@ the screen and the corresponding test in the table above.
 Run the last pass separately with a disposable project. Follow the
 [saved project example](../../docs/getting-started.md#save-and-reopen-your-edits)
 and check one exported event against the screen after restarting.
+
+## Browse a larger project
+
+Use this [manufactured project](traces.py) for the navigation pass. Use
+a new folder for each fresh trial.
+
+```console
+uv run python -m tests.desktop.traces --cohort .scratch/inspector-cohort
+uv run oscarkit-inspect .scratch/inspector-cohort
+```
+
+1. In **Run-01**, expand **R1** and select **R8**. The first recording has
+   seven top-level ROIs and three children each. Ctrl+Down should take
+   you to **R9**. Press Ctrl+Up to return.
+2. Select **W2**, then **W4**. Both say **Low**. Only the first excludes
+   R8. Hover over its tree row in W2 for the reason. Check that W4 has
+   a measurement for R8. Switch to **intensity**.
+3. Select **Run-02**. Its R8 belongs to R2. Switch to **Run-25**.
+   Its four marks are visible and it has no windows. Return to **Run-01**
+   and check **W4**, **R8** and **intensity**.
+4. Choose **Settings → Measurement settings…**. Preview one change for
+   intensity. Visit another recording and switch readouts. Check the
+   scope shown by the dialog. Cancel and check that the draft is clean.
+5. At laptop size, resize the three lists. Hide **Explorer**. Confirm
+   you can identify the target before editing. Close and reopen the
+   project on the same computer to check selection recovery.
 
 ## Open a repeatable project
 
@@ -85,7 +113,8 @@ baseline and a smoothed detector input. The settings exercise the display.
    32–58 min. Each has 261 samples including both ends. The signal drifts.
    The intensity wave is inverted and delayed by four samples. Compare the
    selected ROI and the other traces after correction too.
-2. With **A** and **ratio** selected, choose **Subtract constant**.
+2. With **A** and **ratio** selected, open **Settings → Baseline for ratio**.
+   Choose **Subtract constant**. Reopen the submenu.
    Choose **Anchored filter, subtract** again. The corrected trace returns.
    Intensity still uses fractional change.
 3. Turn on **Overlay readouts**. Open **Event points…** and enable
