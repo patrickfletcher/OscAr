@@ -1,23 +1,44 @@
-"""Recognize MetaFluor source headers."""
+"""Resolve MetaFluor headings, acquisition metadata and mark conventions."""
 
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 
-from oscarkit._reader_layout import ReaderError, Table, _cell, _Layout, _text
+from oscarkit._reader_layout import (
+    ImportIssue,
+    ReaderError,
+    Table,
+    _cell,
+    _Layout,
+    _text,
+)
 
 _TIME = re.compile(r"time\s*(?:\((min|s|ms)\)|\[(min|s|ms)\]|_(min|s|ms))", re.I)
 _SIGNAL = re.compile(r"(R\d+)\s+(.+)", re.I)
 
 
-def _acquisition(rows: Table, header: int | None) -> bool:
-    if header is None:
-        return False
+def _acquisition(rows: Table, header: int) -> bool:
     return any(
         re.match(r"R\d+\s+W\d+\b", _text(cell), re.I) for cell in rows[header]
     ) or any(
         _text(cell).lower().startswith(("region ", "wavelength names:", "file: ddelog"))
         for row in rows[:header]
         for cell in row
+    )
+
+
+def with_conventions(rows: Table, layout: _Layout) -> _Layout:
+    """Use the full source header even if a mapping selects only one signal."""
+    header = layout.header
+    if header is None:
+        return layout
+    acquisition = layout.time == 0 and _acquisition(rows, header)
+    return replace(
+        layout,
+        coincident_marks=acquisition,
+        second_column_marks=acquisition
+        and sum(bool(_text(v)) for v in rows[header]) > 2,
+        attributes=_attributes(rows, header),
     )
 
 
@@ -45,25 +66,36 @@ def recognize(rows: Table, channel_keys: Mapping[str, str]) -> _Layout | None:
                 raise ReaderError(
                     "A channel and ROI identify more than one source column."
                 )
-            return _Layout(i, 0, unit, signals, _acquisition(rows, i))
+            return with_conventions(
+                rows, _Layout(i, 0, unit, signals, name="metafluor")
+            )
         if (
             clock
-            and _text(_cell(row, 1)).casefold() in {"ratio", "calcium ratio"}
+            and is_local_label(_text(_cell(row, 1)))
             and not any(_text(cell) for cell in row[2:])
         ):
             unit = next(v.lower() for v in clock.groups() if v)
             key = channel_keys.get("ratio", "ratio")
-            return _Layout(i, 0, unit, ((key, "R1", 1, "ratio"),), False)
+            return _Layout(
+                i,
+                0,
+                unit,
+                ((key, "R1", 1, "ratio"),),
+                name="metafluor",
+                attributes=_attributes(rows, i),
+                local_roi_ids=("R1",),
+                issues=(
+                    ImportIssue(
+                        "local_roi", "Assigned R1 to the sole ratio column.", i + 1, 2
+                    ),
+                ),
+            )
     return None
 
 
-def attributes(
-    rows: Table, header: int | None
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
+def _attributes(rows: Table, header: int) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """Retain optional source headers for the recognized layout."""
-    preamble = [
-        _text(cell) for row in rows[: header or 0] for cell in row if _text(cell)
-    ]
+    preamble = [_text(cell) for row in rows[:header] for cell in row if _text(cell)]
     wavelengths = tuple(
         v
         for line in preamble

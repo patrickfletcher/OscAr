@@ -303,13 +303,67 @@ column mapping. The [import guide](../../docs/import.md) describes their use.
   re-import can then match ROIs by name. It asks for an explicit match when
   names are absent or the source changed.
 
-The reader is generic. Public names carry no
-acquisition program's name. A layout recognizer turns a known export, such as
-MetaFluor's, into the same `ColumnMapping` a user could type. MetaFluor
-recognition lives in `_metafluor`. `LayoutOptions` holds generic row and layout options. Row classification has an independent test.
-`Recording.from_arrays` serves Python users. A recognizer for another program
-is added when its files arrive, with a verified mapping and manufactured
-example files.
+### Source types and responsibilities
+
+Choose the import path by what the source contains. The same Excel or CSV
+format can hold several layouts. The same layout can occur in both formats.
+
+| Source | What OscarKit needs | Where it belongs |
+| --- | --- | --- |
+| Traces in memory | Times in seconds and values by channel and ROI on one clock | `Recording.from_arrays` serves scripts. Keep original sample order. |
+| A table of measured traces | Time column and unit, at least one signal, and a channel and ROI for each signal | `ColumnMapping` takes names or one-based positions. A header is optional. |
+| A known table layout | A recognizable arrangement of headings and optional acquisition information | A private recognizer resolves the layout before the common table reader selects rows. MetaFluor is the current example. |
+| A file accompanying measured traces | An explicit match to the acquisition and its signal identities | Proposed for ROI outlines. Read alongside the traces, with separate source provenance. |
+| Image frames without measured traces | A clock, channel order, ROI masks and a defined way to measure the pixels | Future extraction work. Its sampling, units and measurement choices need independent checks before creating a recording. |
+
+Keep the [recording](#data-model) as the common input to curation and
+analysis. Resolve the sampling interval on import. Preserve
+native sample indices, missing values, source identities and units. If a new
+source has different clocks for its signals, establish how to align them
+before import. A reader must never silently interpolate them.
+
+**Where to add a source.** Start with an explicit mapping. If the layout
+needs special treatment, collect representative files and a verified column
+and row assignment. Make a small manufactured example that distinguishes
+it from an ordinary table. An unrecognized layout still needs a mapping.
+A new file format for already measured signals can have its own decoder.
+It can build the same recording without manufacturing spreadsheet rows.
+
+- `io` decodes tables, resolves explicit mappings and asks a private
+  recognizer about known layouts. Both paths produce a resolved
+  `_Layout`. The common reader applies row choices, checks the clock and
+  builds the recording and source record. `column_mapping` can replay
+  the selection by name or position.
+- `_metafluor` owns the heading patterns, wavelength and ROI headers, local
+  ROI assignment and the tests for acquisition mark conventions. Keep the
+  conventions when a researcher maps a subset of the columns. Deciding
+  whether a row can be a mark requires the full original row. A lone value
+  in the second column can be a measurement in an ordinary table.
+- Keep the private module while it handles one layout family. Group the
+  table and region readers in a private MetaFluor package when the second
+  reader exists. Add a recognizer for another program when its files need
+  one. Avoid a registry until several recognizers need a choice among them.
+
+### Bringing in ROI geometry
+
+The workbook reader retains the original ROI header text. A header can give
+location, size and area. A box alone cannot establish an outline, an ellipse
+or a parent ROI. An accompanying MetaFluor `.RGN` file can provide polygon
+vertices, including freehand outlines.
+
+For the [optional map](desktop.md#optional-roi-map), first import the measured
+traces. Let a researcher attach geometry separately. `SourceInfo` currently
+describes one trace source. When adding geometry, save its source identity,
+digest, reader version, image dimensions, coordinate origin, axes and units
+alongside the shapes. Expose coordinates and shapes to the inspector in
+one common form. Keep estimates distinguishable from recorded outlines.
+
+Match the acquisition and source ROI number to the signal columns. Check
+the bounding box where available. Verify inclusive pixel extents on a
+manufactured polygon. A local ID such as an assigned `R1` gives no evidence
+of a match. Flag missing or conflicting matches and recheck them after
+re-import, including reordered columns. An outline without a signal adds
+no observation. A trace without geometry remains usable.
 
 ## Projects and curation
 

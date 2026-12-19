@@ -1,5 +1,6 @@
 """Genuine Excel files and CSV exercise original cell addresses and clocks."""
 
+import csv
 import hashlib
 import json
 import pickle
@@ -88,6 +89,8 @@ def test_binary_acquisition_source_rows_ambiguity_and_reset(tmp_path: Path) -> N
     picked = read_workbook(
         path, selection, sheet="Table", recording_id="trial"
     ).recording
+    assert picked.source.selection.layout == "explicit"
+    assert picked.source.attributes == rec.source.attributes
     assert picked.marks == rec.marks
     np.testing.assert_array_equal(
         picked.channel_values("ratio", "R1"), rec.channel_values("R1", "R1")
@@ -101,6 +104,56 @@ def test_binary_acquisition_source_rows_ambiguity_and_reset(tmp_path: Path) -> N
     for array in (restored.timebase.time_s, restored.channel_values("R1", "R1")):
         with pytest.raises(ValueError, match="WRITEABLE"):
             array.setflags(write=True)
+
+
+@pytest.mark.parametrize("suffix", [".csv", ".xlsx"])
+def test_only_acquisition_headings_make_a_partial_row_ambiguous(
+    tmp_path: Path, suffix: str
+) -> None:
+    # Row 3 has a value for the first signal only. In an acquisition export
+    # the same cell can also contain a numeric mark. The file type is incidental.
+    path = tmp_path / ("traces" + suffix)
+    read = read_csv if suffix == ".csv" else read_workbook
+
+    def write(left: str, right: str) -> None:
+        rows: list[list[object]] = [
+            ["Time (s)", left, right],
+            [0, 1, 9],
+            [2, 5, None],
+            [4, 7, 8],
+        ]
+        if suffix == ".csv":
+            with path.open("w", encoding="utf8", newline="") as stream:
+                csv.writer(stream).writerows(rows)
+        else:
+            write_book(path, {"Traces": rows})
+
+    write("Left", "Right")
+    mapping = ColumnMapping(
+        header=True,
+        time_column="Time (s)",
+        time_unit="s",
+        channels={"light": {"A": "Left", "B": "Right"}},
+    )
+    ordinary = read(path, mapping, recording_id="trial").recording
+    assert ordinary.source.sample_rows == (2, 3, 4)
+    assert not ordinary.marks
+    np.testing.assert_array_equal(ordinary.channel_values("light", "A"), [1, 5, 7])
+    np.testing.assert_array_equal(ordinary.channel_values("light", "B"), [9, np.nan, 8])
+
+    write("R1 W1", "R2 W1")
+    with pytest.raises(AmbiguousRowsError) as error:
+        read(path, recording_id="trial")
+    assert [row.row for row in error.value.candidates] == [3]
+    result = read(
+        path, LayoutOptions(numeric_marker="mark"), recording_id="trial"
+    ).recording
+    assert result.source.selection.layout == "metafluor"
+    assert result.source.sample_rows == (2, 4)
+    assert [(m.source_row, m.time_s) for m in result.marks] == [(3, 2)]
+    replay = read(path, column_mapping(result), recording_id="trial").recording
+    assert replay.marks == result.marks
+    assert replay.columns == result.columns
 
 
 def test_channel_alias_renames_a_sole_ratio_column(tmp_path: Path) -> None:
@@ -236,7 +289,7 @@ def test_sole_ratio_without_roi_label(tmp_path: Path) -> None:
     np.testing.assert_array_equal(
         result.recording.channel_values("ratio", "R1"), [7, 8]
     )
-    assert [i.kind for i in result.issues] == ["local_roi"]
+    assert [(i.kind, i.row, i.column) for i in result.issues] == [("local_roi", 1, 2)]
     selection = json.loads(result.recording.source.options_json)["column_selection"]
     assert selection["local_roi_ids"] == ["R1"]
 

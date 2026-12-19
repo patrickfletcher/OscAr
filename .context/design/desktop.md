@@ -264,7 +264,7 @@ shared. Add a tab with its first working task.
 
 | View | Main question and scope | First useful screen |
 | --- | --- | --- |
-| **Cohort** | Which recordings and biological units are present in the project? | One row per recording with missing metadata, protocol order, window count and separate counts of top-level and child ROIs. Show counts by condition and unit before measuring. Select a recording to inspect its raw trace. |
+| **Cohort** | Which recordings and biological units are present in the project? | One row per recording with missing metadata, [conditions in time order](workflow.md#protocol-order-in-recording-metadata), window count and separate counts of top-level and child ROIs. Show counts by condition and unit before measuring. Select a recording to inspect its raw trace. |
 | **Traces** | Which samples and settings produced one observation? | Open here, including for a single file. Keep raw samples and marks above corrected signals. Fit or overlay readouts and show the detector input and spectrum independently. Keep sample diagnostics, acquired channels and parent comparisons close to the trace. |
 | **Features** | Which planned observations have usable values? | One row per planned recording, window, ROI and readout. Start with a small set of columns, units, settings identity and unavailable reasons. Keep excluded rows. Open the exact trace from a row, then restore the same table position and filters on return. |
 
@@ -289,14 +289,10 @@ The prototype fits an approximate map in pixel coordinates with equal axis
 scales and the image origin at the top. Try a small map below the tree when
 a recording supplies geometry. Highlight the selected ROI, its parent and
 siblings. Leave the space to the lists otherwise. OscarKit currently saves
-identities, labels and parent links. Before adding the map, define how to
-import and preserve the coordinate system, source identities and outlines.
-Check alignment after reordering or replacing columns. Geometry alone cannot
-establish parentage. A MetaFluor workbook can give location, size and area
-without an outline. An accompanying region file can give polygon vertices,
-including freehand outlines. Check the region number, bounding box and
-signal column together. A region can lack a signal column. Test the inclusive
-pixel extent with a manufactured polygon before using it for a map.
+identities, labels and parent links. Follow the [geometry import checks](architecture.md#bringing-in-roi-geometry)
+before linking the map to the tree. Show a box as an estimate. Use a
+recorded outline when available. Keep unmatched shapes distinct from
+selectable signals.
 
 ## Navigation and drawing
 

@@ -108,6 +108,25 @@ back to the raw recording. A new recording added later may need only its
 mapping, metadata and windows checked against existing project settings.
 Neither route requires marking every ROI as inspected.
 
+### Protocol order in recording metadata
+
+For the future cohort table, suggest condition labels already used in the
+project when a researcher names a window. Allow a new label. A window's ID
+keeps edits and results attached to the right interval when its condition
+changes.
+
+Show the conditions in time order, for example **Low → High → Low**.
+Keep both occurrences of **Low**. Show a blank label as **Unlabelled**
+and flag the gap. Keep an excluded window in sequence and indicate its
+exclusion. The protocol still happened.
+
+Derive this display from the windows each time. A second editable string
+could disagree with the individual labels. Compare ordered labels across
+recordings and show where they differ. Offer corrections without silently
+changing another recording. The sequence describes the analyst's windows.
+One exposure can have several windows and a mark can be an annotation.
+Check these cases before using the sequence to group protocols.
+
 ## Saving decisions
 
 Browsing, zooming and previewing need no project. Save bounds, settings,

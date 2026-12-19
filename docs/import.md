@@ -12,11 +12,18 @@ use it as a folder name. The project keeps the original source filename.
 
 ## Choose the ROI and signal
 
+You can use a table from another acquisition program. It needs a time
+column and at least one measured signal on the same clock. Check the
+time unit in your recording notes. Column headings are optional.
+
+**Map recording columns** accepts one ratio column per region of interest
+(ROI). For other signals, use the [Python mapping](#optional-python-import).
+
 | What you see in the file | What to do in the inspector |
 | --- | --- |
-| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Choose the region of interest under **ROIs**. For a heading such as `R2 R1`, the first label identifies ROI 2 and the second is the instrument's ratio channel. Select **R2** and look for the **R1** plot. |
+| Original MetaFluor `.xls` with acquisition information above the table | Open it directly. Choose the ROI under **ROIs**. For a heading such as `R2 R1`, the first label identifies ROI 2 and the second is the instrument's ratio channel. Select **R2** and look for the **R1** plot. |
 | Edited `.xlsx` with a time heading and surviving ROI headings | Open it directly. The reader uses the saved ratio values. If the only signal heading is `Ratio`, the inspector gives it the local ROI name `R1`. Use your recording notes to identify the original ROI. |
-| Edited `.xlsx` starting with numbers, or a CSV | In **Map recording columns**, enter the time column, its recorded unit and the column for each ROI's ratio. Tick **First row contains column labels** only if the first row holds headings. |
+| Excel with unrecognized headings or no headings, or a CSV | In **Map recording columns**, enter the time column, its recorded unit and the column for each ROI's ratio. Tick **First row contains column labels** only if the first row holds headings. |
 
 For example, suppose column A holds times in minutes and column B holds the
 ratio for ROI 4. Choose time column **1**, unit **min**, and enter
@@ -78,8 +85,9 @@ For example, consider samples at 0, 30, 60 and 90 seconds. With a mark at
 A project needs at least two distinct sample times per recording.
 
 Choose **Fit all** to see the entire trace. Use **Edit window…** to
-[trim or exclude a window](peaks.md#edit-a-window). **Save project**
-keeps your edits. Reopening the project restores those windows.
+[trim a window](peaks.md#edit-a-window). Choose **Exclude window…** to
+[exclude all ROIs in that window](peaks.md#exclude-or-restore-measurements).
+**Save project** keeps your edits. Reopening the project restores those windows.
 
 ## Optional Python import
 
@@ -110,6 +118,11 @@ rec = read_workbook("edited.xlsx", mapping, recording_id="trial").recording
 values = rec.channel_values("ratio", "R4")
 elapsed_s = rec.timebase.time_s - rec.timebase.elapsed_zero_s
 ```
+
+With headings, set `header=True`. Replace each column number with its
+unique heading if you prefer. For example, use `time_column="Seconds"`
+and `time_unit="s"` for a column called **Seconds**. For several channels,
+give each channel its own ROI columns and unit in `channels` and `units`.
 
 Use `time_only="mark"` when you know that time-only rows are annotations.
 For an original file with numeric mark labels, import `LayoutOptions` from

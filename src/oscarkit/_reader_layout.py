@@ -18,12 +18,27 @@ type Column = int | str
 
 
 @dataclass(frozen=True, slots=True)
+class ImportIssue:
+    """A retained irregularity with a one-based source address when available."""
+
+    kind: str
+    message: str
+    row: int | None = None
+    column: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class _Layout:
     header: int | None  # zero-based internally
     time: int
     unit: str
     signals: tuple[tuple[str, str, int, str], ...]
-    acquisition: bool
+    name: str
+    coincident_marks: bool = False
+    second_column_marks: bool = False
+    attributes: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    local_roi_ids: tuple[str, ...] = ()
+    issues: tuple[ImportIssue, ...] = ()
 
 
 def _text(value: object) -> str:

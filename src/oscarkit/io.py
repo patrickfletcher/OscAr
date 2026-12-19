@@ -18,6 +18,7 @@ import numpy as np
 
 from oscarkit import _metafluor
 from oscarkit._reader_layout import Column, Role, Row, Table, _cell, _Layout, _text
+from oscarkit._reader_layout import ImportIssue as ImportIssue
 from oscarkit._reader_layout import ReaderError as ReaderError
 from oscarkit.model import (
     ProtocolMark,
@@ -99,16 +100,6 @@ class ColumnMapping(RowOptions):
 
 
 @dataclass(frozen=True, slots=True)
-class ImportIssue:
-    """A retained irregularity with a one-based source address when available."""
-
-    kind: str
-    message: str
-    row: int | None = None
-    column: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
 class ImportResult:
     """The recording and all observations made while reading it."""
 
@@ -182,13 +173,8 @@ def _layout(
             raise ReaderError("Mapped columns must be distinct.")
         if max(indices) >= width:
             return None
-        return _Layout(
-            header,
-            time,
-            mapping.time_unit,
-            signals,
-            time == 0 and _metafluor._acquisition(rows, header),
-        )
+        layout = _Layout(header, time, mapping.time_unit, signals, name="explicit")
+        return _metafluor.with_conventions(rows, layout)
 
     return _metafluor.recognize(rows, mapping.channel_keys)
 
@@ -261,17 +247,7 @@ def _read_rows(
     header = layout.header
     first = 0 if header is None else header + 1
     labels = [] if header is None else [_text(v) for v in rows[header]]
-    issues: list[ImportIssue] = []
-    marker_column = layout.acquisition and sum(bool(label) for label in labels) > 2
-    assigned_roi = (
-        isinstance(options, LayoutOptions)
-        and len(layout.signals) == 1
-        and not _metafluor.source_names(labels[layout.signals[0][2]])
-    )
-    if assigned_roi:
-        issues.append(
-            ImportIssue("local_roi", "Assigned R1 to the sole ratio column.", first, 2)
-        )
+    issues = list(layout.issues)
     mapped = {layout.time, *(p for _, _, p, _ in layout.signals)}
     for col, label in enumerate(labels):
         if label and col not in mapped:
@@ -321,7 +297,7 @@ def _read_rows(
                 i,
                 occupied,
                 coincides=False,
-                marker_column=marker_column,
+                marker_column=layout.second_column_marks,
                 numeric=len(row) > 1 and _number(row[1], decimal) is not None,
             )
             == "sample"
@@ -339,8 +315,8 @@ def _read_rows(
             options,
             i,
             occupied,
-            coincides=layout.acquisition and time_s in times_with_signal,
-            marker_column=marker_column,
+            coincides=layout.coincident_marks and time_s in times_with_signal,
+            marker_column=layout.second_column_marks,
             numeric=len(row) > 1 and _number(row[1], decimal) is not None,
         )
         if role == "ask":
@@ -426,7 +402,7 @@ def _read_rows(
         for c in columns
     )
     selection = SourceSelection(
-        layout="explicit" if isinstance(options, ColumnMapping) else "metafluor",
+        layout=layout.name,
         header=header is not None,
         time_column=options.time_column
         if isinstance(options, ColumnMapping)
@@ -437,7 +413,7 @@ def _read_rows(
         aliases=tuple(options.channel_keys.items())
         if isinstance(options, LayoutOptions)
         else (),
-        local_roi_ids=("R1",) if assigned_roi else (),
+        local_roi_ids=layout.local_roi_ids,
         time_only=options.time_only,
         numeric_marker=options.numeric_marker,
         row_roles=tuple(sorted(options.row_roles.items())),
@@ -456,7 +432,7 @@ def _read_rows(
         reset_row=reset_row,
         sample_rows=tuple(i for i, _, _ in samples),
         selection=selection,
-        attributes=_metafluor.attributes(rows, header),
+        attributes=layout.attributes,
     )
     return ImportResult(
         Recording(
