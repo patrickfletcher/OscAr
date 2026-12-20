@@ -24,8 +24,9 @@ complete. `Draft.start` accepts additional recordings without creating undo
 history. Require the same channels for automatic readouts so a channel
 found only in a later recording cannot disappear.
 
-**Save project** writes the source mapping, normalized samples, optional
-outlines, settings and decisions into a folder the researcher chooses.
+**Save project** writes [protected raw files](architecture.md#projects-and-curation),
+the source mapping, normalized samples, optional outlines, settings and
+decisions into a folder the researcher chooses.
 **Open project** reopens it even after the source files have moved.
 Adding recordings to an existing project remains a Python operation.
 
@@ -152,8 +153,10 @@ Check these cases before using the sequence to group protocols.
 Browsing, zooming and previewing need no project. Save bounds, settings,
 notes and exclusions when a researcher wants to resume or share the
 measurements. An exclusion needs one specific reason and one scope. Show which
-data an action affects before saving. The saved state supplies the export's
-inventory.
+data an action affects before saving. The inspector lists the differences
+across recordings since the last save or the start of the draft.
+Accept them together to keep settings and curation on one revision.
+The saved state supplies the export's inventory.
 
 For example, movement in ROI `B2` during the second exposure can justify
 excluding that ROI in that window. Its parent, its siblings and its earlier

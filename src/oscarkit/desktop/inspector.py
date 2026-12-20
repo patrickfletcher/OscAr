@@ -52,6 +52,7 @@ from .preferences import (
     status_text,
     time_text,
 )
+from .save import SaveDialog
 from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
 from .spectrum import SpectrumPanel
@@ -66,6 +67,7 @@ class Inspector(W.QMainWindow):
         self.setWindowTitle("OscarKit")
         self.resize(1140, 730)
         self.model: InspectorModel | None = None
+        self._saving = False
         self.compute = compute or BackgroundCompute(self)
         self._unsubscribe: Callable[[], None] | None = None
         self.plots: dict[str, ReadoutPlots] = {}
@@ -964,22 +966,32 @@ class Inspector(W.QMainWindow):
 
     def save_project(self, *, save_as: bool = False) -> bool:
         """Save the current draft, or write a copy to a new project folder."""
-        if not self._finish_bounds():
+        if (
+            self._saving
+            or self.settings_dialog is not None
+            or not self._finish_bounds()
+        ):
             return False
         draft = self.draft
         if draft is None or self.model is None:
             return False
+        self._saving = True
         try:
-            if self.project is None or save_as:
+            project = None if save_as else self.project
+            if project is None:
                 name = draft.project_id + "-project"
                 path, _ = W.QFileDialog.getSaveFileName(
                     self, "Name a new project folder", name
                 )
                 if not path:
                     return False
-                self.model.save(Path(path))
+                destination = Path(path)
             else:
-                self.model.save()
+                destination = project.path
+            saved = SaveDialog(self, draft, destination, project).save()
+            if saved is None:
+                return False
+            self.model.accept_save(saved)
         except ProjectConflictError as exc:
             W.QMessageBox.warning(
                 self,
@@ -988,9 +1000,11 @@ class Inspector(W.QMainWindow):
                 "Use File → Save as project… to save a copy.",
             )
             return False
-        except (OSError, ValueError) as exc:
+        except Exception as exc:
             W.QMessageBox.warning(self, "Could not save project", str(exc))
             return False
+        finally:
+            self._saving = False
         assert self.project is not None
         self._remember_view()
         self.statusBar().showMessage(f"Saved project to {self.project.path}")
@@ -1035,7 +1049,7 @@ class Inspector(W.QMainWindow):
         action = W.QMessageBox.question(
             self,
             "Unsaved edits",
-            "Save the project before leaving this recording?",
+            "Save all project edits before continuing?",
             buttons.Save | buttons.Discard | buttons.Cancel,
             buttons.Save,
         )
@@ -1059,7 +1073,7 @@ class Inspector(W.QMainWindow):
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
         """Keep the session open when close is canceled or save fails."""
-        if self._finish_editing():
+        if not self._saving and self._finish_editing():
             self._remember_view()
             self._redraw.stop()
             app = W.QApplication.instance()

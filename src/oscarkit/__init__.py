@@ -6,6 +6,7 @@ scripts and batch jobs run without Qt installed.
 
 from importlib.metadata import version
 
+from oscarkit._changes import PendingChange
 from oscarkit._curation import AfterGap, ExcludedTimeSpan, Roi, WindowRoi
 from oscarkit._example import create_example
 from oscarkit.compute import (
@@ -69,6 +70,7 @@ __all__ = [
     "LayoutOptions",
     "OscarKitError",
     "OscarKitWarning",
+    "PendingChange",
     "Project",
     "ProjectConflictError",
     "ProjectError",

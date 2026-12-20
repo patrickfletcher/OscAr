@@ -97,6 +97,9 @@ def test_shared_and_local_settings_follow_the_draft(tmp_path: Path) -> None:
         model.undo()
         assert model.draft.settings_file == before
         model.redo()
+        from tests.desktop.saving import confirm_save
+
+        confirm_save()
         assert view.save_project()
         assert Project.open(project.path).draft.settings_file == updated
         exported = model.export(tmp_path / "export")

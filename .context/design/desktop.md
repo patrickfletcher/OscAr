@@ -42,7 +42,12 @@ shows the selected window's search range, named bands and spectral peak.
 Its frequency axes share zoom independently of source time.
 [Measurement settings](../../docs/peaks.md#change-measurement-settings)
 previews shared settings and each readout's processing. **Apply to draft**
-creates one undoable edit. **Save project** writes the draft.
+creates one undoable edit. **Save project** lists changes from `Draft.pending_changes()`.
+The modal review names the destination and shows each scope, field and
+both values. New projects list available input files. Cancel preserves
+the draft. On confirmation a worker verifies and writes the reviewed
+snapshot. The modal dialog keeps its target fixed while the event loop
+continues. Install the rebased draft on the GUI thread only on success.
 The [model](../../src/oscarkit/desktop/model.py)
 schedules measurements on one worker. The
 [desktop tests](../../tests/desktop/) check late results and navigation.

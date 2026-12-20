@@ -64,6 +64,7 @@ def test_open_folders_and_pick_a_concave_outline(
         other.setCurrentText(choice)
         return int(W.QDialog.DialogCode.Accepted)
 
+    execute = W.QDialog.exec
     monkeypatch.setattr(W.QDialog, "exec", decide)
     try:
         view.show()
@@ -121,6 +122,10 @@ def test_open_folders_and_pick_a_concave_outline(
         monkeypatch.setattr(
             W.QFileDialog, "getSaveFileName", lambda *_: (str(saved), "")
         )
+        from tests.desktop.saving import confirm_save
+
+        monkeypatch.setattr(W.QDialog, "exec", execute)
+        confirm_save()
         assert view.save_project()
         for path in (first, second, a, b, bad, a.with_name("last.rgn")):
             path.unlink()

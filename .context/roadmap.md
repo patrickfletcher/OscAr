@@ -103,18 +103,6 @@ for each step. Preserve the distinction between display choices, measurement
 settings and curation. Review the changed task at laptop size. Ask for a
 design choice when it changes what the next step should do.
 
-### Desktop curation
-
-Edit windows and inclusion on the trace. Read the
-[researcher workflow](design/workflow.md) and
-[navigation and drawing](design/desktop.md#navigation-and-drawing).
-
-| Step | Deliverable | Check |
-| --- | --- | --- |
-| Save project | List the pending changes before writing. Run saves off the main thread. | Recover from a failed save with edits intact. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
-
-If a save still blocks, encode only the recordings that changed.
-
 ### Desktop spectra and availability
 
 Show what was analyzed, what was not and why, and export from the desktop.

@@ -396,13 +396,14 @@ two and are never read back as inputs.
 
 **Working layout.** Project tables use seconds and OscarKit's names. They
 carry no format version, and a project from an earlier development build is
-disposable. An export copies the project files as saved.
+disposable. An export copies the saved decisions and omits the raw files.
 
 ```text
 <project>/
     project.toml              identity, readout declarations, metadata fields
     settings.toml             project sections, and one set of readout sections per readout
     recordings.csv            one row per recording: ID, source file, include, reason, notes, declared metadata
+    raw/<recording_id>/<file_code>/<filename>   protected capture of the original file
     recordings/<recording_id>/
         recording.toml        source provenance, time origin, sampling interval, column mapping, optional ROI outlines
         samples.csv           normalized samples: time_s, then one <channel>|<roi> column per signal
@@ -438,9 +439,29 @@ Use `set_window_roi` to restore inclusion and clear the exclusion reason.
 An included decision without notes or a reason needs no saved row.
 An empty row would require a match for an otherwise removable ROI on re-import.
 
+**Protected files.** The Excel, CSV and MetaFluor outline readers keep
+the bytes they decoded. Capturing them on import prevents a workbook
+changed before Save from becoming the source of earlier measurements.
+`Recording.raw_filenames` lists the available files. Arrays and normalized
+project copies can have no original files. Never reconstruct a source
+from normalized samples or search for a file with the same name.
+
+A new project stores the active originals as read-only files under
+`raw/`. The first 16 hexadecimal characters of each file's SHA-256 digest
+separate versions. Check the full digest in the project revision.
+A later save can add files but cannot replace or delete a raw copy,
+even during recovery. Re-import and undo can therefore change the active
+source without losing the preceding bytes. **Save as project…** starts
+a new archive with the active inputs. Verify archived files before export.
+Exclude them even from exports with normalized samples because an entire
+workbook can contain unrelated information. The [archive tests](../../tests/contracts/test_archive.py)
+exercise these boundaries.
+
 **Draft and save.** One project draft holds the settings and the curation of
 every recording, with undo and redo across them. Each edit validates its
-input and returns a new draft. **Save project** commits every changed file as
+input and returns a new draft. `Draft.pending_changes()` compares the
+starting or last saved decisions and settings with the current ones,
+returning a `PendingChange` per field. **Save project** commits every changed file as
 one revision. It takes a lock, checks the digests of the opened revision,
 stages the files, and keeps a journal for replacing several files. Reopening
 recovers an interrupted save. A file changed outside OscarKit since opening is

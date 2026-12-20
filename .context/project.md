@@ -46,6 +46,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Landmark timing, plateau occupancy and widths, raw levels, corrected spreads, reference RMS variation and harmonic agreement.
 - A status with a description for every unavailable value.
 - Multi-recording projects with ROI parents, window conditions, declared metadata, notes, inclusion at four scopes with reasons, and full-clock sample exclusions.
+- [Project saves](design/architecture.md#projects-and-curation) with read-only
+  input copies, a review of pending edits across recordings and background writes.
 - Settings files with shared project sections, processing for each readout, section notes and a reproducible settings identity.
 - Project exports with landmark-named features, detector records, reference spectrum bins on request, an inventory, a column dictionary and a copy of the saved curation.
 - A [desktop inspector](design/desktop.md#working-now) with linked readout

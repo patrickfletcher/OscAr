@@ -24,6 +24,8 @@ It uses temporary projects and reports wall times in milliseconds.
   The large project contains 50 recordings with 10 ROIs, two readouts and
   300 samples each. Open the saved project, save a different recording
   note each time, then export all 1,000 observations serially.
+  Measure each note save from pressing **Save** in the review through
+  completion. Record the longest gap between 2 ms timer callbacks.
 
 ## Windows measurements
 
@@ -49,8 +51,11 @@ apply to this workload.
 | Save a note in a project of 50 recordings | 1.129 s | |
 
 The initial raw view took 265.11 ms. Selecting the largest recording
-took 170.31 ms to reach idle. Each ran once. A save still writes all
-recordings. The curation slice will move it off the main thread.
+took 170.31 ms to reach idle. Each ran once. The save time above used the original synchronous library call.
+
+On 19 December 2026 the same project took a median 1.44 s to save a
+note from the desktop in three trials. The longest pause during
+a background save was 41.34 ms against the 50 ms budget.
 
 Earlier runs caught an 81 ms pause during navigation and a 57 ms pause
 after the first improvements. Reusing window graphics, comparison traces

@@ -228,7 +228,7 @@ def _read_rows(
     options: ColumnMapping | LayoutOptions,
     *,
     path: Path,
-    digest: str,
+    source_bytes: bytes,
     sheet: str | None,
     reader: str,
     reader_version: str,
@@ -425,7 +425,7 @@ def _read_rows(
     )
     source = SourceInfo(
         filename=path.name,
-        sha256=digest,
+        sha256=hashlib.sha256(source_bytes).hexdigest(),
         reader=reader,
         reader_version=reader_version,
         sheet=sheet,
@@ -444,6 +444,7 @@ def _read_rows(
             columns=tuple(columns),
             marks=tuple(marks),
             source=source,
+            _source_bytes=source_bytes,
         ),
         tuple(issues),
     )
@@ -539,7 +540,7 @@ def read_workbook(
         layout,
         options,
         path=path,
-        digest=hashlib.sha256(data).hexdigest(),
+        source_bytes=data,
         sheet=name,
         reader=reader,
         reader_version=version(reader),
@@ -575,7 +576,7 @@ def read_csv(
         layout,
         options,
         path=path,
-        digest=hashlib.sha256(data).hexdigest(),
+        source_bytes=data,
         sheet=None,
         reader="csv",
         reader_version="1",

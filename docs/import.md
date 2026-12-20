@@ -39,7 +39,9 @@ Experiment/
    If **Check workbook import** appears, check the source rows it lists.
    A [clock reset](#clock-resets) leaves out the earlier samples.
    Check the names under **Recordings** and the [map](#locate-an-roi) for each recording.
-5. Choose **Save project** and name a new folder. Use **Open project…** to resume work there.
+5. Choose **Save project** and name a new folder. Check the input files and choose **Save**.
+   Use **Open project…** to resume work there.
+   [Check the protected copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
 
 ## Choose the ROI and signal
 
@@ -242,6 +244,24 @@ Use `draft.set_roi_outlines(None)` to return a draft with workbook boxes alone.
 To start a project with several recordings, use
 `Draft.start(rec, additional_recordings=(second, third))` with distinct
 recording IDs and shared channels.
+
+### Inspect the inputs and pending edits from Python
+
+`rec.raw_filenames` lists the original files available to save.
+`draft.pending_changes()` returns one `PendingChange` per changed field since
+the last save or the start of the draft. An empty tuple means no pending edits.
+
+```python
+from oscarkit import Project
+
+print(draft.recording.raw_filenames)
+for change in draft.pending_changes():
+    print(change.recording_id, change.scope, change.field, change.before, change.after)
+```
+
+Use `Project.create(path, draft)` for a new project. Use
+`draft = project.save(draft)` to save later edits. A project export omits
+the original files even when `include_samples=True` includes the normalized samples.
 
 ## Clock resets
 

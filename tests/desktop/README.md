@@ -110,6 +110,16 @@ recording. R3 stays excluded across windows. Its parent R1 and sibling R4
 keep their own decisions. The note appears in the original window.
 [Four-scope test](test_inclusion.py)
 
+## Check a cohort save
+
+Change a note on one recording and exclude one ROI in a window of another
+recording. Check the recording IDs, scopes and values in **Save project**.
+Cancel, undo the exclusion and check that only the note remains. Save,
+close and reopen. Verify the note, the selection, and the input copies
+under `raw/` for imported files. Run the [save checks](test_save.py)
+for interruption of the GUI workflow and the [archive checks](../contracts/test_archive.py)
+for conflicts and recovery.
+
 ## Browse a larger project
 
 Use this [manufactured project](traces.py) for the navigation pass. Use

@@ -11,6 +11,13 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Save project](docs/getting-started.md#save-a-cohort-and-protect-the-original-files)
+  shows pending changes across recordings and writes them in the background.
+  Projects keep read-only copies of imported files in `raw/` and check
+  their digests in `.oscarkit/revision.json`. Re-import keeps earlier
+  saved copies. Exports omit raw files. Python exposes
+  `Recording.raw_filenames`, `Draft.pending_changes()` and `PendingChange`.
+
 - [Inclusion and notes](docs/peaks.md#exclude-or-restore-measurements)
   edits the selected recording, window, ROI across all windows or ROI in
   one window. The menu lists each decision and the summary names the

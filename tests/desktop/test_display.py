@@ -1020,6 +1020,9 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
         # Ctrl+S keeps focus in the field. Include the typed 7 min.
         field.selectAll()
         QTest.keyClicks(field, "7")
+        from tests.desktop.saving import confirm_save
+
+        confirm_save()
         QTest.keyClick(field, C.Qt.Key.Key_S, C.Qt.KeyboardModifier.ControlModifier)
         assert not model.draft.dirty
         assert view.project is not None

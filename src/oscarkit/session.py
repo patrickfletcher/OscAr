@@ -8,6 +8,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from oscarkit._changes import PendingChange
+from oscarkit._changes import changes as _changes
 from oscarkit._curation import (
     ProjectState,
     RecordingDecisions,
@@ -34,6 +36,20 @@ from oscarkit.results import ObservationResult, Status
 from oscarkit.settings import ProjectSettings, ReadoutSettings, settings_identity
 
 Exclusion = WindowRoi
+
+
+def _retain_outlines(
+    old: RoiOutlines | None, new: RoiOutlines | None
+) -> RoiOutlines | None:
+    """Keep a matching original when importing normalized outlines."""
+    if (
+        old is not None
+        and new is not None
+        and new._source_bytes is None
+        and (old.filename, old.sha256) == (new.filename, new.sha256)
+    ):
+        return replace(new, _source_bytes=old._source_bytes)
+    return new
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -237,7 +253,8 @@ class Draft:
 
     def set_roi_outlines(self, outlines: RoiOutlines | None) -> Draft:
         """Attach verified pixel outlines or remove them from the selected recording."""
-        recording = replace(self.recording, roi_outlines=outlines)
+        attached = _retain_outlines(self.recording.roi_outlines, outlines)
+        recording = replace(self.recording, roi_outlines=attached)
         return self._edit_recording(replace(self.current, recording=recording))
 
     def set_roi(self, roi: Roi) -> Draft:
@@ -280,6 +297,10 @@ class Draft:
     def dirty(self) -> bool:
         """Return whether the current decisions differ from the saved ones."""
         return self._current != self._saved
+
+    def pending_changes(self) -> tuple[PendingChange, ...]:
+        """List net edits since opening, starting or saving the project."""
+        return tuple(_changes(self._saved, self._current))
 
     @property
     def can_undo(self) -> bool:
@@ -539,6 +560,7 @@ class Draft:
         identical = self.recording == replace(
             recording,
             recording_id=self.recording.recording_id,
+            _source_bytes=self.recording._source_bytes,
             roi_outlines=self.recording.roi_outlines,
         )
         named = _named_rois(self.recording) & _named_rois(recording)
@@ -622,13 +644,26 @@ class Draft:
             replace(r, roi_id=transfer(r.roi_id)) if r.roi_id is not None else r
             for r in self.current.sample_exclusions
         )
+        # An export can provide the same signals without the raw file.
+        # Preserve a verified copy for Save as before the project is reopened.
+        previous = self.recording
+        old_source, new_source = previous.source, recording.source
+        if recording._source_bytes is None and (
+            old_source.filename,
+            old_source.sha256,
+        ) == (
+            new_source.filename,
+            new_source.sha256,
+        ):
+            recording = replace(recording, _source_bytes=previous._source_bytes)
+        outlines = _retain_outlines(previous.roi_outlines, recording.roi_outlines)
         return self._edit_recording(
             replace(
                 self.current,
                 recording=replace(
                     recording,
-                    recording_id=self.recording.recording_id,
-                    roi_outlines=recording.roi_outlines or self.recording.roi_outlines,
+                    recording_id=previous.recording_id,
+                    roi_outlines=outlines or previous.roi_outlines,
                 ),
                 rois=tuple(rois[key] for key in sorted(rois, key=natural_id)),
                 window_rois=rows,

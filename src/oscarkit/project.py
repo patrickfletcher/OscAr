@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from oscarkit._files import rename_new
-from oscarkit._project_files import decode, encode, valid_layout
+from oscarkit._project_files import RAW, decode, encode, valid_layout
 from oscarkit.errors import ProjectError
 from oscarkit.session import Draft
 
@@ -102,7 +102,20 @@ def _replace_file(root: Path, file: str, payload: bytes) -> None:
     if not target.parent.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         _sync_directory(target.parent.parent)
-    stage.replace(target)
+    if file.startswith(RAW):
+        # Never overwrite a raw file, even if another writer just created it.
+        # Use a unique staging name so a crash cannot leave the next
+        # replacement pointing to a hard link to the protected copy.
+        original = stage.with_name(uuid4().hex)
+        stage.rename(original)
+        original.chmod(0o444)
+        if os.name == "nt":
+            original.rename(target)  # Windows refuses an existing target.
+        else:
+            os.link(original, target)
+            original.unlink()
+    else:
+        stage.replace(target)
     _sync_directory(target.parent)
 
 
@@ -121,6 +134,10 @@ def _recover(root: Path) -> None:
         or len(names) != len(set(names))
         or not valid_layout({c.file for c in changes[:-1] if c.before is not None})
         or not valid_layout({c.file for c in changes[:-1] if c.after is not None})
+        or any(
+            c.file.startswith(RAW) and c.before is not None and c.before != c.after
+            for c in changes
+        )
         or any((root / f).resolve() != root / f for f in names)
     ):
         raise ProjectError("The pending save journal has an unexpected file list.")
@@ -162,9 +179,13 @@ def _recover(root: Path) -> None:
     shutil.rmtree(complete, ignore_errors=True)
 
 
-def _commit(root: Path, previous: dict[str, str], updates: dict[str, bytes]) -> str:
+def _commit(
+    root: Path,
+    previous: dict[str, str],
+    updates: dict[str, bytes],
+    after: dict[str, str],
+) -> str:
     revision = uuid4().hex
-    after = {name: _digest(data) for name, data in updates.items()}
     updates[_REVISION] = _json({"revision": revision, "files": after.copy()})
     after[_REVISION] = _digest(updates[_REVISION])
     pending = root / _PENDING
@@ -232,8 +253,14 @@ class Project:
                 target = stage / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write(target, data)
+                if name.startswith(RAW):
+                    target.chmod(0o444)
             for directory in sorted({(stage / f).parent for f in files}, reverse=True):
                 _sync_directory(directory)
+            if (stage / "raw").exists():
+                for folder in (stage / "raw").iterdir():
+                    _sync_directory(folder)
+                _sync_directory(stage / "raw")
             _sync_directory(stage / "recordings")
             rename_new(stage, root)
             _sync_directory(root.parent)
@@ -273,9 +300,10 @@ class Project:
                 raise ProjectConflictError((_REVISION,))
             copied = {}
             for name, digest in digests.items():
-                if (
-                    name.endswith("/samples.csv") or name == _REVISION
-                ) and not include_samples:
+                if name.startswith(RAW) or (
+                    (name.endswith("/samples.csv") or name == _REVISION)
+                    and not include_samples
+                ):
                     if _file_digest(self.path / name) != digest:
                         raise ProjectConflictError((name,))
                     continue
@@ -286,6 +314,14 @@ class Project:
                 if _digest(data) != digest:
                     raise ProjectConflictError((name,))
                 copied[name] = data
+            if include_samples and any(name.startswith(RAW) for name in digests):
+                # The normalized copy must reopen without sharing the acquisition.
+                copied[_REVISION] = _json(
+                    {
+                        "revision": revision,
+                        "files": {k: digests[k] for k in copied if k != _REVISION},
+                    }
+                )
         return copied
 
     def export(
@@ -328,17 +364,23 @@ class Project:
                 key: value for key, value in digests.items() if key != _REVISION
             }
             intended = {name: _digest(data) for name, data in updates.items()}
+            # Detaching an outline, re-importing or undoing an addition
+            # cannot delete any source already accepted into this project.
+            for name, digest in previous.items():
+                if name.startswith(RAW) and intended.setdefault(name, digest) != digest:
+                    raise ProjectConflictError((name,))
             new_conflicts = tuple(
                 name
                 for name in intended.keys() - previous.keys()
                 if (self.path / name).exists()
+                or (self.path / name).resolve() != self.path / name
             )
             if new_conflicts:
                 raise ProjectConflictError(new_conflicts)
             if revision != draft.base_revision and intended != previous:
                 raise ProjectConflictError((_REVISION,))
             if intended != previous:
-                revision = _commit(self.path, digests, updates)
+                revision = _commit(self.path, digests, updates, intended)
         self.draft = replace(draft, _saved=draft._current, base_revision=revision)
         return self.draft
 

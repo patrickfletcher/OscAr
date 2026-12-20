@@ -19,13 +19,14 @@ from typing import override
 
 import numpy as np
 from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QWidget
 from tests.manufactured import create_project
 
 from oscarkit import Draft, Project, Recording, analyze
 from oscarkit.desktop import Inspector
 from oscarkit.desktop.jobs import BackgroundCompute
 from oscarkit.desktop.model import ModelEvent
+from oscarkit.desktop.save import SaveDialog
 from oscarkit.model import Window
 
 
@@ -191,6 +192,32 @@ def _navigation(project: Project, count: int) -> dict[str, list[float]]:
     }
 
 
+def _save_note(project: Project, note: str) -> tuple[float, float]:
+    """Measure an accepted note save from button press to completion."""
+    parent = QWidget()
+    draft = project.draft.set_recording(include=True, notes=note)
+    review = SaveDialog(parent, draft, project.path, project)
+    review.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    timer = QTimer()
+    timer.setTimerType(Qt.TimerType.PreciseTimer)
+    timer.setInterval(2)
+    ticks: list[float] = []
+
+    def start() -> None:
+        ticks.append(perf_counter())
+        timer.start()
+        review.buttons.button(QDialogButtonBox.StandardButton.Save).click()
+
+    timer.timeout.connect(lambda: ticks.append(perf_counter()))
+    QTimer.singleShot(0, start)
+    saved = review.save()
+    ticks.append(perf_counter())
+    timer.stop()
+    if saved is None or saved.draft.current.notes != note:
+        raise RuntimeError("The recording note was not saved.")
+    return 1000 * (ticks[-1] - ticks[0]), 1000 * max(np.diff(ticks))
+
+
 def main() -> None:
     """Print timings and versions without source paths or personal identifiers."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -216,10 +243,9 @@ def main() -> None:
             timings["open_50"] = [
                 _time(lambda: Project.open(big.path)) for _ in range(samples)
             ]
-            timings["save_50"] = []
-            for i in range(samples):
-                change = big.draft.set_recording(include=True, notes=f"Trial {i}")
-                timings["save_50"].append(_time(partial(big.save, change)))
+            saves = [_save_note(big, f"Trial {i}") for i in range(samples)]
+            timings["save_50"] = [duration for duration, _ in saves]
+            timings["save_longest_block"] = [gap for _, gap in saves]
             timings["export_1000"] = [
                 _time(lambda: big.export(root / "exports")) for _ in range(samples)
             ]
@@ -235,7 +261,9 @@ def main() -> None:
             k: [round(v, 2) for v in values] for k, values in timings.items()
         },
         "median_ms": {k: round(median(values), 2) for k, values in timings.items()},
-        "max_block_ms": round(max(timings["longest_block"]), 2),
+        "max_block_ms": round(
+            max(timings["longest_block"] + timings.get("save_longest_block", [])), 2
+        ),
     }
     sys.stdout.write(json.dumps(report, indent=2) + "\n")
 

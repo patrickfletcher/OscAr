@@ -156,6 +156,8 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 
 | Term | Meaning | Other names |
 | --- | --- | --- |
+| Raw file | A read-only copy of the original input file, including any unmeasured columns or worksheets. The project keeps it separately from the samples used for calculations. | |
+| Pending change | A difference between the current draft and its starting or last saved state. Undoing the edit removes that difference. | |
 | Curation | A project's saved window bounds, inclusion decisions, sample exclusions and notes. | |
 | Inclusion | Whether a recording, a window, an ROI, or an ROI in one window is measured. An observation is measured only when all four are included. | |
 | Exclusion | A decision to leave data out, with one specific reason and an explicit scope. An excluded observation keeps its row in `features.csv`, with its reason and no values. | |

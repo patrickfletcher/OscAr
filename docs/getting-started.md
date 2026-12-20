@@ -69,8 +69,10 @@ Keep the practice recording open. Check the [initial windows](import.md#check-th
 5. Choose **Edit → Undo** to include **R2** again. Choose **Edit → Redo**
    to reapply the exclusion. The summary shows **Excluded** and your reason.
 6. Choose **File → Save project**. Enter a new folder name, such as
-   `practice-project`. Close the inspector after the status bar confirms the save.
-7. Start the inspector again. Choose **Open project…** and select the
+   `practice-project`.
+7. Check **Before** and **After** for the window bounds and the exclusion.
+   Choose **Save**. Close the inspector after the status bar confirms the save.
+8. Start the inspector again. Choose **Open project…** and select the
    `practice-project` folder.
 
 | Select | Check |
@@ -84,12 +86,39 @@ The summary returns to zero complete cycles. Choose **Save project** to
 keep the change. See [Exclude or restore measurements](peaks.md#exclude-or-restore-measurements)
 for exclusions that affect a whole window.
 
-Keep the entire project folder together. It contains the samples and your edits.
-You can reopen it even if you move the original workbook.
+## Save a cohort and protect the original files
 
-If Excel changes a project table, **Save project** identifies the changed file.
-Your edits stay open. Use **File → Save as project…** to keep a copy in a new
-folder while you check the Excel edits.
+**File → Save project** saves changes across all recordings together.
+The review lists the recording, scope, field and values before and after each change.
+Settings marked **All** apply across recordings. A blank cell means no value.
+**Cancel** returns to the inspector with your edits. **Save** starts the write.
+Wait for the status bar to confirm the save before closing the inspector.
+
+Keep the entire project folder together. Back it up separately from the acquisition folders.
+You can reopen it even if you move the original workbooks.
+
+| Where to look | What the project keeps |
+| --- | --- |
+| `raw/` | Read-only copies of imported workbooks, CSV files and attached ROI files. Each recording has its own folder. A file code separates versions with the same name. |
+| `recordings/` | Samples in a common format, protocol marks, windows, ROI decisions and notes. |
+| `recordings.csv`, `settings.toml` and `project.toml` | Recording decisions, shared settings and project information. |
+| `.oscarkit/` | File checks and information for recovering an interrupted save. |
+
+The **Inputs** rows list the files available for a new project.
+**Normalized samples only** means the recording has samples without an original file to copy.
+This can occur in a generated example or a project from an earlier build.
+For the practice recording, look for `recording.xlsx` under `raw/`.
+
+Use **File → Re-import source…** to bring in a corrected workbook.
+Saving preserves earlier input files in the same project.
+**Save as project…** copies the current inputs and decisions to a new folder.
+Earlier source versions stay in the first project.
+Exports omit original files. They can still contain identifying information.
+
+Keep the files under `raw/` intact. A read-only file can still be deleted
+or changed outside OscarKit. OscarKit checks file contents when opening,
+saving and exporting. If a file conflicts during a save, your edits stay open.
+Use **File → Save as project…** to keep a separate copy while you check the conflict.
 
 ## Optional Python comparison
 

@@ -328,12 +328,18 @@ class InspectorModel:
         if self.preview is not None:
             raise ValueError("Apply or revert the settings preview before saving.")
         if path is not None:
-            self.project = Project.create(path, self.draft)
-            self.draft = self.project.draft
+            saved = Project.create(path, self.draft)
         elif self.project is not None:
-            self.draft = self.project.save(self.draft)
+            saved = self.project
+            saved.save(self.draft)
         else:
             raise ValueError("Choose a project folder.")
+        self.accept_save(saved)
+
+    def accept_save(self, project: Project) -> None:
+        """Install the rebased draft and refresh controls on the model's thread."""
+        self.project = project
+        self.draft = project.draft
         self.analysis = self.draft
         self._notify(ModelEvent())
 

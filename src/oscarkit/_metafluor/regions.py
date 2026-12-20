@@ -62,6 +62,7 @@ def read_roi_outlines(
         polygons.append(polygon)
     return RoiOutlines(
         filename=source.name,
+        _source_bytes=data,
         sha256=hashlib.sha256(data).hexdigest(),
         reader="MetaFluor RGN",
         reader_version=version("oscarkit"),

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
+import re
 import tomllib
 from collections.abc import Iterable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from itertools import chain
 
 import numpy as np
@@ -53,10 +55,60 @@ RECORDING_FILES = (
 )
 
 
+RAW = "raw/"
+
+
+def _raw_name(key: str, source: SourceInfo | RoiOutlines) -> str:
+    """Separate successive versions of the same acquisition filename."""
+    filename = recording_folder(source.filename)
+    return f"{RAW}{recording_folder(key)}/{source.sha256[:16]}/{filename}"
+
+
+def _raw_files(recording: Recording) -> dict[str, bytes]:
+    files = {}
+    outlines = recording.roi_outlines
+    for source, data in (
+        (recording.source, recording._source_bytes),
+        (outlines, outlines._source_bytes if outlines else None),
+    ):
+        if source is not None and data is not None:
+            if hashlib.sha256(data).hexdigest() != source.sha256:
+                raise ProjectError(
+                    f"The original bytes do not match {source.filename}."
+                )
+            files[_raw_name(recording.recording_id, source)] = data
+    return files
+
+
+def _restore_raw(recording: Recording, files: dict[str, bytes]) -> Recording:
+    # Arrays and normalized export copies can have no original file.
+    def content(source: SourceInfo | RoiOutlines) -> bytes | None:
+        if not source.filename:
+            return None
+        data = files.get(_raw_name(recording.recording_id, source))
+        if data is not None and hashlib.sha256(data).hexdigest() != source.sha256:
+            raise ProjectError(f"The archived file does not match {source.filename}.")
+        return data
+
+    outlines = recording.roi_outlines
+    if outlines is not None:
+        outlines = replace(outlines, _source_bytes=content(outlines))
+    return replace(
+        recording, _source_bytes=content(recording.source), roi_outlines=outlines
+    )
+
+
 def valid_layout(names: set[str]) -> bool:
     """Require complete tables for each recording and portable directory names."""
+    raw = {name for name in names if name.startswith(RAW)}
+    for name in raw:
+        parts = name.split("/")
+        if len(parts) != 4 or not re.fullmatch("[0-9a-f]{16}", parts[2]):
+            return False
+        recording_folder(parts[1])
+        recording_folder(parts[3])
     ids = set()
-    for name in names - set(ROOT_FILES):
+    for name in names - set(ROOT_FILES) - raw:
         parts = name.split("/")
         if (
             len(parts) != 3
@@ -70,6 +122,7 @@ def valid_layout(names: set[str]) -> bool:
         and len({i.casefold() for i in ids}) == len(ids)
         and names
         == set(ROOT_FILES)
+        | raw
         | {f"recordings/{k}/{f}" for k in ids for f in RECORDING_FILES}
     )
 
@@ -195,7 +248,9 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
     )
     metadata += "\n[source]\n" + _toml_fields(asdict(rec.source))
     if rec.roi_outlines is not None:
-        metadata += "\n[roi_outlines]\n" + _toml_fields(asdict(rec.roi_outlines))
+        outlines = asdict(rec.roi_outlines)
+        del outlines["_source_bytes"]
+        metadata += "\n[roi_outlines]\n" + _toml_fields(outlines)
     for col in rec.columns:
         metadata += "\n[[columns]]\n" + _toml_fields(
             {
@@ -270,6 +325,8 @@ def encode(state: ProjectState, *, include_source: bool = True) -> dict[str, byt
         ),
     }
     for entry in state.recordings:
+        if include_source:
+            files.update(_raw_files(entry.recording))
         prefix = "recordings/" + recording_folder(entry.recording.recording_id) + "/"
         files.update(
             {
@@ -390,13 +447,13 @@ def decode(files: dict[str, bytes]) -> ProjectState:
         for r in project["readouts"]
     )
     entries = []
-    covered = set(ROOT_FILES)
+    covered = set(ROOT_FILES) | {name for name in files if name.startswith(RAW)}
     for row in _rows(files[RECORDINGS]):
         key = recording_folder(row["recording_id"])
         prefix = "recordings/" + key + "/"
         group = {name: files[prefix + name] for name in RECORDING_FILES}
         covered.update(prefix + name for name in group)
-        recording = _decode_recording(group, key)
+        recording = _restore_raw(_decode_recording(group, key), files)
         if recording.source.filename != row["source_file"]:
             raise ProjectError(
                 "The source filename does not match the recording table."

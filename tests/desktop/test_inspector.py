@@ -380,6 +380,9 @@ def test_save_close_reopen_and_reimport_through_inspector(
         monkeypatch.setattr(
             W.QFileDialog, "getSaveFileName", lambda *_: (str(project_path), "")
         )
+        from tests.desktop.saving import confirm_save
+
+        confirm_save()
         view.save_action.trigger()
         assert project_path.is_dir()
         view.time_axis.setXRange(20, 180, padding=0)
@@ -413,6 +416,7 @@ def test_save_close_reopen_and_reimport_through_inspector(
         reopened.explorer.rois.setCurrentItem(reopened.explorer.roi_items["R2"])
         reopened.explorer.windows.setCurrentRow(0)
         assert "Movement." in reopened.summary.text()
+        confirm_save()
         reopened.save_action.trigger()
         saved = Project.open(project_path).draft
         assert saved.recording.columns[0].roi_id == "R2"

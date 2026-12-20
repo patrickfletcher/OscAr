@@ -291,6 +291,7 @@ class RoiOutlines:
     polygons: tuple[RoiOutline, ...]
     image_size_px: tuple[int, int] | None = None
     coordinates: str = "pixels from top left, x right, y down"
+    _source_bytes: bytes | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         """Check identifiers, provenance and the available frame limits."""
@@ -341,6 +342,19 @@ class Recording:
     marks: tuple[ProtocolMark, ...]
     source: SourceInfo
     roi_outlines: RoiOutlines | None = None
+    # Preserve exactly what the reader used, even if the file moves before Save.
+    _source_bytes: bytes | None = field(default=None, repr=False)
+
+    @property
+    def raw_filenames(self) -> tuple[str, ...]:
+        """Return the original files available for this recording on Save as."""
+        names = [self.source.filename] if self._source_bytes is not None else []
+        if (
+            self.roi_outlines is not None
+            and self.roi_outlines._source_bytes is not None
+        ):
+            names.append(self.roi_outlines.filename)
+        return tuple(names)
 
     @classmethod
     def from_arrays(
