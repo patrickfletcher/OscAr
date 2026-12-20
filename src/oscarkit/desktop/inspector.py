@@ -11,7 +11,7 @@ from typing import Any, override
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeyEvent, QKeySequence
+from PySide6.QtGui import QCloseEvent, QKeyEvent, QKeySequence
 
 from oscarkit import Draft, Project, ProjectConflictError, create_example
 from oscarkit.io import (
@@ -24,8 +24,6 @@ from oscarkit.io import (
 from oscarkit.model import ObservationKey, Recording
 from oscarkit.results import ObservationResult
 from oscarkit.settings import (
-    BaselineSettings,
-    PolynomialFit,
     ProjectSettings,
     ReadoutSettings,
 )
@@ -41,7 +39,6 @@ from .inclusion import InclusionMenu, edit_inclusion, exclusion_text
 from .jobs import BackgroundCompute, BackgroundExport
 from .metadata import MetadataDialog, TermEdit
 from .model import (
-    BaselineShortcuts,
     ComputeService,
     InspectorModel,
     ModelEvent,
@@ -54,6 +51,7 @@ from .results_view import ResultsBrowser
 from .sample_exclusions import SampleExclusionsDialog
 from .save import SaveDialog
 from .settings import SettingsDialog
+from .settings_menu import SettingsMenu
 from .sources import MappingOptions, read_path
 from .spectrum import SpectrumPanel
 from .style import PlotStyle
@@ -143,7 +141,6 @@ class Inspector(W.QMainWindow):
             "Remove ROI outlines", self.remove_outlines
         )
         edit_menu = self.menuBar().addMenu("Edit")
-        self.settings_dialog: SettingsDialog | None = None
         self.undo_action = edit_menu.addAction("Undo", self._undo)
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.redo_action = edit_menu.addAction("Redo", self._redo)
@@ -161,16 +158,12 @@ class Inspector(W.QMainWindow):
         edit_menu.addMenu(self.inclusion_menu)
         self.view_menu = DisplayMenu(self)
         self.menuBar().addMenu(self.view_menu)
-        self.settings_menu = self.menuBar().addMenu("Settings")
-        self.settings_menu.addSection("Project measurements")
-        self.settings_action = self.settings_menu.addAction(
-            "Measurement settings…", self._settings
-        )
-        self.settings_action.setIconText("Settings…")
-        self.settings_action.setToolTip("Preview measurement settings for the project")
-        self.baselines: dict[str, QActionGroup] = {}
-        self._display_section = self.settings_menu.addSection("Display only")
-        self.settings_menu.addAction(self.view_menu.show_points)
+        self.settings_menu = SettingsMenu(self, self.view_menu.show_points)
+        self.menuBar().addMenu(self.settings_menu)
+        self.settings_action = self.settings_menu.measurements
+        self.settings_action.triggered.connect(self._settings)
+        self.settings_menu.editing_changed.connect(self._update_controls)
+        self.baselines = self.settings_menu.baselines
         self.view_menu.changed.connect(self._display_changed)
         self.view_menu.annotations_changed.connect(self._annotations_changed)
         self.view_menu.fit.triggered.connect(lambda: self._fit_view(active=False))
@@ -535,7 +528,7 @@ class Inspector(W.QMainWindow):
         self.view_menu.options["overlay"].setVisible(len(draft.readouts) == 2)
         self._unsubscribe = self.model.subscribe(self._changed)
         self._displayed = None
-        self._baseline_menus(self.model)
+        self.settings_menu.reset(self.model)
         self._build_plots(self.model)
         self._changed(ModelEvent())
 
@@ -786,12 +779,7 @@ class Inspector(W.QMainWindow):
         self.allow_crossing.setVisible(bool(model.draft.recording.marks))
         self.allow_crossing.setChecked(model.window.allow_mark_crossing)
         self.bounds.display(model, model.window.start_s, model.window.end_s)
-        for key, group in self.baselines.items():
-            self._show_baseline(
-                group,
-                model.baseline_shortcuts(key),
-                model.analysis.settings_for(key).baseline,
-            )
+        self.settings_menu.display(model)
         if self.tabs.currentWidget() is self.cohort:
             self.cohort.display(model.draft)
         self.results.display(
@@ -846,52 +834,6 @@ class Inspector(W.QMainWindow):
                 self._fit_time()
             else:
                 self.time_axis.setXRange(*state.time_range_s, padding=0)
-
-    def _baseline_menus(self, model: InspectorModel) -> None:
-        """Give each readout its own shortcuts alongside the settings dialog."""
-        for group in self.baselines.values():
-            menu = group.parent()
-            assert isinstance(menu, W.QMenu)
-            self.settings_menu.removeAction(menu.menuAction())
-            menu.deleteLater()
-        self.baselines.clear()
-        for spec in model.draft.readouts:
-            label = model.readout_names[spec.key].replace("&", "&&")
-            menu = W.QMenu(
-                f"Baseline for {label} · all recordings",
-                self.settings_menu,
-            )
-            self.settings_menu.insertMenu(self._display_section, menu)
-            group = QActionGroup(menu)
-            self.baselines[spec.key] = group
-            for name in ("None", "Subtract constant", "Custom fit"):
-                action = menu.addAction(name)
-                action.setCheckable(True)
-                group.addAction(action)
-            group.triggered.connect(
-                lambda action, key=spec.key: self._set_baseline(key, action)
-            )
-            self.settings_action.enabledChanged.connect(menu.setEnabled)
-            menu.setEnabled(self.settings_action.isEnabled())
-
-    @staticmethod
-    def _show_baseline(
-        group: QActionGroup, choices: BaselineShortcuts, active: BaselineSettings
-    ) -> None:
-        off, constant, custom = group.actions()
-        off.setData(choices.off)
-        constant.setData(choices.constant)
-        custom.setVisible(choices.custom is not None)
-        custom.setData(choices.custom)
-        if fit := choices.custom:
-            label = (
-                f"Degree {fit.fit.degree}"
-                if isinstance(fit.fit, PolynomialFit)
-                else "Anchored filter"
-            )
-            custom.setText(f"{label}, {fit.correction}")
-        for action in group.actions():
-            action.setChecked(action.data() == active)
 
     def _update_controls(self) -> None:
         draft = self.draft
@@ -1088,37 +1030,14 @@ class Inspector(W.QMainWindow):
                 model.apply(lambda _: draft)
             dialog.deleteLater()
 
+    @property
+    def settings_dialog(self) -> SettingsDialog | None:
+        """Identify the open editor while project actions are suspended."""
+        return self.settings_menu.dialog
+
     def _settings(self) -> None:
-        model = self.model
-        if model is None or not self._finish_window():
-            return
-        dialog = SettingsDialog(
-            self, model.draft, model.draft.readouts[0].key, model.time_unit
-        )
-        self.settings_dialog = dialog
-        self._update_controls()
-        dialog.preview.connect(model.preview_settings)
-
-        def finish(code: int) -> None:
-            self.settings_dialog = None
-            model.finish_settings(
-                dialog.candidate if code == W.QDialog.DialogCode.Accepted else None
-            )
-            self._update_controls()
-            dialog.deleteLater()
-
-        dialog.finished.connect(finish)
-        # Leave navigation and the plots accessible during comparison.
-        dialog.show()
-
-    def _set_baseline(self, key: str, action: QAction) -> None:
-        if self.model:
-            self.model.apply(
-                lambda d: d.set_settings(
-                    replace(d.settings_for(key), baseline=action.data()),
-                    readout=key,
-                )
-            )
+        if self.model is not None and self._finish_window():
+            self.settings_menu.edit(self.model)
 
     def _undo(self) -> None:
         if self.model:

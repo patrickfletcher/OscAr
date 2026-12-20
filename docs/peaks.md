@@ -30,7 +30,10 @@ above the traces too.
 Each readout starts with its own plots. The upper plot shows the recorded samples.
 Zoom in to see the
 individual dots. The lower plot shows the corrected signal.
-Read each signal's peak measurements below the plots. **Pending** means the calculation is running.
+Read each signal's peak measurements below the plots. **Pending** means the inspector is calculating the result.
+You may see it again when you return to an older selection.
+The inspector limits how many earlier measurements it keeps in memory.
+Your edits and undo history remain available.
 A failed calculation leaves the recorded samples visible.
 For a single file with several readouts, **File → Export result…** asks which readout to export.
 **Export project…** uses all saved readouts.

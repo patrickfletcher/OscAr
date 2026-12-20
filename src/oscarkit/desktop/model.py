@@ -22,6 +22,7 @@ from oscarkit.model import Window
 from oscarkit.settings import BaselineSettings, PolynomialFit, ProjectSettings
 
 from .preferences import DisplayPreferences, RecordingView, readout_names
+from .trace_cache import TraceCache
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -151,7 +152,8 @@ class InspectorModel:
         self.project = project
         self.compute = compute or SynchronousCompute()
         self._listeners: list[Callable[[ModelEvent], None]] = []
-        self._cache: dict[RequestKey, ProjectMeasurement] = {}
+        self._cache = TraceCache()
+        self._preview_origin: tuple[RequestKey, ...] = ()
         self._requests: dict[tuple[str, str, str], Request] = {}
         self.readout_names = readout_names(draft.readouts)
         self._baselines = {r.key: BaselineShortcuts() for r in draft.readouts}
@@ -358,6 +360,15 @@ class InspectorModel:
         if settings == self.draft.settings_file:
             settings = None
         if self.preview != settings:
+            if self.preview is None:
+                # Cancel should restore the original foreground immediately,
+                # even after more preview changes than fit in history.
+                s = self.selection
+                self._preview_origin = tuple(
+                    r.key
+                    for (window, roi, _), r in self._requests.items()
+                    if window == s.window_id and roi == s.roi_id
+                )
             self.preview = settings
             self._refresh()
 
@@ -430,11 +441,13 @@ class InspectorModel:
             r.key: self.analysis.settings_for(r.key) for r in self.draft.readouts
         }
         if self.preview is None:
+            self._preview_origin = ()
             for readout, settings in self._resolved.items():
                 previous = self._baselines[readout]
                 self._baselines[readout] = previous.including(settings.baseline)
         if not self.traces_visible:
             # Drop queued work. A running job may still populate the cache.
+            self._cache.retain(self._preview_origin)
             self.compute.submit((), self.accept)
             self._notify(ModelEvent())
             return
@@ -451,6 +464,7 @@ class InspectorModel:
                 self._requests[window, roi, spec.key] = Request(
                     draft=self.analysis, window_id=window, key=key
                 )
+        self._cache.retain(self.wanted() + self._preview_origin)
         self._notify(ModelEvent())
         missing = tuple(
             r for r in self._requests.values() if self._cached(r.key) is None
@@ -460,6 +474,11 @@ class InspectorModel:
     def wanted(self) -> tuple[RequestKey, ...]:
         """Return the selection, its context ROIs, then its other windows."""
         return tuple(r.key for r in self._requests.values())
+
+    @property
+    def cached_count(self) -> int:
+        """Count full measurements retained for display, preview and recent reuse."""
+        return len(self._cache)
 
     def accept(self, key: RequestKey, measurement: ProjectMeasurement) -> bool:
         """Keep late results for undo, notifying only for still wanted inputs."""
@@ -474,38 +493,18 @@ class InspectorModel:
             for r in self.draft.recordings
         ):
             return False
-        self._cache[key] = measurement
-        if key not in self.wanted():
+        self._cache.store(key, measurement)
+        obs_key = key.observation
+        request = self.request(obs_key.window_id, obs_key.roi_id, obs_key.readout)
+        if request is None or request.key != key:
             return False
         self._notify(ModelEvent(completed=key))
         return True
 
     def _cached(self, key: RequestKey) -> ProjectMeasurement | None:
-        measured = self._cache.get(key)
-        if (
-            measured is not None
-            and measured.observation is not None
-            and measured.observation.source != self.draft.recording.source
-        ):
-            return None
-        # Notes and preset names are outside the numerical identity. Reuse
-        # the measured arrays, never the annotations of a canceled preview.
-        if measured is not None and (result := measured.result) is not None:
-            settings = self._resolved[key.observation.readout]
-            if (
-                result.settings.section_notes != settings.section_notes
-                or result.settings.based_on != settings.based_on
-            ):
-                support = replace(result.support, settings=settings)
-                annotated = replace(
-                    result,
-                    prepared=replace(result.prepared, support=support),
-                    peak=replace(result.peak, settings=settings),
-                    plateau=replace(result.plateau, settings=settings),
-                )
-                measured = replace(measured, result=annotated)
-                self._cache[key] = measured
-        return measured
+        return self._cache.lookup(
+            key, self.draft.recording.source, self._resolved[key.observation.readout]
+        )
 
     def request(self, window: str, roi: str, readout: str) -> Request | None:
         """Return None when this ROI lacks the channel for the readout."""

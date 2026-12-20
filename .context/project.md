@@ -86,9 +86,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Review the [saved results workflow](../tests/desktop/README.md#check-a-saved-mean).
-Try [another feature](roadmap.md#project-views) with different support
-before generalizing the column choices.
+**Next task**: Discuss which [feature groups and diagnostics](design/desktop.md#choosing-features-and-diagnostics)
+best answer the researcher's questions. Compare their sampling and support
+requirements before extending the [project views](roadmap.md#project-views).
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

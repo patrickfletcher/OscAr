@@ -158,6 +158,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- The inspector limits memory used by earlier trace measurements.
+  Revisiting an older selection can briefly show [**Pending**](docs/peaks.md#read-a-pulse-on-screen)
+  while the inspector recalculates it.
+
 - [Window edits](docs/peaks.md#edit-a-window) sit above the traces.
   **Condition** suggests existing labels and shows them above the raw trace.
   **Allow mark crossing** saves permission for that window. Notes are optional

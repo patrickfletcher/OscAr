@@ -4,10 +4,12 @@ Run from the checkout with uv run python -m tests.desktop.benchmark.
 """
 
 import argparse
+import gc
 import json
 import os
 import platform
 import sys
+import tracemalloc
 from collections.abc import Callable
 from functools import partial
 from importlib.metadata import version
@@ -247,6 +249,32 @@ def _export(project: Project, folder: Path) -> tuple[float, float]:
     return 1000 * (ticks[-1] - ticks[0]), 1000 * max(np.diff(ticks))
 
 
+def _retention(project: Project) -> dict[str, int]:
+    """Count retained work after visiting every recording on the calling thread."""
+    names = [entry.recording.recording_id for entry in project.draft.recordings]
+    draft = project.draft.select_recording(names[0])
+    # Start after input creation and run separately from latency trials.
+    gc.collect()
+    tracemalloc.start()
+    try:
+        model = InspectorModel(draft, project)
+        requests = 0
+        for name in names:
+            model.select(recording_id=name)
+            requests += len(model.wanted())
+        gc.collect()
+        retained, peak = tracemalloc.get_traced_memory()
+        return {
+            "requested": requests,
+            "current": len(model.wanted()),
+            "retained": model.cached_count,
+            "traced_bytes": retained,
+            "peak_traced_bytes": peak,
+        }
+    finally:
+        tracemalloc.stop()
+
+
 def main() -> None:
     """Print timings and versions without source paths or personal identifiers."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -258,6 +286,7 @@ def main() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication([])
     samples = args.samples
+    retention = None
     with TemporaryDirectory() as directory:
         root = Path(directory)
         small = create_project(root)
@@ -278,6 +307,7 @@ def main() -> None:
             exports = [_export(big, root / "exports") for _ in range(samples)]
             timings["export_1000"] = [duration for duration, _ in exports]
             timings["export_longest_block"] = [gap for _, gap in exports]
+            retention = _retention(big)
     report = {
         "platform": platform.platform(),
         "python": platform.python_version(),
@@ -299,6 +329,8 @@ def main() -> None:
             2,
         ),
     }
+    if retention is not None:
+        report["trace_cache"] = retention
     sys.stdout.write(json.dumps(report, indent=2) + "\n")
 
 

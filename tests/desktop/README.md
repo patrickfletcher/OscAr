@@ -19,6 +19,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 | Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
 | Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check mark permission on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
 | Change ROI or window during a calculation | Show the new selection immediately | A late result cannot replace it. Distinguish pending, missing, failed, excluded and zero events. | [Requests](test_model.py) and [drawing](test_views.py) |
+| Return to a trace after many edits | Restore recent measurements or recalculate older ones | Protect the displayed traces and preview cancellation. Check recalculated records and export against the original. | [Trace cache](test_trace_cache.py), [session replacement](test_settings.py) and [retention](benchmark.md#workload) |
 | Save, reopen and export | Recover accepted settings, bounds, reasons and measurements | Match plotted points and returned values to the export. Keep previews and view preferences out. | [Project](test_inspector.py) and [export](../integration/test_inspector_export.py) |
 
 1. Reproduce the task with a fresh example. For a bug, first capture the

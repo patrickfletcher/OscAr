@@ -105,15 +105,17 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-Review [one saved mean](../tests/desktop/README.md#check-a-saved-mean)
-with the researcher. Test the [feature choices](design/desktop.md#choosing-features-and-diagnostics)
-on a contrasting measurement. A first candidate is mean peak amplitude.
-Use a single complete cycle with a measurable amplitude and no crossing
-interval. Verify signal units, support, reasons and the exported value.
+Discuss the [feature choices](design/desktop.md#choosing-features-and-diagnostics)
+before adding the next group. Compare corrected spread across the window,
+reference variation and spectral power with mean peak amplitude. Use a
+flat signal, an interrupted window and one complete cycle. Decide which
+questions matter most and which checks each value needs. Verify the chosen
+group against those cases and the exported rows.
 
 Then try a general **Diagnostics** summary across recordings. Start with
 sample support, baseline and reference spectrum status. Follow each count
 to its observations. Check a usable feature alongside an unavailable one.
+Revisit feature and diagnostic plots once several groups are available.
 Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.
 

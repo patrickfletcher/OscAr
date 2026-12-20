@@ -1,4 +1,4 @@
-# Inspector latency
+# Inspector latency and trace retention
 
 Run `uv run python -m tests.desktop.benchmark --samples 3` from the checkout.
 Use `--navigation-only` for the drawing checks. Run the benchmark on its own.
@@ -28,6 +28,14 @@ It uses temporary projects and reports wall times in milliseconds.
   Measure each note save from pressing **Save** in the review through
   completion. Record the longest gap between 2 ms timer callbacks for
   both save and export.
+- After the timed trials, visit every recording in the large project
+  using the synchronous inspector model. The `trace_cache` report counts
+  requests, measurements needed for the final selection and full measurements
+  retained. Start `tracemalloc` after creating the project. Report peak bytes
+  and remaining bytes after garbage collection. These figures cover traced
+  allocations during the traversal. Process memory also includes the project,
+  widgets and native allocations. Use the [eviction tests](test_trace_cache.py)
+  to check behavior independently of allocator or timing variation.
 
 ## Windows measurements
 
@@ -76,3 +84,23 @@ finite samples on solid traces kept smooth edges within the budget.
 One open under concurrent load took
 1.04 s. Five isolated repeats took 491 to 543 ms, so the project still
 loads all samples when opened.
+
+### Trace history
+
+The 50-recording traversal on 20 December 2026 ended with 20 current
+requests in both versions. It used the Windows and Python versions above.
+The earlier version ran the same retention check with the count taken
+directly from its cache. Each row represents one traversal.
+
+| Version | Full measurements retained | Traced allocations remaining |
+| --- | ---: | ---: |
+| Before the limit (`d4b5775`) | 1,000 | 42.66 MiB |
+| [Bounded history](../../.context/design/desktop.md#background-computation-and-stale-results) | 52 | 2.27 MiB |
+
+The full run with bounded history took a median 26.52 ms for cached
+navigation and 58.46 ms with one new measurement. The longest pause
+was 61.30 ms, above the 50 ms target. Two further navigation runs per
+version used the same benchmark and alternated the order of comparison.
+The longest pauses were 61.24 and 53.19 ms before the limit and 50.57
+and 53.07 ms with it. All four occurred during the initial display or
+switch to the largest recording. The cause remains open.

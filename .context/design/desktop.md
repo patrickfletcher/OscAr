@@ -84,8 +84,9 @@ ROI families.
 
 ### A view model without Qt
 
-All state that can be tested without widgets lives in one model. The widgets
-render it and forward input.
+The inspector model owns the draft, navigation and measurement requests.
+It delegates result retention to a Qt-free cache. The widgets render the
+model and forward input.
 
 ```python
 class InspectorModel:
@@ -138,18 +139,29 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
   A sample exclusion changes the exclusion digest.
 - **Fixed inputs.** A worker measures the draft that produced its key. Drafts
   are immutable, so a later edit never changes a running calculation.
-- **Stale results are never drawn.** A finished result is stored under its key.
-  The view draws it only when its key equals the key of the current request. A
-  late result for an earlier trim, ROI or setting stays in the cache, so
-  returning to that state reuses it at once.
+- **Stale results are never drawn.** Match the current request key and the
+  imported source. A rename can change export provenance while preserving
+  every sample. Restore the current settings notes and preset name on reuse.
+- **Retention.** The [trace cache](../../src/oscarkit/desktop/trace_cache.py)
+  keeps all requested measurements. Promote the next selection before
+  retiring the old one. Retire the foreground last to favor immediate undo.
+  Keep at most 32 inactive measurements and 16 MiB of their native,
+  baseline, detector input and spectral arrays. The count limits short
+  traces and the array budget limits long traces. Skip an oversized entry.
+  These are working defaults for reuse. Python records, active results,
+  plot data and the draft's undo history have separate lifetimes.
+- **Recalculation.** An evicted result takes the ordinary pending path.
+  Navigating or undoing an edit must reproduce the returned records.
+  A dispatched export keeps its own inputs. See the
+  [eviction checks](../../tests/desktop/test_trace_cache.py) and
+  [retention workload](../../tests/desktop/benchmark.md#workload).
 - **Failed recalculation.** Clear the derived curves, markers and values as
   soon as their input changes. If the new calculation fails, show its reason
-  beside the raw samples. Returning to the previous settings shows their
-  cached result again.
+  beside the raw samples.
 - **Priorities.** First the selected observation, then its comparison ROIs
   in the window, then the other windows of the selected ROI.
-- **Cancellation.** A selection change keeps only wanted requests. Queued work
-  is dropped, and running work finishes into the cache.
+- **Cancellation.** Replace queued work on each selection change. A late
+  completion can enter recent history. Only a current request triggers a draw.
 - **Distinct empty states.** Pending, failed, excluded, unavailable with its
   reason, and measured with zero events each look different.
 - **Previews.** While a bound moves, show its exact native sample range.
@@ -188,8 +200,15 @@ inspection session, until formal sensitivity evidence exists. A changed
 baseline, detector-input or detector setting recalculates the selected
 observation at once and redraws it on the same axes, within the
 [budgets](architecture.md#performance-budgets). The other windows of the ROI
-follow in the background. Reverting restores the opening draft's cached result,
-including any earlier unsaved edits.
+follow in the background. Keep the foreground readouts from the start of
+the preview available for immediate cancellation, even across many changes.
+Reverting restores the draft with any earlier unsaved edits.
+
+The [Settings menu](../../src/oscarkit/desktop/settings_menu.py) owns
+per-readout shortcuts and the editor's lifetime. The inspector finishes
+pending window edits before opening the dialog and handles action availability.
+The model owns the preview and remembered baseline settings. Replacing the
+session releases the old shortcuts and their measurement references.
 
 The settings editor is generated from the settings field metadata, so the
 editor, the loader and the guides share one definition. Values typed in a
@@ -388,6 +407,22 @@ show which combinations people need. Keep the following distinctions.
   additional and explicit. Keep observation keys, metadata, units, settings
   identity, revision, exclusions, support and reasons with the chosen values.
   Display filters must never silently change the exported population.
+
+For the next discussion, organize candidates by the research question,
+the samples used and the unit. Separate measurements that require complete
+cycles from those that can describe a trace without any cycles. Check
+[sample summaries](methods.md) against spectral power before grouping them.
+
+- Corrected P95–P5 uses all retained finite corrected samples in the window.
+  Reference P95–P5 and centered root mean square variation use the reference
+  segment. An interruption can make these describe different parts of the recording.
+- Total power uses the reference spectrum. Show its support, units and
+  status. A window can supply a spread with too few samples for a spectrum.
+  A measured zero and an unavailable value must remain distinct.
+- Choose plots after comparing several feature groups. A scatter plot needs
+  a defined pairing key and a count of missing pairs. A condition comparison
+  needs to identify repeated observations and the biological unit. Follow
+  each plotted observation to the same row and trace as a table selection.
 
 ### Optional ROI map
 

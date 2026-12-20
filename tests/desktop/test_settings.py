@@ -1,6 +1,8 @@
 """Read the candidate from real controls and check the saved settings and export."""
 
+import gc
 import os
+import weakref
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -216,6 +218,49 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
     finally:
         if view.settings_dialog is not None:
             view.settings_dialog.reject()
+        view.close()
+
+
+def test_reopening_releases_old_settings_and_measurements(tmp_path: Path) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+    from PySide6.QtCore import QEvent
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    app = W.QApplication.instance() or W.QApplication([])
+    project = create_trace_project(tmp_path / "source")
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        assert view.model is not None
+        previous = weakref.ref(view.model)
+        view.settings_action.trigger()
+        dialog = view.settings_dialog
+        assert dialog is not None
+        _enter(dialog, "ratio", "peak", "reversal_fraction", "0.25")
+        dialog.reject()
+        del dialog
+        # Reuse both readout names. Old dialog and shortcut connections
+        # must release the previous session once Qt deletes their owners.
+        assert view.open_project(project.path)
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        gc.collect()
+        assert previous() is None
+        assert view.settings_dialog is None
+        view.baselines["ratio"].actions()[0].trigger()
+        assert view.model.draft.settings_for("ratio").baseline.fit is None
+        view.model.undo()
+        assert view.model.draft.settings_file == project.draft.settings_file
+        assert not view.model.draft.dirty
+    finally:
+        if view.settings_dialog is not None:
+            view.settings_dialog.reject()
+        if view.model is not None and view.model.draft.dirty:
+            view.model.undo()
         view.close()
 
 
