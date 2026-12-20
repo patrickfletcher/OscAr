@@ -83,6 +83,14 @@ uv run oscarkit-inspect .scratch/inspector-segments
    Return to R1.
 4. Try **Detector panel** and **Spectrum** together at 960 by 620 pixels.
    Scroll to the spectrum and back. The controls stay visible.
+5. Choose **Inclusion and notes → Sample exclusions…**. Select ratio.
+   Click at 150 s, choose **All ROIs** and enter a reason. Check the
+   overlap with the existing exclusion. Apply and inspect R2, then R1.
+   Remove the new rule. Only R1 should retain a cross at 150 s.
+6. Try [a selection across two windows](test_sample_exclusions.py).
+   On intensity for R1, select 660 s through 720 s. The rule covers
+   11 samples. W1 and W2 each contain one of them. Check undo, redo
+   and `support_n_excluded` after saving and exporting a practice copy.
 
 On 20 December 2026 the [export comparison](../integration/test_inspector_export.py)
 matched both readouts' displayed runs to `segments.csv` and all three ratio

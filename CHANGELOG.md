@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Exclude or restore samples](docs/peaks.md#exclude-or-restore-samples)
+  under **Inclusion and notes**. Check the readout, ROI, windows and
+  overlapping reasons before applying a change.
+
 - Control the [segment strip and excluded sample markers](docs/peaks.md#check-an-interruption)
   separately under **View**. Hover over the trace summary for both detectors'
   event counts, complete cycles and usable crossing intervals.

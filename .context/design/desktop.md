@@ -292,19 +292,13 @@ the marker count above a trace. The summary below still counts complete cycles.
 
 ### Selecting samples to exclude
 
-Plan **Sample exclusions…** under **Inclusion and notes**. Start by selecting
-a readout and a range on its raw trace. Snap to native sample times. Show
-the first and last included endpoints of the exclusion, sample count, affected
-windows and ROI scope before applying it. Default to the selected ROI.
-Require a reason. Make all ROIs an explicit choice. A sample rule belongs to
-the recording clock and can affect several windows. Keep the existing four
-inclusion choices separate because they affect every readout.
-
-Use `Draft.set_sample_exclusions` to edit or remove one rule and preserve
-the others, including rules after a gap. Show any overlapping reasons that
-still exclude the same samples. Keep boundary dragging separate from selecting
-samples. Verify preview, undo, save and reopen against the full-clock mask,
-the [segment display](../../docs/peaks.md#check-an-interruption) and the export.
+The [sample editor](../../docs/peaks.md#exclude-or-restore-samples) uses
+a separate raw plot so a drag cannot change a window. Each accepted change
+replaces one recording's rules through `Draft.set_sample_exclusions` in
+one undoable edit. Readout and ROI scope are fixed for existing rules.
+Keep exact endpoints from scripts until a user moves one. Resolve overlaps
+and after-gap rules with the same full-clock mask as measurement. Report
+every affected window even when its measurements are excluded.
 
 ### Proposed views
 

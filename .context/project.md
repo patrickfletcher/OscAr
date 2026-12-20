@@ -84,9 +84,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: [Select samples to exclude](design/desktop.md#selecting-samples-to-exclude)
-and restore them under **Inclusion and notes**. Then finish
-[desktop export](roadmap.md#desktop-spectra-and-availability).
+**Next task**: Move [desktop export](roadmap.md#desktop-spectra-and-availability)
+to a separate worker. Keep the saved revision or selected result fixed
+during navigation.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

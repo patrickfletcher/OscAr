@@ -50,6 +50,7 @@ from .model import (
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView
+from .sample_exclusions import SampleExclusionsDialog
 from .save import SaveDialog
 from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
@@ -143,6 +144,7 @@ class Inspector(W.QMainWindow):
         )
         self.inclusion_menu = InclusionMenu(self)
         self.inclusion_menu.requested.connect(self._edit_inclusion)
+        self.inclusion_menu.samples.triggered.connect(self._edit_samples)
         edit_menu.addMenu(self.inclusion_menu)
         self.view_menu = DisplayMenu(self)
         self.menuBar().addMenu(self.view_menu)
@@ -1025,6 +1027,14 @@ class Inspector(W.QMainWindow):
             draft = edit_inclusion(self, model, scope)
             if draft is not None:
                 model.apply(lambda _: draft)
+
+    def _edit_samples(self) -> None:
+        model = self.model
+        if model and self._finish_window():
+            dialog = SampleExclusionsDialog(self, model, self.plot_style)
+            if dialog.exec() and (draft := dialog.changed) is not None:
+                model.apply(lambda _: draft)
+            dialog.deleteLater()
 
     def _settings(self) -> None:
         model = self.model

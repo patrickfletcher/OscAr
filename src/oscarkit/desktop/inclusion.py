@@ -29,7 +29,11 @@ class InclusionMenu(W.QMenu):
         self.choices = {key: self.addAction(label) for key, label in SCOPES.items()}
         for key, action in self.choices.items():
             action.setData(key)
-        self.triggered.connect(lambda action: self.requested.emit(action.data()))
+            action.triggered.connect(
+                lambda checked=False, scope=key: self.requested.emit(scope)
+            )
+        self.addSeparator()
+        self.samples = self.addAction("Sample exclusions…")
 
     def display(self, model: InspectorModel) -> None:
         """Show the decisions for the currently selected recording, window and ROI."""

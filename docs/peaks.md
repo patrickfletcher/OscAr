@@ -166,11 +166,31 @@ Hover over the circle to check the observed duration of the whole segment.
 A segment lasting 240 s with this one bridge has 216 s of observed data.
 Cycles that cross the excluded span stay out of the summaries.
 
-Sample exclusions come from the project's saved rules. You can inspect
-them here and edit them in Python with `Draft.set_sample_exclusions`.
-Excluding an [entire window or ROI](#exclude-or-restore-measurements) affects every readout.
 Use `segments.csv` to check selected runs and `manifest.json` to check excluded spans.
 With several panels open, scroll the plots if the spectrum falls below the screen.
+
+### Exclude or restore samples
+
+1. Select the ROI and window. Choose **Inclusion and notes → Sample exclusions…**.
+2. Choose the readout. Click the raw trace to select one sample.
+   Drag an edge to extend the selection. Both endpoints count.
+   Use **First sample** and **Last sample** for exact adjustments.
+   Sample numbering starts at zero for the recording.
+3. Check the times, count and affected windows. Choose **Fit all** to see
+   the whole recording. A selection can extend across windows.
+   **Windows none** means the samples fall outside the current windows.
+4. Leave **All ROIs** clear to affect only the selected ROI.
+   Enter the reason and choose **Exclude samples**.
+5. Check the excluded count below the plots. Save the project to keep the rule.
+
+To revise a rule, choose it from the list at the top of the dialog.
+Change its reason or bounds and choose **Update exclusion**.
+For a rule after each gap you can edit the reason.
+Choose **Remove exclusion** to restore samples.
+Other rules still apply where they overlap. Check the reasons above the input box.
+Excluding an [entire window or ROI](#exclude-or-restore-measurements) affects every readout.
+
+In Python, use `Draft.set_sample_exclusions` with the complete list of rules.
 
 ### Edit a window
 
