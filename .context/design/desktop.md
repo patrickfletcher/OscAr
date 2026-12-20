@@ -296,8 +296,10 @@ ellipse last with a stronger stroke and fill. For a selected child, show
 its assigned parent dashed and its siblings in context. Keep the selected
 ID in the heading when names would crowd the shapes. Show a missing match
 explicitly, and give the space to the lists when no boxes match.
-Keep selection in the tree for now. Overlapping estimates can represent
-several ROIs at one position. Revisit direct selection with recorded outlines.
+Clicking a shape and choosing a tree entry both select by ROI ID.
+Test the drawn paths, including shapes too small to label. Ask which ROI
+to select when a point lies inside several shapes. Neither draw order
+nor relative size establishes which signal a researcher meant.
 
 ## Navigation and drawing
 

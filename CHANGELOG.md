@@ -13,6 +13,7 @@ inspector that use the same calculation.
 
 - The [ROI map](docs/import.md#locate-an-roi) highlights the selected ROI
   below the explorer tree when a workbook provides its location and size.
+  Click a shape to select it. Overlapping shapes offer a choice of ROIs.
   `resolve_roi_bounds` returns the matched pixel boxes as `RoiBounds`.
 
 - **View → Reference spectrum** shows the spectral peak, search range and

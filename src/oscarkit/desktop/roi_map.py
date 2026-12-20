@@ -3,8 +3,15 @@
 from typing import override
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPaintEvent
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+)
 
 from oscarkit import Recording, RoiBounds, resolve_roi_bounds
 
@@ -33,12 +40,19 @@ def _fit(boxes: tuple[RoiBounds, ...], area: QRectF) -> dict[str, QRectF]:
 
 
 class RoiMap(W.QWidget):
-    """Show approximate positions while the tree owns selection."""
+    """Select an ROI using the same paths that draw the map."""
+
+    picked = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
         self.setMinimumHeight(max(108, 2 * self.fontMetrics().height() + 60))
         self.setAccessibleName("Approximate ROI map")
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self._paths: dict[str, QPainterPath] = {}
+        self._choices = W.QMenu(self)
+        self._choices.triggered.connect(lambda action: self.picked.emit(action.data()))
         self._recording: Recording | None = None
         self.boxes: tuple[RoiBounds, ...] = ()
         self.selected = ""
@@ -51,6 +65,10 @@ class RoiMap(W.QWidget):
         """Follow recording changes, including replacement of the current source."""
         recording = model.draft.recording
         if self._recording is not recording:
+            self._paths.clear()
+            self._choices.close()
+            self._choices.clear()
+            self.unsetCursor()
             self._recording = recording
             self.boxes = resolve_roi_bounds(recording)
             self.setVisible(bool(self.boxes))
@@ -64,7 +82,7 @@ class RoiMap(W.QWidget):
         self._style = style
         box = next((b for b in self.boxes if b.roi_id == self.selected), None)
         info = (
-            f"{self.selected} · top left ({box.x_px}, {box.y_px}) px · "
+            f"Selected {self.selected} · top left ({box.x_px}, {box.y_px}) px · "
             f"size {box.width_px} by {box.height_px} px"
             if box
             else f"No matching box for {self.selected}"
@@ -73,11 +91,42 @@ class RoiMap(W.QWidget):
         tip = (
             f"{info}\n{len(self.boxes)} of {count} ROIs have a matching box.\n"
             "Ellipses estimate positions from the reported boxes. "
-            "The original outlines can differ."
+            "The original outlines can differ. Click a shape to select an ROI."
         )
         self.setToolTip(tip)
         self.setAccessibleDescription(tip)
         self.update()
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        """Indicate where a click selects an ROI, including unlabelled shapes."""
+        self._cursor_at(event.position())
+
+    def _cursor_at(self, point: QPointF) -> None:
+        if any(path.contains(point) for path in self._paths.values()):
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            self.unsetCursor()
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """Offer a choice when several ROIs cover the same point."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return super().mousePressEvent(event)
+        hits = [
+            b.roi_id
+            for b in self.boxes
+            if b.roi_id in self._paths
+            and self._paths[b.roi_id].contains(event.position())
+        ]
+        if len(hits) == 1:
+            self.picked.emit(hits[0])
+        elif hits:
+            self._choices.clear()
+            for key in hits:
+                action = self._choices.addAction(key.replace("&", "&&"))
+                action.setData(key)
+            self._choices.popup(event.globalPosition().toPoint())
 
     def _draw_title(self, painter: QPainter) -> int:
         """Give the selected ID and a missing match priority at narrow widths."""
@@ -117,6 +166,7 @@ class RoiMap(W.QWidget):
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
         """Use the same display theme as the traces."""
+        self._paths.clear()
         if not self.boxes:
             return
         style = self._style
@@ -149,8 +199,13 @@ class RoiMap(W.QWidget):
                 fill = QColor(color)
                 fill.setAlpha(76 if active else 28)
                 painter.setBrush(fill)
-                painter.drawEllipse(rects[key])
+                path = QPainterPath()
+                path.addEllipse(rects[key])
+                self._paths[key] = path
+                painter.drawPath(path)
             self._labels(painter, rects)
+        if self.underMouse():
+            self._cursor_at(self.mapFromGlobal(QCursor.pos()).toPointF())
 
     def _labels(self, painter: QPainter, rects: dict[str, QRectF]) -> None:
         # Keep a label inside its own ellipse. The heading can always identify

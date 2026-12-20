@@ -43,7 +43,9 @@ common one. Enter the interval from your acquisition settings, in seconds.
 
 **Recordings** shows the recording name even when you open one file.
 Select a region under **ROIs**. If the workbook contains matching ROI
-boxes, look below the tree for **ROI map**. The selected ellipse has
+boxes, look below the tree for **ROI map**. Click a shape to select
+its ROI. If shapes overlap, choose the ROI from the list that opens.
+Press Esc to keep the current selection. The selected ellipse has
 a heavier outline and a stronger fill. Hover over the map to check the
 top-left location and size in pixels.
 

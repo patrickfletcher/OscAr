@@ -94,9 +94,15 @@ class Explorer(W.QWidget):
         self.roi_title = _section(self.splitter, self.rois, "ROIs")
         self.roi_map = RoiMap()
         self.splitter.addWidget(self.roi_map)
+        self.roi_map.picked.connect(self._pick_roi)
         self.recordings.currentItemChanged.connect(self._select)
         self.windows.currentItemChanged.connect(self._select)
         self.rois.currentItemChanged.connect(self._select)
+
+    def _pick_roi(self, roi_id: str) -> None:
+        # Also reveal a current item inside a collapsed branch.
+        self._reveal(self.roi_items[roi_id])
+        self.rois.setFocus(Qt.FocusReason.MouseFocusReason)
 
     def _select(self) -> None:
         model = self._model
@@ -206,9 +212,12 @@ class Explorer(W.QWidget):
                 item.setToolTip(0, tip)
         selected = self.roi_items[s.roi_id]
         if self.rois.currentItem() is not selected:
-            parent_item = selected.parent()
-            while parent_item:
-                parent_item.setExpanded(True)
-                parent_item = parent_item.parent()
-            self.rois.setCurrentItem(selected)
-            self.rois.scrollToItem(selected)
+            self._reveal(selected)
+
+    def _reveal(self, selected: W.QTreeWidgetItem) -> None:
+        parent_item = selected.parent()
+        while parent_item:
+            parent_item.setExpanded(True)
+            parent_item = parent_item.parent()
+        self.rois.setCurrentItem(selected)
+        self.rois.scrollToItem(selected)

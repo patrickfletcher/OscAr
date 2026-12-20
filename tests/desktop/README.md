@@ -59,7 +59,9 @@ uv run oscarkit-inspect .scratch/inspector-map.xlsx
 ```
 
 Check the file name under **Recordings** and one full-length window.
-Choose R1, then R2. The highlight moves up and to the right. R4 and R5
+Click R2 in the map. The highlight moves up and to the right. Click
+inside R4 and choose R4 from the overlapping ROIs. Check the selection
+in the tree. Press Esc on the next overlap to cancel. R4 and R5
 lie inside R1 but remain separate top-level entries. R8 has a trace and
 no box. R9 has a box and no trace, so it has no entry. Save the project
 and reopen it without the workbook. Check the same positions. Switch to

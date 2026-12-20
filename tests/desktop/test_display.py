@@ -244,6 +244,66 @@ def test_roi_map_tracks_signals_and_releases_space(
     assert panel.selected == model.selection.roi_id
 
 
+def test_map_clicks_use_the_visible_shape_and_resolve_overlaps(
+    child_view: "Inspector", tmp_path: Path
+) -> None:
+    # The R4 ellipse lies inside R1. R2 has no neighbours. Coordinates
+    # here are in logical widget pixels so the same clicks work at high DPI.
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMenu
+
+    from oscarkit import Roi, read_workbook
+
+    path = tmp_path / "clicks.xlsx"
+    create_roi_workbook(path)
+    rec = read_workbook(path, recording_id="clicks").recording
+    draft = Draft.start(rec).set_roi(Roi(roi_id="R4", label="R4", parent_id="R1"))
+    project = Project.create(tmp_path / "mapped", draft)
+    view = child_view
+    assert view.open_project(project.path)
+    model = view.model
+    assert model is not None
+    explorer = view.explorer
+    panel = explorer.roi_map
+    panel.grab()
+    first = model.selection
+    rect = panel._paths["R2"].boundingRect()
+    left = Qt.MouseButton.LeftButton
+    QTest.mouseClick(panel, left, pos=rect.topLeft().toPoint())
+    QTest.mouseClick(panel, Qt.MouseButton.RightButton, pos=rect.center().toPoint())
+    assert model.selection == first
+    QTest.mouseClick(panel, left, pos=rect.center().toPoint())
+    assert model.selection == replace(first, roi_id="R2")
+    assert explorer.rois.currentItem() is explorer.roi_items["R2"]
+    view.resize(950, 650)
+    QApplication.processEvents()
+    panel.grab()
+    child = panel._paths["R4"].boundingRect().center().toPoint()
+    QTest.mouseClick(panel, left, pos=child)
+    menu = panel.findChild(QMenu)
+    assert menu is not None
+    assert menu.isVisible()
+    assert {a.data() for a in menu.actions()} == {"R1", "R4"}
+    QTest.keyClick(menu, Qt.Key.Key_Escape)
+    assert panel.selected == "R2"
+    QTest.mouseClick(panel, left, pos=child)
+    action = next(a for a in menu.actions() if a.data() == "R4")
+    QTest.mouseClick(menu, left, pos=menu.actionGeometry(action).center())
+    assert model.selection == replace(first, roi_id="R4")
+    assert explorer.roi_items["R1"].isExpanded()
+    assert explorer.rois.currentItem() is explorer.roi_items["R4"]
+    explorer.roi_items["R1"].setExpanded(False)
+    panel.grab()
+    QTest.mouseClick(
+        panel, left, pos=panel._paths["R4"].boundingRect().center().toPoint()
+    )
+    action = next(a for a in menu.actions() if a.data() == "R4")
+    QTest.mouseClick(menu, left, pos=menu.actionGeometry(action).center())
+    assert explorer.roi_items["R1"].isExpanded()
+    assert not model.draft.dirty
+
+
 def test_explorer_keeps_one_family_across_windows(child_view: "Inspector") -> None:
     # In comparison R3 and R4 belong to R1. The controls recording reuses
     # those first three identifiers as unrelated top-level ROIs.
