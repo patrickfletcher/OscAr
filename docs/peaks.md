@@ -147,16 +147,31 @@ and the note. A mark exactly at either end needs no note.
 
 ### Exclude or restore measurements
 
-Select the window and ROI first. Both buttons affect every readout.
+Select the recording, window and ROI first. Choose **Inclusion and notes**
+above the traces or under **Edit**. The menu shows each decision separately.
+All four choices affect every readout.
 
-| What happened | Exclude and enter a reason | Restore later |
+| What happened | Choose this scope | Measurements affected |
 | --- | --- | --- |
-| An object moved out of its ROI during this window | **Exclude ROI…** affects only that ROI in this window. | **Include ROI** |
-| A problem affected the whole exposure | **Exclude window…** affects every ROI in this window. | **Include window** |
+| A problem affected the acquisition | **Recording** | All windows and ROIs in this recording |
+| A solution change failed | **Window** | All ROIs in this window |
+| One ROI missed its target throughout | **ROI throughout recording** | Only this ROI, in every window of this recording |
+| An object moved out of its ROI for one exposure | **ROI in this window** | Only this ROI in this window |
 
-The same button restores measurements, even after you save and reopen the
-project. Restoring a window keeps any separate ROI exclusions.
-If both were excluded, choose **Include window** first, then **Include ROI**.
+1. Check the recording name and the scope at the top of the dialog.
+2. Clear **Include in measurements** and enter a reason. Check it again to restore that scope.
+3. Add a note if useful. You can keep notes on included data.
+4. Choose **OK**. Check the explorer and the reasons below the plots.
+   Hover over a list entry to read its notes.
+
+For a quick change, **Exclude window…** affects the whole window.
+**Exclude ROI…** affects one ROI in the selected window.
+
+The same button restores measurements after you save and reopen the project.
+Restoring a recording keeps all separate window and ROI exclusions.
+Parent and child ROIs have independent decisions.
+To restore a window and an ROI excluded within it, choose **Include window** first.
+Then choose **Include ROI**.
 The explorer shows which ROIs remain excluded. The summary gives the reason.
 
 **Export result…** is unavailable for an excluded selection.

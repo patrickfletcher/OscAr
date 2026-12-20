@@ -128,7 +128,12 @@ class Explorer(W.QWidget):
         for entry in draft.recordings:
             name = entry.recording.recording_id
             label = name if entry.include else f"{name} · excluded"
-            details = [label, *(f"{k} · {v}" for k, v in entry.metadata), entry.reason]
+            details = [
+                label,
+                *(f"{k} · {v}" for k, v in entry.metadata),
+                entry.reason,
+                entry.notes,
+            ]
             recordings.append((name, label, "\n".join(filter(None, details))))
         _rows(self.recordings, recordings, s.recording_id)
         self.recording_title.setText(f"Recordings   {len(recordings)}")
@@ -190,22 +195,28 @@ class Explorer(W.QWidget):
             else f"ROIs   {top}"
         )
         local = {
-            row.roi_id: row.reason
+            row.roi_id: row
             for row in draft.current.window_rois
-            if row.window_id == s.window_id and not row.include
+            if row.window_id == s.window_id
         }
         for roi in rois:
             item = self.roi_items[roi.roi_id]
             label = roi.roi_id
             if roi.label and roi.label != roi.roi_id:
                 label += f" · {roi.label}"
+            decision = local.get(roi.roi_id)
             if not roi.include:
-                label += " · excluded"
-            elif roi.roi_id in local:
+                label += " · excluded throughout"
+            elif decision and not decision.include:
                 label += f" · excluded in {s.window_id}"
-            tip = "\n".join(
-                filter(None, (label, roi.reason, local.get(roi.roi_id), roi.notes))
-            )
+            details = [label, roi.reason, roi.notes]
+            if decision:
+                details.extend(
+                    f"{s.window_id} · {value}"
+                    for value in (decision.reason, decision.notes)
+                    if value
+                )
+            tip = "\n".join(filter(None, details))
             if item.text(0) != label:
                 item.setText(0, label)
             if item.toolTip(0) != tip:

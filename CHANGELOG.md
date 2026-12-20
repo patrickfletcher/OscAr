@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Inclusion and notes](docs/peaks.md#exclude-or-restore-measurements)
+  edits the selected recording, window, ROI across all windows or ROI in
+  one window. The menu lists each decision and the summary names the
+  scope of every exclusion.
+
 - [Open recording folders…](docs/import.md#open-metafluor-recording-folders)
   starts a project from Excel workbooks and optional MetaFluor `.RGN` files.
   Check workbook warnings by recording before opening a project.

@@ -159,7 +159,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Curation | A project's saved window bounds, inclusion decisions, sample exclusions and notes. | |
 | Inclusion | Whether a recording, a window, an ROI, or an ROI in one window is measured. An observation is measured only when all four are included. | |
 | Exclusion | A decision to leave data out, with one specific reason and an explicit scope. An excluded observation keeps its row in `features.csv`, with its reason and no values. | |
-| Note | Free text saved with a recording, window, ROI or settings section that says why a choice was made, such as why a window's bounds are where they are. An exclusion keeps its reason separately. | |
+| Note | Free text saved with a recording, window, ROI, ROI in one window or settings section that says why a choice was made, such as why a window's bounds are where they are. An exclusion keeps its reason separately. | |
 | Settings | The saved scientific choices of a project. Shared sections, such as sampling and spectrum, apply to every readout. Processing sections, such as the baseline and the detectors, belong to one readout. | Recipe |
 | Preset | A named settings file shipped with OscarKit, such as `demo` for the practice recording. A preset is not a validated scientific choice. | |
 | Settings identity | The `settings_id` code computed from one readout's settings. Equal codes mean equal settings. Notes do not change it. | |

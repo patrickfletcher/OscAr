@@ -102,6 +102,14 @@ Run the last pass separately with a disposable project. Follow the
 [saved project example](../../docs/getting-started.md#save-and-reopen-your-edits)
 and check one exported event against the screen after restarting.
 
+## Check inclusion and notes
+
+Use **comparison**. Add a note to R3 in one window and exclude R3 throughout
+the recording. Exclude the recording, save and reopen. Restore just the
+recording. R3 stays excluded across windows. Its parent R1 and sibling R4
+keep their own decisions. The note appears in the original window.
+[Four-scope test](test_inclusion.py)
+
 ## Browse a larger project
 
 Use this [manufactured project](traces.py) for the navigation pass. Use

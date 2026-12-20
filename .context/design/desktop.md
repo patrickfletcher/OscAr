@@ -32,7 +32,7 @@ supplies matching boxes. The inspector shows the selected ROI across
 windows on linked raw and corrected plots
 for each readout. The detector input can also have its own panel. The inspector adds
 windows and trims either edge by dragging, typing or stepping a sample.
-It excludes a window or an ROI in a window with a reason, undoes and
+It edits inclusion and notes at all four scopes, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
 chosen result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
 include a two-readout overlay, both detectors' event layers, tooltips,
@@ -255,6 +255,10 @@ distinguish a local exclusion from one that spans a recording.
   so a saved exclusion can be reversed without undo history. Keep local
   decisions and notes when excluding a window. A broader exclusion
   disables a narrower button and its tooltip explains why.
+  **Inclusion and notes** lists the four decisions separately. Name the
+  target in a modal editor so navigation cannot redirect a pending edit.
+  Keep notes separate from reasons. Show the other exclusions that
+  still apply to the selection and identify each scope in the summary.
 - **Settings** groups the project measurement dialog and baseline shortcut
   separately from event point visibility. Give the often used dialogs a
   toolbar action too. Keep saving and export under **File**.

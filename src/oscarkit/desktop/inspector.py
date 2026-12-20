@@ -35,6 +35,7 @@ from .dialogs import edit_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
 from .folders import open_folders
+from .inclusion import SCOPES, InclusionMenu, edit_inclusion
 from .jobs import BackgroundCompute
 from .model import (
     BaselineShortcuts,
@@ -120,6 +121,9 @@ class Inspector(W.QMainWindow):
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.redo_action = edit_menu.addAction("Redo", self._redo)
         self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+        self.inclusion_menu = InclusionMenu(self)
+        self.inclusion_menu.requested.connect(self._edit_inclusion)
+        edit_menu.addMenu(self.inclusion_menu)
         self.view_menu = DisplayMenu(self)
         self.menuBar().addMenu(self.view_menu)
         self.settings_menu = self.menuBar().addMenu("Settings")
@@ -227,6 +231,8 @@ class Inspector(W.QMainWindow):
         self.edit_window_button = W.QPushButton("Edit window…")
         self.exclude_window_button = W.QPushButton("Exclude window…")
         self.exclude_button = W.QPushButton("Exclude ROI…")
+        self.inclusion_button = W.QPushButton("Inclusion and notes")
+        self.inclusion_button.setMenu(self.inclusion_menu)
         self.edit_window_button.setToolTip(
             "Edit bounds, label the condition or exclude the window for all ROIs"
         )
@@ -244,12 +250,15 @@ class Inspector(W.QMainWindow):
         self.bounds.step.connect(self._step_bound)
         for field in self.bounds.fields:
             field.textEdited.connect(self._update_controls)
-        # At larger font sizes the time fields need a line of their own.
+        # Wrap the last menu with the time fields on a narrow display.
+        trailing = W.QHBoxLayout()
+        trailing.addWidget(self.inclusion_button)
+        trailing.addWidget(self.bounds)
         row = W.QFormLayout()
         row.setRowWrapPolicy(W.QFormLayout.RowWrapPolicy.WrapLongRows)
         row.setHorizontalSpacing(12)
         row.setVerticalSpacing(3)
-        row.addRow(actions, self.bounds)
+        row.addRow(actions, trailing)
         charts.addLayout(row)
         self.add_window_button.clicked.connect(lambda: self._edit_window(add=True))
         self.edit_window_button.clicked.connect(lambda: self._edit_window())
@@ -777,6 +786,8 @@ class Inspector(W.QMainWindow):
         )
         self.reimport_action.setEnabled(draft is not None and not editing)
         can_change = draft is not None and not editing and not moving
+        self.inclusion_menu.setEnabled(can_change)
+        self.inclusion_button.setEnabled(can_change)
         self.outlines_action.setEnabled(
             can_change and bool(self.explorer.roi_map.boxes)
         )
@@ -819,6 +830,7 @@ class Inspector(W.QMainWindow):
                 self.model.apply(lambda _: draft, window_id=name)
 
     def _inclusion_controls(self, model: InspectorModel, *, enabled: bool) -> None:
+        self.inclusion_menu.display(model)
         window, local = model.window, model.window_roi
         active = model.draft.current.include
         self.exclude_window_button.setText(
@@ -846,6 +858,13 @@ class Inspector(W.QMainWindow):
             blocked
             or f"{action} {local.roi_id} in {local.window_id} only, for all readouts."
         )
+
+    def _edit_inclusion(self, scope: str) -> None:
+        model = self.model
+        if model and self._finish_bounds():
+            draft = edit_inclusion(self, model, scope)
+            if draft is not None:
+                model.apply(lambda _: draft)
 
     def _toggle_inclusion(self, *, whole_window: bool) -> None:
         model = self.model
@@ -1103,7 +1122,7 @@ class Inspector(W.QMainWindow):
                 text = f"Measurement failed · {measured.diagnostic}"
             elif measured.result is None:
                 text = "Excluded · " + "; ".join(
-                    reason for _, reason in measured.scopes
+                    f"{SCOPES[scope]} · {reason}" for scope, reason in measured.scopes
                 )
             else:
                 text = self._summary(measured.result, model.time_unit)

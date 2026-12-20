@@ -111,7 +111,6 @@ Edit windows and inclusion on the trace. Read the
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Inclusion and notes | Extend the window and local ROI controls to recording-wide and ROI-wide inclusion and notes. | Check the affected readouts and unaffected neighbors through undo, save and reopen. |
 | Save project | List the pending changes before writing. Run saves off the main thread. | Recover from a failed save with edits intact. Saving a note in a 50-recording project keeps the main thread within its [budget](design/architecture.md#performance-budgets). |
 
 If a save still blocks, encode only the recordings that changed.
