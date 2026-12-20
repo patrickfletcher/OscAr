@@ -147,6 +147,14 @@ uv run oscarkit-inspect .scratch/inspector-cohort
    you can identify the target before editing. Close and reopen the
    project on the same computer to check selection recovery.
 
+### Extend a project
+
+Use the two acquisition folders above or the
+[folder tests](test_folders.py). Open one workbook. Choose **File → Add recording…**
+and select the other. Give it a distinct recording ID. Verify **Cohort**
+shows both. Undo the addition. Check that the first recording still shows
+its trace. Redo, save and reopen. Check both input copies under `raw/`.
+
 ### Check the recording table
 
 Use the same larger project. Choose **Cohort** with **Run-01**, W4 and

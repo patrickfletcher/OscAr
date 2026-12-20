@@ -1,4 +1,4 @@
-"""Preview workbook and optional ROI file pairs before starting a project."""
+"""Check incoming recordings before starting or extending a project."""
 
 import hashlib
 from collections import Counter
@@ -9,7 +9,7 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
 
 from oscarkit import Draft, Recording, read_roi_outlines, resolve_roi_bounds
-from oscarkit.io import ImportIssue
+from oscarkit.io import ImportIssue, LayoutOptions, reimport_channel_keys
 
 from .dialogs import dialog_buttons
 from .sources import read_path
@@ -159,7 +159,7 @@ def _accept_issues(parent: W.QWidget, reports: list[str]) -> bool:
     dialog = W.QDialog(parent)
     dialog.setWindowTitle("Check workbook import")
     layout = W.QVBoxLayout(dialog)
-    layout.addWidget(W.QLabel("Check these recordings before opening the project."))
+    layout.addWidget(W.QLabel("Check the import decisions before continuing."))
     details = W.QPlainTextEdit()
     details.setReadOnly(True)
     details.setPlainText("\n\n".join(reports))
@@ -214,3 +214,72 @@ def open_folders(parent: W.QWidget, root: Path) -> Draft | None:
     if reports and not _accept_issues(parent, reports):
         return None
     return draft
+
+
+def add_recording(parent: W.QWidget, draft: Draft, path: Path) -> Draft | None:
+    """Check the project's channel assignments and confirm a distinct recording ID."""
+    aliases: dict[str, str] = {}
+    if path.suffix.lower() != ".csv":
+        keys: dict[str, set[str]] = {}
+        for entry in draft.recordings:
+            for source, key in reimport_channel_keys(entry.recording).items():
+                keys.setdefault(source, set()).add(key)
+        for source, options in sorted(keys.items()):
+            if len(options) == 1:
+                aliases[source] = next(iter(options))
+                continue
+            choice, ok = W.QInputDialog.getItem(
+                parent,
+                "Check channel mapping",
+                f"Recordings disagree on {source}. Choose the project channel "
+                f"for this heading in {path.name}.",
+                sorted(options),
+                0,
+                False,
+            )
+            if not ok:
+                return None
+            aliases[source] = choice
+    imported = read_path(parent, path, LayoutOptions(channel_keys=aliases), None)
+    if imported is None:
+        return None
+    rec = imported.recording
+    channels = {column.channel for column in rec.columns}
+    required = {spec.expr.channel for spec in draft.readouts}
+    if missing := required - channels:
+        raise ValueError(
+            f"{path.name} lacks the required channels {', '.join(sorted(missing))}. "
+            f"Found {', '.join(sorted(channels))}. Check the column mapping."
+        )
+    reports = []
+    if imported.issues:
+        reports.append(_issue_summary(imported.issues))
+    if renamed := [f"{a} → {k}" for a, k in rec.source.selection.aliases if a != k]:
+        reports.append("Check the project channel mapping\n" + "\n".join(renamed))
+    if extra := channels - required:
+        reports.append(
+            f"OscarKit stores {', '.join(sorted(extra))} without measuring them."
+        )
+    for entry in draft.recordings:
+        if rec.source.sha256 and rec.source.sha256 == entry.recording.source.sha256:
+            reports.append(
+                f"{entry.recording.recording_id} uses an identical file. "
+                "Continue only for a separate acquisition."
+            )
+            break
+    if reports and not _accept_issues(parent, [path.name, *reports]):
+        return None
+
+    existing = {entry.recording.recording_id.casefold() for entry in draft.recordings}
+    name = rec.recording_id
+    prompt = f"Recording ID for {path.name}"
+    while True:
+        name, ok = W.QInputDialog.getText(parent, "Add recording", prompt, text=name)
+        if not ok:
+            return None
+        if not name.strip() or name.casefold() in existing:
+            prompt = f"Choose a new, unique recording ID for {path.name}"
+            continue
+        return draft.add_recording(replace(rec, recording_id=name)).select_recording(
+            name
+        )

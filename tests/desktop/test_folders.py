@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from tests.workbooks import write_book, write_roi_pair
 
+from oscarkit import Draft, Project, read_workbook
 from oscarkit.desktop.model import SynchronousCompute
 
 
@@ -208,3 +209,126 @@ def test_folder_import_reports_clock_resets_and_catches_broken_excel(
         assert not warnings
     finally:
         view.close()
+
+
+def test_add_recording_to_a_saved_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, manufactured_project: Project
+) -> None:
+    # The same file name in two folders needs distinct recording IDs. Only
+    # the second workbook reverses the two signals. Neither contains a mark.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+    from tests.desktop.saving import confirm_save
+
+    from oscarkit.desktop import Inspector
+
+    W.QApplication.instance() or W.QApplication([])
+    first, _ = write_roi_pair(tmp_path / "first")
+    second, _ = write_roi_pair(tmp_path / "second", reverse=True)
+    draft = Draft.start(
+        read_workbook(first, recording_id=first.stem).recording,
+        metadata_fields=("donor",),
+    )
+    project = Project.create(tmp_path / "acquisitions", draft)
+    view = Inspector(SynchronousCompute())
+    warnings: list[str] = []
+    monkeypatch.setattr(W.QFileDialog, "getOpenFileName", lambda *_: (str(second), ""))
+    monkeypatch.setattr(
+        W.QMessageBox, "warning", lambda *args: warnings.append(args[-1])
+    )
+    monkeypatch.setattr(
+        W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
+    )
+    names = iter(
+        [("", False), (draft.recording.recording_id.upper(), True), ("Later", True)]
+    )
+    monkeypatch.setattr(W.QInputDialog, "getText", lambda *args, **kwargs: next(names))
+    try:
+        assert not view.add_recording_action.isEnabled()
+        assert view.open_project(manufactured_project.path)
+        view.add_recording_action.trigger()
+        assert "intensity" in warnings.pop()
+        assert view.draft is not None
+        assert not view.draft.dirty
+
+        assert view.open_project(project.path)
+        model = view.model
+        assert model is not None
+        model.apply(lambda d: d.set_recording(include=True, metadata={"donor": "001"}))
+        view.tabs.setCurrentIndex(1)
+        before = model.draft
+        view.add_recording_action.trigger()
+        assert model.draft is before
+        view.add_recording_action.trigger()
+        assert not warnings
+        assert view.tabs.currentIndex() == 1
+        assert model.selection.recording_id == "Later"
+        assert view.cohort.recordings.currentRow() == 1
+        assert model.draft.current.metadata == ()
+        assert len(model.draft.windows) == 1
+        assert model.draft.settings_file == draft.settings_file
+        view.undo_action.trigger()
+        assert model.draft.recordings == before.recordings
+        assert view.cohort.recordings.rowCount() == 1
+        view.redo_action.trigger()
+        view.tabs.setCurrentIndex(0)
+        model.select(recording_id="Later", roi_id="R2")
+        view.time_axis.setXRange(30, 50, padding=0)
+        view.undo_action.trigger()
+        # Adding afresh with a freed ID must start from its own first ROI and clock.
+        monkeypatch.setattr(W.QInputDialog, "getText", lambda *a, **kw: ("Later", True))
+        view.add_recording_action.trigger()
+        assert model.selection.roi_id == "R1"
+        assert view.time_axis.viewRange()[0][1] >= 120
+        confirm_save()
+        assert view.save_project()
+        reopened = Project.open(project.path).draft
+        assert reopened.recordings[0].metadata == (("donor", "001"),)
+        assert reopened.recordings[1].recording.recording_id == "Later"
+        (raw,) = (project.path / "raw" / "Later").glob("*/Sheet1.xlsx")
+        assert raw.read_bytes() == second.read_bytes()
+    finally:
+        view.close()
+
+
+def test_add_respects_saved_channel_mapping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Opposite source and project channel order makes an identity map wrong
+    # even though both sets of keys match.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop import folders
+    from oscarkit.io import LayoutOptions
+
+    W.QApplication.instance() or W.QApplication([])
+    parent = W.QWidget()
+    path = tmp_path / "new.xlsx"
+    write_book(
+        path, {"Data": [["Time (s)", "R1 R1", "R1 R2"], [0, 4, 504], [1, 7, 507]]}
+    )
+    mapping = LayoutOptions(channel_keys={"R1": "R2", "R2": "R1"})
+    first = read_workbook(path, mapping, recording_id="first").recording
+    draft = Draft.start(first)
+    reports: list[str] = []
+
+    def check(_parent: W.QWidget, warnings: list[str]) -> bool:
+        reports.extend(warnings)
+        return True
+
+    monkeypatch.setattr(folders, "_accept_issues", check)
+    monkeypatch.setattr(W.QInputDialog, "getText", lambda *a, **kw: ("new", True))
+    result = folders.add_recording(parent, draft, path)
+    assert result is not None
+    assert result.recording.channel_values("R2", "R1").tolist() == [4, 7]
+    assert any("identical file" in line for line in reports)
+    assert any("R1 → R2" in line for line in reports)
+    second = read_workbook(path, recording_id="second").recording
+    conflict = draft.add_recording(second)
+    monkeypatch.setattr(W.QInputDialog, "getItem", lambda *a: ("", False))
+    assert folders.add_recording(parent, conflict, path) is None

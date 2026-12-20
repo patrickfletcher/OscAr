@@ -36,7 +36,8 @@ def _section(
     items.setAccessibleName(name)
     items.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     items.setTextElideMode(Qt.TextElideMode.ElideRight)
-    items.setMinimumHeight(2 * items.fontMetrics().height() + 8)
+    # Two complete rows even when a standalone recording grows into a cohort.
+    items.setMinimumHeight(2 * (items.fontMetrics().height() + 5 + items.frameWidth()))
     layout.addWidget(items)
     splitter.addWidget(section)
     return title

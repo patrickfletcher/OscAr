@@ -43,6 +43,20 @@ Experiment/
    Use **Open project…** to resume work there.
    [Check the protected copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
 
+## Add a recording
+
+1. With a recording or project open, choose **File → Add recording…**.
+   Select an Excel file or CSV. Use **Re-import source…** to replace an existing source.
+2. Check that the file supplies each project readout's channel.
+   Check any renamed channels. Choose the matching channel if earlier recordings disagree.
+   OscarKit reports extra channels and warns if the project already contains an identical file.
+   Extra channels keep their samples and have no measurements.
+3. Confirm a unique recording ID. Change it if another acquisition has the same filename.
+   The explorer selects the new recording. Check its windows and add any [ROI outlines](#locate-an-roi).
+   Its metadata starts blank.
+4. Use **Undo** to remove the addition or **Save project** to keep it.
+   The project uses the same settings for the added recording.
+
 ## Check a cohort
 
 Open a saved project or several recording folders. Select **Cohort** beside

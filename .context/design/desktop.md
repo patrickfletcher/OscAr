@@ -26,7 +26,8 @@ improves. A control in an earlier inspector needs a task that justifies it.
 
 `oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
 sampling interval when a file's time steps have no single most common value.
-The [folder command](workflow.md#opening-a-recording) can open a cohort.
+[Open recording folders](workflow.md#opening-a-recording) starts a cohort.
+[Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and counts by condition from the current draft.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
@@ -112,7 +113,7 @@ The desktop uses only the public API. These calls serve its main actions.
 | Open the example | `create_example(folder)` writes `recording.xlsx`, `mapping.toml` and `settings.toml`. Read the workbook with `load_column_mapping` on the mapping, and start the draft with `load_settings` on the settings. |
 | Open a workbook or CSV | `read_workbook` or `read_csv`, with `LayoutOptions` or a `ColumnMapping`. If the interval cannot be inferred, the reader raises `DataError`. The desktop then asks for the interval and reads the file again with `sampling_interval_s`. |
 | Start, open or save | `Draft.start(recording, settings)` for an unsaved recording. `Project.open`, `Project.create(path, draft)`, and `project.save(draft)`, which returns the rebased draft. |
-| Add or re-import a recording | `draft.add_recording`. Read a replacement source with `LayoutOptions(channel_keys=reimport_channel_keys(draft.recording))` and the declared interval, then call `draft.preview_reimport` and `draft.reimport_recording`. |
+| Add or re-import a recording | `draft.add_recording` with [shared channel names](workflow.md#opening-a-recording). Read a replacement source with `LayoutOptions(channel_keys=reimport_channel_keys(draft.recording))` and the declared interval, then call `draft.preview_reimport` and `draft.reimport_recording`. |
 | List what can be measured | `draft.select_recording`, `draft.windows`, `draft.current.rois` and `draft.readouts`. For each observation of the project, `draft.planned()` yields the draft with its recording selected, and the window, ROI and readout records. Call `request_key` and `measure` on that draft. |
 | Measure | `draft.request_key(window_id, roi_id, readout)` names the result. A worker calls `draft.measure(window_id, roi_id, readout, capture_error=True)` on the same draft. |
 | Preview settings | `draft.set_settings(candidate)` gives a preview draft that is never saved. For each readout, `check_settings(candidate.for_readout(key), sampling_interval_s)` lists the frequency settings that the recording's sampling interval rules out. |

@@ -11,6 +11,9 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Add recording](docs/import.md#add-a-recording) extends the open draft with
+  one Excel file or CSV. Check the channel names and recording ID before saving.
+
 - [Cohort](docs/import.md#check-a-cohort) shows one row per recording,
   the conditions in time order and counts by condition. Choose a recording
   metadata field to count distinct biological units. **Show traces**

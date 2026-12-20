@@ -35,7 +35,7 @@ from .cohort_view import CohortView
 from .dialogs import edit_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
-from .folders import open_folders
+from .folders import add_recording, open_folders
 from .inclusion import SCOPES, InclusionMenu, edit_inclusion
 from .jobs import BackgroundCompute
 from .model import (
@@ -101,6 +101,9 @@ class Inspector(W.QMainWindow):
         file_menu.addAction(open_example)
         file_menu.addAction(open_project)
         file_menu.addSeparator()
+        self.add_recording_action = file_menu.addAction(
+            "Add recording…", self.choose_add_recording
+        )
         self.save_action = file_menu.addAction(
             "Save project", lambda: self.save_project()
         )
@@ -324,6 +327,33 @@ class Inspector(W.QMainWindow):
         )
         if path:
             self.open_path(Path(path))
+
+    def choose_add_recording(self) -> None:
+        """Extend the draft without replacing pending edits or project settings."""
+        model = self.model
+        if model is None or not self._finish_bounds():
+            return
+        path, _ = W.QFileDialog.getOpenFileName(
+            self, "Add recording", "", "Recordings (*.xls *.xlsx *.csv)"
+        )
+        if not path:
+            return
+        try:
+            changed = add_recording(self, model.draft, Path(path))
+        except (OSError, ValueError) as exc:
+            W.QMessageBox.warning(self, "Could not add recording", str(exc))
+            return
+        if changed is not None:
+            # A fresh acquisition can reuse the ID of an undone addition.
+            name = changed.recording.recording_id
+            model.positions.pop(name, None)
+            model.views.pop(name, None)
+            if self._displayed == name:
+                self._displayed = None
+            model.apply(lambda _: changed)
+            self.statusBar().showMessage(
+                f"Added {changed.recording.recording_id}. Use Save project to keep it."
+            )
 
     def choose_folders(self) -> None:
         """Start a project from one or more recording folders."""
@@ -832,6 +862,7 @@ class Inspector(W.QMainWindow):
         )
         self.reimport_action.setEnabled(draft is not None and not editing)
         can_change = draft is not None and not editing and not moving
+        self.add_recording_action.setEnabled(can_change)
         self.inclusion_menu.setEnabled(can_change)
         self.inclusion_button.setEnabled(can_change)
         self.outlines_action.setEnabled(

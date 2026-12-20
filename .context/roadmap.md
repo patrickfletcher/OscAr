@@ -103,6 +103,17 @@ for each step. Preserve the distinction between display choices, measurement
 settings and curation. Review the changed task at laptop size. Ask for a
 design choice when it changes what the next step should do.
 
+### Cohort design
+
+Follow [the workflow](design/workflow.md#cohort-results-and-models).
+Keep the recording and condition tables usable before any measurement.
+
+| Step | Deliverable | Check |
+| --- | --- | --- |
+| Recording metadata | Add and remove fields and enter text by recording. Use one library edit and the project save review. Offer existing terms. | Change a repeated ID, retain a leading zero, clear a value and cancel a removal. Check counts, undo, save, reopen and export. |
+| Compare the design | Try grouping condition counts by one recording field and hiding columns locally. | Keep blanks, repeated windows and missing unit IDs visible. Check a design where treatment and batch coincide. |
+| Condition entry | Reuse the same term selection for window conditions. | Check the repeated sequence before and after excluding an exposure. Group by the exact label and keep window IDs. |
+
 ### Desktop spectra and availability
 
 Show what was analyzed, what was not and why, and export from the desktop.
@@ -121,10 +132,8 @@ Keep the same explorer as the recording list grows. Try revisiting one
 child in two repeated exposures at laptop size. Check whether the numeric
 fields earn their space and whether the baseline shortcut is easy to find.
 
-Before editing metadata, settle how to add recordings and reconcile
-their readouts. Use the [recording table](../tests/desktop/README.md#check-the-recording-table)
-to decide how a project should identify biological units. Keep the
-existing project save and review. Before adding the feature table, check
+Use the [recording table](../tests/desktop/README.md#check-the-recording-table)
+to decide whether to save a biological unit designation. Before adding the feature table, check
 row identity, coverage, unavailable reasons and return to the selected
 trace against a saved export. Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.

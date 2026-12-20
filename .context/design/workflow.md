@@ -28,7 +28,12 @@ found only in a later recording cannot disappear.
 the source mapping, normalized samples, optional outlines, settings and
 decisions into a folder the researcher chooses.
 **Open project** reopens it even after the source files have moved.
-Adding recordings to an existing project remains a Python operation.
+[Add recording](../../docs/import.md#add-a-recording) uses the current
+project's readout declarations. Reuse the saved source channel names.
+Ask which mapping applies when recordings disagree. Check for missing channels before
+calling `Draft.add_recording`. Warn about unused channels, identical files
+and import issues before applying one edit. Matching a source channel
+does not require the same ROI labels across recordings.
 
 ### Windows from protocol marks
 
@@ -212,19 +217,92 @@ count opens its contributing windows, including those missing a measurement.
 
 ## Cohort results and models
 
-These ideas are [scoped later](decisions.md#questions-with-a-later-trigger).
-The MATLAB toolbox also plotted features against each other.
+A recording table answers what was acquired. The condition table counts
+what happened. Keep both available before calculation. In the prototype,
+different outcomes could use different observations from the same design.
+Use that distinction to organize the [proposed views](desktop.md#proposed-views).
 
-Start with the [proposed recording and observation tables](desktop.md#layout).
-For a later comparison plot, choose one feature and readout. Include units,
-individual values, grouping and missing values. Keep repeated windows
-connected to their ROI, recording and biological unit. Use the same
-observation identifiers in the inspector, tables and Python API.
+| Researcher's question | Where to look | What belongs there |
+| --- | --- | --- |
+| Which groups did I record? | **Cohort**, recordings | IDs and recording metadata, for example donor, batch and treatment group. Record one fact per field at the level where it varies. |
+| Which conditions did they experience? | **Cohort**, counts | All windows in order, then counts by condition. Next try grouping by one recording field. Show missing groups and keep excluded exposures in the design. |
+| Which data can support this comparison? | **Features**, proposed | For one feature and readout, start from the saved inventory. Show included observations, availability and reasons. Count contributing recordings, units and ROIs observed in both conditions as separate quantities. |
+| How do the values vary? | Feature summaries, proposed | Show individual values and units. State whether each observation or each biological unit gets equal weight. Keep a route back to the rows. |
+| Why is a value suspect or missing? | **Traces** and the affected feature row | Show gaps, exclusions, processing, support and calculation failures where the decision can change. |
 
-**Models** can be a later view inside **Cohort**. A first version could open
-an existing mixed-effects fit for a saved export. A mixed-effects model is a
-regression that accounts for repeated measurements within groups. Show the
-formula, contrast, estimate, confidence interval and fitting warnings, and the
-observations and distinct biological units used for that outcome. Link
-unavailable outcomes to their reasons. Grouping variables come from project
-metadata. Each project supplies its own contrasts and fitting code.
+An experimental parameter that stays constant across a recording can be
+a recording field, for example `temperature_C`. A solution that changes
+during recording belongs to the window. Keep simultaneous interventions
+separate when defining future window fields. A control group is a level
+of a factor. A baseline fit is a processing choice. Avoid encoding all
+three in a single condition name.
+
+For example, one donor supplies two recordings. Each has two top-level
+ROIs and a **Low → High → Low** sequence. For one readout that gives
+12 planned observations, four recording-specific ROIs, six shared
+recording windows and one known donor. A missing value for the first
+**High** ROI leaves three paired ROIs for a comparison between the first
+two windows. The design counts still include both **High** windows.
+
+For a later mixed-effects analysis, choose a feature such as amplitude
+as the response. Condition and treatment could be predictors. Retain
+donor and recording IDs and use (recording, ROI) and (recording, window)
+as separate keys. The same ROI recurs across windows and several ROIs
+share a window. Reusing `R1` in another recording creates a different
+ROI. Preserve exposure order before filtering. Check which combinations
+occur and whether condition can be separated from order or batch.
+An ID count alone cannot identify the experimental unit or establish
+independent replication.
+
+Choose fixed effects, random effects, contrasts and exclusions for a
+specific question. A field has no permanent model role. A later view
+could read an existing fit for a saved export, including its formula,
+rows, contrast, estimate, interval and warnings. The project supplies
+the fitting code. [Scope](decisions.md#questions-with-a-later-trigger)
+
+### Entering recording metadata
+
+Use one grid for editing a set of recordings. Keep the recording ID visible
+and make only its metadata editable. A separate form per recording keeps
+the trace visible but makes differences between neighbors hard to check.
+Editing the overview directly competes with opening a trace and mixes
+counts with inputs. Start with an explicit editing dialog. Test whether
+switching between the dialog and traces costs more than it saves.
+
+Offer values already used in the same field as soon as one exists.
+Use a case-insensitive prefix to find candidates. Require a choice to
+replace text. Preserve exact IDs, including case and leading zeros. Do
+not suggest values from another field, prefill the next row or combine
+near matches. Reusing a misspelling can spread it. Try a distinct-value
+review before imposing a fixed list. Add allowed levels, types, units
+and shared biological-unit records when an actual design needs them.
+
+Distinguish hiding a column locally from removing a field and its data
+across the project. Make removal explicit, reviewable and undoable.
+Blank values allow work to resume later. Never infer metadata or a
+biological unit from filenames.
+
+### Evidence for these choices
+
+A targeted web search in December 2026 covered experimental units,
+crossed and nested effects, spreadsheet consistency and validation,
+and autocomplete selection and timing. The following sources inform
+the design. None establishes a best threshold for this desktop.
+
+- [Lazic, Clarke-Williams and Munafò, PLOS Biology (2018)](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.2005282).
+  The published text on units distinguishes what is studied, assigned
+  and measured. Use that distinction when labelling counts.
+- [Schielzeth and Nakagawa, Methods in Ecology and Evolution (2013)](https://doi.org/10.1111/j.2041-210x.2012.00251.x).
+  The sections on design and coding distinguish nesting and crossing
+  from how effects are fitted. Preserve IDs before choosing the model.
+- Broman's spreadsheet guidance on [consistent codes](https://kbroman.org/dataorg/pages/consistency.html)
+  and [column validation](https://kbroman.org/dataorg/pages/validation.html)
+  suggests checking values within a field. These pages offer practice
+  advice. They do not compare user interfaces.
+- [W3C combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/).
+  Adapt the documented manual selection and Escape behavior to Qt.
+- [Quinn and Zhai, CHI (2016)](https://research.google/pubs/a-costbenefit-study-of-text-entry-suggestion-interaction/),
+  [DOI](https://doi.org/10.1145/2858036.2858305). The abstract reports
+  fewer keyboard actions but slower average entry with more assertive
+  suggestions in mobile transcription. Test corrections and completion
+  time on recording metadata before claiming a benefit.
