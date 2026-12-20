@@ -61,7 +61,7 @@ Experiment/
 
 Open a saved project or several recording folders. Select **Cohort** beside
 **Traces**. Each row shows one recording, including any unsaved edits.
-The tables are read-only.
+Use **Columns** to hide or show counts and metadata while you work.
 
 1. Compare **Marks** with **Windows**. A recording without marks starts
    with one window. Check the counts of top-level and child ROIs separately.
@@ -83,9 +83,34 @@ contribute one known unit when you choose the donor field.
 **Missing IDs** counts recordings without a value in that field.
 OscarKit leaves them out of the unit count.
 
-The unit choice lasts until you open another project or recording.
-It changes only the counts on this screen. Use the saved project's export
-to check which observations contributed measurements.
+Opening another project or recording resets the visible columns and the
+unit choice. The counts describe the experimental design. Use the saved
+project's export to check which observations contributed measurements.
+
+## Enter recording metadata
+
+Use one column for each fact that applies to a whole recording. For example,
+two recordings can share a donor ID and have different treatment groups.
+Use the [window condition](peaks.md#edit-a-window) for a solution that changes during acquisition.
+
+1. Choose **Cohort → Edit metadata…** or **Edit → Recording metadata…**.
+   Check the recording IDs on the left. You can start with a single file.
+2. Type a new column name such as `donor_id` or `treatment`. Use letters,
+   numbers and underscores. Start with a letter or underscore. Choose **Add column**.
+3. Select a cell and type its value. OscarKit suggests entries from other
+   recordings in the same column. Click a suggestion or press Down and Enter.
+   Press Escape to close the list and keep your text.
+4. Press Tab to move to the next cell. Leave unknown values blank.
+   Double-click a cell to edit or clear its text. OscarKit keeps text such as
+   `001`. Enter IDs consistently. For example, `A` and `a` count as different IDs.
+5. Choose **Apply to draft**. Check the columns and counts on **Cohort**.
+   **Undo** reverses the whole edit. **Save project** lists the fields and
+   changed values before writing them.
+
+**Columns** hides a column on this screen. **Remove column…** in the
+editor deletes that field and its values for every recording after you
+confirm and apply. **Cancel** discards all edits in the dialog.
+A project export includes every saved metadata field, including hidden columns.
 
 ## Choose the ROI and signal
 
@@ -288,6 +313,23 @@ Use `draft.set_roi_outlines(None)` to return a draft with workbook boxes alone.
 To start a project with several recordings, use
 `Draft.start(rec, additional_recordings=(second, third))` with distinct
 recording IDs and shared channels.
+
+### Edit recording metadata from Python
+
+Use `Draft.edit_metadata` for one or more recordings. Supply the recording
+IDs and the fields you want to change. For example, add a column to the
+project and set the value for the selected recording.
+
+```python
+draft = draft.edit_metadata(
+    {draft.recording.recording_id: {"donor_id": "001"}},
+    add_fields=("donor_id",),
+)
+```
+
+An empty string clears one value. Omit a field to keep its value.
+Use `draft.edit_metadata(remove_fields=("donor_id",))` to remove the
+field and all its values. The saved export uses the heading `metadata.donor_id`.
 
 ### Inspect the inputs and pending edits from Python
 

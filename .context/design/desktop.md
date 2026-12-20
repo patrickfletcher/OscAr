@@ -30,6 +30,8 @@ sampling interval when a file's time steps have no single most common value.
 [Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and counts by condition from the current draft.
+[Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
+recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
 supplies matching boxes. The inspector shows the selected ROI across
 windows on linked raw and corrected plots
@@ -118,7 +120,7 @@ The desktop uses only the public API. These calls serve its main actions.
 | Measure | `draft.request_key(window_id, roi_id, readout)` names the result. A worker calls `draft.measure(window_id, roi_id, readout, capture_error=True)` on the same draft. |
 | Preview settings | `draft.set_settings(candidate)` gives a preview draft that is never saved. For each readout, `check_settings(candidate.for_readout(key), sampling_interval_s)` lists the frequency settings that the recording's sampling interval rules out. |
 | Settings files | `load_settings` and `save_settings` |
-| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_recording`, `set_sample_exclusions`, `undo` and `redo`. Each returns a new draft. |
+| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_recording`, `edit_metadata`, `set_sample_exclusions`, `undo` and `redo`. Each returns a new draft. |
 | Export | `project.export(folder, include_spectra=…)`; `export_results` for an unsaved recording |
 | Labels and help | `SETTING_FIELDS`, `column_catalog` and each `Status` description |
 
@@ -299,8 +301,8 @@ and inclusion summaries beside the feature table with links to the affected
 rows. A separate diagnostics tab would need a task that spans these views.
 Keep preview values out of saved results. Mark stale rows as pending until
 their current inputs have been measured. Browser filters never change export
-membership. Offer metadata edits and project setup from **Cohort** when
-those operations are available.
+membership. Keep [metadata edits](workflow.md#entering-recording-metadata)
+separate from the session's column visibility and unit choice.
 
 ### Optional ROI map
 

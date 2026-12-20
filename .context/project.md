@@ -53,7 +53,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - A [desktop inspector](design/desktop.md#working-now) with linked readout
   plots, background measurement and a manufactured starter. Check the
   [cohort](../docs/import.md#check-a-cohort) by recording and condition.
-  Add recordings to an open project and select ROIs on a [map](design/desktop.md#optional-roi-map)
+  Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
+  Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
 
 [Getting started](../docs/getting-started.md)

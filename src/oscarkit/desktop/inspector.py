@@ -38,6 +38,7 @@ from .explorer import Explorer
 from .folders import add_recording, open_folders
 from .inclusion import SCOPES, InclusionMenu, edit_inclusion
 from .jobs import BackgroundCompute
+from .metadata import MetadataDialog
 from .model import (
     BaselineShortcuts,
     ComputeService,
@@ -127,6 +128,9 @@ class Inspector(W.QMainWindow):
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.redo_action = edit_menu.addAction("Redo", self._redo)
         self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+        self.metadata_action = edit_menu.addAction(
+            "Recording metadata…", self._edit_metadata
+        )
         self.inclusion_menu = InclusionMenu(self)
         self.inclusion_menu.requested.connect(self._edit_inclusion)
         edit_menu.addMenu(self.inclusion_menu)
@@ -166,6 +170,7 @@ class Inspector(W.QMainWindow):
         self.tabs.addTab(canvas, "Traces")
         self.cohort = CohortView()
         self.tabs.addTab(self.cohort, "Cohort")
+        self.cohort.edit_metadata.clicked.connect(self.metadata_action.trigger)
         self.cohort.selected.connect(self._select_recording)
         self.cohort.inspect.connect(lambda: self.tabs.setCurrentIndex(0))
         self.tabs.currentChanged.connect(self._change_tab)
@@ -863,6 +868,8 @@ class Inspector(W.QMainWindow):
         self.reimport_action.setEnabled(draft is not None and not editing)
         can_change = draft is not None and not editing and not moving
         self.add_recording_action.setEnabled(can_change)
+        self.metadata_action.setEnabled(can_change)
+        self.cohort.edit_metadata.setEnabled(can_change)
         self.inclusion_menu.setEnabled(can_change)
         self.inclusion_button.setEnabled(can_change)
         self.outlines_action.setEnabled(
@@ -897,6 +904,19 @@ class Inspector(W.QMainWindow):
                 f"{prefix}{name}{' *' if draft.dirty else ''} — "
                 f"{s.recording_id} · {window} · {s.roi_id} — OscarKit"
             )
+
+    def _edit_metadata(self) -> None:
+        model = self.model
+        if model is None or not self._finish_bounds():
+            return
+        dialog = MetadataDialog(self, model.draft)
+        try:
+            if dialog.exec() == W.QDialog.DialogCode.Accepted:
+                changed = dialog.changed
+                if changed is not None and changed is not model.draft:
+                    model.apply(lambda _: changed)
+        finally:
+            dialog.deleteLater()
 
     def _edit_window(self, *, add: bool = False) -> None:
         if self.model:

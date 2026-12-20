@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Edit metadata](docs/import.md#enter-recording-metadata) adds and removes
+  recording fields and suggests values from the same column. **Columns**
+  controls visibility. `Draft.edit_metadata` applies the field and value
+  changes as one undoable edit. The save review includes field declarations.
+
 - [Add recording](docs/import.md#add-a-recording) extends the open draft with
   one Excel file or CSV. Check the channel names and recording ID before saving.
 

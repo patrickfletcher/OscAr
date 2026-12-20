@@ -1,5 +1,6 @@
 """Read-only recording and condition tables for the current draft."""
 
+from functools import partial
 from typing import override
 
 from PySide6 import QtWidgets as W
@@ -9,6 +10,15 @@ from PySide6.QtGui import QResizeEvent
 from oscarkit import Draft
 
 from .cohort import Cohort, RecordingRow, summarize
+
+_COLUMNS = (
+    "Recording",
+    "Conditions in time order",
+    "Windows",
+    "Marks",
+    "Top-level ROIs",
+    "Child ROIs",
+)
 
 
 class _Recordings(W.QTableWidget):
@@ -99,6 +109,8 @@ class CohortView(W.QWidget):
     def __init__(self) -> None:
         super().__init__()
         self._draft: Draft | None = None
+        self._fields: tuple[str, ...] = ()
+        self._hidden: set[str] = set()
         layout = W.QVBoxLayout(self)
         layout.setContentsMargins(2, 4, 2, 0)
         header = W.QHBoxLayout()
@@ -109,6 +121,13 @@ class CohortView(W.QWidget):
         font.setBold(True)
         self.total.setFont(font)
         header.addWidget(self.total, 1)
+        self.column_button = W.QPushButton("Columns")
+        self.columns = W.QMenu(self.column_button)
+        self.column_button.setMenu(self.columns)
+        self.column_button.setToolTip("Show or hide columns in this view only")
+        header.addWidget(self.column_button)
+        self.edit_metadata = W.QPushButton("Edit metadata…")
+        header.addWidget(self.edit_metadata)
         self.show_traces = W.QPushButton("Show traces")
         self.show_traces.clicked.connect(self.inspect)
         header.addWidget(self.show_traces)
@@ -164,31 +183,57 @@ class CohortView(W.QWidget):
     def reset(self, draft: Draft) -> None:
         """Start a new project without carrying over a biological unit choice."""
         self._draft = None
-        fields = draft.metadata_fields
+        self._hidden.clear()
+        self._set_fields(draft.metadata_fields)
+
+    def _set_fields(self, fields: tuple[str, ...], selected: str | None = None) -> None:
+        self._fields = fields
         with QSignalBlocker(self.unit_field):
             self.unit_field.clear()
             self.unit_field.addItem("Choose field…")
             for key in fields:
                 self.unit_field.addItem(key, key)
+            if selected in fields:
+                self.unit_field.setCurrentIndex(self.unit_field.findData(selected))
             self.unit_field.setVisible(bool(fields))
             self.unit_label.setVisible(bool(fields))
+
+    def _show_columns(self, headers: tuple[str, ...]) -> None:
+        # Store visibility by label so removing one field cannot hide its neighbor.
+        self.columns.clear()
+        for j, label in enumerate(headers):
+            if j < 2:
+                continue
+            if j == len(_COLUMNS):
+                self.columns.addSeparator()
+            action = self.columns.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(label not in self._hidden)
+            self.recordings.setColumnHidden(j, not action.isChecked())
+            action.toggled.connect(partial(self._toggle_column, j, label))
+
+    def _toggle_column(self, j: int, label: str, visible: bool) -> None:
+        if visible:
+            self._hidden.discard(label)
+        else:
+            self._hidden.add(label)
+        self.recordings.setColumnHidden(j, not visible)
+        self.recordings.fit_sequence()
 
     def display(self, draft: Draft) -> None:
         """Refresh changed decisions and follow navigation without rebuilding rows."""
         table = self.recordings
         with QSignalBlocker(table):
+            if draft.metadata_fields != self._fields:
+                self._set_fields(draft.metadata_fields, self.unit_field.currentData())
+                self._draft = None
             if self._draft is None or self._draft.recordings is not draft.recordings:
                 fresh = self._draft is None
                 summary = summarize(draft, self.unit_field.currentData())
                 self._show_counts(summary)
-                headers = (
-                    "Recording",
-                    "Conditions in time order",
-                    "Windows",
-                    "Marks",
-                    "Top-level ROIs",
-                    "Child ROIs",
-                    *draft.metadata_fields,
+                headers = _COLUMNS + tuple(
+                    f"metadata.{key}" if key in _COLUMNS else key
+                    for key in draft.metadata_fields
                 )
                 table.setColumnCount(len(headers))
                 table.setHorizontalHeaderLabels(headers)
@@ -197,9 +242,12 @@ class CohortView(W.QWidget):
                     for j, item in enumerate(_recording(row, draft.metadata_fields)):
                         table.setItem(i, j, item)
                 if fresh:
+                    for j in range(table.columnCount()):
+                        table.showColumn(j)
                     table.resizeColumnsToContents()
                     for j in range(table.columnCount()):
                         table.setColumnWidth(j, min(200, table.columnWidth(j) + 12))
+                    self._show_columns(headers)
                     table.fit_sequence()
                     table.horizontalScrollBar().setValue(0)
             self._draft = draft
@@ -234,8 +282,8 @@ class CohortView(W.QWidget):
         top = sum(row.top_level for row in cohort.rows)
         children = sum(row.children for row in cohort.rows)
         self.total.setText(
-            f"Recordings  {total.recordings}     ·     Windows  {total.windows}"
-            f"     ·     Top-level ROIs  {top}     ·     Child ROIs  {children}"
+            f"Recordings  {total.recordings}  ·  Windows  {total.windows}"
+            f"  ·  Top-level ROIs  {top}  ·  Child ROIs  {children}"
         )
         note = "Counts include excluded recordings and windows."
         missing = sum(row.metadata.count(None) for row in cohort.rows)

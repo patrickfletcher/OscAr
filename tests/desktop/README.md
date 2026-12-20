@@ -174,6 +174,24 @@ R8 selected. Compare two readouts of each ROI with the counts in the
    Check W4 and R8. Return to **Cohort** and check the donor choice.
    Browsing and counting leave **Save project** disabled on a clean project.
 
+### Enter recording metadata
+
+Use the same project at 960 by 620 pixels. Check [metadata entry](test_metadata.py)
+separately from browsing. Try the last row so the recording ID must stay visible.
+
+1. Choose **donor** for **Biological unit**. In **Columns**, hide **Marks**
+   and **batch**. Check that the number of units and save state stay the same.
+2. Open **Edit metadata…** on Run-25. Enter `d0` under **donor**. Press
+   Down and Escape. Check that the cell still says `d0`. Choose `D01`
+   from the list. Add **group** and type `001`. Apply and check that
+   the known unit count stays at 12 and the missing ID count falls to zero.
+3. Remove **group** and cancel the dialog. Check that `001` remains.
+   Undo the original edit and redo it. Save, reopen and check the field
+   and its value against `metadata.group` in the exported inventory.
+4. Compare entry by typing and by choosing suggestions for a repeated group.
+   Try a new ID with the same prefix. Check for accidental substitutions,
+   corrections and time spent searching before changing the suggestion rule.
+
 ## Open a repeatable project
 
 From the checkout, run these commands. Choose a new folder to keep any

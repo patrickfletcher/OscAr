@@ -153,6 +153,14 @@ def _compare(name: str | None, old: _Fields, new: _Fields) -> Iterator[PendingCh
 
 def changes(saved: ProjectState, current: ProjectState) -> Iterator[PendingChange]:
     """List net changes, excluding navigation and edits that have been undone."""
+    if saved.metadata_fields != current.metadata_fields:
+        yield PendingChange(
+            None,
+            "Project",
+            "Metadata fields",
+            _text(saved.metadata_fields),
+            _text(current.metadata_fields),
+        )
     if saved.settings != current.settings:
         yield from _compare(
             None, _settings(saved.settings), _settings(current.settings)

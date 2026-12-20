@@ -767,3 +767,21 @@ def test_a_settings_edit_for_one_readout_keeps_its_note(tmp_path: Path) -> None:
     assert saved.settings_file.based_on == "lab"
     assert saved.settings_for("ratio").peak.span_level == 0.3
     assert saved.settings_for("light").peak == PeakSettings()
+
+
+def test_metadata_edits_reject_unknown_ids_and_fields(
+    manufactured_project: Project,
+) -> None:
+    draft = manufactured_project.draft
+    # A typo in a row or column must fail even if the new cell is blank.
+    with pytest.raises(ProjectError, match="recording IDs"):
+        draft.edit_metadata({"absent": {"date": ""}})
+    with pytest.raises(ProjectError, match="declared"):
+        draft.edit_metadata({"north": {"missing": ""}})
+    with pytest.raises(ProjectError, match="existing"):
+        draft.edit_metadata(remove_fields=("missing",))
+    for name in ("date", "invalid name"):
+        with pytest.raises(ProjectError, match="identifier"):
+            draft.edit_metadata(add_fields=(name,))
+    assert draft.edit_metadata({"north": {"animal": "A"}}) is draft
+    assert not draft.pending_changes()

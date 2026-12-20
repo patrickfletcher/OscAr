@@ -27,7 +27,9 @@ in other software. OscarKit's guides use the term in the first column.
 | Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. | |
 | Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation. | |
 | Cohort | The recordings you inspect together. The [Cohort tab](import.md#check-a-cohort) shows their windows, conditions and ROI counts. | |
-| Biological unit | The source of biological replication, such as one donor or one cell culture. Metadata can link several recordings to one unit. | |
+| Recording metadata | A set of named fields for each recording, such as donor ID, treatment group and batch. Each field has its own [column](import.md#enter-recording-metadata). | |
+| Biological unit | A biological source of interest, such as one donor or one culture. Its ID can link several recordings. | |
+| Experimental unit | The entity assigned independently to a treatment. The experimental design determines whether this is the biological unit. | |
 | Project | A folder that holds the samples, settings and curation decisions for one or more recordings. It reopens after the source file moves. | |
 
 ## Samples and segments

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -249,6 +249,59 @@ class Draft:
                 if metadata is None
                 else tuple(metadata.items()),
             )
+        )
+
+    def edit_metadata(
+        self,
+        updates: Mapping[str, Mapping[str, str]] | None = None,
+        *,
+        add_fields: Sequence[str] = (),
+        remove_fields: Sequence[str] = (),
+    ) -> Draft:
+        """Edit recording metadata across the project in one undoable step.
+
+        Parameters
+        ----------
+        updates
+            Recording IDs mapped to field names and text. An empty string
+            clears one value. Omitted cells keep their values.
+        add_fields
+            New field names to append. Each must be a distinct identifier.
+        remove_fields
+            Fields to remove together with their values for all recordings.
+
+        Returns
+        -------
+        Draft
+            The updated draft with the same selection.
+        """
+        updates = updates or {}
+        existing = self.metadata_fields
+        if isinstance(add_fields, str) or isinstance(remove_fields, str):
+            raise ProjectError("Supply a list or tuple of metadata fields.")
+        removed = set(remove_fields)
+        if (
+            len(removed) != len(remove_fields)
+            or removed - set(existing)
+            or removed.intersection(add_fields)
+        ):
+            raise ProjectError("Remove only existing fields, once each.")
+        fields = tuple(k for k in existing if k not in removed) + tuple(add_fields)
+        declared = set(fields)
+        if updates.keys() - {d.recording.recording_id for d in self.recordings}:
+            raise ProjectError("Use existing recording IDs for metadata edits.")
+        entries = []
+        for entry in self.recordings:
+            edits = updates.get(entry.recording.recording_id, {})
+            if edits.keys() - declared:
+                raise ProjectError("Use declared metadata fields for recording edits.")
+            if edits or removed:
+                values = {k: v for k, v in entry.metadata if k not in removed}
+                values.update(edits)
+                entry = replace(entry, metadata=tuple(values.items()))
+            entries.append(entry)
+        return self._edit(
+            replace(self._current, metadata_fields=fields, recordings=tuple(entries))
         )
 
     def set_roi_outlines(self, outlines: RoiOutlines | None) -> Draft:

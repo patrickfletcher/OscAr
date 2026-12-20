@@ -110,8 +110,7 @@ Keep the recording and condition tables usable before any measurement.
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Recording metadata | Add and remove fields and enter text by recording. Use one library edit and the project save review. Offer existing terms. | Change a repeated ID, retain a leading zero, clear a value and cancel a removal. Check counts, undo, save, reopen and export. |
-| Compare the design | Try grouping condition counts by one recording field and hiding columns locally. | Keep blanks, repeated windows and missing unit IDs visible. Check a design where treatment and batch coincide. |
+| Compare the design | Try grouping condition counts by one recording field. Keep the unit field independent. | Keep blanks, repeated windows and missing unit IDs visible. Check a design where treatment and batch coincide. |
 | Condition entry | Reuse the same term selection for window conditions. | Check the repeated sequence before and after excluding an exposure. Group by the exact label and keep window IDs. |
 
 ### Desktop spectra and availability

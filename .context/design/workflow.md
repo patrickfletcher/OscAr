@@ -87,8 +87,8 @@ installer depends on what stops a colleague from installing the wheel.
 
 | Scope | What it describes | Where to act on it |
 | --- | --- | --- |
-| Project | Readout declarations with source channels, labels and units; settings for each readout; declared metadata fields | **Project setup** defines these once. An acquired intensity and a derived readout can have different sources and units. For example, show a ratio of two excitation channels and a single-channel reporter with their recorded source identities. |
-| Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The [recording table](../../docs/import.md#check-a-cohort) shows declared metadata and missing values. Bulk editing remains a future task. |
+| Project | Readout declarations with source channels, labels and units; settings for each readout; declared metadata fields | Import establishes the readouts. **Edit metadata** declares recording fields. **Settings** applies across recordings. |
+| Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | [Enter recording metadata](../../docs/import.md#enter-recording-metadata) for one or more recordings. Check missing values in the recording table. |
 | Window | One interval of a recording, with its condition, inclusive bounds and notes | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
 | ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | Use the same ROI tree for every window. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
 | Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show each readout's trace, events, segments and reasons for unavailable values. Keep sample exclusions visible for the readout they affect. |
@@ -102,8 +102,8 @@ ROI in that window can leave its other windows and its siblings usable.
 ## Measuring many recordings
 
 The [working inspector](desktop.md#working-now) covers the trace tasks
-and a read-only cohort overview. Metadata editing and the feature table
-are [proposed views](desktop.md#proposed-views). A researcher can start
+and recording metadata. The [feature table](desktop.md#proposed-views)
+remains a proposal. A researcher can start
 with one recording, revisit any decision or resume a saved project
 without exporting.
 
@@ -254,8 +254,7 @@ occur and whether condition can be separated from order or batch.
 An ID count alone cannot identify the experimental unit or establish
 independent replication.
 
-Choose fixed effects, random effects, contrasts and exclusions for a
-specific question. A field has no permanent model role. A later view
+Choose fixed effects, random effects and contrasts for a specific question. A field has no permanent model role. A later view
 could read an existing fit for a saved export, including its formula,
 rows, contrast, estimate, interval and warnings. The project supplies
 the fitting code. [Scope](decisions.md#questions-with-a-later-trigger)
@@ -266,7 +265,7 @@ Use one grid for editing a set of recordings. Keep the recording ID visible
 and make only its metadata editable. A separate form per recording keeps
 the trace visible but makes differences between neighbors hard to check.
 Editing the overview directly competes with opening a trace and mixes
-counts with inputs. Start with an explicit editing dialog. Test whether
+counts with inputs. Use the [editing dialog](../../docs/import.md#enter-recording-metadata). Test whether
 switching between the dialog and traces costs more than it saves.
 
 Offer values already used in the same field as soon as one exists.
@@ -306,3 +305,8 @@ the design. None establishes a best threshold for this desktop.
   fewer keyboard actions but slower average entry with more assertive
   suggestions in mobile transcription. Test corrections and completion
   time on recording metadata before claiming a benefit.
+- [Chen, Hellerstein and Parikh, UIST (2010)](https://doi.org/10.1145/1866029.1866068).
+  The [study of six clerks](https://research.represent.org/publications/papers/uist10-adaptive_entry.pdf#page=7)
+  compared adaptive feedback on several kinds of fields. The accuracy
+  improvements on radio buttons did not generalize reliably to autocomplete
+  (Table 4). Keep alphabetical suggestions and test before ranking them.

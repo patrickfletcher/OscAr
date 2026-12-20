@@ -394,9 +394,13 @@ atomically: windows, inclusion decisions, sample exclusions, notes and
 settings. Generated outputs, such as exports, are reproducible from the other
 two and are never read back as inputs.
 
-The [Cohort tab](desktop.md#proposed-views) reads declared recording
-metadata and decisions from the draft. Its choice of a biological unit
-field has no effect on saved tables or exports.
+The [metadata editor](../../docs/import.md#enter-recording-metadata)
+calls `Draft.edit_metadata` once. It adds or removes project fields and
+updates text by recording ID. `Draft.pending_changes()` compares the
+field list even if every cell is blank. Values and field declarations use
+the existing project and export tables. The [Cohort tab](desktop.md#proposed-views)
+keeps visible columns and the choice of a biological unit separate from
+saved metadata.
 
 **Working layout.** Project tables use seconds and OscarKit's names. They
 carry no format version, and a project from an earlier development build is

@@ -78,6 +78,55 @@ def test_project_copy_and_dictionary_cover_every_table(
     assert len({r["settings_id"] for r in manifest["readouts"]}) == 2
 
 
+def test_edit_recording_metadata_without_changing_measurements(
+    manufactured_project: Project, tmp_path: Path
+) -> None:
+    # All four acquisitions have a date. Only west has excluded observations.
+    # Record IDs rather than row positions determine which two get the new group.
+    project = manufactured_project
+    before = project.draft.select_recording("south")
+    original = rows(project.export(tmp_path / "original") / "features.csv")
+    empty = before.edit_metadata(add_fields=("group",))
+    (schema,) = empty.pending_changes()
+    assert schema.recording_id is None
+    assert schema.after == "animal, date, culture_day, group"
+    edited = before.edit_metadata(
+        {"west": {"group": "001"}, "east": {"group": "001", "animal": ""}},
+        add_fields=("group",),
+        remove_fields=("date",),
+    )
+    assert edited.recording.recording_id == "south"
+    assert not edited.undo().dirty
+    assert edited.undo().recordings == before.recordings
+    assert edited.undo().redo().recordings == edited.recordings
+    assert {c.recording_id for c in edited.pending_changes() if c.field == "date"} == {
+        "north",
+        "east",
+        "south",
+        "west",
+    }
+    project.save(edited)
+    reopened = Project.open(project.path)
+    assert reopened.draft.metadata_fields == ("animal", "culture_day", "group")
+    assert reopened.draft.recordings == edited.recordings
+    assert not reopened.draft.pending_changes()
+    folder = reopened.export(tmp_path / "edited")
+    for table in ("features.csv", "inventory.csv"):
+        for row in rows(folder / table):
+            name = row["recording_id"]
+            assert row["metadata.group"] == ("001" if name in {"east", "west"} else "")
+            assert "metadata.date" not in row
+            assert (row["metadata.animal"] == "") == (name == "east")
+
+    # Compare every measured column, identity, status and exclusion reason.
+    def without_metadata(row: dict[str, str]) -> dict[str, str]:
+        return {k: v for k, v in row.items() if not k.startswith("metadata.")}
+
+    assert [without_metadata(r) for r in rows(folder / "features.csv")] == [
+        without_metadata(r) for r in original
+    ]
+
+
 def test_standalone_features_spectra_and_duplicate_keys(tmp_path: Path) -> None:
     # A 64-sample, 8 s sine at 1 s intervals has a peak at 1/8 Hz.
     t = np.arange(64, dtype=float)
