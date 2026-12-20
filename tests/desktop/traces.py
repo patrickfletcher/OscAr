@@ -213,13 +213,20 @@ def create_cohort_project(path: Path) -> Project:
         )
         if draft is None:
             draft = Draft.start(
-                rec, _settings(), project_id="practice", metadata_fields=("batch",)
+                rec,
+                _settings(),
+                project_id="practice",
+                metadata_fields=("donor", "batch"),
             )
         else:
             draft = draft.add_recording(rec).select_recording(name)
         if i < 25:
             draft = draft.set_recording(
-                include=True, metadata={"batch": str((i - 1) // 5 + 1)}
+                include=True,
+                metadata={
+                    "donor": f"D{(i + 1) // 2:02d}",
+                    "batch": str((i - 1) // 5 + 1),
+                },
             )
         for j in range(parents + 1, 4 * parents + 1):
             parent = (j - parents - 1) // 3 + 1
@@ -235,6 +242,8 @@ def create_cohort_project(path: Path) -> Project:
                 Window(
                     window_id=f"W{index + 1}",
                     condition=condition,
+                    include=not (i == 3 and index == 3),
+                    reason="Wash started early." if i == 3 and index == 3 else "",
                     start_s=720 * index + 30,
                     end_s=720 * (index + 1) - 30,
                 )

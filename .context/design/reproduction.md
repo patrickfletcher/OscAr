@@ -213,7 +213,7 @@ observation key). A partial or missing status names the
 | Source mapping | Requested and resolved columns, source rows, declared sampling interval and normalized array input | Done |
 | Settings | Shared project sections and per-readout processing, including distinct baseline corrections; normalized file round trips and identities | Done |
 | Curation | Window bounds and notes; inclusion at each scope with reasons; readout-specific sample exclusions; after-gap rules | Done. Includes the full-clock after-gap rule, all four inclusion scopes and the [manufactured project](../../tests/contracts/test_project.py). |
-| Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Done for the window condition and declared recording metadata in every observation table. Other labels are adopter fields. |
+| Labels and metadata | Window condition and its neighbours; biological unit; dates; ROI role | Done for the window condition and declared recording metadata in every observation table. Other labels are adopter fields. The [cohort overview](../../docs/import.md#check-a-cohort) groups existing labels for inspection. |
 | Review checklist | A project-specific working rule built on these measurements | Adopter |
 
 ## Converting a prototype project

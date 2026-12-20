@@ -83,7 +83,7 @@ installer depends on what stops a colleague from installing the wheel.
 | Scope | What it describes | Where to act on it |
 | --- | --- | --- |
 | Project | Readout declarations with source channels, labels and units; settings for each readout; declared metadata fields | **Project setup** defines these once. An acquired intensity and a derived readout can have different sources and units. For example, show a ratio of two excitation channels and a single-channel reporter with their recorded source identities. |
-| Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The project's recording table edits common metadata in bulk and shows missing values. Selecting a recording shows its actual exposure order and raw channels. |
+| Biological unit and recording | A recording holds one acquisition, with its time axis, gaps and protocol marks. Metadata can link several recordings to one biological unit, such as one donor or one cell culture. | The [recording table](../../docs/import.md#check-a-cohort) shows declared metadata and missing values. Bulk editing remains a future task. |
 | Window | One interval of a recording, with its condition, inclusive bounds and notes | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
 | ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | Use the same ROI tree for every window. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
 | Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show each readout's trace, events, segments and reasons for unavailable values. Keep sample exclusions visible for the readout they affect. |
@@ -96,10 +96,11 @@ ROI in that window can leave its other windows and its siblings usable.
 
 ## Measuring many recordings
 
-Treat this as a route through the proposed [views](desktop.md#layout).
-The [working inspector](desktop.md#working-now) already covers the trace
-tasks. A researcher can start with one recording, revisit any decision or
-resume a saved project without exporting.
+The [working inspector](desktop.md#working-now) covers the trace tasks
+and a read-only cohort overview. Metadata editing and the feature table
+are [proposed views](desktop.md#proposed-views). A researcher can start
+with one recording, revisit any decision or resume a saved project
+without exporting.
 
 1. **Check the inputs.** Start on a raw trace. Confirm the clock, source
    channels, units, gaps and protocol marks. For a project, check the
@@ -131,8 +132,8 @@ Neither route requires marking every ROI as inspected.
 
 ### Protocol order in recording metadata
 
-For the future cohort table, suggest condition labels already used in the
-project when a researcher names a window. Allow a new label. A window's ID
+A future window editor could suggest condition labels already used in
+the project and allow a new label. A window's ID
 keeps edits and results attached to the right interval when its condition
 changes.
 

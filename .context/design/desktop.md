@@ -27,6 +27,8 @@ improves. A control in an earlier inspector needs a task that justifies it.
 `oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
 sampling interval when a file's time steps have no single most common value.
 The [folder command](workflow.md#opening-a-recording) can open a cohort.
+The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
+and counts by condition from the current draft.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
 supplies matching boxes. The inspector shows the selected ROI across
 windows on linked raw and corrected plots
@@ -270,11 +272,22 @@ distinguish a local exclusion from one that spans a recording.
 
 ### Proposed views
 
-Start with three destinations for the [researcher's tasks](workflow.md#measuring-many-recordings).
-Only the trace workspace exists today. Keep the explorer and selection
-shared. Add a tab with its first working task.
+**Traces** opens first. Saved projects and sessions with multiple recordings
+share the explorer and selection with **Cohort**. Keep a standalone file
+on the trace without a tab bar. Add **Features** with its first working task.
 
-| View | Main question and scope | First useful screen |
+The [cohort summary](../../src/oscarkit/desktop/cohort.py) reads the draft.
+The unit field is a display choice for the open session. The prototype
+used a study-specific field. Here a metadata column can just as easily
+describe a batch, so leave the choice blank at first. Count known IDs
+exactly and report missing IDs separately. See the
+[guide](../../docs/import.md#check-a-cohort) for the counting rules.
+
+Switching to **Cohort** clears queued trace jobs. A running job can
+populate its cache. Restoring **Traces** requests measurements for the
+current selection and restores that recording's view.
+
+| View | Main question and scope | Task |
 | --- | --- | --- |
 | **Cohort** | Which recordings and biological units are present in the project? | One row per recording with missing metadata, [conditions in time order](workflow.md#protocol-order-in-recording-metadata), window count and separate counts of top-level and child ROIs. Show counts by condition and unit before measuring. Select a recording to inspect its raw trace. |
 | **Traces** | Which samples and settings produced one observation? | Open here, including for a single file. Keep raw samples and marks above corrected signals. Fit or overlay readouts and show the detector input and spectrum independently. Keep sample diagnostics, acquired channels and parent comparisons close to the trace. |

@@ -121,11 +121,10 @@ Keep the same explorer as the recording list grows. Try revisiting one
 child in two repeated exposures at laptop size. Check whether the numeric
 fields earn their space and whether the baseline shortcut is easy to find.
 
-The first project view to try is a read-only recording table. Count
-recordings, units, windows and ROI families directly from the draft.
-Check a missing field and a recording without marks. Before editing
-metadata, settle how to add recordings, reconcile their readouts and
-save edits across the project. Before adding the feature table, check
+Before editing metadata, settle how to add recordings and reconcile
+their readouts. Use the [recording table](../tests/desktop/README.md#check-the-recording-table)
+to decide how a project should identify biological units. Keep the
+existing project save and review. Before adding the feature table, check
 row identity, coverage, unavailable reasons and return to the selected
 trace against a saved export. Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.

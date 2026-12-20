@@ -394,6 +394,10 @@ atomically: windows, inclusion decisions, sample exclusions, notes and
 settings. Generated outputs, such as exports, are reproducible from the other
 two and are never read back as inputs.
 
+The [Cohort tab](desktop.md#proposed-views) reads declared recording
+metadata and decisions from the draft. Its choice of a biological unit
+field has no effect on saved tables or exports.
+
 **Working layout.** Project tables use seconds and OscarKit's names. They
 carry no format version, and a project from an earlier development build is
 disposable. An export copies the saved decisions and omits the raw files.

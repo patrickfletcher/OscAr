@@ -43,6 +43,36 @@ Experiment/
    Use **Open project…** to resume work there.
    [Check the protected copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
 
+## Check a cohort
+
+Open a saved project or several recording folders. Select **Cohort** beside
+**Traces**. Each row shows one recording, including any unsaved edits.
+The tables are read-only.
+
+1. Compare **Marks** with **Windows**. A recording without marks starts
+   with one window. Check the counts of top-level and child ROIs separately.
+2. Read **Conditions in time order**. **Unlabelled** means the window has
+   no condition. Hover over the sequence for window IDs and exclusion reasons.
+   An excluded window stays in the sequence.
+3. Check the recording metadata. A dash (—) marks a missing value.
+   If the project has metadata fields, choose the field that identifies
+   each **Biological unit**, such as a donor ID. Skip this step if no field
+   identifies a unit.
+4. Select a recording and choose **Show traces**. The explorer and both
+   tabs share the selection. Return to **Cohort** after a window edit to
+   check the new sequence.
+
+**By condition** counts all windows, including excluded windows and
+recordings. For example, **Low → High → Low** adds two **Low** windows and
+one recording to the **Low** row. Two recordings from the same donor
+contribute one known unit when you choose the donor field.
+**Missing IDs** counts recordings without a value in that field.
+OscarKit leaves them out of the unit count.
+
+The unit choice lasts until you open another project or recording.
+It changes only the counts on this screen. Use the saved project's export
+to check which observations contributed measurements.
+
 ## Choose the ROI and signal
 
 You can use a table from another acquisition program. It needs a time

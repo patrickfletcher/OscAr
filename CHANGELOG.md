@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Cohort](docs/import.md#check-a-cohort) shows one row per recording,
+  the conditions in time order and counts by condition. Choose a recording
+  metadata field to count distinct biological units. **Show traces**
+  returns to the selected recording, window and ROI.
+
 - [Save project](docs/getting-started.md#save-a-cohort-and-protect-the-original-files)
   shows pending changes across recordings and writes them in the background.
   Projects keep read-only copies of imported files in `raw/` and check

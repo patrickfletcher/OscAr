@@ -147,6 +147,25 @@ uv run oscarkit-inspect .scratch/inspector-cohort
    you can identify the target before editing. Close and reopen the
    project on the same computer to check selection recovery.
 
+### Check the recording table
+
+Use the same larger project. Choose **Cohort** with **Run-01**, W4 and
+R8 selected. Compare two readouts of each ROI with the counts in the
+[cohort tests](test_cohort.py).
+
+1. Check 25 recordings and 110 windows. The first 23 recordings each
+   have two **Low** windows. Run-03 excludes the second. The **Low** row
+   still counts 23 recordings and 46 windows.
+2. Choose **donor** for **Biological unit**. Each pair of consecutive
+   recordings shares a donor. The **Low** row counts 12 units.
+3. Select **Run-24**. It has no marks and one unlabelled window.
+   **Run-25** lacks both metadata values. Its five windows contribute
+   one missing donor ID to **Unlabelled**. Check the last row after
+   resizing to 960 by 620 pixels.
+4. Select **Run-01** in the explorer. Choose **Show traces**.
+   Check W4 and R8. Return to **Cohort** and check the donor choice.
+   Browsing and counting leave **Save project** disabled on a clean project.
+
 ## Open a repeatable project
 
 From the checkout, run these commands. Choose a new folder to keep any

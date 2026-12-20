@@ -149,6 +149,7 @@ class InspectorModel:
         self.positions: dict[str, Selection] = {}
         self.views: dict[str, RecordingView] = {}
         self.preferences = preferences or DisplayPreferences()
+        self.traces_visible = True
         self.selection = self._initial(draft)
         self.moving_bounds: tuple[float, float] | None = None
         self._refresh()
@@ -374,6 +375,12 @@ class InspectorModel:
             raise ValueError("Choose an available measurement.")
         return export_results(current.result, folder)
 
+    def show_traces(self, visible: bool) -> None:
+        """Suspend measurement requests while the researcher browses the cohort."""
+        if visible != self.traces_visible:
+            self.traces_visible = visible
+            self._refresh()
+
     def _refresh(self) -> None:
         self.moving_bounds = None
         self.analysis = (
@@ -383,9 +390,6 @@ class InspectorModel:
         )
         s = self.selection
         self.positions[s.recording_id] = s
-        pairs = [(s.window_id, s.roi_id)]
-        pairs.extend((s.window_id, roi) for roi in self.comparison_rois)
-        pairs.extend((w, s.roi_id) for w in self.windows if w != s.window_id)
         self._requests.clear()
         self._resolved = {
             r.key: self.analysis.settings_for(r.key) for r in self.draft.readouts
@@ -394,6 +398,14 @@ class InspectorModel:
             for readout, settings in self._resolved.items():
                 previous = self._baselines[readout]
                 self._baselines[readout] = previous.including(settings.baseline)
+        if not self.traces_visible:
+            # Drop queued work. A running job may still populate the cache.
+            self.compute.submit((), self.accept)
+            self._notify(ModelEvent())
+            return
+        pairs = [(s.window_id, s.roi_id)]
+        pairs.extend((s.window_id, roi) for roi in self.comparison_rois)
+        pairs.extend((w, s.roi_id) for w in self.windows if w != s.window_id)
         for window, roi in pairs:
             for spec in self.draft.readouts:
                 try:

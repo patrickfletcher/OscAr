@@ -26,6 +26,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Condition | A label for what the protocol applied during a window, such as a solution. It never changes a calculation. | Baseline period |
 | Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. | |
 | Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation. | |
+| Cohort | The recordings you inspect together. The [Cohort tab](import.md#check-a-cohort) shows their windows, conditions and ROI counts. | |
 | Biological unit | The source of biological replication, such as one donor or one cell culture. Metadata can link several recordings to one unit. | |
 | Project | A folder that holds the samples, settings and curation decisions for one or more recordings. It reopens after the source file moves. | |
 

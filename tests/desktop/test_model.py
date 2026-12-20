@@ -222,3 +222,21 @@ def test_readout_names_do_not_mask_an_export_choice() -> None:
         for k, label in (("A", "Ratio"), ("Ratio (A)", "Ratio (A)"))
     )
     assert readout_names(specs) == {"A": "A", "Ratio (A)": "Ratio (A)"}
+
+
+def test_browse_without_calculating_hidden_traces(
+    manufactured_project: Project,
+) -> None:
+    service = ManualCompute()
+    model = InspectorModel(manufactured_project.draft, compute=service)
+    running = service.queued[0]
+    model.show_traces(False)
+    model.select(recording_id="east", window_id="w2", roi_id="R3")
+    assert not service.queued
+    assert not model.wanted()
+    assert not service.accept(running.key, running.measure())
+    assert model.current is None
+    model.show_traces(True)
+    assert service.queued
+    assert all(job.key.observation.recording_id == "east" for job in service.queued)
+    assert not model.draft.dirty

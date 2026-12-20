@@ -11,6 +11,8 @@ request.
   row in Excel. [Inspect your first recording](docs/getting-started.md)
 - **Have your own file?** Open an original MetaFluor `.xls`, an edited
   ratio-only `.xlsx`, or a CSV. [Open a recording](docs/import.md)
+- **Working with several recordings?** Check conditions and biological
+  units together. [Check a cohort](docs/import.md#check-a-cohort)
 - **Interpreting a result?** Find out how a peak is confirmed, what each
   reported interval measures and why a cell can be blank. [Understand the peak measurements](docs/peaks.md)
 - **Comparing pulse amplitudes?** Choose original signal units or a fraction

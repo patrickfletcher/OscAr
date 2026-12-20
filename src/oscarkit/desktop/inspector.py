@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, override
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeyEvent, QKeySequence
 
 from oscarkit import Draft, Project, ProjectConflictError, create_example
@@ -31,6 +31,7 @@ from oscarkit.settings import (
 )
 
 from .bounds import BoundsEditor, Grips
+from .cohort_view import CohortView
 from .dialogs import edit_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
@@ -157,7 +158,15 @@ class Inspector(W.QMainWindow):
         self.explorer = Explorer()
         self.controls.addWidget(self.explorer)
         canvas = W.QWidget()
-        self.controls.addWidget(canvas)
+        self.tabs = W.QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.addTab(canvas, "Traces")
+        self.cohort = CohortView()
+        self.tabs.addTab(self.cohort, "Cohort")
+        self.cohort.selected.connect(self._select_recording)
+        self.cohort.inspect.connect(lambda: self.tabs.setCurrentIndex(0))
+        self.tabs.currentChanged.connect(self._change_tab)
+        self.controls.addWidget(self.tabs)
         self.controls.setStretchFactor(0, 0)
         self.controls.setStretchFactor(1, 1)
         self.controls.setSizes([238, 884])
@@ -181,6 +190,22 @@ class Inspector(W.QMainWindow):
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
         self._update_controls()
+
+    def _select_recording(self, name: str) -> None:
+        if self.model is not None:
+            self.model.select(recording_id=name)
+
+    def _change_tab(self, index: int) -> None:
+        model = self.model
+        if model is None:
+            return
+        if index != 0 and not self._finish_bounds():
+            self.tabs.setCurrentIndex(0)
+            return
+        # Leave the plotted recording and window in place. Returning to
+        # the same trace must not refit a manually zoomed active window.
+        self.summary.setVisible(index == 0)
+        model.show_traces(index == 0)
 
     def _view_tools(self) -> None:
         """Reuse the menu actions so shortcuts and buttons have one state."""
@@ -398,6 +423,10 @@ class Inspector(W.QMainWindow):
         self._remember_view()
         if self._unsubscribe:
             self._unsubscribe()
+        with QSignalBlocker(self.tabs):
+            self.tabs.setCurrentIndex(0)
+        self.summary.show()
+        self.cohort.reset(draft)
         self.model = InspectorModel(draft, project, self.compute)
         restore_display(self.model)
         self.view_menu.restore(self.model.preferences, len(draft.readouts))
@@ -528,6 +557,8 @@ class Inspector(W.QMainWindow):
         if self.model is None:
             return
         self.model.preferences = self.view_menu.preferences()
+        if not self.model.traces_visible:
+            return
         for plots in self.plots.values():
             plots.show_points(self.model)
         if self.overlay and not self.overlay.isHidden():
@@ -643,6 +674,18 @@ class Inspector(W.QMainWindow):
         self._arrivals.clear()
         model.moving_bounds = None
         s = model.selection
+        self.selection_caption.setText(self.explorer.display(model, self.plot_style))
+        self.bounds.display(model, model.window.start_s, model.window.end_s)
+        for key, group in self.baselines.items():
+            self._show_baseline(
+                group,
+                model.baseline_shortcuts(key),
+                model.analysis.settings_for(key).baseline,
+            )
+        if not model.traces_visible:
+            self.cohort.display(model.draft)
+            self._update_controls()
+            return
         switching = self._displayed != s.recording_id
         state = model.views.get(s.recording_id, RecordingView())
         if switching:
@@ -658,20 +701,12 @@ class Inspector(W.QMainWindow):
                 self.overlay.show_recording(model)
         for plots in self.plots.values():
             plots.setVisible(not overlay)
-        self.selection_caption.setText(self.explorer.display(model, self.plot_style))
         self._space_for_window = model.draft.unused_bounds() is not None
         self.add_window_button.setToolTip(
             "Add a window over unassigned samples"
             if self._space_for_window
             else "All samples belong to windows. Trim a window to free samples first."
         )
-        for key, group in self.baselines.items():
-            self._show_baseline(
-                group,
-                model.baseline_shortcuts(key),
-                model.analysis.settings_for(key).baseline,
-            )
-        self.bounds.display(model, model.window.start_s, model.window.end_s)
         for grips in self._grips:
             grips.show(model)
         first_frequency = None
@@ -774,8 +809,17 @@ class Inspector(W.QMainWindow):
         self.view_bar.setVisible(draft is not None)
         self.file_bar.setVisible(draft is None)
         self.panel_action.setEnabled(draft is not None)
-        self.view_menu.fit.setEnabled(draft is not None)
-        self.view_menu.follow.setEnabled(self.model is not None)
+        # A standalone file opens straight onto its traces.
+        cohort = draft is not None and (
+            self.project is not None
+            or len(draft.recordings) > 1
+            or bool(draft.metadata_fields)
+        )
+        self.tabs.setTabVisible(1, cohort)
+        self.tabs.tabBar().setVisible(cohort)
+        traces = self.model is not None and self.model.traces_visible
+        self.view_menu.fit.setEnabled(traces)
+        self.view_menu.follow.setEnabled(traces)
         self.save_action.setEnabled(
             draft is not None
             and not editing
