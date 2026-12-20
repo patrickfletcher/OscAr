@@ -140,7 +140,7 @@ class EventPointsDialog(W.QDialog):
 
     def __init__(self, actions: dict[str, QAction], parent: W.QWidget) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Event points")
+        self.setWindowTitle("Point types")
         layout = W.QVBoxLayout(self)
         label = W.QLabel()
         label.setWordWrap(True)

@@ -20,7 +20,7 @@ trace alongside the spectrum before assigning a period.
    Use [Measurement settings…](peaks.md#change-measurement-settings) to
    preview a different target range or band.
 
-With **Overlay readouts** on, both spectra share the frequency axis.
+With **Overlay** on, both spectra share the frequency axis.
 Read the solid line and circle on the left scale. Read the dash-dot line
 and diamond on the right scale. The density units and scales can differ.
 Compare peak frequencies directly. Check each scale before comparing heights.

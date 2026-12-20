@@ -21,8 +21,8 @@ above the traces too.
 | --- | --- |
 | Fit the traces, compare readouts or show event points | Toolbar or **View** |
 | Trim a window or exclude an ROI | Buttons above the plots |
-| Preview project settings | **Settings → Measurement settings…** or the **Settings…** button |
-| Choose which points to show | **Settings → Event points…** |
+| Preview project settings | **Measurement settings…** beside the tabs, or **Settings…** on a single file |
+| Choose which points to show | **Point types…** on the toolbar or under **Settings** |
 | Open, save or export | **File** |
 
 Each readout starts with its own plots. The upper plot shows the recorded samples.
@@ -74,7 +74,7 @@ your selection when the recording has matching boxes.
 | Top-level ROIs, or siblings of the selected child | Ctrl+Up or Ctrl+Down |
 | Recordings | Alt+Left or Alt+Right |
 
-Choose **Fit active** (Ctrl+9) to fit both axes to the selected window.
+Choose **Fit window** (Ctrl+9) to fit both axes to the selected window.
 The view follows the window as you move between exposures in this recording.
 **Fit all** (Ctrl+0) shows the full recording and stops following.
 The selected window stays the same. Each baseline, event and measurement
@@ -87,14 +87,14 @@ and siblings. The dashed gray trace is its parent. The corrected comparisons
 cover the selected window. For a top-level ROI, the upper plot shows other
 top-level ROIs.
 
-Choose **Overlay readouts** to compare timing on two independent scales.
+Choose **Overlay** to compare timing on two independent scales.
 Read the solid line on the left axis and the dash-dot line on the right.
 After baseline correction, each vertical axis centers on zero when fitted.
 **Lock overlay scales** holds the scales as you change ROIs.
 Both fit commands reset the scales even when locked.
 
 Use **Show points** to hide or restore all markers.
-Choose **Event points…** to select detectors, maxima, minima and crossings.
+Choose **Point types…** to select detectors, maxima, minima and crossings.
 Visible markers update immediately. Your layout and zoom stay in place.
 While markers are hidden, your choices apply the next time you show them.
 
@@ -132,6 +132,8 @@ The span runs from 138 s to 162 s, between the two retained neighbors.
 It takes a **Maximum bridge** of at least 24 s to join those runs.
 Find that setting under **Measurement settings… → Shared → Sampling**.
 The raw plot keeps the three values. The detector trace leaves them blank.
+Hover over the circle to check the observed duration of the whole segment.
+A segment lasting 240 s with this one bridge has 216 s of observed data.
 Cycles that cross the excluded span stay out of the summaries.
 
 Sample exclusions come from the project's saved rules. You can inspect
@@ -303,7 +305,7 @@ trace. The [glossary](glossary.md) defines the adaptive peak.
 
 A complete cycle runs from one confirmed trough to the next, with a confirmed
 peak in between. Its amplitude is the peak value minus the average of those
-two troughs. In **Event points…**, check **Upward crossings** and
+two troughs. In **Point types…**, check **Upward crossings** and
 **Downward crossings**. The extra points show where the signal crosses
 a chosen fraction of that amplitude above the troughs.
 The default is halfway up the pulse. A crossing time can fall between two

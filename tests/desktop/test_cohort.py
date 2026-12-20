@@ -154,7 +154,7 @@ def test_recording_table_shares_the_explorer_selection(
         assert not model.draft.dirty
         assert view.time_axis.viewRange()[0] == pytest.approx([120, 360])
 
-        # Even in Fit active, a manual zoom lasts until the window changes.
+        # Even with Fit window, a manual zoom lasts until the window changes.
         view.view_menu.follow.trigger()
         view.time_axis.setXRange(2100, 2400, padding=0)
         view.tabs.setCurrentIndex(1)

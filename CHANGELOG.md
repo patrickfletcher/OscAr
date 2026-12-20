@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- Open **Measurement settings…** beside the project tabs or use **Settings…**
+  on a single file. The [trace controls](docs/peaks.md#follow-one-roi-across-windows)
+  group **Fit all** with **Fit window** and **Show points** with **Point types…**.
+  Bridge tooltips now give the segment duration before and after subtracting bridged time.
+
 - [Check an interruption](docs/peaks.md#check-an-interruption) on the raw
   trace. See the selected segments, bridges and excluded spans for each
   readout. Hover over an excluded sample for its value and reason.
@@ -162,12 +167,12 @@ inspector that use the same calculation.
   when the selected columns do not match.
   A space or period before the extension no longer prevents opening a recording.
 
-- Compare a child ROI with its parent and siblings. **Fit active** (Ctrl+9)
+- Compare a child ROI with its parent and siblings. **Fit window** (Ctrl+9)
   follows the selected window. **Fit all** (Ctrl+0) restores the full trace.
   Both commands fit the vertical axes too. Separate readouts use solid lines.
   New views start with smooth line edges and reveal sample dots as you zoom.
 - Hover over a marker to inspect its sample and confirmation time.
-  **Show points** hides or restores markers. **Event points…** updates
+  **Show points** hides or restores markers. **Point types…** updates
   the visible markers on separate or overlaid traces. The layout, zoom,
   selected window and readout stay in place.
 - The inspector breaks lines at skipped sample times even with a longer

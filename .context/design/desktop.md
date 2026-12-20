@@ -277,22 +277,33 @@ distinguish a local exclusion from one that spans a recording.
   separately from event point visibility. Give the often used dialogs a
   toolbar action too. Keep saving and export under **File**.
 
-### Trace controls to try
+### Trace controls
 
-The current toolbar puts the project settings dialog beside display commands.
-The following placement is a proposal for the next layout review.
+**Measurement settings…** sits beside the tabs because it affects the project.
+The same action appears as **Settings…** in the toolbar when a file has no
+tabs. Keep it in the **Settings** menu in both layouts.
+[Adding a recording](../../docs/import.md#add-a-recording) reveals the tabs.
 
-| Scope | Proposed placement | Reason |
-| --- | --- | --- |
-| Project | **Measurement settings…** beside the tabs, at the right edge. Keep it on the right of the toolbar for a standalone file. | Its preview affects other recordings. Keep the action reachable from Cohort and free room on Traces. |
-| Display | Keep **Explorer** on the left. Group **Fit all** with **Follow window**, then overlay and panels, then **Show points** with **Point types…**. | **Fit active** follows later window changes. Name that behavior. Keep a direct toggle and a separate chooser with live updates. |
-| Curation | Keep the current second row. | A window or inclusion change edits the draft. Neither display group should alter those decisions. |
+Group **Fit all** with **Fit window** so both commands name the same action.
+Follow with overlay and panel choices, then **Show points** and **Point types…**.
+Keep the display row above the window edits. A visibility choice can change
+the marker count above a trace. The summary below still counts complete cycles.
 
-Check both file and project layouts at laptop width. Try hiding and restoring
-the explorer, following an ROI, and adjusting marker choices with overlay on.
-Changing the visible points changes the marker count above a trace. Test
-whether those counts belong in hover text when long protocols wrap. The
-summary below the plots counts complete cycles even when markers are hidden.
+### Selecting samples to exclude
+
+Plan **Sample exclusions…** under **Inclusion and notes**. Start by selecting
+a readout and a range on its raw trace. Snap to native sample times. Show
+the first and last included endpoints of the exclusion, sample count, affected
+windows and ROI scope before applying it. Default to the selected ROI.
+Require a reason. Make all ROIs an explicit choice. A sample rule belongs to
+the recording clock and can affect several windows. Keep the existing four
+inclusion choices separate because they affect every readout.
+
+Use `Draft.set_sample_exclusions` to edit or remove one rule and preserve
+the others, including rules after a gap. Show any overlapping reasons that
+still exclude the same samples. Keep boundary dragging separate from selecting
+samples. Verify preview, undo, save and reopen against the full-clock mask,
+the [segment display](../../docs/peaks.md#check-an-interruption) and the export.
 
 ### Proposed views
 
@@ -406,7 +417,7 @@ input has its own panel, move the last two layers there together.
 
 Every calculated window shows the selected ROI's enabled markers and detector
 input, also when a child ROI is selected. Each marker identifies its window.
-Inspect a point by hovering. Keep the selected window and ROI as the edit targets. **Show points** controls visibility. **Event points…**
+Inspect a point by hovering. Keep the selected window and ROI as the edit targets. **Show points** controls visibility. **Point types…**
 chooses which markers to draw, even while hidden. Apply choices live on
 both layouts. The prototype opens the separate readouts for this dialog.
 Here, preserve the layout and zoom so a researcher can compare the same
@@ -419,7 +430,7 @@ measured with zero events.
 
 Compare a child ROI with its parent and siblings. Compare top-level ROIs
 only on the raw trace. Each corrected comparison covers the active window.
-**Fit active** follows the selected window in each recording and scales
+**Fit window** follows the selected window in each recording and scales
 to the selected trace there. **Fit all** includes the visible comparisons
 without changing the selection. Center the overlay's baseline corrections
 on zero. Explicit fit commands override the scale lock.

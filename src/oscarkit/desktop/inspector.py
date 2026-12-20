@@ -184,6 +184,11 @@ class Inspector(W.QMainWindow):
         self.tabs.addTab(canvas, "Traces")
         self.cohort = CohortView()
         self.tabs.addTab(self.cohort, "Cohort")
+        self.project_settings = W.QPushButton(self.settings_action.text())
+        self.project_settings.setToolTip(self.settings_action.toolTip())
+        self.project_settings.clicked.connect(self.settings_action.trigger)
+        self.settings_action.enabledChanged.connect(self.project_settings.setEnabled)
+        self.tabs.setCornerWidget(self.project_settings)
         self.cohort.edit_metadata.clicked.connect(self.metadata_action.trigger)
         self.cohort.selected.connect(self._select_recording)
         self.cohort.inspect.connect(lambda: self.tabs.setCurrentIndex(0))
@@ -243,6 +248,10 @@ class Inspector(W.QMainWindow):
         bar = self.view_bar
         bar.setMovable(False)
         bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        bar.setStyleSheet(
+            "QToolBar { spacing: 1px }"
+            "QToolBar::separator { background: palette(mid); margin: 4px; width: 1px }"
+        )
         self.view_menu.addSeparator()
         self.panel_action = self.view_menu.addAction("Explorer")
         self.panel_action.setCheckable(True)
@@ -269,8 +278,7 @@ class Inspector(W.QMainWindow):
         bar.addSeparator()
         self.point_toggle = toggle("events")
         bar.addAction(self.view_menu.show_points)
-        bar.addSeparator()
-        bar.addAction(self.settings_action)
+        self._settings_separator = bar.addSeparator()
 
     def _toggle_panel(self, visible: bool) -> None:
         """Preserve the current task when expanding the plotting area."""
@@ -884,6 +892,15 @@ class Inspector(W.QMainWindow):
         )
         self.tabs.setTabVisible(1, cohort)
         self.tabs.tabBar().setVisible(cohort)
+        # The menu action stays available from either tab. A single file has
+        # no tab bar, so give the same command a compact toolbar button there.
+        self.project_settings.setVisible(cohort)
+        standalone = draft is not None and not cohort
+        self._settings_separator.setVisible(standalone)
+        if standalone and self.settings_action not in self.view_bar.actions():
+            self.view_bar.addAction(self.settings_action)
+        elif not standalone and self.settings_action in self.view_bar.actions():
+            self.view_bar.removeAction(self.settings_action)
         traces = self.model is not None and self.model.traces_visible
         self.view_menu.fit.setEnabled(traces)
         self.view_menu.follow.setEnabled(traces)

@@ -87,8 +87,7 @@ from the prototype's working code
 **Next task**: Show [plateau states](roadmap.md#desktop-spectra-and-availability)
 on demand. Explain unavailable measurements on the trace before counting
 them across recordings in [Diagnostics](design/desktop.md#proposed-views).
-Review the proposed [trace controls](design/desktop.md#trace-controls-to-try)
-before moving them. Keep design counts in **Cohort**.
+Keep design counts in **Cohort**.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

@@ -54,6 +54,8 @@ Experiment/
 3. Confirm a unique recording ID. Change it if another acquisition has the same filename.
    The explorer selects the new recording. Check its windows and add any [ROI outlines](#locate-an-roi).
    Its metadata starts blank.
+   If you started with one file, the **Traces** and **Cohort** tabs now appear.
+   **Measurement settings…** moves beside them.
 4. Use **Undo** to remove the addition or **Save project** to keep it.
    The project uses the same settings for the added recording.
 

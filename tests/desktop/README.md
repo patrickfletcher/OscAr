@@ -38,7 +38,7 @@ Remove-Item Env:QT_QPA_PLATFORM
 
 For a report, give the example, starting selection and view, action,
 expected result and observed result. For example, in **comparison** on
-R3 in A, opening **Event points…** switched an overlay to separate plots.
+R3 in A, opening the point chooser switched an overlay to separate plots.
 It should have kept the overlay. Leave private recordings out of reports.
 
 ## Examples
@@ -62,7 +62,7 @@ uv run python -m tests.desktop.traces --segments .scratch/inspector-segments
 uv run oscarkit-inspect .scratch/inspector-segments
 ```
 
-1. Select W1 and R1. Choose **Fit active**. The ratio excludes 14 of
+1. Select W1 and R1. Choose **Fit window**. The ratio excludes 14 of
    93 samples. The first segment lasts from 60 s to 300 s. Hover over
    its line. Subtracting the 24 s bridge leaves 216 s observed.
 2. Hover over the circle. The excluded values cover 144 s to 156 s.
@@ -70,7 +70,7 @@ uv run oscarkit-inspect .scratch/inspector-segments
    300 s to 354 s. Only ratio excludes the first sample after the gap.
    The longer exclusion spans 444 s to 510 s. Only intensity lacks a
    value at 564 s.
-3. Choose **Overlay readouts**. Change **Maximum bridge** from 24 s
+3. Choose **Overlay**. Change **Maximum bridge** from 24 s
    to 23 s in **Measurement settings… → Shared**. Expect four selected
    ratio segments and three intensity segments. **Cancel** restores
    the bridge. Check R2 for stale crosses, then return to R1.
@@ -261,15 +261,15 @@ baseline and a smoothed detector input. The settings exercise the display.
    Choose **Subtract constant**. Reopen the submenu.
    Choose **Anchored filter, subtract** again. The corrected trace returns.
    Intensity still uses fractional change.
-3. Turn on **Overlay readouts**. Open **Event points…** and enable
+3. Turn on **Overlay**. Open **Point types…** and enable
    **Upward crossings**. The points appear on both traces in the overlay.
    Turn **Show points** off and on. The same crossings return.
    Hover over an intensity crossing in B. Check B, R3 and intensity in the
    tooltip. Clicking the point leaves A and R3 selected.
-4. Close **Event points**. Press Ctrl+9, then Ctrl+Right. The view fits A,
+4. Close **Point types**. Press Ctrl+9, then Ctrl+Right. The view fits A,
    then B, keeping R3. Press Ctrl+0. The full recording returns with B
    still selected. Only the selected ROI has corrected traces in both windows.
-5. Turn off **Overlay readouts**. In **controls**, choose **long** and
+5. Turn off **Overlay**. In **controls**, choose **long** and
    **R1**. A sine wave repeats every 240 s.
    The source clock jumps from 354 s to 366 s. Zoom in and check
    that the line breaks. This step is within the analysis gap limit of 60 s.

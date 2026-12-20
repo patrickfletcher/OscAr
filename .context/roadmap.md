@@ -111,6 +111,7 @@ Show what was analyzed, what was not and why, and export from the desktop.
 | --- | --- | --- |
 | Plateau states | Show high, low and unknown on demand along the detector input. Distinguish a censored end from a transition. Avoid adding a toolbar button for each layer. | Compare boundaries and censoring with `states.csv` on a manufactured interrupted trace. Check both layouts. Zooming must not turn a clipped edge into a transition. |
 | Unavailable values | Explain blank results in place. Distinguish the number of visible markers from complete cycles and usable crossing intervals. | On flat and interrupted traces, trace each explanation to a returned status. Distinguish pending, failed, excluded, unavailable and zero events. |
+| Sample exclusions | [Select samples](design/desktop.md#selecting-samples-to-exclude) under **Inclusion and notes**. Require a reason and support restoring samples. | Check readout, ROI and window scope, overlapping rules, undo, save, reopen and export on the interrupted example. |
 | Background export | Move the existing CSV export to its own thread pool. Identify the saved revision or single recording being exported and report failures. | Compare the files with a direct export of the same inputs. Navigate during export. The desktop responds at least as quickly as the prototype on a project of similar size. |
 | Feature workbook | With the `excel` extra, let the library also write `features.xlsx` on request. Give every string cell type `s`. Otherwise openpyxl stores leading `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. |
 
@@ -119,14 +120,15 @@ Show what was analyzed, what was not and why, and export from the desktop.
 Review the [proposed views](design/desktop.md#proposed-views) with the
 [larger example](../tests/desktop/README.md#browse-a-larger-project).
 Keep the same explorer as the recording list grows. Try revisiting one
-child in two repeated exposures at laptop size. Compare the proposed
-[trace controls](design/desktop.md#trace-controls-to-try) with the current
-ones while switching between display changes and project settings.
+child in two repeated exposures at laptop size.
 
-Use [sample inspection](../docs/peaks.md#check-an-interruption) to decide
-whether the desktop needs a sample exclusion editor. Each rule covers a
-readout on the recording clock and can specify an ROI. The four inclusion
-choices affect every readout. Keep these decisions separate.
+Review the [trace controls](design/desktop.md#trace-controls) for clutter
+once the diagnostic layers and sample editor work. Keep the segment strip
+for now. Compare the current automatic display with an optional **Show
+diagnostics** control, including starting with it off. Check whether users
+still notice exclusions, find their reasons and distinguish visible markers
+from complete cycles. Try moving marker totals to hover text on long protocols.
+Keep these display preferences independent of measurement and curation.
 
 Use the [matrix](../tests/desktop/README.md#compare-the-design)
 to decide whether to save a biological unit designation. Revisit

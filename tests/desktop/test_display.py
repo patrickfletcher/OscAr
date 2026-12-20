@@ -413,7 +413,15 @@ def test_view_toolbar_and_hidden_explorer_keep_the_same_edit_target(
     assert "The measurement is available" not in view.summary.text()
     assert not view.file_bar.isVisible()
     menu = view.view_menu
-    assert view.settings_action in view.view_bar.actions()
+    assert view.settings_action not in view.view_bar.actions()
+    assert view.tabs.cornerWidget() is view.project_settings
+    assert view.project_settings.isVisible()
+    assert view.project_settings.text() == "Measurement settings…"
+    assert menu.follow.text() == "Fit window"
+    assert menu.show_points.text() == "Point types…"
+    assert menu.show_points.iconText() == "Point types…"
+    assert menu.options["events"].text() == "Show points"
+    assert menu.options["overlay"].iconText() == "Overlay"
     assert view.settings_action in view.settings_menu.actions()
     assert menu.show_points in view.settings_menu.actions()
     assert set(view.baselines) == {"ratio", "intensity"}

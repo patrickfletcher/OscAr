@@ -365,6 +365,7 @@ def test_overlay_tracks_support_and_clears_old_exclusions(tmp_path: Path) -> Non
         QApplication.sendEvent(strip, event)
         assert "Bridge · 138 s to 162 s" in QToolTip.text()
         assert "3 excluded samples" in QToolTip.text()
+        assert "240 s total - 24 s bridged = 216 s observed" in QToolTip.text()
         QToolTip.hideText()
         assert "Segment break" in strip.tip_at(position(564), strip.height() - 1)
         assert "Segment 2" in strip.tip_at(position(564), 1)
@@ -383,6 +384,9 @@ def test_overlay_tracks_support_and_clears_old_exclusions(tmp_path: Path) -> Non
         next(a for a in view.view_menu._units.actions() if a.data() == "min").trigger()
         app.processEvents()
         assert "Bridge · 2.3 min to 2.7 min" in strip.tip_at(position(150), 1)
+        assert "4 min total - 0.4 min bridged = 3.6 min observed" in strip.tip_at(
+            position(150), 1
+        )
 
         # Dropping the bridge limit below 24 s splits the first segment.
         settings = model.draft.settings_file

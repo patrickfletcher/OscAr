@@ -14,7 +14,7 @@ to find one peak, then check its time against the exported Excel-readable table.
 3. Choose **View → Time unit → s**. The axis changes from minutes to seconds.
 4. Select **W2** under **Windows** and **R1** under **ROIs**.
    Look for **ratio** below the plots. Leave the baseline at **None**.
-5. Choose **Event points…**. Check **Upward crossings** and **Downward crossings**.
+5. Choose **Point types…**. Check **Upward crossings** and **Downward crossings**.
    Choose **Close**.
 6. In the lower plot, hover over the maximum at **315 s**.
    Check for **Sample 20** and a ratio of 7. The detector confirms

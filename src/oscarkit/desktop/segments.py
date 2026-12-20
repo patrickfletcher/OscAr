@@ -96,7 +96,7 @@ def segment_guide(
                 f"{name}\nOutside selected segments · {selection}",
             )
         )
-        bridges = set()
+        bridges = {}
         for i, segment in enumerate(support.segments):
             if i:
                 left = support.segments[i - 1].end_s
@@ -110,11 +110,19 @@ def segment_guide(
                     )
                 )
             reference = " · reference" if i == support.reference_segment else ""
+            duration = segment.end_s - segment.start_s
+            observed = time_text(segment.observed_duration_s, unit)
+            timing = f"{observed} observed"
+            if len(segment.runs) > 1:
+                bridged = time_text(duration - segment.observed_duration_s, unit)
+                timing = (
+                    f"{time_text(duration, unit)} total - {bridged} bridged"
+                    f" = {observed} observed"
+                )
             tip = (
                 f"{name}\nSegment {i}{reference} · "
                 f"{interval(segment.start_s, segment.end_s)}\n"
-                f"{time_text(segment.observed_duration_s, unit)} observed · "
-                f"{selection}"
+                f"{timing}\n{selection}"
             )
             for start, stop in segment.runs:
                 intervals.append(
@@ -127,11 +135,11 @@ def segment_guide(
                 )
             # A bridgeable span outside the selected segments joins no selected runs.
             for (_, stop), (start, _) in pairwise(segment.runs):
-                bridges.add((stop, start - 1))
+                bridges[stop, start - 1] = f"Segment {i} · {timing}"
 
         for span in support.excluded_spans:
             first, last = span.first_excluded, span.last_excluded
-            joined = (first, last) in bridges
+            joined = bridges.get((first, last))
             label = "Bridge" if joined else "Excluded span"
             count = last - first + 1
             what = "sample" if count == 1 else "samples"
@@ -145,7 +153,7 @@ def segment_guide(
                 f"\n{count} excluded {what} · {excluded}"
             )
             if joined:
-                tip += "\nOne segment. The excluded time does not count as observed."
+                tip += f"\n{joined}"
             elif span.bridgeable:
                 tip += "\nOutside the selected segments."
             intervals.append(
@@ -164,8 +172,8 @@ def segment_guide(
                             float(t[j]),
                             float(values[j]),
                             f"Sample {native} · {time_text(t[j], unit)} · "
-                            f"{values[j]:.6g} {obs.unit}\n{tip}\n"
-                            f"{reasons_for(native, native + 1)}",
+                            f"{values[j]:.6g} {obs.unit}\n{name}\n"
+                            f"Excluded · {reasons_for(native, native + 1)}",
                         )
                     )
     return SegmentGuide(tuple(intervals), tuple(points), interrupted)

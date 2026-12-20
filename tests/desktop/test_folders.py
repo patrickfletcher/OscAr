@@ -211,6 +211,72 @@ def test_folder_import_reports_clock_resets_and_catches_broken_excel(
         view.close()
 
 
+def test_add_recording_from_a_single_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Two separate acquisitions have matching channels. Adding the second
+    # reveals the project tabs before the first save. Undo returns to one file.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+    from tests.desktop.saving import confirm_save
+
+    from oscarkit.desktop import Inspector
+
+    app = W.QApplication.instance() or W.QApplication([])
+    first, _ = write_roi_pair(tmp_path / "first")
+    second, _ = write_roi_pair(tmp_path / "second", reverse=True)
+    destination = tmp_path / "project"
+    monkeypatch.setattr(W.QFileDialog, "getOpenFileName", lambda *_: (str(second), ""))
+    monkeypatch.setattr(
+        W.QFileDialog, "getSaveFileName", lambda *_: (str(destination), "")
+    )
+    monkeypatch.setattr(W.QInputDialog, "getText", lambda *a, **kw: ("Later", True))
+    monkeypatch.setattr(
+        W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
+    )
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_path(first)
+        view.show()
+        view.resize(1140, 730)
+        app.processEvents()
+        assert view.add_recording_action.isEnabled()
+        assert not view.tabs.tabBar().isVisible()
+        assert not view.project_settings.isVisible()
+        assert view.settings_action in view.view_bar.actions()
+        view.add_recording_action.trigger()
+        app.processEvents()
+        assert view.project is None
+        assert view.project_settings.isVisible()
+        assert view.tabs.tabBar().isVisible()
+        assert view.settings_action not in view.view_bar.actions()
+        view.tabs.setCurrentIndex(1)
+        assert view.cohort.recordings.rowCount() == 2
+        view.project_settings.click()
+        assert view.settings_dialog is not None
+        assert not view.project_settings.isEnabled()
+        view.settings_dialog.reject()
+        assert view.project_settings.isEnabled()
+        assert view.tabs.currentIndex() == 1
+        view.undo_action.trigger()
+        assert view.tabs.currentIndex() == 0
+        assert view.settings_action in view.view_bar.actions()
+        assert not view.project_settings.isVisible()
+        view.redo_action.trigger()
+        assert view.project_settings.isVisible()
+        confirm_save()
+        assert view.save_project()
+        reopened = Project.open(destination).draft
+        assert [r.recording.recording_id for r in reopened.recordings] == [
+            first.stem,
+            "Later",
+        ]
+    finally:
+        view.close()
+
+
 def test_add_recording_to_a_saved_project(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, manufactured_project: Project
 ) -> None:
