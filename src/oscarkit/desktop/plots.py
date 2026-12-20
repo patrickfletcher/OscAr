@@ -14,6 +14,7 @@ from oscarkit.results import ObservationResult
 
 from .guides import TraceGuides
 from .model import InspectorModel
+from .plateau_strip import PlateauRow, PlateauStrip, PlateauWindow
 from .points import Point, event_point_tooltip, event_points
 from .preferences import TIME_UNITS, status_text
 from .segment_strip import ExcludedMarkers, SegmentStrip
@@ -119,6 +120,10 @@ def time_axes(
     if raw.getAxis("bottom").style["showValues"]:
         raw.getAxis("bottom").setStyle(showValues=False)
     detector.setVisible(visible)
+    # Reserve room for the bottom time axis even without a spectrum. The
+    # scroll area can then shrink without clipping the vertical labels.
+    corrected.setMinimumHeight(90 if visible else 128)
+    detector.setMinimumHeight(128)
     ticks = corrected.getAxis("bottom")
     if ticks.style["showValues"] == visible:
         ticks.setStyle(showValues=not visible)
@@ -215,6 +220,10 @@ class ReadoutPlots(W.QWidget):
         layout.addWidget(self.strip)
         layout.addWidget(self.corrected, 1)
         layout.addWidget(self.detector, 1)
+        # The last visible time plot carries the detector input in either layout.
+        self.states: PlateauRow = ()
+        self.plateau = PlateauStrip(self.raw, style, index)
+        layout.addWidget(self.plateau)
         self.excluded_samples = ExcludedMarkers(style)
         self.raw.addItem(self.excluded_samples, ignoreBounds=True)
         self.raw.setLabel("left", f"Raw ({spec.unit})", color=style.foreground)
@@ -310,10 +319,6 @@ class ReadoutPlots(W.QWidget):
         if self.spectrum is not None:
             self.spectrum.caption.setVisible(show)
             self.spectrum.plot.setVisible(show)
-            # The last time plot also needs space for its ticks and axis title.
-            last = self.detector if "separate" in layers else self.corrected
-            for plot in (self.corrected, self.detector):
-                plot.setMinimumHeight(128 if show and plot is last else 90)
         self.detector_line.setVisible("detector" in layers and "separate" not in layers)
         self.baseline.setVisible("baseline" in layers)
         gap = model.analysis.settings_for(self.spec.key).sampling.max_gap_intervals
@@ -369,8 +374,8 @@ class ReadoutPlots(W.QWidget):
         self.guides.draw(model)
         self._update_samples()
 
-    def show_points(self, model: InspectorModel) -> list[ObservationResult]:
-        """Refresh point layers and counts from the current window results."""
+    def show_annotations(self, model: InspectorModel) -> list[ObservationResult]:
+        """Refresh markers, counts and states from the current window results."""
         s = model.selection
         key = self.spec.key
         results: list[ObservationResult] = []
@@ -415,15 +420,21 @@ class ReadoutPlots(W.QWidget):
             name += f" · parent {parent} dashed"
         self.title.setText(f"{name}   |   " + "    ".join(labels))
         self.markers.draw(self.points)
+        show = "states" in model.preferences.layers
+        self.states = (
+            tuple(PlateauWindow.from_result(r, model.time_unit) for r in results)
+            if show
+            else ()
+        )
+        self.plateau.display((self.states,), show)
         return results
 
     def show_results(self, model: InspectorModel) -> None:
         """Rebuild derived curves only from measurements for the current inputs."""
-        results = self.show_points(model)
+        results = self.show_annotations(model)
         self.support = segment_guide(model.draft, results, model.time_unit, self.gap_s)
         self.excluded_samples.draw(self.support)
-        gap = "<br>" if "spectrum" in model.preferences.layers else " "
-        unit = f"{gap}({results[0].baseline.unit})" if results else ""
+        unit = f"<br>({results[0].baseline.unit})" if results else ""
         for plot, role in (
             (self.corrected, "Corrected signal"),
             (self.detector, "Detector input"),

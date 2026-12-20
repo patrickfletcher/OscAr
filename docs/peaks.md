@@ -23,6 +23,7 @@ above the traces too.
 | Trim a window or exclude an ROI | Buttons above the plots |
 | Preview project settings | **Measurement settings…** beside the tabs, or **Settings…** on a single file |
 | Choose which points to show | **Point types…** on the toolbar or under **Settings** |
+| Check when the plateau detector classified the signal as high or low | **View → Plateau states** |
 | Open, save or export | **File** |
 
 Each readout starts with its own plots. The upper plot shows the recorded samples.
@@ -109,6 +110,27 @@ ROI you selected.
 
 OscarKit remembers display choices for each saved project on your computer.
 Changing **View** leaves the project's measurements and export settings alone.
+
+### Inspect plateau states
+
+Choose **View → Plateau states** to see the plateau detector's decisions over time.
+The display starts off. It works even with **Show points** off.
+Look below the corrected signal or below **Detector panel** if you opened it.
+In **Overlay**, read the **Left** and **Right** rows separately.
+
+| What you see | What it means |
+| --- | --- |
+| Upper or lower line | The detector classified the signal as high or low. |
+| Vertical step | The detector measured a transition between known states. |
+| Dotted middle line | The signal started between thresholds. The state remains unknown until a crossing. |
+| Open circle | The boundary is uncertain (censored). A segment edge, an excluded span or an unknown starting state can cause this. |
+| Blank | The detector reports no state here. Select the window and check its status below the plots. |
+
+If the measurement finished without any states, hover over the blank row for the reason.
+Hover over a state to read its original times, even after zooming.
+Only complete states contribute to the mean high or low [state width](glossary.md).
+Known portions of censored states still count toward high-state occupancy.
+Check the times and both censoring flags in `states.csv`.
 
 ### Check an interruption
 
@@ -371,7 +393,7 @@ selected trace under its settings. They cannot establish the biological
 cause of a pulse or its absence.
 
 Columns that start with `plateau_` come from the plateau detector. It measures
-high and low states on the same detector input. The [glossary](glossary.md)
+[high and low states](#inspect-plateau-states) on the same detector input. The [glossary](glossary.md)
 defines its terms and each landmark measure.
 
 ## Optional Python measurement

@@ -100,7 +100,7 @@ class DisplayMenu(W.QMenu):
     """Use each checkable action as the single source for its controls."""
 
     changed = Signal()
-    points_changed = Signal()
+    annotations_changed = Signal()
 
     def __init__(self, parent: W.QWidget) -> None:
         super().__init__("View", parent)
@@ -121,10 +121,14 @@ class DisplayMenu(W.QMenu):
         self._option(self, "lock", "Lock overlay scales")
         self._option(self, "separate", "Separate detector input panel")
         self.options["separate"].setIconText("Detector panel")
+        self._option(self, "states", "Plateau states", annotations=True)
+        self.options["states"].setToolTip(
+            "Show high, low and unknown states below the detector input"
+        )
         self._option(self, "spectrum", "Reference spectrum")
         self.options["spectrum"].setIconText("Spectrum")
         self.addSeparator()
-        self._option(self, "events", "Show points", points=True)
+        self._option(self, "events", "Show points", annotations=True)
         self.show_points = self.addAction("Point types…")
         self.show_points.setIconText(self.show_points.text())
         self.show_points.setToolTip("Choose which event points to show")
@@ -138,7 +142,7 @@ class DisplayMenu(W.QMenu):
             ("down", "Downward crossings"),
             ("censored", "Censored points"),
         ):
-            self._option(layers, key, label, points=True)
+            self._option(layers, key, label, annotations=True)
         self._option(self, "context", "Context ROIs")
         self._option(self, "baseline", "Fitted baseline")
         self._option(self, "detector", "Filtered detector input")
@@ -163,16 +167,18 @@ class DisplayMenu(W.QMenu):
         self.dialog.activateWindow()
 
     def _option(
-        self, menu: W.QMenu, key: str, text: str, *, points: bool = False
+        self, menu: W.QMenu, key: str, text: str, *, annotations: bool = False
     ) -> None:
         action = menu.addAction(text)
         self.options[key] = action
         action.setCheckable(True)
-        action.toggled.connect(self._change_points if points else self._change)
+        action.toggled.connect(
+            self._change_annotations if annotations else self._change
+        )
 
-    def _change_points(self) -> None:
+    def _change_annotations(self) -> None:
         if not self._loading:
-            self.points_changed.emit()
+            self.annotations_changed.emit()
 
     def _change(self) -> None:
         if not self._loading:

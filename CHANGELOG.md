@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- Choose **View → Plateau states** to [inspect high, low and unknown states](docs/peaks.md#inspect-plateau-states).
+  Open circles identify censored boundaries. The display starts off and
+  works independently of **Show points**.
+
 - Open **Measurement settings…** beside the project tabs or use **Settings…**
   on a single file. The [trace controls](docs/peaks.md#follow-one-roi-across-windows)
   group **Fit all** with **Fit window** and **Show points** with **Point types…**.

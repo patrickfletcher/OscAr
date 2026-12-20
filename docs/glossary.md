@@ -78,11 +78,11 @@ in other software. OscarKit's guides use the term in the first column.
 | Trough level | For a peak cycle, the mean of its two bounding minima. For a plateau cycle, its lowest value. | Baseline, in the MATLAB OscAr toolbox |
 | Amplitude | A cycle's maximum minus its trough level, in signal units. A sine wave of amplitude A, in the signal-processing sense, gives 2A. | Height, peak-to-trough amplitude |
 | Confirmation time | For a peak, the time of the later sample that completes a sufficient reversal. The peak time is when the signal reached its maximum. | |
-| Censored | Cut off by the start or end of a segment. A censored maximum, minimum or state stays visible but cannot bound a complete cycle. | Censored edge |
+| Censored | An event or state boundary that the detector cannot fully establish. A segment edge, an exclusion or an unknown starting state can limit what the detector observes. | Censored edge |
 | Cycle | A peak cycle runs from one confirmed minimum to the next, with exactly one confirmed maximum between them. A plateau cycle runs from one upward crossing to the next, with exactly one downward crossing between them. | |
 | Rejected cycle | A cycle that overlaps an excluded span. `cycles.csv` lists it with status `crosses_exclusion`, and no summary uses it. | |
-| High, low and unknown states | The plateau detector's states. A trace that starts between the thresholds is in the unknown state until its first crossing. | Active and silent phases |
-| State width | The duration of a complete high or low state. | |
+| High, low and unknown states | The [plateau detector's states](peaks.md#inspect-plateau-states). A segment that starts between thresholds has an unknown state until its first crossing. | Active and silent phases |
+| State width | The duration of a complete high or low state. A censored boundary leaves the full width unknown. | |
 | Supplementary point | The first maximum and minimum of each accepted plateau cycle, listed in `points.csv`. They are not counted as events. | |
 | High-state occupancy | High-state time divided by known high-plus-low time, under the plateau thresholds. Censored states count. `plateau_high_state_occupancy_lower` and `_upper` give its value if all unknown analyzed time were low or high. | Known-state occupancy; plateau fraction; duty cycle |
 

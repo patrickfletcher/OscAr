@@ -109,7 +109,6 @@ Show what was analyzed, what was not and why, and export from the desktop.
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Plateau states | Show high, low and unknown on demand along the detector input. Distinguish a censored end from a transition. Avoid adding a toolbar button for each layer. | Compare boundaries and censoring with `states.csv` on a manufactured interrupted trace. Check both layouts. Zooming must not turn a clipped edge into a transition. |
 | Unavailable values | Explain blank results in place. Distinguish the number of visible markers from complete cycles and usable crossing intervals. | On flat and interrupted traces, trace each explanation to a returned status. Distinguish pending, failed, excluded, unavailable and zero events. |
 | Sample exclusions | [Select samples](design/desktop.md#selecting-samples-to-exclude) under **Inclusion and notes**. Require a reason and support restoring samples. | Check readout, ROI and window scope, overlapping rules, undo, save, reopen and export on the interrupted example. |
 | Background export | Move the existing CSV export to its own thread pool. Identify the saved revision or single recording being exported and report failures. | Compare the files with a direct export of the same inputs. Navigate during export. The desktop responds at least as quickly as the prototype on a project of similar size. |

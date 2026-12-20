@@ -41,7 +41,8 @@ windows and trims either edge by dragging, typing or stepping a sample.
 It edits inclusion and notes at all four scopes, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
 chosen result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
-include a two-readout overlay, both detectors' event layers, tooltips,
+include a two-readout overlay, both detectors' event layers, optional
+[plateau states](../../docs/peaks.md#inspect-plateau-states), tooltips,
 keyboard navigation and local preferences. The optional
 [reference spectrum](../../docs/spectrum.md#check-the-selected-window)
 shows the selected window's search range, named bands and spectral peak.
@@ -423,6 +424,18 @@ both layouts. The prototype opens the separate readouts for this dialog.
 Here, preserve the layout and zoom so a researcher can compare the same
 interval with and without markers. In the overlay, color links each point
 to its vertical axis. Shape distinguishes detector and event kind.
+
+The prototype offers plateau event points. The inspector also shows
+the intervals between them on request. Put **Plateau states** under
+**View** to keep the toolbar compact. A state is an interval, so it
+remains visible when the researcher hides the points. Keep it below the
+last time plot and give each readout its own row in the overlay.
+
+Use returned state times and censoring flags. Connect only consecutive
+uncensored edges within a segment. An unknown interval, an excluded span
+and a missing result have different meanings. Clip the drawing at the
+viewport, leaving state widths and boundaries intact.
+[Check a bridge and an unknown state](../../tests/desktop/README.md#inspect-plateau-states).
 
 After an edit, clear the affected layers and restore them from calculations that
 match the edit. Explain an empty window where it appears: pending, failed, or

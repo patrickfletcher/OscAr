@@ -161,7 +161,7 @@ class Inspector(W.QMainWindow):
         self._display_section = self.settings_menu.addSection("Display only")
         self.settings_menu.addAction(self.view_menu.show_points)
         self.view_menu.changed.connect(self._display_changed)
-        self.view_menu.points_changed.connect(self._points_changed)
+        self.view_menu.annotations_changed.connect(self._annotations_changed)
         self.view_menu.fit.triggered.connect(lambda: self._fit_view(active=False))
         self.view_menu.follow.triggered.connect(lambda: self._fit_view(active=True))
         self.overlay: ReadoutOverlay | None = None
@@ -620,17 +620,19 @@ class Inspector(W.QMainWindow):
             return self.overlay.raw.plot
         return next(iter(self.plots.values())).raw
 
-    def _points_changed(self) -> None:
-        """Refresh just the markers, leaving zoom, selection and draft alone."""
+    def _annotations_changed(self) -> None:
+        """Refresh markers and states, leaving zoom, selection and draft alone."""
         if self.model is None:
             return
         self.model.preferences = self.view_menu.preferences()
         if not self.model.traces_visible:
             return
         for plots in self.plots.values():
-            plots.show_points(self.model)
+            plots.show_annotations(self.model)
         if self.overlay and not self.overlay.isHidden():
-            self.overlay.show_points(tuple(self.plots.values()))
+            self.overlay.show_annotations(
+                tuple(self.plots.values()), self.model.preferences.layers
+            )
 
     def _display_changed(self) -> None:
         if self.model is None:

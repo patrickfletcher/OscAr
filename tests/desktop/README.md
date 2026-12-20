@@ -13,6 +13,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 | Open the [marked workbook](#open-the-marked-workbook) | Resolve one missed sample and two protocol marks | Preserve worksheet rows, coincident samples and missing values on reopen | [Import and re-import](test_inspector.py) |
 | Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
 | [Inspect an interruption](#inspect-an-interruption) | Change the bridge limit and revert | Raw samples, exclusion reasons and native times persist. The selected runs follow the preview. | [Trace views](test_views.py) and [export comparison](../integration/test_inspector_export.py) |
+| [Inspect plateau states](#inspect-plateau-states) | Show both readouts, hide points and zoom | State times, high and low levels, unknown intervals, censored boundaries and breaks | [Known transitions](test_views.py) and [state export](../integration/test_inspector_export.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
 | Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
 | Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check mark permission on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
@@ -80,6 +81,22 @@ uv run oscarkit-inspect .scratch/inspector-segments
 On 20 December 2026 the [export comparison](../integration/test_inspector_export.py)
 matched both readouts' displayed runs to `segments.csv` and all three ratio
 spans to the manifest, including the first window's ten-sample offset.
+
+## Inspect plateau states
+
+Use the [interrupted recording](#inspect-an-interruption) with its saved settings.
+
+1. Select W1 and R1. Choose **Fit window**, then **View → Plateau states**.
+   The ratio enters the high state at 120 s. It stops at 138 s and
+   resumes at 162 s. Open circles face the gap. Neither piece supplies a
+   complete high-state width.
+2. Choose **Overlay** and turn off **Show points**. The states stay visible.
+   At 564 s the right row has a gap. The left row stays low.
+3. Zoom around 360 s. The ratio starts between the thresholds. Its dotted
+   unknown interval ends just after 360 s. Check the two open circles.
+   Zoom into a complete low state and check that its reported times stay fixed.
+4. Open **Detector panel**. Both rows follow that panel. Compare each row
+   with `states.csv` by readout, ROI, window and segment.
 
 ## Check ROI positions
 

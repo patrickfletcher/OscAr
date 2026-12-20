@@ -23,6 +23,92 @@ from oscarkit import (
 from oscarkit.io import ColumnMapping, load_column_mapping
 
 
+def test_plateau_display_matches_export_across_interruptions(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    # R1's ratio crosses up at 120 s and stays high on both sides of a
+    # 24 s bridge. The intensity alone has a missing sample at 564 s.
+    project = create_segment_project(tmp_path / "interrupted")
+    folder = project.export(tmp_path / "results")
+    with (folder / "states.csv").open(encoding="utf-8-sig") as stream:
+        rows = list(csv.DictReader(stream))
+    app = QApplication.instance() or QApplication([])
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        view.show()
+        view.view_menu.options["states"].setChecked(True)
+        app.processEvents()
+        for key, plots in view.plots.items():
+            assert plots.plateau.isVisible()
+            (windows,) = plots.plateau.guides
+            expected = [
+                (
+                    r["window_id"],
+                    int(r["segment"]),
+                    r["state"],
+                    float(r["start_s"]),
+                    float(r["end_s"]),
+                    r["left_censored"] == "true",
+                    r["right_censored"] == "true",
+                )
+                for r in rows
+                if r["roi_id"] == "R1" and r["readout_key"] == key
+            ]
+            assert [
+                (
+                    w.key.window_id,
+                    s.segment,
+                    s.state,
+                    s.start_s,
+                    s.end_s,
+                    s.left_censored,
+                    s.right_censored,
+                )
+                for w in windows
+                for s in w.states
+            ] == expected
+
+        ratio, intensity = (view.plots[k].states for k in ("ratio", "intensity"))
+        before, after = ratio[0].states[2:4]
+        assert before.state == after.state == "high"
+        assert before.right_censored
+        assert after.left_censored
+        assert (before.start_s, before.end_s, after.start_s) == (120, 138, 162)
+        assert any(s.start_s < 564 < s.end_s for s in ratio[0].states)
+        assert not any(s.start_s < 564 < s.end_s for s in intensity[0].states)
+
+        view.view_menu.options["events"].setChecked(False)
+        view.view_menu.options["separate"].setChecked(True)
+        view.overlay_button.click()
+        app.processEvents()
+        overlay = view.overlay
+        assert overlay is not None
+        assert overlay.plateau.isVisible()
+        assert overlay.plateau.guides == (ratio, intensity)
+        assert overlay.detector.plot.height() >= 128
+        assert "<br>" in overlay.corrected.plot.getAxis("right").labelText
+        assert overlay.detector.plot.geometry().bottom() < overlay.plateau.y()
+        assert all(not source.points for source in view.plots.values())
+        assert view.draft is not None
+        assert not view.draft.dirty
+        view._preview_bounds(90, 600)
+        assert overlay.plateau.guides == (ratio[1:], intensity[1:])
+        assert view.model is not None
+        view.model.trim(60, 660)
+        assert overlay.plateau.guides == (ratio, intensity)
+        view.model.select(roi_id="R2")
+        assert all(w.key.roi_id == "R2" for g in overlay.plateau.guides for w in g)
+    finally:
+        view.close()
+
+
 def test_segments_match_native_runs_and_exclusion_records(tmp_path: Path) -> None:
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")

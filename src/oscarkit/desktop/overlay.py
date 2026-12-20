@@ -7,6 +7,7 @@ from PySide6 import QtWidgets as W
 
 from .guides import TraceGuides
 from .model import InspectorModel
+from .plateau_strip import PlateauStrip
 from .plots import Bounds, EventMarkers, ReadoutPlots, fit_curves_y, panel, time_axes
 from .segment_strip import ExcludedMarkers, SegmentStrip
 from .spectrum import SpectrumPanel
@@ -144,6 +145,8 @@ class ReadoutOverlay(W.QWidget):
             layout.addWidget(axis.plot, 1)
             if axis is self.raw:
                 layout.addWidget(self.strip)
+        self.plateau = PlateauStrip(self.raw.plot, style)
+        layout.addWidget(self.plateau)
 
     def show_recording(self, model: InspectorModel) -> None:
         """Update shared bounds before a drag or a pending measurement."""
@@ -170,12 +173,14 @@ class ReadoutOverlay(W.QWidget):
                 spectrum.caption.setVisible(show)
             if show:
                 self.spectra[0].frequency_axis(model)
-            last = self.detector if separate else self.corrected
-            for axis in (self.corrected, self.detector):
-                axis.plot.setMinimumHeight(128 if show and axis is last else 90)
 
-    def show_points(self, sources: tuple[ReadoutPlots, ...]) -> None:
-        """Show the selected events once, on their detector input."""
+    def show_annotations(
+        self, sources: tuple[ReadoutPlots, ...], layers: frozenset[str]
+    ) -> None:
+        """Follow each detector input with its own markers and states."""
+        self.plateau.display(
+            tuple(source.states for source in sources), "states" in layers
+        )
         active = self.corrected if self.detector.plot.isHidden() else self.detector
         for axis in (self.corrected, self.detector):
             for markers, source in zip(axis.markers, sources, strict=True):
@@ -189,7 +194,7 @@ class ReadoutOverlay(W.QWidget):
         first, second = sources
         for markers, source in zip(self.excluded_samples, sources, strict=True):
             markers.draw(source.support)
-        self.show_points(sources)
+        self.show_annotations(sources, layers)
         self.caption.setText(
             f"Left axis · {first.name} (solid)      Right axis · "
             f"{second.name} (dash-dot)     |     Independent scales"

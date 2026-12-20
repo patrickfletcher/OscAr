@@ -15,6 +15,114 @@ from tests.desktop.traces import create_segment_project, create_trace_project
 from oscarkit import Draft, ExcludedTimeSpan, Project, ProjectMeasurement, Recording
 from oscarkit.desktop.model import Request, SynchronousCompute
 from oscarkit.desktop.segments import segment_guide
+from oscarkit.settings import PlateauSettings, ReadoutSettings
+
+
+def test_plateau_states_follow_measured_edges_not_the_viewport(tmp_path: Path) -> None:
+    # Samples at 1 and 2 s rise from 0.5 to 1. The first crossing at
+    # 1.5 s starts from unknown. Later unit steps cross at 4.75 and 6.75 s.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QToolTip
+
+    from oscarkit.desktop import Inspector
+
+    rec = Recording.from_arrays(
+        range(9),
+        {"a": {"R1": [0.5, 0.5, 1, 1, 1, 0, 0, 1, 1], "R2": [1] * 9}},
+        recording_id="steps",
+    )
+    settings = ReadoutSettings(
+        plateau=PlateauSettings(
+            threshold_method="absolute", up_threshold=0.75, down_threshold=0.25
+        )
+    )
+    project = Project.create(tmp_path / "states", Draft.start(rec, settings))
+    app = QApplication.instance() or QApplication([])
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        model = view.model
+        assert model is not None
+        view.show()
+        view.resize(960, 620)
+        view.view_menu.follow.trigger()
+        view.time_axis.setXRange(-0.5, 8.5, padding=0)
+        app.processEvents()
+        plot = view.plots["a"]
+        strip = plot.plateau
+        assert strip.isHidden()
+        assert plot.strip.isHidden()
+        result = view.result
+        assert result is not None
+        action = view.view_menu.options["states"]
+        assert action in view.view_menu.actions()
+        assert action not in view.view_bar.actions()
+        action.trigger()
+        app.processEvents()
+        assert strip.isVisible()
+        assert view.result is result
+        np.testing.assert_allclose(view.time_axis.viewRange()[0], [-0.5, 8.5])
+        ((window,),) = strip.guides
+        assert [
+            (s.state, s.start_s, s.end_s, s.left_censored, s.right_censored)
+            for s in window.states
+        ] == [
+            ("unknown", 0, 1.5, True, True),
+            ("high", 1.5, 4.75, True, False),
+            ("low", 4.75, 6.75, False, False),
+            ("high", 6.75, 8, False, True),
+        ]
+
+        def x(t: float) -> int:
+            return round(
+                float(plot.corrected.getViewBox().mapViewToScene(QPointF(t, 0)).x())
+            )
+
+        mid = strip.height() // 2
+        assert "Unknown · 0 s to 1.5 s" in strip.tip_at(x(1), mid)
+        assert "Start uncertain" in strip.tip_at(x(1.5), 1)
+        assert "State width · 2 s" in strip.tip_at(x(5), mid)
+        assert "End uncertain" in strip.tip_at(x(7), mid)
+        # The censored first crossing has two open ends. Only a measured
+        # high-to-low transition connects the two levels through the middle.
+        image = strip.grab().toImage().scaled(strip.size())
+        background = image.pixelColor(x(3), mid)
+        assert image.pixelColor(x(1.5), mid) == background
+        assert image.pixelColor(x(4.75), mid) != background
+        view.time_axis.setXRange(5, 6, padding=0)
+        app.processEvents()
+        assert "Low · 4.75 s to 6.75 s" in strip.tip_at(x(5.5), mid)
+        assert "State width · 2 s" in strip.tip_at(x(5.5), mid)
+        # Fit all changes the time underneath a stationary pointer.
+        pos = QPoint(x(5.5), mid)
+        event = QHelpEvent(QEvent.Type.ToolTip, pos, strip.mapToGlobal(pos))
+        QApplication.sendEvent(strip, event)
+        assert "Low · 4.75 s to 6.75 s" in QToolTip.text()
+        QTest.keyClick(view, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
+        QTest.qWait(500)
+        assert "Low · 4.75 s to 6.75 s" not in QToolTip.text()
+        assert "High" in strip.tip_at(pos.x(), mid)
+        model.select(roi_id="R2")
+        app.processEvents()
+        assert "Both ends uncertain" in strip.tip_at(x(5.5), mid)
+        # Relative thresholds leave the flat control without states. This
+        # differs from an explicitly measured unknown interval.
+        base = model.draft.settings_file
+        model.preview_settings(base.with_readout("a", ReadoutSettings()))
+        assert not strip.guides[0][0].states
+        assert "No plateau states" in strip.tip_at(x(5.5), mid)
+        model.preview_settings(None)
+        assert "High · 0 s to 8 s" in strip.tip_at(x(5.5), mid)
+        action.trigger()
+        assert strip.isHidden()
+        assert not model.draft.dirty
+    finally:
+        view.close()
 
 
 def test_bridge_requires_selected_neighbors_and_reasons_follow_samples(
