@@ -109,7 +109,6 @@ Show what was analyzed, what was not and why, and export from the desktop.
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Unavailable values | Explain blank results in place. Distinguish the number of visible markers from complete cycles and usable crossing intervals. | On flat and interrupted traces, trace each explanation to a returned status. Distinguish pending, failed, excluded, unavailable and zero events. |
 | Sample exclusions | [Select samples](design/desktop.md#selecting-samples-to-exclude) under **Inclusion and notes**. Require a reason and support restoring samples. | Check readout, ROI and window scope, overlapping rules, undo, save, reopen and export on the interrupted example. |
 | Background export | Move the existing CSV export to its own thread pool. Identify the saved revision or single recording being exported and report failures. | Compare the files with a direct export of the same inputs. Navigate during export. The desktop responds at least as quickly as the prototype on a project of similar size. |
 | Feature workbook | With the `excel` extra, let the library also write `features.xlsx` on request. Give every string cell type `s`. Otherwise openpyxl stores leading `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. |
@@ -122,12 +121,10 @@ Keep the same explorer as the recording list grows. Try revisiting one
 child in two repeated exposures at laptop size.
 
 Review the [trace controls](design/desktop.md#trace-controls) for clutter
-once the diagnostic layers and sample editor work. Keep the segment strip
-for now. Compare the current automatic display with an optional **Show
-diagnostics** control, including starting with it off. Check whether users
-still notice exclusions, find their reasons and distinguish visible markers
-from complete cycles. Try moving marker totals to hover text on long protocols.
-Keep these display preferences independent of measurement and curation.
+after the complete workflow works. Check whether users notice exclusions
+with the optional layers off, find their reasons and distinguish visible
+markers from complete cycles. Try moving marker totals to hover text on
+long protocols. Keep frequent actions on the view and fine choices in menus.
 
 Use the [matrix](../tests/desktop/README.md#compare-the-design)
 to decide whether to save a biological unit designation. Revisit

@@ -202,6 +202,10 @@ class ReadoutPlots(W.QWidget):
         self.index = index
         self.title = W.QLabel()
         self.title.setTextFormat(Qt.TextFormat.PlainText)
+        self.title.setToolTip(
+            "Counts follow Show points and Point types. Markers can come from "
+            "either detector. Hiding a point leaves the measurements unchanged."
+        )
         self.title.setWordWrap(True)
         self.title.setStyleSheet("font-weight: 600; padding: 3px")
         layout = W.QVBoxLayout(self)
@@ -420,6 +424,16 @@ class ReadoutPlots(W.QWidget):
             name += f" · parent {parent} dashed"
         self.title.setText(f"{name}   |   " + "    ".join(labels))
         self.markers.draw(self.points)
+        layers = model.preferences.layers
+        self.support = (
+            segment_guide(
+                model.draft, results, model.time_unit, markers="exclusions" in layers
+            )
+            if {"segments", "exclusions"} & layers
+            else SegmentGuide()
+        )
+        self.excluded_samples.draw(self.support)
+        self.strip.display((self.support,), "segments" in layers)
         show = "states" in model.preferences.layers
         self.states = (
             tuple(PlateauWindow.from_result(r, model.time_unit) for r in results)
@@ -432,8 +446,6 @@ class ReadoutPlots(W.QWidget):
     def show_results(self, model: InspectorModel) -> None:
         """Rebuild derived curves only from measurements for the current inputs."""
         results = self.show_annotations(model)
-        self.support = segment_guide(model.draft, results, model.time_unit, self.gap_s)
-        self.excluded_samples.draw(self.support)
         unit = f"<br>({results[0].baseline.unit})" if results else ""
         for plot, role in (
             (self.corrected, "Corrected signal"),

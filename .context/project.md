@@ -84,10 +84,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Explain [unavailable measurements](roadmap.md#desktop-spectra-and-availability)
-on the trace. Distinguish visible markers, complete cycles and usable
-crossing intervals before counting results across recordings in
-[Diagnostics](design/desktop.md#proposed-views). Keep design counts in **Cohort**.
+**Next task**: [Select samples to exclude](design/desktop.md#selecting-samples-to-exclude)
+and restore them under **Inclusion and notes**. Then finish
+[desktop export](roadmap.md#desktop-spectra-and-availability).
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

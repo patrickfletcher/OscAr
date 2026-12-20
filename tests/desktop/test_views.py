@@ -150,7 +150,7 @@ def test_bridge_requires_selected_neighbors_and_reasons_follow_samples(
     result = draft.measure("W1", "R1", "a").result
     assert result is not None
     assert result.support.excluded_spans[0].bridgeable
-    guide = segment_guide(draft, [result], "s", 1.5)
+    guide = segment_guide(draft, [result], "s")
     assert [(b.kind, b.start_s, b.end_s) for b in guide.intervals] == [
         ("window", 3, 18),
         ("run", 11, 17),
@@ -373,6 +373,8 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
         assert len(result.prepared.segments) == 1
         assert len(result.prepared.segments[0].runs) == 1
         plots = view.plots["ratio"]
+        assert plots.strip.isHidden()
+        view.view_menu.options["segments"].trigger()
         assert plots.strip.isVisible()
         assert any(
             b.kind == "run" and (b.start_s, b.end_s) == (60, 1500)
@@ -423,6 +425,10 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
         flat = view.result
         assert flat is not None
         assert flat.peak.n_events == 0
+        assert (
+            "0 events · 0 complete cycles · 0 crossing intervals" in view.summary.text()
+        )
+        assert "signal range at or below minimum" in view.summary.text()
     finally:
         view.close()
 
@@ -454,7 +460,27 @@ def test_overlay_tracks_support_and_clears_old_exclusions(tmp_path: Path) -> Non
         app.processEvents()
         strip = overlay.strip
         ratio = view.plots["ratio"]
+        assert strip.isHidden()
+        assert not overlay.excluded_samples[0].points().size
+        assert "14 excluded" in view.summary.text()
+        assert "need two adjacent cycles" in view.summary.text()
+        initial, bounds = view.result, list(view.time_axis.viewRange()[0])
+        for key in ("segments", "exclusions"):
+            assert view.view_menu.options[key] not in view.view_bar.actions()
+        view.view_menu.options["segments"].trigger()
         assert strip.isVisible()
+        assert not overlay.excluded_samples[0].points().size
+        view.view_menu.options["exclusions"].trigger()
+        view.view_menu.options["segments"].trigger()
+        view.point_toggle.click()
+        assert strip.isHidden()
+        assert not ratio.points
+        assert overlay.excluded_samples[0].points().size == 14
+        assert view.result is initial
+        np.testing.assert_allclose(view.time_axis.viewRange()[0], bounds)
+        assert not model.draft.dirty
+        view.view_menu.options["segments"].trigger()
+        view.point_toggle.click()
         assert strip.guides == (ratio.support, view.plots["intensity"].support)
         first, second = overlay.excluded_samples
         assert first.getViewBox() is overlay.raw.views[0]
@@ -527,6 +553,20 @@ def test_overlay_tracks_support_and_clears_old_exclusions(tmp_path: Path) -> Non
         assert model.selection.roi_id == "R2"
         QTest.qWait(500)  # Qt delays hiding the tooltip.
         assert "Brief flare" not in QToolTip.text()
+        # A gap separates the peak cycles. The plateau detector still has
+        # one usable interval on the 120 s wave, below the requested two.
+        details = view.summary.toolTip()
+        assert "ROI R1" not in details
+        heading, peak, plateau = details.split("\n\n")[0].splitlines()
+        assert "ROI R2" in heading
+        assert "Peak" in peak
+        assert "2 complete cycles" in peak
+        assert "0 crossing intervals" in peak
+        assert "break" in peak
+        assert "Plateau" in plateau
+        assert "1 crossing interval" in plateau
+        assert "mean 2 min" in plateau
+        assert "1 consecutive, 2 required" in plateau
         assert not first.points().size
         assert not any(b.kind == "bridge" for b in strip.guides[0].intervals)
         assert not model.draft.dirty

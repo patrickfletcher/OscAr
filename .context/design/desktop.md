@@ -344,6 +344,18 @@ their current inputs have been measured. Browser filters never change export
 membership. Keep [metadata edits](workflow.md#entering-recording-metadata)
 separate from the session's column visibility, grouping and unit choice.
 
+Try one shared set of results for the saved revision. Use the same planned
+observations and calculations as export without requiring a file export.
+Start with mean crossing interval for one detector and readout. In
+**Diagnostics**, show planned, excluded, unavailable and available counts
+by condition. Within available rows, show how many meet the minimum number
+of adjacent intervals. A short run can still give a mean. Keep distinct and
+paired unit counts separate from row counts. Show which IDs contributed.
+Selecting a count should open those exact rows in **Features**, including
+excluded rows when requested. Keep recording, window, ROI and readout visible
+beside the value, unit and reason. Preserve that selection through a visit to
+**Traces**. Do not pool parent and child ROIs by default.
+
 ### Optional ROI map
 
 Start with top-level ROIs. Expand a parent to choose a child. The shortcut
@@ -456,9 +468,12 @@ show a bridge. An exclusion after a gap can start before the window.
 Resolve its reason with the library's full-clock mask. A changed reason can reuse a
 calculation with an identical mask.
 
-Show the strip below the raw plot when a readout has a display break,
-missing support or multiple segments. Keep readouts aligned and give each
-its own row in the overlay. Preserve the strip height during a drag and
+Keep the segment strip and excluded sample markers independent under
+**View**, both initially off. Keep the exclusion count visible and leave
+event points independent. Show the selected window's peak counts and
+crossing interval below the plots. Give both detectors' counts and reasons
+on hover. Keep readouts aligned and give each its own row in the overlay.
+Preserve the strip height during a drag and
 clear the moving window's results. Scroll the plot stack when the axes
 and captions need more height. The controls stay visible.
 [Check the samples and export](../../tests/desktop/README.md#inspect-an-interruption)

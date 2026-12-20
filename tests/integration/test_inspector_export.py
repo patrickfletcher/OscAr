@@ -130,6 +130,8 @@ def test_segments_match_native_runs_and_exclusion_records(tmp_path: Path) -> Non
     view = Inspector(SynchronousCompute())
     try:
         assert view.open_project(project.path)
+        view.view_menu.options["exclusions"].trigger()
+        view.view_menu.options["segments"].trigger()
         plots = view.plots["ratio"]
         assert "14 excluded" in view.summary.text()
         assert view.result is not None

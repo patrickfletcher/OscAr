@@ -178,6 +178,9 @@ class ReadoutOverlay(W.QWidget):
         self, sources: tuple[ReadoutPlots, ...], layers: frozenset[str]
     ) -> None:
         """Follow each detector input with its own markers and states."""
+        self.strip.display(tuple(s.support for s in sources), "segments" in layers)
+        for markers, source in zip(self.excluded_samples, sources, strict=True):
+            markers.draw(source.support)
         self.plateau.display(
             tuple(source.states for source in sources), "states" in layers
         )
@@ -192,8 +195,6 @@ class ReadoutOverlay(W.QWidget):
     def draw(self, sources: tuple[ReadoutPlots, ...], layers: frozenset[str]) -> None:
         """Clear pending results, preserving both vertical scales when locked."""
         first, second = sources
-        for markers, source in zip(self.excluded_samples, sources, strict=True):
-            markers.draw(source.support)
         self.show_annotations(sources, layers)
         self.caption.setText(
             f"Left axis · {first.name} (solid)      Right axis · "

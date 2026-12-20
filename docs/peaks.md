@@ -94,7 +94,7 @@ After baseline correction, each vertical axis centers on zero when fitted.
 **Lock overlay scales** holds the scales as you change ROIs.
 Both fit commands reset the scales even when locked.
 
-Use **Show points** to hide or restore all markers.
+Use **Show points** to hide or restore event markers.
 Choose **Point types…** to select detectors, maxima, minima and crossings.
 Visible markers update immediately. Your layout and zoom stay in place.
 While markers are hidden, your choices apply the next time you show them.
@@ -102,6 +102,12 @@ While markers are hidden, your choices apply the next time you show them.
 In the overlay, each marker matches its trace and vertical axis in color.
 Separate plots show a marker count for each window above the traces.
 The summary below the plots reports the peak detector's measurements.
+Hover over the summary to check both detectors for the selected window.
+Changing the visible points leaves the measurements alone.
+Several markers can belong to one cycle.
+Two complete cycles separated by a break give zero usable crossing intervals.
+The mean then stays blank. A mean based on too few consecutive intervals
+appears with the number required.
 
 Hover over a point to see its window, ROI, sample, time, threshold and cycle.
 **Cycle unassigned** means the detector assigned no cycle number to that point.
@@ -134,7 +140,9 @@ Check the times and both censoring flags in `states.csv`.
 
 ### Check an interruption
 
-When a trace has interruptions, look below the raw plot.
+Choose **View → Segment strip** to check interruptions below the raw plot.
+Choose **View → Excluded sample markers** to find excluded samples on the raw trace.
+Both start off. The summary still reports how many samples you excluded.
 **Segments** shows the samples selected for the detectors.
 In the overlay, read the **Left axis** and **Right axis** rows separately.
 Hover over a line or symbol for times and details.

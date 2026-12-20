@@ -64,7 +64,9 @@ uv run oscarkit-inspect .scratch/inspector-segments
 ```
 
 1. Select W1 and R1. Choose **Fit window**. The ratio excludes 14 of
-   93 samples. The first segment lasts from 60 s to 300 s. Hover over
+   93 samples. Choose **View → Segment strip** and **View → Excluded sample markers**.
+   Clear **Show points**. The crosses remain. The first segment lasts
+   from 60 s to 300 s. Hover over
    its line. Subtracting the 24 s bridge leaves 216 s observed.
 2. Hover over the circle. The excluded values cover 144 s to 156 s.
    The retained neighbors are at 138 s and 162 s. The clock skips from
@@ -74,7 +76,11 @@ uv run oscarkit-inspect .scratch/inspector-segments
 3. Choose **Overlay**. Change **Maximum bridge** from 24 s
    to 23 s in **Measurement settings… → Shared**. Expect four selected
    ratio segments and three intensity segments. **Cancel** restores
-   the bridge. Check R2 for stale crosses, then return to R1.
+   the bridge. Check R2 for stale crosses. The ratio has two complete
+   cycles separated by a break and zero crossing intervals. Hover over
+   the summary. The plateau detector gives one 120 s interval.
+   The mean is available even though two adjacent intervals were requested.
+   Return to R1.
 4. Try **Detector panel** and **Spectrum** together at 960 by 620 pixels.
    Scroll to the spectrum and back. The controls stay visible.
 

@@ -22,7 +22,7 @@ from oscarkit.io import (
     reimport_channel_keys,
 )
 from oscarkit.model import ObservationKey, Recording
-from oscarkit.results import ObservationResult, Status
+from oscarkit.results import ObservationResult
 from oscarkit.settings import (
     BaselineSettings,
     PolynomialFit,
@@ -30,6 +30,7 @@ from oscarkit.settings import (
     ReadoutSettings,
 )
 
+from .availability import detector_details, trace_summary
 from .bounds import BoundsEditor, Grips
 from .cohort_view import CohortView
 from .dialogs import add_window, reconcile_source
@@ -48,12 +49,7 @@ from .model import (
 )
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
-from .preferences import (
-    RecordingView,
-    frequency_scale,
-    status_text,
-    time_text,
-)
+from .preferences import RecordingView
 from .save import SaveDialog
 from .settings import SettingsDialog
 from .sources import MappingOptions, read_path
@@ -571,6 +567,7 @@ class Inspector(W.QMainWindow):
         if self.overlay and not self.overlay.isHidden():
             self.overlay.guides.preview_bounds(index, start, end)
         self.bounds.display(model, start, end)
+        self._summary_tip("")
         self.summary.setText(
             f"Preview · {self.bounds.sample_text} · Release to measure."
         )
@@ -1237,16 +1234,7 @@ class Inspector(W.QMainWindow):
                 plots.fit_y(bounds, refit=self._fit_on_arrival or "fit_y" in layers)
         if not changed:
             return
-        # Keep the raw panels aligned. A temporary clear while dragging must
-        # not move the plot under the pointer.
-        guides = tuple(p.support for p in self.plots.values())
-        interrupted = any(g.interrupted for g in guides)
-        if model.moving_bounds is not None:
-            interrupted = not next(iter(self.plots.values())).strip.isHidden()
-        for plots in self.plots.values():
-            plots.strip.display((plots.support,), interrupted)
         if self.overlay and not self.overlay.isHidden():
-            self.overlay.strip.display(guides, interrupted)
             self.overlay.draw(tuple(self.plots.values()), layers)
             self.overlay.fit_y(
                 bounds,
@@ -1257,6 +1245,7 @@ class Inspector(W.QMainWindow):
         if model.moving_bounds is not None:
             return  # Keep the live sample count while other results arrive.
         lines = []
+        details = []
         for spec in model.draft.readouts:
             measured = model.for_readout(spec.key)
             if measured is None:
@@ -1272,56 +1261,18 @@ class Inspector(W.QMainWindow):
                     f"{SCOPES[scope]} · {reason}" for scope, reason in measured.scopes
                 )
             else:
-                text = self._summary(measured.result, model.time_unit)
+                text = trace_summary(measured.result, model.time_unit)
+                details.append(detector_details(measured.result, model.time_unit))
             prefix = "Preview · " if model.preview else ""
             lines.append(f"{prefix}{model.readout_names[spec.key]}  ·  {text}")
         self.summary.setText("\n".join(lines))
+        self._summary_tip("\n\n".join(details))
 
-    @staticmethod
-    def _summary(result: ObservationResult, unit: str) -> str:
-        peak, obs = result.peak, result.observation
-        period = peak.timing.crossing_to_crossing_mean_s
-        counts = (
-            "Counts unavailable"
-            if peak.n_cycles is None
-            else f"{peak.n_cycles} complete cycle{'s' if peak.n_cycles != 1 else ''}"
-        )
-        timing = (
-            f"{time_text(period, unit)} crossing interval"
-            + (
-                ""
-                if peak.timing.enough_adjacent_intervals
-                else " · too few adjacent intervals"
-            )
-            if period is not None
-            else f"Timing unavailable · {status_text(result, peak.timing.status)}"
-        )
-        samples = f"{obs.time_s.size} sample{'s' if obs.time_s.size != 1 else ''}"
-        support = result.support
-        parts = [samples]
-        if support.n_excluded:
-            parts.append(f"{support.n_excluded} excluded")
-        if support.n_segments > 1:
-            parts.append(
-                f"{len(support.segments)} of {support.n_segments} segments selected"
-            )
-        parts.extend(("Peak detector", counts))
-        # A redundant success message wrapped and resized every plot as
-        # background results arrived. Keep the reasons for unavailable values.
-        if peak.status not in (Status.OK, Status.NO_COMPLETE_CYCLES):
-            parts.append(status_text(result, peak.status).rstrip("."))
-        if peak.n_cycles is not None:
-            if skipped := peak.n_unanalyzed_segments:
-                parts.append(f"{skipped} of {len(peak.segments)} segments skipped")
-            parts.append(timing)
-        cutoff = result.settings.detector_input.lowpass_cutoff_hz
-        if cutoff is not None:
-            factor, frequency = frequency_scale(unit)
-            value = f"{cutoff * factor:g}"
-            if value == "1" and unit == "min":
-                frequency = "cycle/min"
-            parts.append(f"Detector low-pass {value} {frequency}")
-        return "  ·  ".join(parts)
+    def _summary_tip(self, details: str) -> None:
+        previous = self.summary.toolTip()
+        if previous and previous != details and W.QToolTip.text() == previous:
+            W.QToolTip.hideText()
+        self.summary.setToolTip(details)
 
     def _available_readouts(self) -> dict[str, str]:
         if self.model is None:

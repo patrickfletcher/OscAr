@@ -37,16 +37,14 @@ class SegmentGuide:
 
     intervals: tuple[TraceInterval, ...] = ()
     samples: tuple[ExcludedSample, ...] = ()
-    interrupted: bool = False
 
 
 def segment_guide(
-    draft: Draft, results: list[ObservationResult], unit: str, gap_s: float
+    draft: Draft, results: list[ObservationResult], unit: str, *, markers: bool = True
 ) -> SegmentGuide:
     """Describe returned support without inferring segments from visible gaps."""
     intervals: list[TraceInterval] = []
     points: list[ExcludedSample] = []
-    interrupted = False
 
     def interval(start: float, end: float) -> str:
         return f"{time_text(start, unit)} to {time_text(end, unit)}"
@@ -72,13 +70,6 @@ def segment_guide(
         obs, support = result.observation, result.support
         key = obs.key
         t, values, offset = obs.time_s, obs.values, obs.sample_offset
-        # Also explain a skipped acquisition that the analysis kept in one run.
-        if (
-            support.n_segments != 1
-            or support.n_selected != len(t)
-            or np.any(np.diff(t) > gap_s)
-        ):
-            interrupted = True
         name = f"{key.readout} · ROI {key.roi_id} · Window {key.window_id}"
         if not support.segments:
             selection = "No selected segments"
@@ -164,6 +155,8 @@ def segment_guide(
                     tip + "\n" + reasons_for(first, last + 1),
                 )
             )
+            if not markers:
+                continue
             for j in range(first - offset, last + 1 - offset):
                 if np.isfinite(values[j]):
                     native = offset + j
@@ -176,4 +169,4 @@ def segment_guide(
                             f"Excluded · {reasons_for(native, native + 1)}",
                         )
                     )
-    return SegmentGuide(tuple(intervals), tuple(points), interrupted)
+    return SegmentGuide(tuple(intervals), tuple(points))

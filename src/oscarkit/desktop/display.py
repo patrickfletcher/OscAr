@@ -121,6 +121,14 @@ class DisplayMenu(W.QMenu):
         self._option(self, "lock", "Lock overlay scales")
         self._option(self, "separate", "Separate detector input panel")
         self.options["separate"].setIconText("Detector panel")
+        self._option(self, "segments", "Segment strip", annotations=True)
+        self.options["segments"].setToolTip(
+            "Show the selected runs, breaks and bridges below the raw trace"
+        )
+        self._option(self, "exclusions", "Excluded sample markers", annotations=True)
+        self.options["exclusions"].setToolTip(
+            "Mark excluded values with crosses on the raw trace"
+        )
         self._option(self, "states", "Plateau states", annotations=True)
         self.options["states"].setToolTip(
             "Show high, low and unknown states below the detector input"

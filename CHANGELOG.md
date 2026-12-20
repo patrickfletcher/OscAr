@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- Control the [segment strip and excluded sample markers](docs/peaks.md#check-an-interruption)
+  separately under **View**. Hover over the trace summary for both detectors'
+  event counts, complete cycles and usable crossing intervals.
+
 - Choose **View → Plateau states** to [inspect high, low and unknown states](docs/peaks.md#inspect-plateau-states).
   Open circles identify censored boundaries. The display starts off and
   works independently of **Show points**.
