@@ -14,7 +14,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 | Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
 | Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
-| Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check the boundary note on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
+| Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check mark permission on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
 | Change ROI or window during a calculation | Show the new selection immediately | A late result cannot replace it. Distinguish pending, missing, failed, excluded and zero events. | [Requests](test_model.py) and [drawing](test_views.py) |
 | Save, reopen and export | Recover accepted settings, bounds, reasons and measurements | Match plotted points and returned values to the export. Keep previews and view preferences out. | [Project](test_inspector.py) and [export](../integration/test_inspector_export.py) |
 
@@ -254,8 +254,11 @@ uv run oscarkit-inspect .scratch/inspector-rows.xlsx
 2. Check the dashed lines at 90 s and 213 s. Row 18 retains a measurement
    at 90 s. The line breaks at the missed sample at 150 s.
 3. Check for three windows. W1 ends at 84 s and W2 starts at 90 s.
-   In W3, set the start to 222 s. Select W2 and choose **Edit window…**.
-   Change its end from 213 s to 216 s. The mark at 213 s is now inside.
-4. Check **Allow crossing a protocol mark**. **OK** stays disabled until
-   you enter a **Boundary note**. After accepting, check for 22 sample
-   times from 90 s through 216 s at 6 s intervals, including the missed sample.
+   In W3, set the start to 222 s. Select W2.
+   Set **End** to 216 s. It returns to 213 s with a message about the mark.
+4. Check **Allow mark crossing**. Enter 216 s again without adding a note.
+   Check for 22 sample times from 90 s through 216 s at 6 s intervals,
+   including the missed sample. Save and reopen. Check permission on W2 alone.
+5. Label the windows Low, High and Low. Use the suggestion for the second Low.
+   Check all three labels above the raw trace. Exclude W3 under **Inclusion and notes → Window**.
+   **Cohort** keeps both occurrences of Low in order, with W3 marked excluded.

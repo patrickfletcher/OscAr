@@ -498,10 +498,10 @@ def test_reimport_reorders_named_rois_and_requires_explicit_mapping(
     assert Project.open(project.path).draft.exclusions == rebound.exclusions
 
 
-def test_rejects_shared_sample_and_unexplained_mark_crossing(tmp_path: Path) -> None:
+def test_mark_permission_never_allows_a_shared_sample(tmp_path: Path) -> None:
     _, draft = _starter(tmp_path)
     with pytest.raises(ValueError, match="window Second: a sample cannot belong"):
-        draft.set_window(replace(draft.windows[0], end_s=195))
+        draft.set_window(replace(draft.windows[0], end_s=195, allow_mark_crossing=True))
     with pytest.raises(ValueError, match="window Second: it crosses the protocol mark"):
         draft.set_window(replace(draft.windows[1], start_s=190))
     accepted = draft.set_window(
@@ -509,10 +509,12 @@ def test_rejects_shared_sample_and_unexplained_mark_crossing(tmp_path: Path) -> 
             draft.windows[1],
             start_s=190,
             allow_mark_crossing=True,
-            notes="Keep the pulse.",
+            notes="",
         )
     )
     assert accepted.windows[1].start_s == 190
+    with pytest.raises(ValueError, match="protocol mark"):
+        accepted.set_window(replace(accepted.windows[1], allow_mark_crossing=False))
 
 
 def test_multi_recording_scopes_and_two_readout_round_trip(

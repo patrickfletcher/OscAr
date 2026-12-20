@@ -365,7 +365,7 @@ def test_explorer_keeps_one_family_across_windows(child_view: "Inspector") -> No
     click(explorer.windows, 0)
     assert model.selection.window_id == "A"
     assert model.selection.roi_id == "R4"
-    assert view.edit_window_button.isEnabled()
+    assert view.condition.isEnabled()
     assert not model.draft.dirty
     # Blank space belongs to the right of the time fields on a wide screen.
     view.resize(1800, 700)
@@ -888,6 +888,8 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
     assert model.window is not None
     plot = view.plots["ratio"]
     other = model.measurement("B", "R3", "ratio")
+    # The two labelled intervals are 60 to 1620 s and 1920 to 3480 s.
+    assert plot.guides.labels == [(840, "A"), (2700, "B")]
     left = C.Qt.MouseButton.LeftButton
 
     def point(panel: Any, t: float) -> C.QPoint:
@@ -966,6 +968,7 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
         drag(plot.raw, 60, 180, 8)
         assert model.window.start_s == pytest.approx(180, abs=6)
         assert model.window.end_s == 1620
+        assert plot.guides.labels == [((model.window.start_s + 1620) / 2, "A")]
         assert plot.raw.viewRange()[0] == pytest.approx(original)
         drag(view.plots["intensity"].raw, 1620, 1440, -8)
         assert model.window.end_s == pytest.approx(1440, abs=6)
@@ -984,6 +987,7 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
         view.overlay_button.click()
         W.QApplication.processEvents()
         assert view.overlay is not None
+        assert view.overlay.guides.labels == plot.guides.labels
         drag(view.overlay.raw.plot, model.window.start_s, 300, 8)
         assert model.window.start_s == pytest.approx(300, abs=6)
         view.overlay_button.click()

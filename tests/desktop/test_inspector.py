@@ -3,6 +3,7 @@
 import os
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 from zipfile import ZipFile
 
 import numpy as np
@@ -11,6 +12,9 @@ from tests.desktop.traces import create_marked_workbook
 
 from oscarkit import Project, create_example, load_settings
 from oscarkit.io import ColumnMapping, load_column_mapping
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QDialog
 
 
 def test_inspector_asks_for_an_undeclared_sampling_interval(
@@ -167,7 +171,7 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         view.close()
 
 
-def test_marked_workbook_keeps_row_choices_and_boundary_note(
+def test_marked_workbook_keeps_row_choices_and_crossing_permission(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The worksheet has a mark at 90 s beside a real sample, a missing
@@ -208,29 +212,6 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         assert missed.currentText() == "Sample"
         return int(W.QDialog.DialogCode.Accepted)
 
-    def cross(dialog: W.QDialog) -> int:
-        buttons = dialog.findChild(W.QDialogButtonBox)
-        assert buttons is not None
-        ok = buttons.button(W.QDialogButtonBox.StandardButton.Ok)
-        allow = dialog.findChild(W.QCheckBox)
-        assert allow is not None
-        _, start, end, note, *_ = dialog.findChildren(W.QLineEdit)
-        start.setText("90")
-        end.setText("213")
-        assert ok.isEnabled()  # Neither endpoint counts as a crossing.
-        end.setText("216")
-        assert not ok.isEnabled()
-        assert any("213 s" in label.text() for label in dialog.findChildren(W.QLabel))
-        allow.setChecked(True)
-        note.setText("  ")
-        assert not ok.isEnabled()
-        note.setText("The mark records an observation.")
-        assert ok.isEnabled()
-        allow.setChecked(False)
-        assert not ok.isEnabled()
-        allow.setChecked(True)
-        return int(W.QDialog.DialogCode.Accepted)
-
     try:
         monkeypatch.setattr(W.QDialog, "exec", assign)
         assert view.open_path(path)
@@ -242,12 +223,24 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         ]
         assert not view.model.draft.dirty
         assert not view.add_window_button.isEnabled()
-        monkeypatch.setattr(W.QDialog, "exec", cross)
         view.model.select(window_id="W3")
         view.model.trim(222, 360)
         assert view.add_window_button.isEnabled()
         view.model.select(window_id="W2")
-        view.edit_window_button.click()
+        # W2 ends exactly on a mark. Moving beyond it needs permission,
+        # but the valve change can precede the solution reaching the ROI.
+        view.bounds.entered.emit(90, 216)
+        assert view.model.window.end_s == 213
+        assert "213 s" in view.statusBar().currentMessage()
+        view.allow_crossing.click()
+        view.bounds.entered.emit(90, 216)
+        assert view.model.window.end_s == 216
+        view.allow_crossing.click()
+        assert view.allow_crossing.isChecked()
+        assert view.model.window.allow_mark_crossing
+        view.model.select(window_id="W3")
+        assert not view.allow_crossing.isChecked()
+        view.model.select(window_id="W2")
         folder = tmp_path / "project"
         view.model.save(folder)
         saved = Project.open(folder).draft
@@ -259,7 +252,7 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         assert np.isnan(rec.channel_values("ratio", "R1")[25])
         window = saved.windows[1]
         assert window.allow_mark_crossing
-        assert window.notes == "The mark records an observation."
+        assert window.notes == ""
         obs = saved.observation(window.window_id, "R1", "ratio")
         assert obs.time_s.tolist() == list(range(90, 217, 6))
     finally:
@@ -270,6 +263,20 @@ def test_marked_workbook_keeps_row_choices_and_boundary_note(
         ):
             view.model.undo()
         view.close()
+
+
+def _toggle(dialog: "QDialog", why: str) -> int:
+    from PySide6 import QtWidgets as W
+
+    include = dialog.findChild(W.QCheckBox)
+    reason = dialog.findChild(W.QLineEdit)
+    assert include is not None
+    assert reason is not None
+    include.toggle()
+    if not include.isChecked():
+        reason.setText(why)
+    dialog.accept()
+    return dialog.result()
 
 
 def test_save_close_reopen_and_reimport_through_inspector(
@@ -312,12 +319,8 @@ def test_save_close_reopen_and_reimport_through_inspector(
         assert isinstance(active, W.QDialog)
         return active
 
-    def enter_bounds(name: str, start: str, end: str, note: str = "") -> None:
-        active = dialog()
-        fields = active.findChildren(W.QLineEdit)[:4]
-        for field, value in zip(fields, (name, start, end, note), strict=True):
-            field.setText(value)
-        active.accept()
+    def exclude() -> None:
+        _toggle(dialog(), "Movement.")
 
     def accept_reimport_rows() -> None:
         QTimer.singleShot(0, lambda: dialog().accept())
@@ -341,8 +344,9 @@ def test_save_close_reopen_and_reimport_through_inspector(
         second = view.result
         assert second is not None
         view.explorer.windows.setCurrentRow(0)
-        QTimer.singleShot(0, lambda: enter_bounds("W1", "30", "165", "Trim edges."))
-        view.edit_window_button.click()
+        for field, value in zip(view.bounds.fields, ("30", "165"), strict=True):
+            field.setText(value)
+            field.editingFinished.emit()
         first = view.result
         assert first is not None
         assert first.observation.sample_offset == 1
@@ -350,10 +354,8 @@ def test_save_close_reopen_and_reimport_through_inspector(
         assert any(e.sample == 4 and e.time_s == 75 for e in first.peak.events)
 
         view.explorer.rois.setCurrentItem(view.explorer.roi_items["R2"])
-        monkeypatch.setattr(
-            W.QInputDialog, "getText", lambda *_, **__: ("Movement.", True)
-        )
-        view.exclude_button.click()
+        QTimer.singleShot(0, exclude)
+        view.inclusion_menu.choices["window_roi"].trigger()
         check_excluded()
         item = view.explorer.roi_items["R2"]
         assert "excluded in W1" in item.text(0)
@@ -447,22 +449,11 @@ def test_restore_saved_exclusions_one_scope_at_a_time(
 
     W.QApplication.instance() or W.QApplication([])
     view = Inspector(SynchronousCompute())
-    answers = iter(
-        [("", False), ("  ", True), ("Moved.", True), ("Bad solution.", True)]
-    )
-    prompts = []
-    errors = []
-
-    def answer(
-        _parent: object, title: str, prompt: str, **_: object
-    ) -> tuple[str, bool]:
-        prompts.append((title, prompt))
-        return next(answers)
-
-    monkeypatch.setattr(W.QInputDialog, "getText", answer)
+    answers = iter(["Moved.", "Bad solution.", "", ""])
     monkeypatch.setattr(
-        W.QMessageBox, "information", lambda *args: errors.append(args[-1])
+        W.QDialog, "exec", lambda dialog: _toggle(dialog, next(answers))
     )
+    choose = view.inclusion_menu.choices
     monkeypatch.setattr(
         W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
     )
@@ -473,24 +464,13 @@ def test_restore_saved_exclusions_one_scope_at_a_time(
         model.select(recording_id="north", window_id="w2", roi_id="R2")
         local = WindowRoi("w2", "R2", include=True, notes="Check motion.")
         model.apply(lambda d: d.set_window_roi(local))
-        before = model.draft
-        view.exclude_button.click()
-        assert model.draft is before
-        view.exclude_button.click()
-        assert len(errors) == 1
-        assert "reason" in errors[0]
-        assert view.exclude_button.text() == "Include ROI"
-        assert prompts[-1][0] == "Exclude ROI"
-        assert "R2" in prompts[-1][1]
-        assert "w2" in prompts[-1][1]
+        choose["window_roi"].trigger()
+        assert "Excluded" in choose["window_roi"].text()
         assert model.draft.exclusion_reason("w2", "R2") == "Moved."
         assert model.draft.exclusion_reason("w1", "R2") is None
         assert model.draft.exclusion_reason("w2", "R1") is None
-        view.exclude_window_button.click()
-        assert prompts[-1][0] == "Exclude window"
-        assert "w2" in prompts[-1][1]
-        assert "all ROIs" in prompts[-1][1]
-        assert not view.exclude_button.isEnabled()
+        choose["window"].trigger()
+        assert "Excluded" in choose["window"].text()
         assert model.draft.exclusion_reason("w2", "R1") == "Bad solution."
         model.save()
 
@@ -499,11 +479,10 @@ def test_restore_saved_exclusions_one_scope_at_a_time(
         assert model is not None
         assert not model.draft.can_undo
         model.select(recording_id="north", window_id="w2", roi_id="R2")
-        assert view.exclude_window_button.text() == "Include window"
-        view.exclude_window_button.click()
-        assert view.exclude_window_button.text() == "Exclude window…"
-        assert view.exclude_button.isEnabled()
-        assert view.exclude_button.text() == "Include ROI"
+        assert "Excluded" in choose["window"].text()
+        choose["window"].trigger()
+        assert "Included" in choose["window"].text()
+        assert "Excluded" in choose["window_roi"].text()
         assert "Moved." in view.summary.text()
         assert "Bad solution." not in view.summary.text()
         model.save()
@@ -518,10 +497,9 @@ def test_restore_saved_exclusions_one_scope_at_a_time(
         assert sorted(excluded) == [
             ("w2", "R2", key, "Moved.") for key in ("intensity", "ratio")
         ]
-        view.exclude_button.click()
-        assert view.exclude_button.text() == "Exclude ROI…"
+        choose["window_roi"].trigger()
+        assert "Included" in choose["window_roi"].text()
         assert view.result is not None
-        assert len(prompts) == 4
         model.save()
         saved = Project.open(manufactured_project.path).draft.select_recording("north")
         assert saved.current.window_rois == (local,)
@@ -530,36 +508,74 @@ def test_restore_saved_exclusions_one_scope_at_a_time(
         view.close()
 
 
-def test_edit_bounds_preserves_window_condition_and_exclusion(
+def test_condition_suggestions_and_trim_preserve_excluded_window(
     manufactured_project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
     from PySide6 import QtWidgets as W
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
 
-    from oscarkit.desktop.dialogs import edit_window
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
 
     app = W.QApplication.instance() or W.QApplication([])
-    parent = W.QWidget()
-    draft = manufactured_project.draft.select_recording("west")
-    original = draft.windows[0]
-
-    def trim(dialog: W.QDialog) -> int:
-        dialog.findChildren(W.QLineEdit)[1].setText(str(original.start_s + 15))
-        return int(W.QDialog.DialogCode.Accepted)
-
-    monkeypatch.setattr(W.QDialog, "exec", trim)
-    edited = edit_window(parent, draft, original)
-    assert edited is not None
-    manufactured_project.save(edited[0])
-    actual = (
-        Project.open(manufactured_project.path)
-        .draft.select_recording("west")
-        .windows[0]
+    assert isinstance(app, W.QApplication)
+    view = Inspector(SynchronousCompute())
+    monkeypatch.setattr(
+        W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
     )
-    assert actual == replace(original, start_s=original.start_s + 15)
-    assert not actual.include
-    parent.close()
-    app.processEvents()
+    try:
+        assert view.open_project(manufactured_project.path)
+        model = view.model
+        assert model is not None
+        model.select(recording_id="west", window_id="w1")
+        view.show()
+        app.processEvents()
+        original = model.window
+        assert not original.include
+        view.condition_action.trigger()
+        QTest.keyClicks(view.condition, "a")
+        popup = app.activePopupWidget()
+        assert isinstance(popup, W.QListView)
+        QTest.keyClick(popup, Qt.Key.Key_Down)
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        assert view.condition.text() == "a"
+        assert model.window == original
+        # Tab into the next control keeps the prefix even with a highlighted
+        # row. A subsequent edit must not discard it or change the target.
+        view.condition.setFocus()
+        view.condition.selectAll()
+        QTest.keyClicks(view.condition, "a")
+        QTest.keyClick(popup, Qt.Key.Key_Down)
+        QTest.keyClick(popup, Qt.Key.Key_Tab)
+        assert model.window == replace(original, condition="a")
+        view.undo_action.trigger()
+        assert model.window == original
+        view.condition_action.trigger()
+        QTest.keyClicks(view.condition, "a")
+        QTest.keyClick(popup, Qt.Key.Key_Down)
+        QTest.keyClick(popup, Qt.Key.Key_Return)
+        assert model.window == replace(original, condition="A")
+        # Both exposures now have condition A. w1 stays excluded, w2 included.
+        view.tabs.setCurrentIndex(1)
+        sequence = view.cohort.recordings.item(3, 1)
+        assert sequence is not None
+        assert sequence.text() == "A (excluded) → A"
+        assert model.windows == ("w1", "w2")
+        view.tabs.setCurrentIndex(0)
+        view.undo_action.trigger()
+        assert view.condition.text() == original.condition
+        view.redo_action.trigger()
+        model.step_bound(0, 1)
+        model.save()
+        actual = Project.open(manufactured_project.path).draft.select_recording("west")
+        assert actual.windows[0] == replace(
+            original, start_s=original.start_s + 15, condition="A"
+        )
+    finally:
+        view.close()
 
 
 def test_add_unused_samples_and_exclude_window(
@@ -585,20 +601,11 @@ def test_add_unused_samples_and_exclude_window(
     view = Inspector(SynchronousCompute())
 
     def decide(dialog: W.QDialog) -> int:
-        edits = {f.accessibleName(): f for f in dialog.findChildren(W.QLineEdit)}
-        box = dialog.findChild(W.QDialogButtonBox)
-        assert box is not None
-        ok = box.button(W.QDialogButtonBox.StandardButton.Ok)
-        exclude = next(
-            c for c in dialog.findChildren(W.QCheckBox) if "Exclude window" in c.text()
-        )
-        edits["Condition"].setText("Rest")
-        exclude.toggle()
-        if exclude.isChecked():
-            assert not ok.isEnabled()
-            edits["Window exclusion reason"].setText("Movement.")
-        assert ok.isEnabled()
-        return int(W.QDialog.DialogCode.Accepted)
+        if dialog.windowTitle() == "Add window":
+            edits = {f.accessibleName(): f for f in dialog.findChildren(W.QLineEdit)}
+            edits["Condition"].setText("Rest")
+            return int(W.QDialog.DialogCode.Accepted)
+        return _toggle(dialog, "Movement.")
 
     try:
         view._open(Draft.start(recording), None)
@@ -614,11 +621,15 @@ def test_add_unused_samples_and_exclude_window(
         assert model.window.window_id == "W2"
         assert (model.window.start_s, model.window.end_s) == (3, 5)
         assert not view.add_window_button.isEnabled()
-        assert not view.exclude_button.isEnabled()
+        assert view.condition.text() == "Rest"
         assert model.window.condition == "Rest"
+        view.inclusion_menu.choices["window"].trigger()
         assert "Movement." in view.summary.text()
         model.undo()
+        assert model.window.include
+        model.undo()
         assert model.selection.window_id == "W1"
+        model.redo()
         model.redo()
         model.select(window_id="W2")
         model.save(tmp_path / "project")
@@ -630,10 +641,9 @@ def test_add_unused_samples_and_exclude_window(
         assert all(
             r["window_id"] == "W2" and r["condition"] == "Rest" for r in rows[4:]
         )
-        view.edit_window_button.click()
+        view.inclusion_menu.choices["window"].trigger()
         assert model.window.include
         assert not model.window.reason
-        assert view.exclude_button.isEnabled()
         model.undo()
         assert not model.draft.windows[1].include
         assert not model.draft.dirty

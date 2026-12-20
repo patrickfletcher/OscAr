@@ -256,10 +256,10 @@ class RecordingDecisions:
             crossed = [
                 m for m in self.recording.marks if w.start_s < m.time_s < w.end_s
             ]
-            if crossed and not (w.allow_mark_crossing and w.notes.strip()):
+            if crossed and not w.allow_mark_crossing:
                 raise ProjectError(
                     f"{name}: it crosses the protocol mark at {crossed[0].time_s:g} s. "
-                    "Allow the crossing and enter a note."
+                    "Allow mark crossing for this window or change its bounds."
                 )
         scopes = set()
         for row in self.window_rois:

@@ -35,6 +35,38 @@ class TraceGuides:
         self.regions: list[tuple[Any, ...]] = []
         self.marks: list[Any] = []
         self._annotation_key: tuple[object, ...] = ()
+        self._conditions: tuple[str, ...] = ()
+        self.labels: list[tuple[float, str]] = []
+        raw = panels[0]
+        self._axis = raw.getAxis("top")
+        self._axis.setStyle(tickLength=0)
+        self._axis.setPen(style.context)
+        self._axis.setTextPen(style.foreground)
+        self._axis.enableAutoSIPrefix(False)
+        self._axis.setTicks([])
+        raw.getViewBox().sigXRangeChanged.connect(self._label_windows)
+        raw.getViewBox().sigResized.connect(self._label_windows)
+
+    def _label_windows(self) -> None:
+        # Reserve the top axis for plain text so a label never hides a peak.
+        if not self._conditions:
+            return
+        raw = self.panels[0]
+        view = raw.getViewBox()
+        left, right = view.viewRange()[0]
+        scale = view.width() / (right - left)
+        labels = []
+        for text, regions in zip(self._conditions, self.regions, strict=True):
+            if not text.strip():
+                continue
+            start, end = regions[0].getRegion()
+            middle = (start + end) / 2
+            room = min(middle - max(left, start), min(right, end) - middle)
+            if 2 * room * scale >= raw.fontMetrics().horizontalAdvance(text) + 8:
+                labels.append((middle, text))
+        if self.labels != labels:
+            self.labels = labels
+            self._axis.setTicks([labels])
 
     def draw(self, model: InspectorModel) -> None:
         """Shade every named window and keep mark text off the signal."""
@@ -48,6 +80,7 @@ class TraceGuides:
         if self._annotation_key == key:
             return
         self._annotation_key = key
+        self._conditions = ()
         while len(self.regions) > len(draft.windows):
             for plot, region in zip(self.panels, self.regions.pop(), strict=True):
                 plot.removeItem(region)
@@ -70,6 +103,9 @@ class TraceGuides:
                 bounds.setBrush(color)
                 for edge in bounds.lines:
                     edge.setPen(pg.mkPen(edge_color, width=1))
+        self._conditions = tuple(w.condition for w in draft.windows)
+        self.panels[0].showAxis("top", show=any(t.strip() for t in self._conditions))
+        self._label_windows()
         for item in self.marks:
             self.panels[0].removeItem(item)
         self.marks.clear()
@@ -86,4 +122,5 @@ class TraceGuides:
         """Keep the shading aligned while the draft still holds the old bounds."""
         for region in self.regions[index]:
             region.setRegion((start, end))
+        self._label_windows()
         self._annotation_key = ()

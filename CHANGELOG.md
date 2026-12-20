@@ -119,17 +119,18 @@ inspector that use the same calculation.
 
 ### Changed
 
-- **Exclude window…** and **Exclude ROI…** switch to **Include window**
-  and **Include ROI** after exclusion. Restore either after reopening a
-  project. A separate ROI exclusion survives restoring its window.
-  Alt+Up and Alt+Down no longer move the selection in the explorer.
+- [Window edits](docs/peaks.md#edit-a-window) sit above the traces.
+  **Condition** suggests existing labels and shows them above the raw trace.
+  **Allow mark crossing** saves permission for that window. Notes are optional
+  in both the inspector and Python. Use **Inclusion and notes** for all
+  exclusions and restorations. Each exclusion still needs a reason.
+- Alt+Up and Alt+Down no longer move the selection in the explorer.
 - `Draft.window_roi` returns the local decision for one window and ROI.
   `Draft.exclude` keeps its notes. Restoring inclusion with no notes or
   reason removes the local row from `window_rois.csv`.
 - Each project recording now starts with named windows from its protocol
   marks. A mark starts the next window. Without interior marks, **W1**
-  covers the recording. **Edit window…** sets the condition and can exclude
-  the interval for every ROI. Draft measurements require a window ID.
+  covers the recording. Draft measurements require a window ID.
   Pass `windows=` to `Draft.start` or `Draft.add_recording` for curated
   bounds. Projects with empty window tables need a fresh import.
 - **Explorer** shows the project's recordings, each recording's windows
@@ -145,9 +146,7 @@ inspector that use the same calculation.
   a dashed protocol mark to see its label and time. Event points follow
   the detector input to its own panel. Overlaid readouts can also show
   both reference spectra on independent density scales.
-- **Resolve source rows** shows how the default applies to each worksheet
-  row. **Add window…** and **Edit bounds…** flag a required boundary note
-  before you confirm a crossing.
+- **Resolve source rows** shows how the default applies to each worksheet row.
 - Use **File → Open recording…** (Ctrl+O on Windows) to choose an Excel or
   CSV file. For Excel, the column dialog names the sheet and keeps entries
   when the selected columns do not match.

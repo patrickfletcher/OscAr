@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from PySide6 import QtWidgets as W
 from PySide6.QtGui import QAction
 
 from oscarkit.model import Recording, Window
 from oscarkit.session import Draft
 
-from .preferences import TIME_UNITS, time_text
+from .metadata import TermEdit
+from .preferences import TIME_UNITS
 
 
 def dialog_buttons(dialog: W.QDialog) -> W.QDialogButtonBox:
@@ -23,140 +22,61 @@ def dialog_buttons(dialog: W.QDialog) -> W.QDialogButtonBox:
     return buttons
 
 
-def edit_window(
-    parent: W.QWidget, draft: Draft, window: Window | None, unit: str = "s"
-) -> tuple[Draft, str] | None:
-    """Collect named bounds in source seconds and apply the validated edit."""
+def add_window(parent: W.QWidget, draft: Draft, unit: str) -> tuple[Draft, str] | None:
+    """Offer the first unused stretch without changing an existing window."""
+    unused = draft.unused_bounds()
+    if unused is None:
+        return None
     dialog = W.QDialog(parent)
-    dialog.setWindowTitle("Add window" if window is None else "Edit window")
+    dialog.setWindowTitle("Add window")
     form = W.QFormLayout(dialog)
     names = {w.window_id for w in draft.windows}
     n = 1
     while f"W{n}" in names:
         n += 1
-    name = W.QLineEdit(f"W{n}" if window is None else window.window_id)
-    name.setReadOnly(window is not None)
+    name = W.QLineEdit(f"W{n}")
+    condition = TermEdit()
+    condition.setAccessibleName("Condition")
+    condition.suggest_conditions(draft)
     factor = TIME_UNITS[unit]
-    if window is None:
-        unused = draft.unused_bounds()
-        if unused is None:
-            return None
-        original_start, original_end = unused
-    else:
-        original_start, original_end = window.start_s, window.end_s
-    start = W.QLineEdit(str(original_start / factor))
-    end = W.QLineEdit(str(original_end / factor))
-
-    def seconds(field: W.QLineEdit, value: float) -> float:
-        # A note-only edit must keep the exact inclusive bound.
-        typed = float(field.text())
-        return value if typed == value / factor else typed * factor
-
-    note = W.QLineEdit("" if window is None else window.notes)
-    allow_crossing = W.QCheckBox("Allow crossing a protocol mark")
-    allow_crossing.setChecked(window is not None and window.allow_mark_crossing)
+    start = W.QLineEdit(str(unused[0] / factor))
+    end = W.QLineEdit(str(unused[1] / factor))
+    allow = W.QCheckBox("Allow mark crossing")
     form.addRow("Window ID", name)
+    form.addRow("Condition", condition)
     form.addRow(f"Start ({unit})", start)
     form.addRow(f"End ({unit})", end)
-    form.addRow(allow_crossing)
-    note_label = W.QLabel("Boundary note")
-    required = "Boundary note (required)"
-    note_label.setMinimumWidth(note_label.fontMetrics().horizontalAdvance(required))
-    note_label.setBuddy(note)
-    form.addRow(note_label, note)
-    hint = W.QLabel()
-    hint.setWordWrap(True)
-    hint.setMinimumWidth(330)
-    form.addRow(hint)
-    condition = W.QLineEdit(window.condition if window else "")
-    condition.setAccessibleName("Condition")
-    form.addRow("Condition (optional)", condition)
-    exclude = W.QCheckBox("Exclude window for all ROIs and readouts")
-    exclude.setChecked(window is not None and not window.include)
-    form.addRow(exclude)
-    reason = W.QLineEdit(window.reason if window else "")
-    reason.setAccessibleName("Window exclusion reason")
-    form.addRow("Exclusion reason (required)", reason)
-    buttons = dialog_buttons(dialog)
-    form.addRow(buttons)
+    if draft.recording.marks:
+        form.addRow(allow)
+    form.addRow(dialog_buttons(dialog))
 
-    def update_form() -> None:
-        # Explain the draft's rule before submission. A mark exactly at
-        # either bound is outside the open interval that requires a note.
+    def seconds(field: W.QLineEdit, value: float) -> float:
+        # Preserve the exact inclusive bound through display unit conversion.
         try:
-            left = seconds(start, original_start)
-            right = seconds(end, original_end)
-        except ValueError:
-            mark = None
-        else:
-            mark = next(
-                (m for m in draft.recording.marks if left < m.time_s < right), None
-            )
-        note_label.setText(required if mark else "Boundary note")
-        allowed = allow_crossing.isChecked()
-        ready = allowed and bool(note.text().strip())
-        if mark:
-            if ready:
-                message = "The window includes your note."
-            elif allowed:
-                message = "Enter a boundary note to explain the crossing."
-            else:
-                message = "Allow crossing and add a note, or change the bounds."
-            hint.setText(f"Protocol mark at {time_text(mark.time_s, unit)}. {message}")
-        elif allowed and not ready:
-            hint.setText("Enter a boundary note before dragging an edge past a mark.")
-        else:
-            hint.clear()
-        hint.setVisible(bool(hint.text()))
-        form.setRowVisible(reason, exclude.isChecked())
-        buttons.button(W.QDialogButtonBox.StandardButton.Ok).setEnabled(
-            (mark is None or ready)
-            and (not exclude.isChecked() or bool(reason.text().strip()))
-        )
-
-    for field in (start, end, note, reason):
-        field.textChanged.connect(update_form)
-    exclude.toggled.connect(update_form)
-    allow_crossing.toggled.connect(update_form)
-    update_form()
-    while dialog.exec() == W.QDialog.DialogCode.Accepted:
-        try:
-            window_id = name.text().strip()
-            if window is None and window_id in names:
-                raise ValueError("Give the new window a distinct name.")
-            try:
-                start_s, end_s = (
-                    seconds(start, original_start),
-                    seconds(end, original_end),
-                )
-            except ValueError as exc:
-                raise ValueError(f"Enter the start and end in {unit}.") from exc
-            original = window or Window(
-                window_id=window_id, start_s=start_s, end_s=end_s
-            )
-            edited = draft.set_window(
-                replace(
-                    original,
-                    start_s=start_s,
-                    end_s=end_s,
-                    notes=note.text().strip(),
-                    allow_mark_crossing=allow_crossing.isChecked(),
-                    condition=condition.text().strip(),
-                    include=not exclude.isChecked(),
-                    reason=(
-                        reason.text().strip()
-                        if exclude.isChecked()
-                        else original.reason
-                        if original.include
-                        else ""
-                    ),
-                )
-            )
+            typed = float(field.text())
         except ValueError as exc:
-            W.QMessageBox.information(dialog, "Window bounds", str(exc))
-        else:
-            return edited, window_id
-    return None
+            raise ValueError(f"Enter the start and end in {unit}.") from exc
+        return value if typed == value / factor else typed * factor
+
+    try:
+        while dialog.exec() == W.QDialog.DialogCode.Accepted:
+            try:
+                window_id = name.text().strip()
+                if window_id in names:
+                    raise ValueError("Give the new window a distinct name.")
+                window = Window(
+                    window_id=window_id,
+                    start_s=seconds(start, unused[0]),
+                    end_s=seconds(end, unused[1]),
+                    allow_mark_crossing=allow.isChecked(),
+                    condition=condition.text().strip(),
+                )
+                return draft.set_window(window), window_id
+            except ValueError as exc:
+                W.QMessageBox.information(dialog, "Add window", str(exc))
+        return None
+    finally:
+        dialog.deleteLater()
 
 
 def reconcile_source(

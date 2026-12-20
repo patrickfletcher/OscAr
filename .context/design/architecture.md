@@ -100,7 +100,9 @@ A window is a closed interval shared by every ROI in its recording. A sample bel
 Bounds keep their entered values, and moving a bound onto a sample is an
 explicit editing step. A valid window starts before it ends, lies inside the
 recording and holds at least one sample. No sample belongs to two windows of
-one recording. Crossing a protocol mark needs explicit permission and a note.
+one recording. A protocol mark strictly inside a window needs explicit
+permission on that window. A valve change can precede solution arrival,
+so the permission and exact bounds suffice. A note can explain an unusual trim.
 For adjacent exposures, the editor shows which window holds the sample at the
 shared edge. On a 30 s grid where the second exposure starts at 60 s, the first
 window ends at 30 s.

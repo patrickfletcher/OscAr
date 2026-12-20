@@ -32,13 +32,13 @@ from oscarkit.settings import (
 
 from .bounds import BoundsEditor, Grips
 from .cohort_view import CohortView
-from .dialogs import edit_window, reconcile_source
+from .dialogs import add_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
 from .folders import add_recording, open_folders
 from .inclusion import SCOPES, InclusionMenu, edit_inclusion
 from .jobs import BackgroundCompute
-from .metadata import MetadataDialog
+from .metadata import MetadataDialog, TermEdit
 from .model import (
     BaselineShortcuts,
     ComputeService,
@@ -131,6 +131,10 @@ class Inspector(W.QMainWindow):
         self.metadata_action = edit_menu.addAction(
             "Recording metadata…", self._edit_metadata
         )
+        self.add_window_action = edit_menu.addAction("Add window…", self._add_window)
+        self.condition_action = edit_menu.addAction(
+            "Window condition", self._focus_condition
+        )
         self.inclusion_menu = InclusionMenu(self)
         self.inclusion_menu.requested.connect(self._edit_inclusion)
         edit_menu.addMenu(self.inclusion_menu)
@@ -207,7 +211,7 @@ class Inspector(W.QMainWindow):
         model = self.model
         if model is None:
             return
-        if index != 0 and not self._finish_bounds():
+        if index != 0 and not self._finish_window():
             self.tabs.setCurrentIndex(0)
             return
         # Leave the plotted recording and window in place. Returning to
@@ -262,47 +266,49 @@ class Inspector(W.QMainWindow):
         edits.setContentsMargins(0, 0, 0, 0)
         edits.setSpacing(4)
         self._space_for_window = False
-        self.add_window_button = W.QPushButton("Add window…")
-        self.edit_window_button = W.QPushButton("Edit window…")
-        self.exclude_window_button = W.QPushButton("Exclude window…")
-        self.exclude_button = W.QPushButton("Exclude ROI…")
-        self.inclusion_button = W.QPushButton("Inclusion and notes")
-        self.inclusion_button.setMenu(self.inclusion_menu)
-        self.edit_window_button.setToolTip(
-            "Edit bounds, label the condition or exclude the window for all ROIs"
+        self.add_window_button = W.QPushButton(self.add_window_action.text())
+        self.add_window_button.clicked.connect(self.add_window_action.trigger)
+        edits.addWidget(self.add_window_button)
+        edits.addSpacing(4)
+        label = W.QLabel("Condition")
+        self.condition = TermEdit()
+        self.condition.setAccessibleName("Condition")
+        self.condition.setToolTip(
+            "The window conditions in time order form the recording's protocol."
         )
-        for button in (
-            self.add_window_button,
-            self.edit_window_button,
-            self.exclude_window_button,
-            self.exclude_button,
-        ):
-            # Keep the time fields in place when Include replaces Exclude.
-            button.setMinimumWidth(button.sizeHint().width())
-            edits.addWidget(button)
+        self.condition.setMaximumWidth(150)
+        self.condition.setMinimumWidth(86)
+        self.condition.setPlaceholderText("Label window")
+        label.setBuddy(self.condition)
+        edits.addWidget(label)
+        edits.addWidget(self.condition)
+        self.condition.textEdited.connect(self._update_controls)
+        self.condition.editingFinished.connect(self._condition_entered)
+        self.condition.suggestions.activated.connect(self._finish_condition)
+        self.allow_crossing = W.QCheckBox("Allow mark crossing")
+        self.allow_crossing.setToolTip(
+            "Let this window extend past a protocol mark during a solution delay. "
+            "Free the samples in the adjacent window first."
+        )
+        self.allow_crossing.clicked.connect(self._set_crossing)
+        edits.addWidget(self.allow_crossing)
         self.bounds = BoundsEditor()
         self.bounds.entered.connect(self._trim)
         self.bounds.step.connect(self._step_bound)
         for field in self.bounds.fields:
             field.textEdited.connect(self._update_controls)
-        # Wrap the last menu with the time fields on a narrow display.
+        self.inclusion_button = W.QPushButton("Inclusion and notes")
+        self.inclusion_button.setMenu(self.inclusion_menu)
         trailing = W.QHBoxLayout()
-        trailing.addWidget(self.inclusion_button)
         trailing.addWidget(self.bounds)
+        trailing.addWidget(self.inclusion_button)
+        trailing.addStretch()
         row = W.QFormLayout()
         row.setRowWrapPolicy(W.QFormLayout.RowWrapPolicy.WrapLongRows)
         row.setHorizontalSpacing(12)
         row.setVerticalSpacing(3)
         row.addRow(actions, trailing)
         charts.addLayout(row)
-        self.add_window_button.clicked.connect(lambda: self._edit_window(add=True))
-        self.edit_window_button.clicked.connect(lambda: self._edit_window())
-        self.exclude_window_button.clicked.connect(
-            lambda: self._toggle_inclusion(whole_window=True)
-        )
-        self.exclude_button.clicked.connect(
-            lambda: self._toggle_inclusion(whole_window=False)
-        )
 
     @property
     def draft(self) -> Draft | None:
@@ -336,7 +342,7 @@ class Inspector(W.QMainWindow):
     def choose_add_recording(self) -> None:
         """Extend the draft without replacing pending edits or project settings."""
         model = self.model
-        if model is None or not self._finish_bounds():
+        if model is None or not self._finish_window():
             return
         path, _ = W.QFileDialog.getOpenFileName(
             self, "Add recording", "", "Recordings (*.xls *.xlsx *.csv)"
@@ -382,7 +388,7 @@ class Inspector(W.QMainWindow):
     def choose_outlines(self) -> None:
         """Attach an explicitly chosen ROI file to the active recording."""
         model = self.model
-        if model is None or not self._finish_bounds():
+        if model is None or not self._finish_window():
             return
         name = model.selection.recording_id
         filename, _ = W.QFileDialog.getOpenFileName(
@@ -403,7 +409,7 @@ class Inspector(W.QMainWindow):
 
     def remove_outlines(self) -> None:
         """Restore the workbook estimates as one undoable edit."""
-        if self.model is not None and self._finish_bounds():
+        if self.model is not None and self._finish_window():
             self.model.apply(lambda d: d.set_roi_outlines(None))
             self.statusBar().showMessage("Using the workbook estimates.")
 
@@ -552,12 +558,13 @@ class Inspector(W.QMainWindow):
         if self.model and self.model.moving_bounds is not None:
             self._trim(*self.model.moving_bounds)
 
-    def _finish_bounds(self) -> bool:
+    def _finish_window(self) -> bool:
         if self.model is None:
             return True
         if self.model.moving_bounds is not None:
             return False
         pair = self.bounds.pending()
+        self._finish_condition()
         return not pair or self._trim(*pair)
 
     def _trim(self, start: float, end: float) -> bool:
@@ -710,6 +717,10 @@ class Inspector(W.QMainWindow):
         model.moving_bounds = None
         s = model.selection
         self.selection_caption.setText(self.explorer.display(model, self.plot_style))
+        self.condition.setText(model.window.condition)
+        self.condition.suggest_conditions(model.draft)
+        self.allow_crossing.setVisible(bool(model.draft.recording.marks))
+        self.allow_crossing.setChecked(model.window.allow_mark_crossing)
         self.bounds.display(model, model.window.start_s, model.window.end_s)
         for key, group in self.baselines.items():
             self._show_baseline(
@@ -822,7 +833,10 @@ class Inspector(W.QMainWindow):
         for grips in self._grips:
             for line in grips.lines:
                 line.setVisible(not editing and self.model is not None)
-        pending = self.bounds.pending() is not None
+        pending = self.bounds.pending() is not None or (
+            self.model is not None
+            and self.condition.text() != self.model.window.condition
+        )
         self.export_action.setText(
             "Export saved project…"
             if editing and self.project
@@ -886,11 +900,15 @@ class Inspector(W.QMainWindow):
         self.redo_action.setEnabled(
             not editing and draft is not None and draft.can_redo
         )
-        has_window = not editing and self.model is not None
-        self.add_window_button.setEnabled(has_window and self._space_for_window)
-        self.edit_window_button.setEnabled(has_window)
+        self.add_window_action.setEnabled(
+            can_change and traces and self._space_for_window
+        )
+        self.add_window_button.setEnabled(self.add_window_action.isEnabled())
+        self.condition_action.setEnabled(can_change and traces)
+        self.condition.setEnabled(can_change)
+        self.allow_crossing.setEnabled(can_change)
         if draft is not None and self.model is not None:
-            self._inclusion_controls(self.model, enabled=not editing and not moving)
+            self.inclusion_menu.display(self.model)
             name = (
                 draft.recording.source.filename
                 if self.project is None
@@ -907,7 +925,7 @@ class Inspector(W.QMainWindow):
 
     def _edit_metadata(self) -> None:
         model = self.model
-        if model is None or not self._finish_bounds():
+        if model is None or not self._finish_window():
             return
         dialog = MetadataDialog(self, model.draft)
         try:
@@ -918,91 +936,65 @@ class Inspector(W.QMainWindow):
         finally:
             dialog.deleteLater()
 
-    def _edit_window(self, *, add: bool = False) -> None:
-        if self.model:
-            current = None if add else self.model.window
-            edited = edit_window(self, self.model.draft, current, self.model.time_unit)
+    def _add_window(self) -> None:
+        if self.model and self._finish_window():
+            edited = add_window(self, self.model.draft, self.model.time_unit)
             if edited:
                 draft, name = edited
                 self.model.apply(lambda _: draft, window_id=name)
 
-    def _inclusion_controls(self, model: InspectorModel, *, enabled: bool) -> None:
-        self.inclusion_menu.display(model)
-        window, local = model.window, model.window_roi
-        active = model.draft.current.include
-        self.exclude_window_button.setText(
-            "Exclude window…" if window.include else "Include window"
-        )
-        self.exclude_window_button.setEnabled(enabled and active)
-        self.exclude_window_button.setToolTip(
-            "The recording is excluded."
-            if not active
-            else "Exclude this window for all ROIs and readouts."
-            if window.include
-            else "Include this window. Separate ROI exclusions still apply."
-        )
-        self.exclude_button.setText("Exclude ROI…" if local.include else "Include ROI")
-        blocked = ""
-        if not active:
-            blocked = "The recording is excluded."
-        elif not window.include:
-            blocked = "Include this window before changing an ROI."
-        elif not model.roi.include:
-            blocked = "This ROI is excluded throughout the recording."
-        self.exclude_button.setEnabled(enabled and not blocked)
-        action = "Exclude" if local.include else "Include"
-        self.exclude_button.setToolTip(
-            blocked
-            or f"{action} {local.roi_id} in {local.window_id} only, for all readouts."
-        )
+    def _focus_condition(self) -> None:
+        self.condition.setFocus()
+        self.condition.selectAll()
+
+    def _condition_entered(self) -> None:
+        # Return reaches the line edit before the popup activates the choice.
+        # Committing the typed prefix too would create a second undo step.
+        popup = self.condition.suggestions.popup()
+        if (
+            self.condition.hasFocus()
+            and popup is not None
+            and popup.isVisible()
+            and popup.currentIndex().isValid()
+        ):
+            return
+        self._finish_condition()
+
+    def _finish_condition(self) -> None:
+        model = self.model
+        if model is None or self.condition.text() == model.window.condition:
+            return
+        label = self.condition.text().strip()
+        if label != model.window.condition:
+            window = replace(model.window, condition=label)
+            model.apply(lambda d: d.set_window(window))
+        else:
+            self.condition.setText(label)
+            self._update_controls()
+
+    def _set_crossing(self, checked: bool) -> None:
+        model = self.model
+        if model is None:
+            return
+        window = replace(model.window, allow_mark_crossing=checked)
+        try:
+            model.apply(lambda d: d.set_window(window))
+        except ValueError as exc:
+            self.allow_crossing.setChecked(model.window.allow_mark_crossing)
+            self.statusBar().showMessage(str(exc))
+        else:
+            self.statusBar().clearMessage()
 
     def _edit_inclusion(self, scope: str) -> None:
         model = self.model
-        if model and self._finish_bounds():
+        if model and self._finish_window():
             draft = edit_inclusion(self, model, scope)
             if draft is not None:
                 model.apply(lambda _: draft)
 
-    def _toggle_inclusion(self, *, whole_window: bool) -> None:
-        model = self.model
-        if model is None or not self._finish_bounds():
-            return
-        window, local = model.window, model.window_roi
-        include = not (window.include if whole_window else local.include)
-        title = "Exclude window" if whole_window else "Exclude ROI"
-        target = (
-            f"{window.window_id} (all ROIs and readouts)"
-            if whole_window
-            else f"{local.roi_id} in {local.window_id} (all readouts)"
-        )
-        reason = ""
-        while True:
-            if not include:
-                reason, ok = W.QInputDialog.getText(
-                    self, title, f"Reason for excluding {target}", text=reason
-                )
-                if not ok:
-                    return
-            try:
-                if whole_window:
-                    edited = model.draft.set_window(
-                        replace(window, include=include, reason=reason.strip())
-                    )
-                else:
-                    edited = model.draft.set_window_roi(
-                        replace(local, include=include, reason=reason.strip())
-                    )
-            except ValueError as exc:
-                W.QMessageBox.information(self, title, str(exc))
-                if include:
-                    return
-            else:
-                break
-        model.apply(lambda _: edited)
-
     def _settings(self) -> None:
         model = self.model
-        if model is None or not self._finish_bounds():
+        if model is None or not self._finish_window():
             return
         dialog = SettingsDialog(
             self, model.draft, model.draft.readouts[0].key, model.time_unit
@@ -1064,7 +1056,7 @@ class Inspector(W.QMainWindow):
         if (
             self._saving
             or self.settings_dialog is not None
-            or not self._finish_bounds()
+            or not self._finish_window()
         ):
             return False
         draft = self.draft
@@ -1136,7 +1128,7 @@ class Inspector(W.QMainWindow):
             self.settings_dialog.activateWindow()
             self.statusBar().showMessage("Apply or cancel measurement settings first.")
             return False
-        if not self._finish_bounds():
+        if not self._finish_window():
             return False
         if self.draft is None or not self.draft.dirty:
             return True

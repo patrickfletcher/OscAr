@@ -256,16 +256,18 @@ distinguish a local exclusion from one that spans a recording.
 - **Explorer** hides the lists for more plot width. Keep the selection
   visible above the traces then. Keep it in the window title even when a
   parent is collapsed or the selected row scrolls out of sight.
-- Put the view commands over the plots. Put window edits on a separate
-  line with **Start**, **End** and sample arrows. **Edit window…** also
-  accepts a boundary note, a condition and a window exclusion. Keep both
-  edges draggable on the raw trace.
-- Each [inclusion button](../../docs/peaks.md#exclude-or-restore-measurements)
-  shows the next action for its own scope. Read its state from the draft
-  so a saved exclusion can be reversed without undo history. Keep local
-  decisions and notes when excluding a window. A broader exclusion
-  disables a narrower button and its tooltip explains why.
-  **Inclusion and notes** lists the four decisions separately. Name the
+- Give each task one primary control in the view where the researcher needs
+  it. Keep menu routes to the same actions. Use short labels and help near
+  the control so routine work needs no separate instructions.
+- Keep view commands over the plots. Follow with **Add window**, **Condition**,
+  **Allow mark crossing** on marked recordings, both bounds with sample arrows,
+  then **Inclusion and notes**. Wrap before the bounds on narrow screens.
+  Keep both edges draggable on the raw trace. An existing window needs
+  no second form. [Window controls](../../docs/peaks.md#edit-a-window)
+- The [inclusion menu](../../docs/peaks.md#exclude-or-restore-measurements)
+  lists all four decisions from the draft. Restore a saved exclusion at its
+  own scope without undo history. Keep narrower decisions and notes when
+  excluding a window. Name the
   target in a modal editor so navigation cannot redirect a pending edit.
   Keep notes separate from reasons. Show the other exclusions that
   still apply to the selection and identify each scope in the summary.
@@ -352,6 +354,9 @@ limit if smaller. The visual break leaves the measured segments alone.
 Select a window from the list or by clicking its shading in either raw
 view. Shade every window, with faint edges for unselected windows.
 Put protocol mark labels in tooltips to keep the signal visible.
+Center the condition over its interval on the raw plot in both layouts.
+Use the top axis to keep peaks clear. Hide text that would cross a boundary
+or leave the visible range. The explorer keeps the full label.
 Only the selected window has grips. Both edges move on the source
 clock, with a 24-pixel target. Keep the time axis still while trimming.
 Stepping chooses an actual sample time. Dragging retains off-sample times.

@@ -113,8 +113,8 @@ without exporting.
    recordings, biological units, conditions and missing fields before
    measuring. Count repeated exposures separately from distinct units.
 2. **Set the windows.** Keep the full protocol visible. Compare commanded
-   exposures with the included samples. Trim once for all ROIs. Explain
-   a removed transient in the window note. Follow one ROI across repeated
+   exposures with the included samples. Trim once for all ROIs. Use
+   a window note when useful. Follow one ROI across repeated
    exposures and compare neighboring ROIs within one exposure.
 3. **Choose the project settings.** Define the target period range and
    compare the same candidate on typical, weak, drifting and interrupted
@@ -137,8 +137,8 @@ Neither route requires marking every ROI as inspected.
 
 ### Protocol order in recording metadata
 
-A future window editor could suggest condition labels already used in
-the project and allow a new label. A window's ID
+**Condition** on the trace suggests labels from across the project
+and accepts a new label. A window's ID
 keeps edits and results attached to the right interval when its condition
 changes.
 

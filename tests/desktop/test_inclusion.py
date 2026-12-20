@@ -82,7 +82,8 @@ def test_notes_and_exclusions_in_four_scopes(
         assert "Watch in repeat" in view.explorer.roi_items["R3"].toolTip(0)
         for scope in ("window_roi", "window", "roi", "recording"):
             choose[scope].trigger()
-        assert not view.exclude_window_button.isEnabled()
+        assert "Excluded" in choose["window"].text()
+        assert view.inclusion_button.menu() is view.inclusion_menu
         assert "Recording · Clock" in view.summary.text()
         assert "Check all" in view.explorer.recordings.currentItem().toolTip()
         view.undo_action.trigger()

@@ -61,10 +61,10 @@ Keep the practice recording open. Check the [initial windows](import.md#check-th
 1. Choose **W1**. It spans 15 to 180 seconds.
 2. Check **W2**. It spans 195 to 555 seconds. The sample at
    195 seconds belongs to **W2**.
-3. Select **W1**. Choose **Edit window…** and enter **30** and **165**
-   seconds. Enter a **Boundary note**, such as “Trim the window edges.”
-   Choose **OK**. The summary shows 10 samples.
-4. Select **R2** and choose **Exclude ROI…**. Enter a practice
+3. Select **W1**. Set **Start** to 30 seconds and **End** to 165 seconds.
+   Press Enter after each time. The summary shows 10 samples.
+4. Select **R2** and choose **Inclusion and notes → ROI in this window**.
+   Clear **Include in measurements**. Enter a practice
    reason, such as “Movement in the first window.” Choose **OK**.
 5. Choose **Edit → Undo** to include **R2** again. Choose **Edit → Redo**
    to reapply the exclusion. The summary shows **Excluded** and your reason.
@@ -81,7 +81,9 @@ Keep the practice recording open. Check the [initial windows](import.md#check-th
 | **W1**, **R2** | The summary shows **Excluded** and your reason. The ROI has no events or measured features in this window. |
 | **W2**, **R2** | The trace shows the drift. The summary shows zero complete cycles and unavailable timing. |
 
-To restore **R2** in **W1**, select both and choose **Include ROI**.
+To restore **R2** in **W1**, select both.
+Choose **Inclusion and notes → ROI in this window**.
+Check **Include in measurements** and choose **OK**.
 The summary returns to zero complete cycles. Choose **Save project** to
 keep the change. See [Exclude or restore measurements](peaks.md#exclude-or-restore-measurements)
 for exclusions that affect a whole window.

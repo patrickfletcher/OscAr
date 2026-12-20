@@ -4,31 +4,43 @@ from collections.abc import Iterable
 from typing import override
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, Qt
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QStringListModel, Qt
 
 from oscarkit import Draft, ProjectError
 
 
-def suggest_terms(editor: W.QLineEdit, terms: Iterable[str]) -> None:
-    """Suggest exact terms from this field. Only an explicit choice replaces text."""
-    values = sorted({t for t in terms if t.strip()}, key=lambda t: (t.casefold(), t))
-    if not values:
-        return
-    complete = W.QCompleter(values, editor)
-    complete.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-    # QLineEdit.setCompleter also copies highlighted rows while browsing.
-    # Connect activation alone so Escape leaves the typed prefix intact.
-    complete.setWidget(editor)
-    complete.activated.connect(editor.setText)
+class TermEdit(W.QLineEdit):
+    """Offer existing values without replacing typed text while browsing."""
 
-    def show(prefix: str) -> None:
-        complete.setCompletionPrefix(prefix)
+    def __init__(self, parent: W.QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._terms = QStringListModel(self)
+        self.suggestions = W.QCompleter(self._terms, self)
+        self.suggestions.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        # QLineEdit.setCompleter also copies highlighted rows while browsing.
+        # Connect activation alone so Escape leaves the typed prefix intact.
+        self.suggestions.setWidget(self)
+        self.suggestions.activated.connect(self.setText)
+        self.textEdited.connect(self._suggest)
+
+    def suggest_terms(self, terms: Iterable[str]) -> None:
+        """Use exact nonblank choices from the same field."""
+        values = sorted(
+            {t for t in terms if t.strip()}, key=lambda t: (t.casefold(), t)
+        )
+        if self._terms.stringList() != values:
+            self._terms.setStringList(values)
+
+    def suggest_conditions(self, draft: Draft) -> None:
+        """Reuse conditions across recordings, including excluded exposures."""
+        self.suggest_terms(w.condition for r in draft.recordings for w in r.windows)
+
+    def _suggest(self, prefix: str) -> None:
+        self.suggestions.setCompletionPrefix(prefix)
         if prefix:
-            complete.complete()
-        elif (popup := complete.popup()) is not None:
+            self.suggestions.complete()
+        elif (popup := self.suggestions.popup()) is not None:
             popup.hide()
-
-    editor.textEdited.connect(show)
 
 
 class _CellEditor(W.QStyledItemDelegate):
@@ -39,11 +51,10 @@ class _CellEditor(W.QStyledItemDelegate):
         option: W.QStyleOptionViewItem,
         index: QModelIndex | QPersistentModelIndex,
     ) -> W.QLineEdit:
-        editor = W.QLineEdit(parent)
+        editor = TermEdit(parent)
         model = index.model()
         assert model is not None
-        suggest_terms(
-            editor,
+        editor.suggest_terms(
             (
                 model.index(row, index.column()).data()
                 for row in range(model.rowCount())

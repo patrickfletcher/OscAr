@@ -227,8 +227,8 @@ For example, consider samples at 0, 30, 60 and 90 seconds. With a mark at
 60 seconds, **W1** holds the first two samples. **W2** holds the last two.
 A project needs at least two distinct sample times per recording.
 
-Choose **Fit all** to see the entire trace. Use **Edit window…** to
-[trim a window](peaks.md#edit-a-window). Choose **Exclude window…** to
+Choose **Fit all** to see the entire trace. Use **Start** and **End** to
+[trim a window](peaks.md#edit-a-window). Choose **Inclusion and notes → Window** to
 [exclude all ROIs in that window](peaks.md#exclude-or-restore-measurements).
 **Save project** keeps your edits. Reopening the project restores those windows.
 

@@ -111,7 +111,6 @@ Keep the recording and condition tables usable before any measurement.
 | Step | Deliverable | Check |
 | --- | --- | --- |
 | Compare the design | Try grouping condition counts by one recording field. Keep the unit field independent. | Keep blanks, repeated windows and missing unit IDs visible. Check a design where treatment and batch coincide. |
-| Condition entry | Reuse the same term selection for window conditions. | Check the repeated sequence before and after excluding an exposure. Group by the exact label and keep window IDs. |
 
 ### Desktop spectra and availability
 

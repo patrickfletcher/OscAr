@@ -161,7 +161,6 @@ class BoundsEditor(W.QWidget):
                     )
                 )
                 layout.addWidget(button)
-        layout.addStretch()
 
     def display(self, model: InspectorModel, start: float, end: float) -> None:
         """Count original samples using the library's inclusive window rule."""

@@ -87,7 +87,7 @@ def edit_inclusion(
     original_text = notes.toPlainText()
     notes.setTabChangesFocus(True)
     notes.setMaximumHeight(92)
-    form.addRow("Boundary note" if scope == "window" else "Notes", notes)
+    form.addRow("Notes", notes)
     other = [
         SCOPES[name]
         for name, _ in draft.current.exclusion_scopes(model.window, s.roi_id)

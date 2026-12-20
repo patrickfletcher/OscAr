@@ -137,13 +137,19 @@ positions, check the message below the plots.
 It suggests the first unused stretch. An excluded window still occupies
 its samples.
 
-Choose **Edit window…** to enter a **Condition** or change a boundary note.
+Enter the solution or exposure in **Condition** above the trace.
+Choose a suggestion from this project or type a new label. Press Enter.
+Check the label in **Windows**. It also appears above the raw trace
+when it fits. Zoom in to see labels on short windows.
+A blank condition appears as **Unlabelled** in [Cohort](import.md#check-a-cohort).
+Repeated conditions keep separate window IDs.
 
-To move an edge past a protocol mark, choose **Edit window…**.
-Check **Allow crossing a protocol mark** and enter a **Boundary note**
-explaining why. You can then drag the edge past the mark.
-If a mark falls inside the window, **OK** requires both the check mark
-and the note. A mark exactly at either end needs no note.
+A solution can reach the sample after the valve changes.
+To extend a window past a protocol mark, first trim the adjacent window to free the samples.
+Check **Allow mark crossing** for the window you want to extend.
+Then move its edge. The project keeps the original mark and your permission.
+You can add a note under **Inclusion and notes → Window**.
+A mark exactly at either bound needs no permission.
 
 ### Exclude or restore measurements
 
@@ -164,14 +170,11 @@ All four choices affect every readout.
 4. Choose **OK**. Check the explorer and the reasons below the plots.
    Hover over a list entry to read its notes.
 
-For a quick change, **Exclude window…** affects the whole window.
-**Exclude ROI…** affects one ROI in the selected window.
-
-The same button restores measurements after you save and reopen the project.
+Use the same menu to restore measurements after you save and reopen the project.
 Restoring a recording keeps all separate window and ROI exclusions.
 Parent and child ROIs have independent decisions.
-To restore a window and an ROI excluded within it, choose **Include window** first.
-Then choose **Include ROI**.
+To restore a window and an ROI excluded within it, check **Include in measurements**
+for both **Window** and **ROI in this window**.
 The explorer shows which ROIs remain excluded. The summary gives the reason.
 
 **Export result…** is unavailable for an excluded selection.
