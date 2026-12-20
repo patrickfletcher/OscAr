@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.desktop.traces import create_segment_project
 
 from oscarkit import (
     Draft,
@@ -20,6 +21,89 @@ from oscarkit import (
     read_csv,
 )
 from oscarkit.io import ColumnMapping, load_column_mapping
+
+
+def test_segments_match_native_runs_and_exclusion_records(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+
+    # W1 starts at index 10. Eight missing clock ticks after 300 s put
+    # 354 s at index 51. A 24 s bridge joins the runs on either side
+    # of samples 24 to 26. The exclusion at 450 to 504 s is too wide to join.
+    project = create_segment_project(tmp_path / "project")
+    out = project.export(tmp_path / "results")
+    manifest = json.loads((out / "manifest.json").read_bytes())
+    with (out / "segments.csv").open(encoding="utf-8-sig") as source:
+        rows = list(csv.DictReader(source))
+    QApplication.instance() or QApplication([])
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        plots = view.plots["ratio"]
+        assert "14 excluded" in view.summary.text()
+        assert view.result is not None
+        assert view.result.observation.sample_offset == 10
+        for key, group in view.plots.items():
+            intervals = group.support.intervals
+            expected = []
+            for row in rows:
+                if (
+                    row["readout_key"] != key
+                    or row["roi_id"] != "R1"
+                    or row["detector"] != "peak"
+                ):
+                    continue
+                clock = project.draft.recording.timebase.time_s
+                for start, stop in json.loads(row["runs"]):
+                    expected.append((clock[start], clock[stop - 1]))
+            assert [
+                (b.start_s, b.end_s) for b in intervals if b.kind == "run"
+            ] == expected
+        assert [
+            (b.start_s, b.end_s) for b in plots.support.intervals if b.kind == "run"
+        ] == [(60, 138), (162, 300), (360, 444), (510, 660), (720, 1320)]
+        assert [
+            (b.start_s, b.end_s)
+            for b in view.plots["intensity"].support.intervals
+            if b.kind == "break"
+        ] == [(300, 354), (558, 570)]
+        observation = next(
+            r
+            for r in manifest["observations"]
+            if r["observation"]
+            == {
+                "recording_id": "interruptions",
+                "window_id": "W1",
+                "roi_id": "R1",
+                "readout_key": "ratio",
+            }
+        )
+        assert observation["excluded_sample_ranges"] == [[24, 27], [51, 52], [67, 77]]
+        spans = [
+            (b.start_s, b.end_s, b.kind == "bridge")
+            for b in plots.support.intervals
+            if b.kind in ("bridge", "excluded")
+        ]
+        assert spans == [(138, 162, True), (300, 360, False), (444, 510, False)]
+        assert spans == [
+            (s["start_s"], s["end_s"], s["bridgeable"])
+            for s in observation["excluded_spans"]
+        ]
+        # These are the recorded values. Neither the bridge nor the crosses
+        # may create detector values in the excluded interval.
+        times, values = plots.excluded_samples.getData()
+        np.testing.assert_array_equal(times, [144, 150, 156, 354, *range(450, 505, 6)])
+        np.testing.assert_allclose(values, 0.8 + 0.04 * np.sin(2 * np.pi * times / 120))
+        x, y = plots.input_line.getData()
+        assert not np.isin(x[np.isfinite(y)], times).any()
+        assert "216 s observed" in plots.support.intervals[1].tip
+    finally:
+        view.close()
 
 
 def test_loaded_fixed_cutoff_uses_the_returned_detector_line(tmp_path: Path) -> None:

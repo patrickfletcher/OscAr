@@ -35,7 +35,8 @@ recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
 supplies matching boxes. The inspector shows the selected ROI across
 windows on linked raw and corrected plots
-for each readout. The detector input can also have its own panel. The inspector adds
+for each readout. [Segments](../../docs/peaks.md#check-an-interruption)
+show which samples supply the detectors. The detector input can also have its own panel. The inspector adds
 windows and trims either edge by dragging, typing or stepping a sample.
 It edits inclusion and notes at all four scopes, undoes and
 redoes, saves and reopens, re-imports a changed source and exports the
@@ -120,7 +121,7 @@ The desktop uses only the public API. These calls serve its main actions.
 | Measure | `draft.request_key(window_id, roi_id, readout)` names the result. A worker calls `draft.measure(window_id, roi_id, readout, capture_error=True)` on the same draft. |
 | Preview settings | `draft.set_settings(candidate)` gives a preview draft that is never saved. For each readout, `check_settings(candidate.for_readout(key), sampling_interval_s)` lists the frequency settings that the recording's sampling interval rules out. |
 | Settings files | `load_settings` and `save_settings` |
-| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_recording`, `edit_metadata`, `set_sample_exclusions`, `undo` and `redo`. Each returns a new draft. |
+| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_recording`, `edit_metadata`, `undo` and `redo`. Each returns a new draft. Sample exclusion rules are editable in Python with `set_sample_exclusions`. |
 | Export | `project.export(folder, include_spectra=…)`; `export_results` for an unsaved recording |
 | Labels and help | `SETTING_FIELDS`, `column_catalog` and each `Status` description |
 
@@ -152,8 +153,9 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
   Recalculate on release so a drag makes one undoable edit. Debounce typed
   settings changes to avoid recalculating after each keystroke.
 - **Threads.** A Qt thread pool runs one calculation job at a time, as in the
-  prototype, and exports run in their own pool. Results reach Qt through a
-  queued signal. Measure latency before adding workers or processes.
+  prototype. Saves also run in the background. Results reach Qt through a
+  queued signal. [Export](../roadmap.md#desktop-spectra-and-availability)
+  still blocks the interface. Measure latency before adding workers or processes.
 
 ### Parts to lift and parts to leave
 
@@ -274,6 +276,23 @@ distinguish a local exclusion from one that spans a recording.
 - **Settings** groups the project measurement dialog and baseline shortcut
   separately from event point visibility. Give the often used dialogs a
   toolbar action too. Keep saving and export under **File**.
+
+### Trace controls to try
+
+The current toolbar puts the project settings dialog beside display commands.
+The following placement is a proposal for the next layout review.
+
+| Scope | Proposed placement | Reason |
+| --- | --- | --- |
+| Project | **Measurement settings…** beside the tabs, at the right edge. Keep it on the right of the toolbar for a standalone file. | Its preview affects other recordings. Keep the action reachable from Cohort and free room on Traces. |
+| Display | Keep **Explorer** on the left. Group **Fit all** with **Follow window**, then overlay and panels, then **Show points** with **Point types…**. | **Fit active** follows later window changes. Name that behavior. Keep a direct toggle and a separate chooser with live updates. |
+| Curation | Keep the current second row. | A window or inclusion change edits the draft. Neither display group should alter those decisions. |
+
+Check both file and project layouts at laptop width. Try hiding and restoring
+the explorer, following an ROI, and adjusting marker choices with overlay on.
+Changing the visible points changes the marker count above a trace. Test
+whether those counts belong in hover text when long protocols wrap. The
+summary below the plots counts complete cycles even when markers are hidden.
 
 ### Proposed views
 
@@ -405,10 +424,23 @@ to the selected trace there. **Fit all** includes the visible comparisons
 without changing the selection. Center the overlay's baseline corrections
 on zero. Explicit fit commands override the scale lock.
 
-Show samples excluded from one readout on that readout's raw trace, with
-their count and reason. Draw a bridge distinctly from observed samples.
-Measure cycles only on observed segments. Offer matched vertical scales across
-exposures, and label a magnified view with its units and range.
+The prototype breaks lines at skipped acquisitions.
+The [segment display](../../src/oscarkit/desktop/segments.py) also uses the
+selected runs and excluded spans returned for each window. A visual break can
+fall within one selected run. Only joins between runs of a selected segment
+show a bridge. An exclusion after a gap can start before the window.
+Resolve its reason with the library's full-clock mask. A changed reason can reuse a
+calculation with an identical mask.
+
+Show the strip below the raw plot when a readout has a display break,
+missing support or multiple segments. Keep readouts aligned and give each
+its own row in the overlay. Preserve the strip height during a drag and
+clear the moving window's results. Scroll the plot stack when the axes
+and captions need more height. The controls stay visible.
+[Check the samples and export](../../tests/desktop/README.md#inspect-an-interruption)
+
+For comparisons across exposures, consider matched vertical scales.
+Label a magnified view with its units and range.
 
 ## Which controls belong together
 

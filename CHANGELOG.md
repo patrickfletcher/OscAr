@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Check an interruption](docs/peaks.md#check-an-interruption) on the raw
+  trace. See the selected segments, bridges and excluded spans for each
+  readout. Hover over an excluded sample for its value and reason.
+  On short screens the plots scroll below the window controls.
+
 - [Compare groups](docs/import.md#compare-groups) on **Cohort** by recording
   metadata or **Protocol**. Count recordings, windows or known biological
   units. **Show windows…** lists the contributors. **Edit metadata…**

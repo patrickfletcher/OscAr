@@ -4,14 +4,56 @@ import csv
 import os
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from tests.desktop.traces import create_trace_project
+from tests.desktop.traces import create_segment_project, create_trace_project
 
-from oscarkit import Draft, Project, ProjectMeasurement, Recording
+from oscarkit import Draft, ExcludedTimeSpan, Project, ProjectMeasurement, Recording
 from oscarkit.desktop.model import Request, SynchronousCompute
+from oscarkit.desktop.segments import segment_guide
+
+
+def test_bridge_requires_selected_neighbors_and_reasons_follow_samples(
+    tmp_path: Path,
+) -> None:
+    # One exclusion joins index 4 to 7, but only the longer segment
+    # after the gap is selected. The last sample lacks a right neighbor.
+    rec = Recording.from_arrays(
+        [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18],
+        {"a": {"R1": np.arange(16)}},
+        recording_id="edge",
+    )
+    draft = Draft.start(rec)
+    base = draft.settings_file
+    draft = draft.set_sample_exclusions(
+        tuple(
+            ExcludedTimeSpan(readout="a", start_s=t, end_s=t, reason=why)
+            for t, why in ((5, "Flare"), (6, "Motion"), (18, "Last frame"))
+        )
+    )
+    draft = draft.set_settings(
+        replace(base, sampling=replace(base.sampling, bridge_max_s=3))
+    )
+    draft = draft.set_window(replace(draft.windows[0], start_s=3))
+    result = draft.measure("W1", "R1", "a").result
+    assert result is not None
+    assert result.support.excluded_spans[0].bridgeable
+    guide = segment_guide(draft, [result], "s", 1.5)
+    assert [(b.kind, b.start_s, b.end_s) for b in guide.intervals] == [
+        ("window", 3, 18),
+        ("run", 11, 17),
+        ("excluded", 4, 7),
+        ("excluded", 17, 18),
+    ]
+    assert "Flare" in guide.intervals[2].tip
+    assert "Motion" in guide.intervals[2].tip
+    assert "Motion" not in guide.samples[0].tip
+    assert "Flare" not in guide.samples[1].tip
+    assert "Last frame" in guide.samples[2].tip
 
 
 def test_worker_drops_queued_recording_and_draws_only_current_readouts(
@@ -80,6 +122,7 @@ def test_worker_drops_queued_recording_and_draws_only_current_readouts(
         draft = manufactured_project.draft.select_recording("east")
         view.view_menu.options["separate"].setChecked(True)
         for key, plots in view.plots.items():
+            assert plots.strip.isHidden()
             times, values = plots.raw_line.getData()
             np.testing.assert_array_equal(times, draft.recording.timebase.time_s)
             np.testing.assert_array_equal(
@@ -222,6 +265,11 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
         assert len(result.prepared.segments) == 1
         assert len(result.prepared.segments[0].runs) == 1
         plots = view.plots["ratio"]
+        assert plots.strip.isVisible()
+        assert any(
+            b.kind == "run" and (b.start_s, b.end_s) == (60, 1500)
+            for b in plots.support.intervals
+        )
         for curve, expected in (
             (plots.baseline, result.baseline.fitted),
             (plots.corrected_line, result.baseline.corrected),
@@ -267,5 +315,125 @@ def test_skipped_time_and_missing_values_on_traces(tmp_path: Path) -> None:
         flat = view.result
         assert flat is not None
         assert flat.peak.n_events == 0
+    finally:
+        view.close()
+
+
+def test_overlay_tracks_support_and_clears_old_exclusions(tmp_path: Path) -> None:
+    # Only R1's ratio has exclusions. Only intensity is missing at 564 s.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QHelpEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QToolTip
+
+    from oscarkit.desktop import Inspector
+
+    app = QApplication.instance() or QApplication([])
+    project = create_segment_project(tmp_path / "project")
+    view = Inspector(SynchronousCompute())
+    try:
+        assert view.open_project(project.path)
+        model, overlay = view.model, view.overlay
+        assert model is not None
+        assert overlay is not None
+        view.show()
+        view.resize(960, 620)
+        view.view_menu.follow.trigger()
+        view.overlay_button.click()
+        app.processEvents()
+        strip = overlay.strip
+        ratio = view.plots["ratio"]
+        assert strip.isVisible()
+        assert strip.guides == (ratio.support, view.plots["intensity"].support)
+        first, second = overlay.excluded_samples
+        assert first.getViewBox() is overlay.raw.views[0]
+        assert second.getViewBox() is overlay.raw.views[1]
+        assert first.points().size == 14
+        assert not second.points().size
+        assert "Brief flare" in first.points()[0].data().tip
+        assert "First frame after pause" in first.points()[3].data().tip
+        assert "Movement" in first.points()[4].data().tip
+
+        def position(t: float) -> int:
+            return round(float(overlay.raw.views[0].mapViewToScene(QPointF(t, 0)).x()))
+
+        point = QPoint(position(150), strip.height() // 4)
+        event = QHelpEvent(QEvent.Type.ToolTip, point, strip.mapToGlobal(point))
+        QApplication.sendEvent(strip, event)
+        assert "Bridge · 138 s to 162 s" in QToolTip.text()
+        assert "3 excluded samples" in QToolTip.text()
+        QToolTip.hideText()
+        assert "Segment break" in strip.tip_at(position(564), strip.height() - 1)
+        assert "Segment 2" in strip.tip_at(position(564), 1)
+        # Raw crosses carry hover text but leave window selection to the plot.
+        view.view_menu.fit.trigger()
+        model.select(window_id="W2")
+        app.processEvents()
+        dot = first.points()[0]
+        first.hoverEvent(SimpleNamespace(exit=False, pos=dot.pos))
+        assert "Brief flare" in overlay.raw.views[0].toolTip()
+        plot = overlay.raw.plot
+        pos = plot.mapFromScene(first.mapToScene(dot.pos()))
+        QTest.mouseClick(plot.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+        assert model.selection.window_id == "W1"
+        view.time_axis.setXRange(90, 200, padding=0)
+        next(a for a in view.view_menu._units.actions() if a.data() == "min").trigger()
+        app.processEvents()
+        assert "Bridge · 2.3 min to 2.7 min" in strip.tip_at(position(150), 1)
+
+        # Dropping the bridge limit below 24 s splits the first segment.
+        settings = model.draft.settings_file
+        model.preview_settings(
+            replace(settings, sampling=replace(settings.sampling, bridge_max_s=23))
+        )
+        assert "Excluded span" in strip.tip_at(position(150), 1)
+        assert "4 of 4 segments selected" in view.summary.text()
+        model.preview_settings(None)
+        assert "Bridge" in strip.tip_at(position(150), 1)
+        view._preview_bounds(90, 600)
+        assert not first.points().size
+        assert strip.isVisible()
+        assert [
+            (b.start_s, b.end_s) for b in strip.guides[0].intervals if b.kind == "run"
+        ] == [(720, 1320)]
+        model.trim(60, 660)
+        assert first.points().size == 14
+        # Keyboard navigation leaves the pointer on the old marker. Clear the
+        # visible tooltip as well as the text for the next hover.
+        app.processEvents()
+        dot = first.points()[0]
+        first.hoverEvent(SimpleNamespace(exit=False, pos=dot.pos))
+        pos = plot.mapFromScene(first.mapToScene(dot.pos()))
+        viewport = plot.viewport()
+        event = QHelpEvent(QEvent.Type.ToolTip, pos, viewport.mapToGlobal(pos))
+        QApplication.sendEvent(viewport, event)
+        assert "Brief flare" in QToolTip.text()
+        QTest.keyClick(view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)
+        assert model.selection.roi_id == "R2"
+        QTest.qWait(500)  # Qt delays hiding the tooltip.
+        assert "Brief flare" not in QToolTip.text()
+        assert not first.points().size
+        assert not any(b.kind == "bridge" for b in strip.guides[0].intervals)
+        assert not model.draft.dirty
+        model.select(roi_id="R1")
+        view.view_menu.options["separate"].setChecked(True)
+        view.view_menu.options["spectrum"].setChecked(True)
+        app.processEvents()
+        # At laptop size a wrapped toolbar and spectrum captions used to
+        # squeeze the detector's time label underneath the spectrum.
+        assert (
+            overlay.detector.plot.geometry().bottom() < overlay.spectra[0].caption.y()
+        )
+        assert (
+            overlay.spectra[0].caption.geometry().bottom() < overlay.spectra[0].plot.y()
+        )
+        assert view.height() == 620
+        assert view.plot_area.verticalScrollBar().maximum() > 0
+        view.resize(1480, 1000)
+        app.processEvents()
+        assert view.plot_area.verticalScrollBar().maximum() == 0
     finally:
         view.close()

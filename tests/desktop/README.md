@@ -12,6 +12,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 | Follow a child through a [project](#browse-a-larger-project) | Expand a family, switch windows, visit another recording and return | Navigation among siblings, recording-specific selections, exclusion scope and preview settings | [Navigation](test_model.py), [explorer](test_display.py), [settings](test_settings.py) and [edits](test_inspector.py) |
 | Open the [marked workbook](#open-the-marked-workbook) | Resolve one missed sample and two protocol marks | Preserve worksheet rows, coincident samples and missing values on reopen | [Import and re-import](test_inspector.py) |
 | Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
+| [Inspect an interruption](#inspect-an-interruption) | Change the bridge limit and revert | Raw samples, exclusion reasons and native times persist. The selected runs follow the preview. | [Trace views](test_views.py) and [export comparison](../integration/test_inspector_export.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
 | Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
 | Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check mark permission on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
@@ -49,7 +50,36 @@ It should have kept the overlay. Leave private recordings out of reports.
 | Compare two exposures | **comparison** below | R3 has a weaker signal in A than B. Its parent is R1 and its sibling is R4. R2 and R5 belong together. |
 | Browse many recordings | [Larger project](#browse-a-larger-project) | Repeated exposures, local exclusions, different ROI families, automatic windows with and without marks |
 | Tell a missing value from a measured zero | **controls** below | R2 has missing samples. R3 is flat. |
+| Compare a bridge with a segment break | [Interruptions](#inspect-an-interruption) | One clock, two readouts, exclusions on one ROI only |
 | Measure navigation time | [Benchmark](benchmark.md) | Keep the timed workload fixed so runs stay comparable. |
+
+## Inspect an interruption
+
+Use a new folder for this [manufactured recording](traces.py).
+
+```powershell
+uv run python -m tests.desktop.traces --segments .scratch/inspector-segments
+uv run oscarkit-inspect .scratch/inspector-segments
+```
+
+1. Select W1 and R1. Choose **Fit active**. The ratio excludes 14 of
+   93 samples. The first segment lasts from 60 s to 300 s. Hover over
+   its line. Subtracting the 24 s bridge leaves 216 s observed.
+2. Hover over the circle. The excluded values cover 144 s to 156 s.
+   The retained neighbors are at 138 s and 162 s. The clock skips from
+   300 s to 354 s. Only ratio excludes the first sample after the gap.
+   The longer exclusion spans 444 s to 510 s. Only intensity lacks a
+   value at 564 s.
+3. Choose **Overlay readouts**. Change **Maximum bridge** from 24 s
+   to 23 s in **Measurement settings… → Shared**. Expect four selected
+   ratio segments and three intensity segments. **Cancel** restores
+   the bridge. Check R2 for stale crosses, then return to R1.
+4. Try **Detector panel** and **Spectrum** together at 960 by 620 pixels.
+   Scroll to the spectrum and back. The controls stay visible.
+
+On 20 December 2026 the [export comparison](../integration/test_inspector_export.py)
+matched both readouts' displayed runs to `segments.csv` and all three ratio
+spans to the manifest, including the first window's ten-sample offset.
 
 ## Check ROI positions
 

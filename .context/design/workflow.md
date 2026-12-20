@@ -102,8 +102,8 @@ ROI in that window can leave its other windows and its siblings usable.
 ## Measuring many recordings
 
 The [working inspector](desktop.md#working-now) covers the trace tasks
-and recording metadata. The [feature table](desktop.md#proposed-views)
-remains a proposal. A researcher can start
+and recording metadata. [Diagnostics and Features](desktop.md#proposed-views)
+remain proposals. A researcher can start
 with one recording, revisit any decision or resume a saved project
 without exporting.
 
@@ -189,9 +189,14 @@ changed files.
 
 ## What can be measured after an edit
 
-A window edit changes which periods the data can measure. Show duration
-support beside the boundary grips. Duration support says whether the usable
-data last long enough for a measurement.
+Dragging a boundary previews the bounds and native sample count.
+On release, the inspector requests measurements for the edited window.
+The [segment display](../../docs/peaks.md#check-an-interruption) then shows
+which runs the detectors can use.
+
+The proposed next check is duration support. A window edit changes which
+periods the data can measure. Show whether the usable data last long
+enough for a measurement beside the boundary grips.
 
 Take a 1–10 min target and settings that require two cycles at the lower edge.
 The slow end then needs 20 usable minutes. A window's reference segment is its
@@ -204,7 +209,7 @@ slow-period coverage. State what each count tests. A count of reference
 segments lasting at least 20 min tests duration alone. Detector and sampling
 rules can still leave a value unavailable.
 
-| When | What to show |
+| When | Proposed display |
 | --- | --- |
 | While dragging | Tentative bounds, the number of native samples, interruptions and the span of usable data for each readout. Label estimates as previews. A long gap can split one long window into two short segments. |
 | On release | Updated totals for full, partial and unavailable period coverage. Recalculate the affected observations in the background with the same segment, gap, sampling and exclusion rules as the calculation. Show the difference from the saved project. |

@@ -61,6 +61,16 @@ from .spectrum import SpectrumPanel
 from .style import PlotStyle
 
 
+class _PlotStack(W.QWidget):
+    """Let only the plots scroll when wrapped captions no longer fit."""
+
+    @override
+    def heightForWidth(self, width: int) -> int:
+        # PlotWidget's preferred height would force scrolling even with room.
+        layout = self.layout()
+        return layout.minimumHeightForWidth(width) if layout else -1
+
+
 class Inspector(W.QMainWindow):
     """Forward edits to a model and render its current measurements."""
 
@@ -193,8 +203,16 @@ class Inspector(W.QMainWindow):
         self.selection_caption.hide()
         charts.addWidget(self.selection_caption)
         self._curation_tools(charts)
-        self.trace_layout = W.QHBoxLayout()
-        charts.addLayout(self.trace_layout, 1)
+        self.plot_area = W.QScrollArea()
+        self.plot_area.setFrameShape(W.QFrame.Shape.NoFrame)
+        self.plot_area.setWidgetResizable(True)
+        self.plot_area.setMinimumHeight(180)
+        stack = _PlotStack()
+        self.trace_layout = W.QHBoxLayout(stack)
+        self.trace_layout.setContentsMargins(0, 0, 0, 0)
+        self.trace_layout.setSpacing(3)
+        self.plot_area.setWidget(stack)
+        charts.addWidget(self.plot_area, 1)
         self.summary = W.QLabel(
             "Open a recording, a project or the manufactured example."
         )
@@ -1200,7 +1218,16 @@ class Inspector(W.QMainWindow):
                 plots.fit_y(bounds, refit=self._fit_on_arrival or "fit_y" in layers)
         if not changed:
             return
+        # Keep the raw panels aligned. A temporary clear while dragging must
+        # not move the plot under the pointer.
+        guides = tuple(p.support for p in self.plots.values())
+        interrupted = any(g.interrupted for g in guides)
+        if model.moving_bounds is not None:
+            interrupted = not next(iter(self.plots.values())).strip.isHidden()
+        for plots in self.plots.values():
+            plots.strip.display((plots.support,), interrupted)
         if self.overlay and not self.overlay.isHidden():
+            self.overlay.strip.display(guides, interrupted)
             self.overlay.draw(tuple(self.plots.values()), layers)
             self.overlay.fit_y(
                 bounds,
@@ -1251,10 +1278,18 @@ class Inspector(W.QMainWindow):
             else f"Timing unavailable · {status_text(result, peak.timing.status)}"
         )
         samples = f"{obs.time_s.size} sample{'s' if obs.time_s.size != 1 else ''}"
-        parts = [samples, "Peak detector", counts]
+        support = result.support
+        parts = [samples]
+        if support.n_excluded:
+            parts.append(f"{support.n_excluded} excluded")
+        if support.n_segments > 1:
+            parts.append(
+                f"{len(support.segments)} of {support.n_segments} segments selected"
+            )
+        parts.extend(("Peak detector", counts))
         # A redundant success message wrapped and resized every plot as
         # background results arrived. Keep the reasons for unavailable values.
-        if peak.status != Status.OK:
+        if peak.status not in (Status.OK, Status.NO_COMPLETE_CYCLES):
             parts.append(status_text(result, peak.status).rstrip("."))
         if peak.n_cycles is not None:
             if skipped := peak.n_unanalyzed_segments:

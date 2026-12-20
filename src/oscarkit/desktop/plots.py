@@ -16,6 +16,8 @@ from .guides import TraceGuides
 from .model import InspectorModel
 from .points import Point, event_point_tooltip, event_points
 from .preferences import TIME_UNITS, status_text
+from .segment_strip import ExcludedMarkers, SegmentStrip
+from .segments import SegmentGuide, segment_guide
 from .spectrum import SpectrumPanel
 from .style import PlotStyle, pen
 
@@ -207,8 +209,14 @@ class ReadoutPlots(W.QWidget):
         self.corrected = panel(style)
         self.detector = panel(style)
         self.panels = (self.raw, self.corrected, self.detector)
-        for plot in self.panels:
-            layout.addWidget(plot, 1)
+        self.support = SegmentGuide()
+        self.strip = SegmentStrip(self.raw, style, index)
+        layout.addWidget(self.raw, 1)
+        layout.addWidget(self.strip)
+        layout.addWidget(self.corrected, 1)
+        layout.addWidget(self.detector, 1)
+        self.excluded_samples = ExcludedMarkers(style)
+        self.raw.addItem(self.excluded_samples, ignoreBounds=True)
         self.raw.setLabel("left", f"Raw ({spec.unit})", color=style.foreground)
         self.raw_line = self.raw.plot(
             pen=style.raw(index),
@@ -412,6 +420,8 @@ class ReadoutPlots(W.QWidget):
     def show_results(self, model: InspectorModel) -> None:
         """Rebuild derived curves only from measurements for the current inputs."""
         results = self.show_points(model)
+        self.support = segment_guide(model.draft, results, model.time_unit, self.gap_s)
+        self.excluded_samples.draw(self.support)
         gap = "<br>" if "spectrum" in model.preferences.layers else " "
         unit = f"{gap}({results[0].baseline.unit})" if results else ""
         for plot, role in (

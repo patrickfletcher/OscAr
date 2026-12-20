@@ -109,17 +109,24 @@ Show what was analyzed, what was not and why, and export from the desktop.
 
 | Step | Deliverable | Check |
 | --- | --- | --- |
-| Segments and exclusions | Show segment breaks, bridges and excluded spans on the trace. | Each drawn interval matches its source samples and exported record. |
-| Plateau states and unavailable values | Show plateau states and explain blank results in place. | Check state boundaries against the export. Distinguish pending, failed, excluded, unavailable and zero events on interrupted and flat traces. |
-| Export | Export from the desktop in its own thread pool. The library also writes the feature table as `features.xlsx` on request, with the `excel` extra. Every string cell gets the data type `s`; otherwise openpyxl stores a string that starts with `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. The desktop responds at least as quickly as the prototype on a project of similar size. |
+| Plateau states | Show high, low and unknown on demand along the detector input. Distinguish a censored end from a transition. Avoid adding a toolbar button for each layer. | Compare boundaries and censoring with `states.csv` on a manufactured interrupted trace. Check both layouts. Zooming must not turn a clipped edge into a transition. |
+| Unavailable values | Explain blank results in place. Distinguish the number of visible markers from complete cycles and usable crossing intervals. | On flat and interrupted traces, trace each explanation to a returned status. Distinguish pending, failed, excluded, unavailable and zero events. |
+| Background export | Move the existing CSV export to its own thread pool. Identify the saved revision or single recording being exported and report failures. | Compare the files with a direct export of the same inputs. Navigate during export. The desktop responds at least as quickly as the prototype on a project of similar size. |
+| Feature workbook | With the `excel` extra, let the library also write `features.xlsx` on request. Give every string cell type `s`. Otherwise openpyxl stores leading `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. |
 
 ### Project views to scope with the trace workflow
 
 Review the [proposed views](design/desktop.md#proposed-views) with the
 [larger example](../tests/desktop/README.md#browse-a-larger-project).
 Keep the same explorer as the recording list grows. Try revisiting one
-child in two repeated exposures at laptop size. Check whether the numeric
-fields earn their space and whether the baseline shortcut is easy to find.
+child in two repeated exposures at laptop size. Compare the proposed
+[trace controls](design/desktop.md#trace-controls-to-try) with the current
+ones while switching between display changes and project settings.
+
+Use [sample inspection](../docs/peaks.md#check-an-interruption) to decide
+whether the desktop needs a sample exclusion editor. Each rule covers a
+readout on the recording clock and can specify an ROI. The four inclusion
+choices affect every readout. Keep these decisions separate.
 
 Use the [matrix](../tests/desktop/README.md#compare-the-design)
 to decide whether to save a biological unit designation. Revisit
@@ -127,7 +134,7 @@ to decide whether to save a biological unit designation. Revisit
 before consuming recording metadata as numbers.
 
 Scope **Diagnostics** and **Features** together on one saved export.
-Pick one feature and readout. Reconcile each planned row with its inclusion,
+Start with one crossing interval feature for one readout. Reconcile each planned row with its inclusion,
 support and availability. Check counts of distinct and paired units against
 the contributing IDs. Return to the selected trace and back to the same row.
 Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)

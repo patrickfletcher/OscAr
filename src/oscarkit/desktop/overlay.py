@@ -8,6 +8,7 @@ from PySide6 import QtWidgets as W
 from .guides import TraceGuides
 from .model import InspectorModel
 from .plots import Bounds, EventMarkers, ReadoutPlots, fit_curves_y, panel, time_axes
+from .segment_strip import ExcludedMarkers, SegmentStrip
 from .spectrum import SpectrumPanel
 from .style import PlotStyle
 
@@ -127,6 +128,10 @@ class ReadoutOverlay(W.QWidget):
         self.caption.setWordWrap(True)
         layout.addWidget(self.caption)
         self.raw = _TraceAxes(style, "raw")
+        self.strip = SegmentStrip(self.raw.plot, style)
+        self.excluded_samples = (ExcludedMarkers(style), ExcludedMarkers(style))
+        for view, markers in zip(self.raw.views, self.excluded_samples, strict=True):
+            view.addItem(markers, ignoreBounds=True)
         self.corrected = _TraceAxes(style, "corrected")
         self.detector = _TraceAxes(style, "detector")
         self._traces = (self.raw, self.corrected, self.detector)
@@ -137,6 +142,8 @@ class ReadoutOverlay(W.QWidget):
             if axis is not self.raw:
                 axis.plot.setXLink(self.raw.plot)
             layout.addWidget(axis.plot, 1)
+            if axis is self.raw:
+                layout.addWidget(self.strip)
 
     def show_recording(self, model: InspectorModel) -> None:
         """Update shared bounds before a drag or a pending measurement."""
@@ -180,6 +187,8 @@ class ReadoutOverlay(W.QWidget):
     def draw(self, sources: tuple[ReadoutPlots, ...], layers: frozenset[str]) -> None:
         """Clear pending results, preserving both vertical scales when locked."""
         first, second = sources
+        for markers, source in zip(self.excluded_samples, sources, strict=True):
+            markers.draw(source.support)
         self.show_points(sources)
         self.caption.setText(
             f"Left axis · {first.name} (solid)      Right axis · "

@@ -43,8 +43,8 @@ Choose **Detector panel** on the toolbar to move the detector
 input and its event points to their own plot. This works with separate
 and overlaid readouts.
 
-A missing or excluded sample, or a long gap between samples,
-starts a new segment. By default the detector uses the longest segment by
+A missing value, a gap or an [unbridged exclusion](#check-an-interruption) ends a segment.
+By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
 Under **Settings**, choose the **Baseline** menu named for the readout you want to change.
@@ -109,6 +109,36 @@ ROI you selected.
 
 OscarKit remembers display choices for each saved project on your computer.
 Changing **View** leaves the project's measurements and export settings alone.
+
+### Check an interruption
+
+When a trace has interruptions, look below the raw plot.
+**Segments** shows the samples selected for the detectors.
+In the overlay, read the **Left axis** and **Right axis** rows separately.
+Hover over a line or symbol for times and details.
+
+| What you see | What it means |
+| --- | --- |
+| Solid line | A run of retained samples in a selected segment. Hover to identify the reference segment for the spectrum. |
+| Thin gray line | These times lie outside the selected segments. Other measurements, such as the raw mean, can still use retained samples here. |
+| Break between segments | A missing value, a gap or an unbridged exclusion interrupted the signal. A cycle cannot join two segments. |
+| Cross on the raw trace | A sample exclusion removed this value from analysis. Hover for the reason. |
+| Cross on the strip | The excluded span has no bridge in the selected segments. |
+| Circle on a dotted line | A bridge keeps both sides in one segment. The excluded time contributes no observed duration. |
+
+Suppose the clock advances by 6 s per sample.
+The project excludes samples at 144 s, 150 s and 156 s.
+The span runs from 138 s to 162 s, between the two retained neighbors.
+It takes a **Maximum bridge** of at least 24 s to join those runs.
+Find that setting under **Measurement settings… → Shared → Sampling**.
+The raw plot keeps the three values. The detector trace leaves them blank.
+Cycles that cross the excluded span stay out of the summaries.
+
+Sample exclusions come from the project's saved rules. You can inspect
+them here and edit them in Python with `Draft.set_sample_exclusions`.
+Excluding an [entire window or ROI](#exclude-or-restore-measurements) affects every readout.
+Use `segments.csv` to check selected runs and `manifest.json` to check excluded spans.
+With several panels open, scroll the plots if the spectrum falls below the screen.
 
 ### Edit a window
 
@@ -279,9 +309,11 @@ a chosen fraction of that amplitude above the troughs.
 The default is halfway up the pulse. A crossing time can fall between two
 recorded samples.
 
-To measure both sides of an interruption, add `policy = "all_segments"` to
-the `[project.support]` section of the settings file you open with the
-recording. The inspector draws each segment separately.
+To use both sides of a break, open **Measurement settings… → Shared**.
+Under **Support**, set **Detector segments** to **All segments**.
+Check the preview before applying the change across the project.
+The inspector draws each selected segment separately.
+The equivalent setting in a file is `policy = "all_segments"`.
 
 ```toml
 [project.support]

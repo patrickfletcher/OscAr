@@ -40,9 +40,9 @@ in other software. OscarKit's guides use the term in the first column.
 | Missing sample | A recorded time without a usable value. It ends a segment. | |
 | Gap | A step between consecutive samples longer than the gap limit, which is 1.5 sampling intervals by default. A gap ends a segment. | Acquisition gap |
 | Sample exclusion | Samples left out of the measurements of named readouts and ROIs, with a recorded reason. It covers a closed time span, or a number of samples after every gap. The project keeps the excluded values. | |
-| Excluded span | The time from the retained sample before a run of excluded samples to the retained sample after it. | Footprint, repair, recovery |
+| Excluded span | The time from the sample before a run of excluded samples to the sample after it. At a window edge the span stops at the first or last sample in that window. | Footprint, repair, recovery |
 | Segment | An uninterrupted part of a window. A missing sample, a gap or an exclusion that is not bridged ends it. Detectors and spectra never join segments. | Stretch, block |
-| Bridge | Linear interpolation across a short run of excluded samples, between its retained neighbors. Only calculations that need a regular time grid use it. Bridged values are never reported as samples. Bridges are off unless you set a maximum width. | Processing bridge |
+| Bridge | A short exclusion whose retained neighbors stay in the same [segment](peaks.md#check-an-interruption). Only calculations that need a regular time grid interpolate between them. Interpolated values never count as observed samples. Bridges are off unless you set a maximum width. | Processing bridge |
 | Run | The consecutive retained samples inside a bridged segment. | |
 | Reference segment | A window's longest segment by duration. The earlier one wins a tie. It supplies the window's spectrum. | Longest segment |
 | Support policy | Which segments the detectors measure: only the reference segment (`longest_segment`, the default) or every segment (`all_segments`). | |

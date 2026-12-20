@@ -12,14 +12,24 @@ import numpy as np
 import openpyxl  # type: ignore[import-untyped]
 from numpy.typing import NDArray
 
-from oscarkit import Draft, Project, ProjectSettings, Recording, Roi
+from oscarkit import (
+    AfterGap,
+    Draft,
+    ExcludedTimeSpan,
+    Project,
+    ProjectSettings,
+    Recording,
+    Roi,
+)
 from oscarkit.model import ProtocolMark, Window
 from oscarkit.settings import (
     AnchoredButterworthFit,
     BaselineSettings,
     DetectorInputSettings,
+    PolynomialFit,
     ReadoutSettings,
     SamplingSettings,
+    SupportSettings,
 )
 
 _UNITS = {"ratio": "ratio", "intensity": "counts"}
@@ -180,6 +190,61 @@ def create_trace_project(path: Path) -> Project:
     return Project.create(path, draft.select_recording("comparison"))
 
 
+def create_segment_project(path: Path) -> Project:
+    """Give two readouts different interruptions on one 6 s clock."""
+    time = np.arange(0.0, 1381, 6)
+    time = time[(time <= 300) | (time >= 354)]
+    phase = 2 * np.pi * time / 120
+    ratio = 0.8 + 0.04 * np.sin(phase)
+    intensity = 1800 + 80 * np.sin(phase + 0.6)
+    intensity[time == 564] = np.nan
+    recording = Recording.from_arrays(
+        time,
+        {
+            "ratio": {"R1": ratio, "R2": ratio + 0.01},
+            "intensity": {"R1": intensity, "R2": 1800 + 50 * np.sin(phase)},
+        },
+        recording_id="interruptions",
+        units=_UNITS,
+        marks=(ProtocolMark(source_row=108, time_s=690, label="Wash"),),
+    )
+    settings = ReadoutSettings(
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="subtract"),
+        support=SupportSettings(policy="all_segments"),
+        sampling=SamplingSettings(bridge_max_s=24),
+    )
+    draft = Draft.start(
+        recording,
+        settings,
+        windows=(
+            Window(window_id="W1", condition="Rest", start_s=60, end_s=660),
+            Window(window_id="W2", condition="Wash", start_s=720, end_s=1320),
+        ),
+    )
+    # The short exclusion spans exactly 24 s between retained neighbors.
+    draft = draft.set_sample_exclusions(
+        (
+            ExcludedTimeSpan(
+                readout="ratio",
+                roi_id="R1",
+                start_s=144,
+                end_s=156,
+                reason="Brief flare",
+            ),
+            AfterGap(
+                readout="ratio",
+                roi_id="R1",
+                n_samples=1,
+                reason="First frame after pause",
+            ),
+            ExcludedTimeSpan(
+                readout="ratio", roi_id="R1", start_s=450, end_s=504, reason="Movement"
+            ),
+        )
+    )
+    return Project.create(path, draft)
+
+
 def create_cohort_project(path: Path) -> Project:
     """Exercise scrolling, repeated identifiers and unequal numbers of windows."""
     time = np.arange(0, 3601, 6, dtype=float)
@@ -267,6 +332,11 @@ if __name__ == "__main__":
         "--cohort", action="store_true", help="Write a larger practice project."
     )
     kind.add_argument(
+        "--segments",
+        action="store_true",
+        help="Show a gap, a bridge and sample exclusions.",
+    )
+    kind.add_argument(
         "--roi-map", action="store_true", help="Write an .xlsx file with ROI boxes."
     )
     args = parser.parse_args()
@@ -277,6 +347,8 @@ if __name__ == "__main__":
             create_roi_workbook(args.destination)
         elif args.cohort:
             create_cohort_project(args.destination)
+        elif args.segments:
+            create_segment_project(args.destination)
         else:
             create_trace_project(args.destination)
     except FileExistsError as exc:

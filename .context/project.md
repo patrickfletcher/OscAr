@@ -51,7 +51,9 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Settings files with shared project sections, processing for each readout, section notes and a reproducible settings identity.
 - Project exports with landmark-named features, detector records, reference spectrum bins on request, an inventory, a column dictionary and a copy of the saved curation.
 - A [desktop inspector](design/desktop.md#working-now) with linked readout
-  plots, background measurement and a manufactured starter. Check the
+  plots, background measurement and a manufactured starter.
+  [Inspect interruptions](../docs/peaks.md#check-an-interruption) on each readout.
+  Check the
   [cohort](../docs/import.md#check-a-cohort) by recording and condition.
   [Compare groups](../docs/import.md#compare-groups) by protocol or recording metadata.
   Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
@@ -82,9 +84,11 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Show [segments, bridges and excluded spans](roadmap.md#desktop-spectra-and-availability)
-on the traces. Use those checks to plan [Diagnostics](design/desktop.md#proposed-views)
-for feature availability across recordings. Keep design counts in **Cohort**.
+**Next task**: Show [plateau states](roadmap.md#desktop-spectra-and-availability)
+on demand. Explain unavailable measurements on the trace before counting
+them across recordings in [Diagnostics](design/desktop.md#proposed-views).
+Review the proposed [trace controls](design/desktop.md#trace-controls-to-try)
+before moving them. Keep design counts in **Cohort**.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

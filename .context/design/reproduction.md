@@ -199,7 +199,7 @@ observation key). A partial or missing status names the
 | Raw level | Start, end, mean and median of retained native samples | Done |
 | Baseline correction | Fit status, support count, parameters and fit error; mean, minimum and maximum of the fitted curve; subtraction or fractional change; split fits when samples are excluded | Done |
 | Size of the corrected signal | Spreads P99–P1, P95–P5 and interquartile; range (maximum − minimum); centered RMS variation on the reference segment | Done |
-| Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Done |
+| Support | Policy, status, reference segment bounds, duration and sample count; usable samples; segment count; gap limit | Done. The [inspector comparison](../../tests/integration/test_inspector_export.py) checks displayed runs and excluded spans against native times and the export. |
 | Spectrum | Regular-grid counts and coverage; total power; resolution; power in named fixed bands; relative primary power and its status; cycles at each band's lower edge and support tier; adaptive peak frequency, period, power, status and edge flag | Done |
 | Sensitivity spectrum | The same primary band, relative power and peak from a DPSS multitaper estimate | Deferred: live settings preview serves inspection; revisit after 1.0 |
 | Detector input | No smoothing; a fixed low-pass cutoff; a spectrum-guided cutoff (a multiple of the adaptive peak, capped at a fraction of the Nyquist frequency) | Done |

@@ -18,6 +18,7 @@ class PlotStyle:
     context: str = "#afbdc6"
     parent: str = "#7a909e"
     excluded: str = "#af522b"
+    bridge: str = "#773db4"
     window: str = "#508e9f"
     peak: str = "#b2182b"
     plateau: str = "#2166ac"
@@ -37,6 +38,8 @@ class PlotStyle:
             detector="#d0acff",
             context="#627989",
             parent="#bfd0db",
+            excluded="#ffb45e",
+            bridge="#deaaff",
             peak="#ff8395",
             plateau="#81bcff",
             focus="#ffffff",
