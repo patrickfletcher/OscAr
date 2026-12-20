@@ -38,7 +38,7 @@ from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
 from .folders import add_recording, open_folders
 from .inclusion import SCOPES, InclusionMenu, edit_inclusion
-from .jobs import BackgroundCompute
+from .jobs import BackgroundCompute, BackgroundExport
 from .metadata import MetadataDialog, TermEdit
 from .model import (
     BaselineShortcuts,
@@ -78,6 +78,15 @@ class Inspector(W.QMainWindow):
         self.model: InspectorModel | None = None
         self._saving = False
         self.compute = compute or BackgroundCompute(self)
+        self.exporter = BackgroundExport(self)
+        self.exporter.finished.connect(self._export_finished)
+        self.export_progress = W.QLabel()
+        self.export_progress.setTextFormat(Qt.TextFormat.PlainText)
+        self.export_progress.setMaximumWidth(480)
+        self.export_progress.hide()
+        self.statusBar().addPermanentWidget(self.export_progress)
+        # A generated export path can be wider than the window.
+        self.statusBar().messageChanged.connect(self.statusBar().setToolTip)
         self._unsubscribe: Callable[[], None] | None = None
         self.plots: dict[str, ReadoutPlots] = {}
         self._grips: list[Grips] = []
@@ -853,9 +862,10 @@ class Inspector(W.QMainWindow):
     def _update_controls(self) -> None:
         draft = self.draft
         editing = self.settings_dialog is not None
+        exporting = self.exporter.busy
         preview = self.model is not None and self.model.preview is not None
         for action in self._open_actions:
-            action.setEnabled(not editing)
+            action.setEnabled(not editing and not exporting)
         self.bounds.setEnabled(not editing)
         for grips in self._grips:
             for line in grips.lines:
@@ -873,7 +883,8 @@ class Inspector(W.QMainWindow):
         )
         moving = self.model is not None and self.model.moving_bounds is not None
         self.export_action.setEnabled(
-            not pending
+            not exporting
+            and not pending
             and not moving
             and (
                 draft is not None and not draft.dirty
@@ -907,11 +918,14 @@ class Inspector(W.QMainWindow):
         self.view_menu.follow.setEnabled(traces)
         self.save_action.setEnabled(
             draft is not None
+            and not exporting
             and not editing
             and not moving
             and (pending or draft.dirty or self.project is None)
         )
-        self.save_as_action.setEnabled(draft is not None and not editing)
+        self.save_as_action.setEnabled(
+            draft is not None and not editing and not exporting
+        )
         self.settings_action.setEnabled(
             draft is not None and not moving and not editing
         )
@@ -1099,6 +1113,7 @@ class Inspector(W.QMainWindow):
         """Save the current draft, or write a copy to a new project folder."""
         if (
             self._saving
+            or self.exporter.busy
             or self.settings_dialog is not None
             or not self._finish_window()
         ):
@@ -1167,6 +1182,9 @@ class Inspector(W.QMainWindow):
                 self.model.apply(lambda _: changed)
 
     def _finish_editing(self) -> bool:
+        if self.exporter.busy:
+            self.statusBar().showMessage("Wait for the export to finish first.")
+            return False
         if self.settings_dialog is not None:
             self.settings_dialog.raise_()
             self.settings_dialog.activateWindow()
@@ -1313,10 +1331,24 @@ class Inspector(W.QMainWindow):
             parent = W.QFileDialog.getExistingDirectory(self, "Folder for this export")
             if parent:
                 try:
-                    saved = self.model.export(Path(parent), readout=readout)
-                    self.statusBar().showMessage(f"Exported to {saved}")
+                    request = self.model.export_request(readout=readout)
+                    self.exporter.start(request, Path(parent))
+                    self.statusBar().clearMessage()
+                    self.export_progress.setText(f"Exporting {request.label}…")
+                    self.export_progress.setToolTip(self.export_progress.text())
+                    self.export_progress.show()
+                    self._update_controls()
                 except (OSError, ValueError) as exc:
                     W.QMessageBox.warning(self, "Could not export", str(exc))
+
+    def _export_finished(self, label: str, path: Path | None, error: str) -> None:
+        self.export_progress.hide()
+        self._update_controls()
+        if path is None:
+            self.statusBar().showMessage(f"Export failed · {label}")
+            W.QMessageBox.warning(self, "Could not export", f"{label}\n{error}")
+        else:
+            self.statusBar().showMessage(f"Exported {label} to {path}")
 
 
 def main() -> int:

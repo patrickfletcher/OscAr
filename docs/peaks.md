@@ -33,6 +33,10 @@ Read each signal's peak measurements below the plots. **Pending** means the calc
 A failed calculation leaves the recorded samples visible.
 For a single file with several readouts, **File → Export result…** asks which readout to export.
 **Export project…** uses all saved readouts.
+The status bar identifies the saved revision or the single result being exported.
+You can inspect another trace while the files are written.
+Wait for the destination to appear before saving, switching projects or closing.
+If the export fails, check the message and try again.
 
 A line breaks when the time step exceeds 1.5 sampling intervals.
 A shorter analysis gap limit also breaks the line.

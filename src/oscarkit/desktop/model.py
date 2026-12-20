@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import Enum, auto
+from functools import partial
 from pathlib import Path
 from typing import ClassVar, Protocol, TypedDict, Unpack
 
@@ -81,6 +82,14 @@ def roi_tree_order(rois: tuple[Roi, ...]) -> tuple[Roi, ...]:
         ordered.append(item)
         stack.extend(reversed(children.get(item.roi_id, [])))
     return tuple(ordered)
+
+
+@dataclass(frozen=True, slots=True)
+class ExportRequest:
+    """A labeled writer bound to one saved draft or returned measurement."""
+
+    label: str
+    write: Callable[[Path], Path]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -360,10 +369,14 @@ class InspectorModel:
             self.preview = None
             self.apply(lambda draft: draft.set_settings(settings))
 
-    def export(self, folder: Path, *, readout: str | None = None) -> Path:
-        """Export the saved project or one named result of an unsaved recording."""
+    def export_request(self, *, readout: str | None = None) -> ExportRequest:
+        """Capture the saved revision or the selected file result before navigation."""
         if self.project is not None:
-            return self.project.export(folder, draft=self.draft)
+            revision = self.draft.base_revision or ""
+            return ExportRequest(
+                f"{self.project.path.name} · revision {revision[:10]}",
+                partial(self.project.export, draft=self.draft),
+            )
         if self.preview is not None:
             raise ValueError("Apply or revert the settings preview before exporting.")
         if readout is None:
@@ -373,7 +386,15 @@ class InspectorModel:
         current = self.for_readout(readout)
         if current is None or current.result is None:
             raise ValueError("Choose an available measurement.")
-        return export_results(current.result, folder)
+        key = current.result.observation.key
+        return ExportRequest(
+            f"{key.recording_id} · {key.window_id} · ROI {key.roi_id} · {key.readout}",
+            partial(export_results, current.result),
+        )
+
+    def export(self, folder: Path, *, readout: str | None = None) -> Path:
+        """Export the same inputs synchronously for scripts and checks."""
+        return self.export_request(readout=readout).write(folder)
 
     def show_traces(self, visible: bool) -> None:
         """Suspend measurement requests while the researcher browses the cohort."""

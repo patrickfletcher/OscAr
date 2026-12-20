@@ -23,9 +23,11 @@ It uses temporary projects and reports wall times in milliseconds.
 - The default calculation uses a 60 s sine wave sampled every 1 s.
   The large project contains 50 recordings with 10 ROIs, two readouts and
   300 samples each. Open the saved project, save a different recording
-  note each time, then export all 1,000 observations serially.
+  note each time, then export all 1,000 observations serially on the
+  desktop export worker. Measure from dispatch to delivery on the main thread.
   Measure each note save from pressing **Save** in the review through
-  completion. Record the longest gap between 2 ms timer callbacks.
+  completion. Record the longest gap between 2 ms timer callbacks for
+  both save and export.
 
 ## Windows measurements
 
@@ -56,6 +58,11 @@ took 170.31 ms to reach idle. Each ran once. The save time above used the origin
 On 19 December 2026 the same project took a median 1.44 s to save a
 note from the desktop in three trials. The longest pause during
 a background save was 41.34 ms against the 50 ms budget.
+
+On 20 December 2026 the background export took a median 6.21 s over three
+trials. The longest pauses were 58.53 ms, 51.96 ms and 41.06 ms. Sampling
+the worker during additional runs located repeated pauses in the final
+JSON encoding of the manifest. One pause coincided with garbage collection.
 
 Earlier runs caught an 81 ms pause during navigation and a 57 ms pause
 after the first improvements. Reusing window graphics, comparison traces

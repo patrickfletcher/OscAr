@@ -84,9 +84,8 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Move [desktop export](roadmap.md#desktop-spectra-and-availability)
-to a separate worker. Keep the saved revision or selected result fixed
-during navigation.
+**Next task**: Add an optional [Excel feature workbook](roadmap.md#desktop-spectra-and-availability)
+to the shared export writer. Preserve text and numeric cell types.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

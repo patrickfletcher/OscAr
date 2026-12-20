@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.desktop.exporting import finish_export
 from tests.desktop.traces import create_segment_project, create_trace_project
 
 from oscarkit import Draft, ExcludedTimeSpan, Project, ProjectMeasurement, Recording
@@ -339,6 +340,9 @@ def test_missing_channel_never_displays_another_roi(
         )
         view.choose_export()
         assert choices == ["a (b)"]
+        assert "R2" in view.export_progress.text()
+        view.model.select(roi_id="R1")
+        finish_export(view)
 
         with next(tmp_path.glob("*/features.csv")).open(encoding="utf-8-sig") as stream:
             (feature,) = csv.DictReader(stream)

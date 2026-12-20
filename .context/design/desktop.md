@@ -153,10 +153,12 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
 - **Previews.** While a bound moves, show its exact native sample range.
   Recalculate on release so a drag makes one undoable edit. Debounce typed
   settings changes to avoid recalculating after each keystroke.
-- **Threads.** A Qt thread pool runs one calculation job at a time, as in the
-  prototype. Saves also run in the background. Results reach Qt through a
-  queued signal. [Export](../roadmap.md#desktop-spectra-and-availability)
-  still blocks the interface. Measure latency before adding workers or processes.
+- **Threads.** A Qt thread pool runs one trace calculation at a time, as in
+  the prototype. Saves run in the background. A separate pool writes one
+  export from the saved revision or captured single result. Navigation
+  can replace queued trace requests without changing an export. Wait for
+  the queued completion signal before saving, switching projects or closing
+  to protect the source revision and report any failure in the same session.
 
 ### Parts to lift and parts to leave
 

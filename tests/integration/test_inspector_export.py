@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.desktop.exporting import finish_export
 from tests.desktop.traces import create_segment_project
 
 from oscarkit import (
@@ -297,6 +298,7 @@ def test_plotted_event_matches_export_and_failed_rerun_clears_view(
             lambda *_: str(gui_folder),
         )
         view.choose_export()
+        finish_export(view)
         (gui_run,) = gui_folder.iterdir()
         with (gui_run / "events.csv").open(newline="", encoding="utf-8") as stream:
             assert list(csv.DictReader(stream)) == [

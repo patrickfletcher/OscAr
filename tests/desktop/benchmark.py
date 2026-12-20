@@ -24,8 +24,8 @@ from tests.manufactured import create_project
 
 from oscarkit import Draft, Project, Recording, analyze
 from oscarkit.desktop import Inspector
-from oscarkit.desktop.jobs import BackgroundCompute
-from oscarkit.desktop.model import ModelEvent
+from oscarkit.desktop.jobs import BackgroundCompute, BackgroundExport
+from oscarkit.desktop.model import InspectorModel, ModelEvent
 from oscarkit.desktop.save import SaveDialog
 from oscarkit.model import Window
 
@@ -218,6 +218,35 @@ def _save_note(project: Project, note: str) -> tuple[float, float]:
     return 1000 * (ticks[-1] - ticks[0]), 1000 * max(np.diff(ticks))
 
 
+def _export(project: Project, folder: Path) -> tuple[float, float]:
+    """Measure one serial project export on the desktop worker."""
+    model = InspectorModel(project.draft, project)
+    loop = QEventLoop()
+    worker = BackgroundExport(loop)
+    timer = QTimer()
+    timer.setTimerType(Qt.TimerType.PreciseTimer)
+    timer.setInterval(2)
+    ticks: list[float] = []
+    errors: list[str] = []
+
+    def done(label: str, path: Path | None, error: str) -> None:
+        if error:
+            errors.append(error)
+        loop.quit()
+
+    worker.finished.connect(done)
+    timer.timeout.connect(lambda: ticks.append(perf_counter()))
+    ticks.append(perf_counter())
+    timer.start()
+    worker.start(model.export_request(), folder)
+    loop.exec()
+    ticks.append(perf_counter())
+    timer.stop()
+    if errors:
+        raise RuntimeError(errors[0])
+    return 1000 * (ticks[-1] - ticks[0]), 1000 * max(np.diff(ticks))
+
+
 def main() -> None:
     """Print timings and versions without source paths or personal identifiers."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -246,9 +275,9 @@ def main() -> None:
             saves = [_save_note(big, f"Trial {i}") for i in range(samples)]
             timings["save_50"] = [duration for duration, _ in saves]
             timings["save_longest_block"] = [gap for _, gap in saves]
-            timings["export_1000"] = [
-                _time(lambda: big.export(root / "exports")) for _ in range(samples)
-            ]
+            exports = [_export(big, root / "exports") for _ in range(samples)]
+            timings["export_1000"] = [duration for duration, _ in exports]
+            timings["export_longest_block"] = [gap for _, gap in exports]
     report = {
         "platform": platform.platform(),
         "python": platform.python_version(),
@@ -262,7 +291,12 @@ def main() -> None:
         },
         "median_ms": {k: round(median(values), 2) for k, values in timings.items()},
         "max_block_ms": round(
-            max(timings["longest_block"] + timings.get("save_longest_block", [])), 2
+            max(
+                timings["longest_block"]
+                + timings.get("save_longest_block", [])
+                + timings.get("export_longest_block", [])
+            ),
+            2,
         ),
     }
     sys.stdout.write(json.dumps(report, indent=2) + "\n")

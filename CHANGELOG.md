@@ -11,6 +11,9 @@ inspector that use the same calculation.
 
 ### Added
 
+- Keep navigating while OscarKit exports a saved project or one selected
+  result. The status bar identifies the export and its destination.
+
 - [Exclude or restore samples](docs/peaks.md#exclude-or-restore-samples)
   under **Inclusion and notes**. Check the readout, ROI, windows and
   overlapping reasons before applying a change.

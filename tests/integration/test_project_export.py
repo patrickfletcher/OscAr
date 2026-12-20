@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.desktop.exporting import finish_export
 
 from oscarkit import (
     Draft,
@@ -225,6 +226,7 @@ def test_script_and_inspector_project_exports_match_bytes(
             "PySide6.QtWidgets.QFileDialog.getExistingDirectory", lambda *_: str(parent)
         )
         view.choose_export()
+        finish_export(view)
         (actual,) = parent.iterdir()
 
         def contents(folder: Path) -> dict[Path, bytes]:
