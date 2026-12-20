@@ -72,7 +72,7 @@ and a larger download. conda-forge suits labs that already use conda.
 | One person edits a project at a time. A typical project holds about 20 recordings. | [Architecture](architecture.md#projects-and-curation), [budgets](architecture.md#performance-budgets) |
 | The spectrum-guided cutoff is an explicit option, never a default | [Method contract](methods.md#detector-input) |
 | The user chooses the moment of the study's collaborator handoff, after the desktop works | [Roadmap](../roadmap.md#after-the-desktop) |
-| `oscarkit` is the working name. The user confirms it and makes the first public push. Do not call the desktop "OSCAR": a Qt application of that name analyzes sleep-therapy data. | Here |
+| Use OscarKit for the application and `oscarkit` for the package. Keep OscAr for the MATLAB toolbox and repository. | [README](../../README.md) |
 | Deferred features and the needs that would justify them | [Architecture](architecture.md#deferred-with-the-need-that-would-justify-each) |
 | The resolved vocabulary, with the other names readers may meet. Each landmark measure has its own name, and "period" alone names none of them. | [Glossary](../../docs/glossary.md) |
 

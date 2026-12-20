@@ -140,5 +140,5 @@ for project persistence and export distinct from layout review.
 | Feature inspection | Scope a feature table, feature plots and model results from the exported feature table ([later questions](design/decisions.md#questions-with-a-later-trigger)) | The user has chosen what joins the desktop, and whether before 1.0 |
 | Release 1.0 | The changelog, settled citation and credit, and installed distributions tested on the supported platforms | The release is tagged |
 
-**Publish the repository** at any point: the user confirms the name and
-pushes. CI then covers Linux, macOS and Windows.
+The user can push the [development code](project.md#sharing-and-reuse)
+at any point. Check CI on Linux, macOS and Windows before release.

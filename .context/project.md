@@ -68,7 +68,8 @@ spectra, detector smoothing, landmark summaries, harmonic agreement and saved pr
 The full-project comparison waits for the
 [reproduction check](roadmap.md#after-the-desktop).
 
-The prototype keeps its findings. CI has not run, because nothing is pushed.
+The prototype keeps its findings. The [CI workflow](../.github/workflows/ci.yml)
+runs on pushes to `main` and on pull requests.
 Installation on a colleague's computer, macOS and Linux remain untried.
 
 **Where the design stands**: The [architecture](design/architecture.md) is
@@ -138,7 +139,7 @@ owner. The untracked `.local/reference.md` says where the prototype is.
 
 ## Sharing and Reuse
 
-OscarKit is an open-source library under the MIT license. Nothing is pushed or
-released. The user confirms the name `oscarkit` and makes the first public
-push. The `Private :: Do Not Upload` classifier blocks accidental uploads to
-PyPI. Settle credit, citation and distribution before publishing.
+OscarKit is an open-source library under the MIT license. The user handles
+the public push of the development code. The `Private :: Do Not Upload`
+classifier guards against accidental uploads to PyPI. Settle credit, citation
+and distribution before a package release.
