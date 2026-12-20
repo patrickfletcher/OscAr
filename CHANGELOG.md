@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- Inspect [mean crossing intervals](docs/peaks.md#check-crossing-intervals-across-recordings)
+  in saved projects. Follow counts in **Diagnostics** to the contributing
+  rows in **Features** and open each trace. Check available values and
+  paired IDs separately from the minimum number of consecutive intervals.
+
 - Choose **File → Include Excel feature workbook** to add
   [`features.xlsx`](docs/peaks.md#read-the-tables) to an export.
   Python callers can pass `include_workbook=True`.

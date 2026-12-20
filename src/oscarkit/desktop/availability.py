@@ -13,7 +13,7 @@ def _timing(result: ObservationResult, detector: DetectorResult, unit: str) -> s
     timing = detector.timing
     mean = timing.crossing_to_crossing_mean_s
     if timing.n_intervals is None:
-        return f"Timing unavailable · {status_text(result, timing.status)}"
+        return f"Timing unavailable · {interval_reason(result, detector)}"
     count = _count(timing.n_intervals, "crossing interval")
     if mean is not None:
         text = f"{count} · mean {time_text(mean, unit)}"
@@ -21,11 +21,19 @@ def _timing(result: ObservationResult, detector: DetectorResult, unit: str) -> s
             minimum = result.settings.support.minimum_intervals
             text += f" · {timing.longest_run} consecutive, {minimum} required"
         return text
+    return f"{count} · {interval_reason(result, detector)}"
+
+
+def interval_reason(result: ObservationResult, detector: DetectorResult) -> str:
+    """Explain a missing mean consistently in Traces and the results table."""
+    timing = detector.timing
+    if timing.n_intervals is None:
+        return status_text(result, timing.status)
     if detector.status == Status.BELOW_MINIMUM_RANGE:
-        return f"{count} · signal range at or below minimum"
+        return "signal range at or below minimum"
     if timing.status == Status.TOO_FEW_INTERVALS:
         if len(detector.cycles) == 1:
-            return f"{count} · need two adjacent cycles"
+            return "need two adjacent cycles"
         if timing.intervals:
             reasons = dict.fromkeys(
                 status_text(result, i.status)
@@ -33,10 +41,10 @@ def _timing(result: ObservationResult, detector: DetectorResult, unit: str) -> s
                 if i.status != Status.OK
             )
             if reasons:
-                return f"{count} · " + " ".join(reasons)
+                return " ".join(reasons)
     if not detector.n_cycles and any(s.rejected_cycles for s in detector.segments):
-        return f"{count} · cycles crossed excluded samples"
-    return f"{count} · {status_text(result, timing.status)}"
+        return "cycles crossed excluded samples"
+    return status_text(result, timing.status)
 
 
 def detector_summary(

@@ -20,7 +20,7 @@ terms.
 | --- | --- |
 | Users | The biologist who recorded the data, working in the desktop. A colleague who scripts the same measurement in Python. A lab that exports a set of recordings for analysis. A typical project holds about 20 recordings gathered over months. |
 | Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, with live settings preview, and a manufactured starter. It reproduces the prototype's core measurements ([reproduction target](reproduction.md)). |
-| After the desktop | Feature inspection: a feature table, feature plots and mixed-effects model results ([scoped later](decisions.md#questions-with-a-later-trigger)) |
+| After the desktop | Further feature inspection, feature plots and mixed-effects model results ([scoped later](decisions.md#questions-with-a-later-trigger)) |
 | Deferred | Sensitivity evidence: threshold sweeps, waveform recurrence and a discrete prolate spheroidal sequence (DPSS) spectrum. Detector preparation separate from detection keeps them cheap to add. |
 | Later, for a named need | ROI roles, ratios computed from two channels, layout recognizers for other acquisition programs, more baseline methods and plateau modes, parallel batch, figure panels |
 | Out of scope | Image processing and ROI segmentation. Acquisition control. Group statistics and mixed-effects fitting. Automatic rhythm calls. Recommended biological presets. Multi-user editing. Study-specific reports. |
@@ -243,7 +243,8 @@ shape the core.
 | Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Working |
 | Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | [Measured on Windows](../../tests/desktop/benchmark.md) |
 | Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop matches the key and the observation's source information before reuse. A renamed file can have identical samples and a different export filename. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library and desktop model |
-| Recompute only what changed | An edit names its recording and window, so the desktop clears only those results | Working |
+| Reuse trace results | An edit names its recording and window, so the desktop refreshes affected traces | Working |
+| Inspect a saved observation | The same planned observations and measurement API supply [Diagnostics and Features](desktop.md#project-views) and export. The browser keeps a separate scalar cache for each opened revision. | Working for mean crossing interval from either detector |
 | Use the same words everywhere | Labels, units and help from the two catalogs, and the status descriptions | Working |
 
 ## Results
@@ -400,7 +401,7 @@ The [metadata editor](../../docs/import.md#enter-recording-metadata)
 calls `Draft.edit_metadata` once. It adds or removes project fields and
 updates text by recording ID. `Draft.pending_changes()` compares the
 field list even if every cell is blank. Values and field declarations use
-the existing project and export tables. The [Cohort tab](desktop.md#proposed-views)
+the existing project and export tables. The [Cohort tab](desktop.md#project-views)
 keeps visible columns, grouping and the choice of a biological unit
 separate from saved metadata. [Protocol](workflow.md#protocol-order-in-recording-metadata)
 is derived in both recording tables.

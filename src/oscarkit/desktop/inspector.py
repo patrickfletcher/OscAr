@@ -37,7 +37,7 @@ from .dialogs import add_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
 from .folders import add_recording, open_folders
-from .inclusion import SCOPES, InclusionMenu, edit_inclusion
+from .inclusion import InclusionMenu, edit_inclusion, exclusion_text
 from .jobs import BackgroundCompute, BackgroundExport
 from .metadata import MetadataDialog, TermEdit
 from .model import (
@@ -50,6 +50,7 @@ from .model import (
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView
+from .results_view import ResultsBrowser
 from .sample_exclusions import SampleExclusionsDialog
 from .save import SaveDialog
 from .settings import SettingsDialog
@@ -194,6 +195,8 @@ class Inspector(W.QMainWindow):
         self.tabs.addTab(canvas, "Traces")
         self.cohort = CohortView()
         self.tabs.addTab(self.cohort, "Cohort")
+        self.results = ResultsBrowser(self.tabs)
+        self.results.features.inspect.connect(self._inspect_result)
         self.project_settings = W.QPushButton(self.settings_action.text())
         self.project_settings.setToolTip(self.settings_action.toolTip())
         self.project_settings.clicked.connect(self.settings_action.trigger)
@@ -240,17 +243,38 @@ class Inspector(W.QMainWindow):
         if self.model is not None:
             self.model.select(recording_id=name)
 
+    def _inspect_result(self, key: ObservationKey) -> None:
+        if (
+            self.model is None
+            or self.model.draft.dirty
+            or self.model.preview is not None
+        ):
+            return
+        self.model.select(
+            recording_id=key.recording_id, window_id=key.window_id, roi_id=key.roi_id
+        )
+        self.tabs.setCurrentIndex(0)
+        # Bring an off-screen result into view without changing Fit window.
+        window = self.model.window
+        start, end = self.time_axis.viewRange()[0]
+        if start > window.start_s or end < window.end_s:
+            self.time_axis.setXRange(window.start_s, window.end_s, padding=0.04)
+
     def _change_tab(self, index: int) -> None:
         model = self.model
         if model is None:
             return
-        if index != 0 and not self._finish_window():
+        if model.traces_visible and index != 0 and not self._finish_window():
             self.tabs.setCurrentIndex(0)
             return
         # Leave the plotted recording and window in place. Returning to
         # the same trace must not refit a manually zoomed active window.
         self.summary.setVisible(index == 0)
-        model.show_traces(index == 0)
+        if model.traces_visible == (index == 0):
+            # Switching between project tables needs no new trace requests.
+            self._changed(ModelEvent())
+        else:
+            model.show_traces(index == 0)
 
     def _view_tools(self) -> None:
         """Reuse the menu actions so shortcuts and buttons have one state."""
@@ -504,6 +528,7 @@ class Inspector(W.QMainWindow):
             self.tabs.setCurrentIndex(0)
         self.summary.show()
         self.cohort.reset(draft)
+        self.results.reset()
         self.model = InspectorModel(draft, project, self.compute)
         restore_display(self.model)
         self.view_menu.restore(self.model.preferences, len(draft.readouts))
@@ -767,8 +792,14 @@ class Inspector(W.QMainWindow):
                 model.baseline_shortcuts(key),
                 model.analysis.settings_for(key).baseline,
             )
-        if not model.traces_visible:
+        if self.tabs.currentWidget() is self.cohort:
             self.cohort.display(model.draft)
+        self.results.display(
+            model.draft,
+            self.cohort.unit_field.currentData(),
+            preview=model.preview is not None,
+        )
+        if not model.traces_visible:
             self._update_controls()
             return
         switching = self._displayed != s.recording_id
@@ -907,6 +938,7 @@ class Inspector(W.QMainWindow):
             or bool(draft.metadata_fields)
         )
         self.tabs.setTabVisible(1, cohort)
+        self.results.set_available(self.project is not None)
         self.tabs.tabBar().setVisible(cohort)
         # The menu action stays available from either tab. A single file has
         # no tab bar, so give the same command a compact toolbar button there.
@@ -933,18 +965,20 @@ class Inspector(W.QMainWindow):
         self.settings_action.setEnabled(
             draft is not None and not moving and not editing
         )
-        self.reimport_action.setEnabled(draft is not None and not editing)
         can_change = draft is not None and not editing and not moving
         self.add_recording_action.setEnabled(can_change)
         self.metadata_action.setEnabled(can_change)
         self.cohort.edit_metadata.setEnabled(can_change)
-        self.inclusion_menu.setEnabled(can_change)
+        # Result rows can be filtered independently of the explorer.
+        can_edit_selection = can_change and not self.results.active
+        self.reimport_action.setEnabled(can_edit_selection)
+        self.inclusion_menu.setEnabled(can_edit_selection)
         self.inclusion_button.setEnabled(can_change)
         self.outlines_action.setEnabled(
-            can_change and bool(self.explorer.roi_map.boxes)
+            can_edit_selection and bool(self.explorer.roi_map.boxes)
         )
         self.remove_outlines_action.setEnabled(
-            can_change
+            can_edit_selection
             and draft is not None
             and draft.recording.roi_outlines is not None
         )
@@ -1234,6 +1268,7 @@ class Inspector(W.QMainWindow):
                 app.removeEventFilter(self)
             if isinstance(self.compute, BackgroundCompute):
                 self.compute.stop()
+            self.results.worker.stop()
             event.accept()
         else:
             event.ignore()
@@ -1289,9 +1324,7 @@ class Inspector(W.QMainWindow):
             elif measured.diagnostic:
                 text = f"Measurement failed · {measured.diagnostic}"
             elif measured.result is None:
-                text = "Excluded · " + "; ".join(
-                    f"{SCOPES[scope]} · {reason}" for scope, reason in measured.scopes
-                )
+                text = exclusion_text(measured.scopes)
             else:
                 text = trace_summary(measured.result, model.time_unit)
                 details.append(detector_details(measured.result, model.time_unit))

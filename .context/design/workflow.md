@@ -102,8 +102,8 @@ ROI in that window can leave its other windows and its siblings usable.
 ## Measuring many recordings
 
 The [working inspector](desktop.md#working-now) covers the trace tasks
-and recording metadata. [Diagnostics and Features](desktop.md#proposed-views)
-remain proposals. A researcher can start
+and recording metadata. [Diagnostics and Features](desktop.md#project-views)
+let a researcher inspect saved mean crossing intervals. A researcher can start
 with one recording, revisit any decision or resume a saved project
 without exporting.
 
@@ -224,13 +224,14 @@ count opens its contributing windows, including those missing a measurement.
 A recording table answers what was acquired. The condition table counts
 what happened. Keep both available before calculation. In the prototype,
 different outcomes could use different observations from the same design.
-Use that distinction to organize the [proposed views](desktop.md#proposed-views).
+Use that distinction to organize the [project views](desktop.md#project-views).
 
 | Researcher's question | Where to look | What belongs there |
 | --- | --- | --- |
 | Which groups did I record? | **Cohort**, recordings | IDs and recording metadata, for example donor, batch and treatment group. Record one fact per field at the level where it varies. |
 | Which conditions did they experience? | **Cohort**, counts | Compare conditions by recording field or protocol. Keep missing groups and excluded exposures visible. Inspect the recording and window IDs behind a count. |
-| Which data can support this comparison? | **Diagnostics**, proposed | For one feature and readout, start from the saved inventory. Show included observations, availability and reasons. Count contributing recordings, units and ROIs observed in both conditions as separate quantities. |
+| Which data can support this comparison? | **Diagnostics** | For one feature, readout and ROI level, compare planned observations with availability and support. Count distinct and paired ROIs or biological units. |
+| Which values contribute? | **Features** | Inspect the individual values, units, support and unavailable reasons for the selected rows. |
 | How do the values vary? | Feature summaries, proposed | Show individual values and units. State whether each observation or each biological unit gets equal weight. Keep a route back to the rows. |
 | Why is a value suspect or missing? | **Traces** and the affected feature row | Show gaps, exclusions, processing, support and calculation failures where the decision can change. |
 

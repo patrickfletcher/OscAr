@@ -5,7 +5,7 @@ Read when: before a slice that a listed decision affects, when naming anything, 
 Update when: the user resolves, reverses or defers a decision; move the result into the architecture, the method contract, the roadmap or the glossary, and delete the entry.
 
 One choice remains open: installation. It does not block the next slice.
-Feature inspection, sensitivity evidence and readers for other software are
+Further feature inspection, sensitivity evidence and readers for other software are
 scoped later, at the points named below. The
 [glossary](../../docs/glossary.md) holds the resolved terms.
 
@@ -34,7 +34,7 @@ and a larger download. conda-forge suits labs that already use conda.
 
 | When | What to settle | Evidence to bring |
 | --- | --- | --- |
-| The core analysis and the desktop produce the full feature table | Feature inspection: which of a feature table, feature plots (the MATLAB toolbox had them) and mixed-effects model results go into the desktop, and how model results are explained | The exported feature table on a real project, and the questions researchers ask of it |
+| Researchers have tried the [saved results](desktop.md#choosing-features-and-diagnostics) | Which feature groups and extra columns need shortcuts? Would a smaller additional table, feature plots or a view of mixed-effects results serve a repeated task? | The exported feature table on a real project and the questions researchers ask of it |
 | After 1.0, or when an inspection session cannot answer how much a value depends on a setting | Sensitivity evidence: threshold sweeps, waveform recurrence and the DPSS spectrum. Until then, live settings preview in the desktop serves this purpose. | The step functions already separate detector preparation from detection, so a sweep reuses one prepared signal |
 | A lab must combine recordings that give one readout in different units | Conversion between units of one quantity, such as nM and µM, declared in the project | The recordings, and the unit each instrument reports |
 | Real use shows that notes and reasons are not enough to recall what was done | Inspection tracking beyond notes, such as an "inspected" mark | What a researcher could not reconstruct from notes, reasons and exports |

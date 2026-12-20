@@ -24,6 +24,7 @@ above the traces too.
 | Preview project settings | **Measurement settings…** beside the tabs, or **Settings…** on a single file |
 | Choose which points to show | **Point types…** on the toolbar or under **Settings** |
 | Check when the plateau detector classified the signal as high or low | **View → Plateau states** |
+| [Check crossing intervals](#check-crossing-intervals-across-recordings) in a saved project | **Diagnostics** and **Features** |
 | Open, save or export | **File** |
 
 Each readout starts with its own plots. The upper plot shows the recorded samples.
@@ -401,6 +402,45 @@ on the other side. Missing time contributes no measured duration. A cycle
 that overlaps the marked interval contributes no amplitude, count or interval.
 `cycles.csv` keeps that cycle with status `crosses_exclusion`. The export
 manifest lists each excluded span and the excluded samples.
+
+## Check crossing intervals across recordings
+
+Save the project. **Diagnostics** and **Features** use the saved revision shown above the table.
+Both views hide results during a settings preview or while you have unsaved edits.
+Cancel the preview, undo the edits or save the changes to see results again.
+
+1. Open **Diagnostics**. Choose a readout and the peak or plateau detector.
+   If your recording has child ROIs, choose which level to inspect.
+2. Compare **Planned** with the next four counts for a condition.
+   These four counts add up to the planned observations.
+3. Select an underlined count to open those rows in **Features**.
+   Each row identifies one recording, window and ROI for the chosen readout.
+4. Select a row. Read its explanation below the table.
+   **Show trace** opens that window and ROI. Return to **Features** to resume at the same row.
+   Choose **All rows** to clear the filter.
+
+| Count | Meaning |
+| --- | --- |
+| Excluded | An inclusion decision stopped measurement. Select the row to see the scope and reason. |
+| Failed | A source channel was missing or the calculation failed. |
+| Unavailable | The calculation ran but yielded no mean crossing interval. A dash in **Mean (s)** means there is no value. |
+| Available | The detector measured at least one interval. The table shows the mean in seconds. |
+
+**Meet minimum** counts available means whose longest run reaches the displayed number of consecutive intervals.
+For example, one interval of 120 s gives a mean of 120 s.
+It falls below the default minimum of two consecutive intervals.
+The value remains in the table and export. The minimum alone cannot establish an oscillation.
+
+**Distinct IDs** counts each ROI with an available mean once per recording and condition.
+To count donors instead, choose the donor field under [**Biological unit** in **Cohort**](import.md#compare-groups).
+Missing IDs stay in observation counts. Choose two labelled conditions to see how many IDs contribute to both.
+Select **Available in both** or **Meet minimum in both** to inspect the contributing rows.
+Repeated windows can give several rows for one ID.
+
+The details below a measured row show sample counts, observed duration, baseline status and reference spectrum status.
+A successful spectrum calculation alone says nothing about the number of crossing intervals.
+Hover over **Feature** to find the export column. Hover over the saved revision to see the settings ID.
+Filtering these views leaves the [project export](#read-the-tables) complete.
 
 ## Read the tables
 

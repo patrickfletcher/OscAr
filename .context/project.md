@@ -56,6 +56,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   [plateau states](../docs/peaks.md#inspect-plateau-states) on each readout.
   Check the [cohort](../docs/import.md#check-a-cohort) by recording and condition.
   [Compare groups](../docs/import.md#compare-groups) by protocol or recording metadata.
+  [Inspect saved mean crossing intervals](../docs/peaks.md#check-crossing-intervals-across-recordings)
+  from either detector. Follow a count to its feature rows and their traces.
   Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
@@ -84,9 +86,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Check the proposed [Diagnostics and Features views](design/desktop.md#proposed-views)
-against the [larger practice project](roadmap.md#project-views-to-scope-with-the-trace-workflow).
-Start with one shared set of read-only results for mean crossing interval.
+**Next task**: Review the [saved results workflow](../tests/desktop/README.md#check-a-saved-mean).
+Try [another feature](roadmap.md#project-views) with different support
+before generalizing the column choices.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

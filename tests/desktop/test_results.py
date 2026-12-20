@@ -1,0 +1,182 @@
+"""Check saved result rows against known designs and the serialized export."""
+
+import csv
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from tests.desktop.traces import create_segment_project
+
+from oscarkit import Draft, Project, Recording
+from oscarkit.desktop.results_model import (
+    Detector,
+    Outcome,
+    Scope,
+    by_condition,
+    observations,
+    paired,
+)
+
+_RATIO = Scope(readout="ratio", children=False)
+
+
+def test_available_mean_below_the_minimum(tmp_path: Path) -> None:
+    project = create_segment_project(tmp_path / "project")
+    excluded = project.draft.exclude("W2", "R1", "Moved")
+    with pytest.raises(ValueError, match="Save"):
+        tuple(observations(excluded, _RATIO))
+    project.save(excluded)
+    rows = tuple(observations(Project.open(project.path).draft, _RATIO))
+    first, rest, skip, wash = rows
+    # The 120 s sine has one plateau interval in R2 before the wash.
+    # A break separates the two peak cycles. R1 loses 14 samples.
+    assert first.measurement
+    assert first.measurement.excluded == 14
+    assert rest.measurement
+    assert rest.measurement.plateau.mean_s == pytest.approx(120)
+    assert rest.measurement.plateau.intervals == 1
+    assert rest.measurement.peak.cycles == 2
+    assert "break" in rest.measurement.peak.reason
+    assert skip.scopes == (("window_roi", "Moved"),)
+    assert wash.measurement
+    assert wash.measurement.plateau.mean_s == pytest.approx(120)
+    plateau = Detector.PLATEAU
+    assert [
+        tuple(c.value for c in g.counts) for g in by_condition(rows, plateau, None)
+    ] == [
+        (2, 0, 0, 1, 1, 0, 1),
+        (2, 1, 0, 0, 1, 1, 1),
+    ]
+    both = paired(rows, plateau, None, "Rest", "Wash", minimum=False)
+    assert both.value == 1
+    assert both.rows == (rest, wash)
+    assert paired(rows, plateau, None, "Rest", "Wash", minimum=True).value == 0
+    assert paired(rows, Detector.PEAK, None, "Rest", "Wash", minimum=False).value == 0
+
+
+def test_distinct_and_paired_ids(manufactured_project: Project) -> None:
+    # East has three children in each of two windows. East and south
+    # share an animal ID, but the same ROI name means different ROIs.
+    draft = manufactured_project.draft
+    rows = tuple(observations(draft, _RATIO))
+    children = tuple(observations(draft, replace(_RATIO, children=True)))
+    assert (len(rows), len(children)) == (26, 6)
+    assert {r.parent for r in children} == {"R1", "R2"}
+    assert not {r.key for r in children}.intersection(r.key for r in rows)
+    # Only east has A and D together. Both top-level ROIs contribute.
+    peak = Detector.PEAK
+    both = paired(rows, peak, None, "A", "D", minimum=True)
+    assert both.value == 2
+    assert {r.key.recording_id for r in both.rows} == {"east"}
+    animal = paired(rows, peak, "animal", "A", "D", minimum=True)
+    assert animal.value == 1
+    assert len(animal.rows) == 7
+    assert {r.key.recording_id for r in animal.rows} == {"east", "south"}
+    # Add one repeated exposure and a missing ID, retaining all values.
+    a = next(r for r in animal.rows if r.condition == "A")
+    repeat = replace(a, key=replace(a.key, window_id="repeat"))
+    missing = replace(a, key=replace(a.key, window_id="unknown"), metadata=())
+    more = (*animal.rows, repeat, missing)
+    group = next(g for g in by_condition(more, peak, "animal") if g.label == "A")
+    assert group.counts[-1].value == 1
+    assert group.missing_ids == 1
+    assert group.counts[-1].rows[-1] == repeat
+    result = paired(more, peak, "animal", "A", "D", minimum=False)
+    assert result.value == 1
+    assert result.rows == (*animal.rows, repeat)
+    with pytest.raises(ValueError, match="different"):
+        paired(rows, peak, None, "A", "A", minimum=False)
+
+
+def test_saved_rows_match_inventory_and_feature_export(tmp_path: Path) -> None:
+    project = create_segment_project(tmp_path / "project")
+    project.save(project.draft.exclude("W2", "R1", "Moved"))
+    saved = Project.open(project.path)
+    run = saved.export(tmp_path / "export")
+    observed = {
+        (r.key.recording_id, r.key.window_id, r.key.roi_id, r.key.readout): r
+        for key in ("ratio", "intensity")
+        for r in observations(saved.draft, Scope(readout=key, children=False))
+    }
+    assert len(observed) == 8
+    with (run / "inventory.csv").open(newline="", encoding="utf8") as file:
+        inventory = list(csv.DictReader(file))
+    with (run / "features.csv").open(newline="", encoding="utf8") as file:
+        features = list(csv.DictReader(file))
+    for entry, feature in zip(inventory, features, strict=True):
+        ids = ("recording_id", "window_id", "roi_id", "readout_key")
+        key = (
+            entry["recording_id"],
+            entry["window_id"],
+            entry["roi_id"],
+            entry["readout_key"],
+        )
+        assert key == tuple(feature[k] for k in ids)
+        row = observed.pop(key)
+        assert row.settings_id == entry["settings_id"] == feature["settings_id"]
+        assert row.condition == entry["condition"]
+        if entry["included"] == "false":
+            assert feature["status"] == "excluded"
+            assert "; ".join(r for _, r in row.scopes) == feature["exclusion_reason"]
+            assert ", ".join(s for s, _ in row.scopes) == entry["exclusion_scopes"]
+            assert row.measurement is None
+            continue
+        measured = row.measurement
+        assert measured is not None
+        assert measured.baseline == feature["baseline_status"]
+        assert measured.spectrum == feature["spectrum_status"]
+        assert measured.selected == int(feature["support_n_selected"])
+        assert measured.usable == int(feature["support_n_usable"])
+        assert measured.excluded == int(feature["support_n_excluded"])
+        assert measured.observed_s == float(feature["support_observed_duration_s"])
+        for detector in Detector:
+            prefix = detector.value.lower()
+            item = row.interval(detector)
+            assert item is not None
+            expected = feature[f"{prefix}_crossing_to_crossing_mean_s"]
+            assert item.mean_s == (float(expected) if expected else None)
+            assert item.cycles == int(feature[f"{prefix}_n_cycles"])
+            assert item.intervals == int(feature[f"{prefix}_timing_n_intervals"])
+            assert item.longest == int(feature[f"{prefix}_timing_longest_run"])
+            assert (
+                str(item.enough).lower()
+                == feature[f"{prefix}_timing_enough_adjacent_intervals"]
+            )
+    assert not observed
+
+
+def test_failed_measurements_are_separate_from_unavailable_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*args: object) -> None:
+        raise RuntimeError("Manufactured failure")
+
+    project = create_segment_project(tmp_path / "project")
+    project.save(project.draft.exclude("W2", "R1", "Moved"))
+    monkeypatch.setattr("oscarkit.session.analyze", fail)
+    rows = tuple(observations(project.draft, _RATIO))
+    assert [r.outcome(Detector.PEAK) for r in rows] == [
+        Outcome.FAILED,
+        Outcome.FAILED,
+        Outcome.EXCLUDED,
+        Outcome.FAILED,
+    ]
+    assert rows[0].failure == "RuntimeError: Manufactured failure"
+
+
+def test_missing_channel_can_still_have_an_exclusion(tmp_path: Path) -> None:
+    recording = Recording.from_arrays(
+        [0, 1, 2],
+        {"a": {"R1": [1, 1, 1]}, "b": {"R2": [2, 1, 1]}},
+        recording_id="sparse",
+    )
+    project = Project.create(tmp_path / "project", Draft.start(recording))
+    scope = Scope(readout="b", children=False)
+    missing, measured = observations(project.draft, scope)
+    assert missing.outcome(Detector.PEAK) == Outcome.FAILED
+    assert "Missing channel" in missing.failure
+    assert measured.measurement is not None
+    saved = project.save(project.draft.exclude("W1", "R1", "No channel"))
+    excluded, _ = observations(saved, scope)
+    assert excluded.outcome(Detector.PEAK) == Outcome.EXCLUDED
+    assert not excluded.failure

@@ -14,6 +14,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 | Inspect event points in **comparison** | Change the markers immediately, hide and restore them | Keep layout, zoom, edit target, measurements and draft. Remember local choices separately. | [Plots and preferences](test_display.py) |
 | [Inspect an interruption](#inspect-an-interruption) | Change the bridge limit and revert | Raw samples, exclusion reasons and native times persist. The selected runs follow the preview. | [Trace views](test_views.py) and [export comparison](../integration/test_inspector_export.py) |
 | [Inspect plateau states](#inspect-plateau-states) | Show both readouts, hide points and zoom | State times, high and low levels, unknown intervals, censored boundaries and breaks | [Known transitions](test_views.py) and [state export](../integration/test_inspector_export.py) |
+| [Check a saved mean](#check-a-saved-mean) | Select a count, visit a row and open its trace | Distinguish availability from support. Preserve row identity, condition, ROI level and filter. Hide superseded results. | [Counts and export](test_results.py) and [tab navigation](test_result_views.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
 | Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
 | Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check mark permission on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
@@ -111,6 +112,31 @@ Use the [interrupted recording](#inspect-an-interruption) with its saved setting
    Zoom into a complete low state and check that its reported times stay fixed.
 4. Open **Detector panel**. Both rows follow that panel. Compare each row
    with `states.csv` by readout, ROI, window and segment.
+
+## Check a saved mean
+
+Use a fresh copy of the [interrupted recording](#inspect-an-interruption).
+Exclude R1 in W2 only. Enter a reason and save.
+
+1. Open **Diagnostics**. Select ratio and the plateau detector.
+   Check two planned observations in each condition. **Rest** has one
+   available mean. **Wash** has one exclusion and one available mean.
+2. Select the available count in **Rest**. R2 has one interval of 120 s.
+   Check **Below minimum**, 546 s observed and **Show trace**.
+   The trace should open on W1 and R2. Return to **Features**.
+3. Open **Diagnostics** and compare **Rest** with **Wash**.
+   One ROI contributes to both. None meets the two-interval minimum in both.
+   Check both rows and their longest runs. Switch to the peak detector.
+   Neither ROI has a mean in **Rest**.
+4. Preview settings and cancel. Edit a window and undo. Check that saved
+   values disappear and return. Compare the exported columns for both
+   detectors and readouts even when the table shows only one row.
+
+On the [larger project](#browse-a-larger-project), choose **donor** in
+**Cohort** and **Child ROIs** in **Diagnostics**. Select **Planned** for
+**Low**. Open Run-01 R8 in W2 and W4 in turn. Only W2 excludes R8.
+Check selection recovery in the filtered table after each visit.
+Compare the number of contributing rows with the number of distinct donors.
 
 ## Check ROI positions
 

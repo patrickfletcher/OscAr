@@ -1,0 +1,223 @@
+"""Coordinate the two read-only tabs and their common saved-result selection."""
+
+from PySide6 import QtWidgets as W
+from PySide6.QtCore import QObject, QSignalBlocker, Qt
+
+from oscarkit import Draft, column_catalog
+
+from .diagnostics_view import DiagnosticsView
+from .feature_view import FeatureView
+from .preferences import readout_names
+from .results_jobs import SavedResults
+from .results_model import Detector, Rows, Scope
+
+
+class ResultsBrowser(QObject):
+    """Use one set of filters and one background request for both questions."""
+
+    def __init__(self, tabs: W.QTabWidget) -> None:
+        super().__init__(tabs)
+        self.tabs = tabs
+        self.worker = SavedResults(self)
+        self.worker.progress.connect(self._progress)
+        self.worker.ready.connect(self._display)
+        self.worker.failed.connect(self._failed)
+        self.diagnostics = DiagnosticsView()
+        self.features = FeatureView()
+        self.diagnostics.inspect.connect(self._filter)
+        self.features.clear_filter.connect(self._clear_filter)
+        self._pages: dict[W.QWidget, W.QVBoxLayout] = {}
+        self.diagnostics_page = W.QWidget()
+        self.features_page = W.QWidget()
+        for page, widget, title in (
+            (self.diagnostics_page, self.diagnostics, "Diagnostics"),
+            (self.features_page, self.features, "Features"),
+        ):
+            layout = W.QVBoxLayout(page)
+            layout.setContentsMargins(6, 6, 6, 4)
+            layout.addWidget(widget, 1)
+            self._pages[page] = layout
+            tabs.addTab(page, title)
+
+        # Move this same header between tabs. There is only one filter state.
+        self.header = W.QWidget(self.diagnostics_page)
+        self._pages[self.diagnostics_page].insertWidget(0, self.header)
+        header = W.QVBoxLayout(self.header)
+        header.setContentsMargins(0, 0, 0, 0)
+        options = W.QHBoxLayout()
+        header.addLayout(options)
+        self.readout = W.QComboBox()
+        self.detector = W.QComboBox()
+        for detector in Detector:
+            self.detector.addItem(
+                f"{detector} · mean crossing interval", detector.value
+            )
+        self.level = W.QComboBox()
+        self.level.addItems(["Top-level ROIs", "Child ROIs"])
+        for label, box in (
+            ("Readout", self.readout),
+            ("Feature", self.detector),
+            ("ROI level", self.level),
+        ):
+            box.setAccessibleName(label)
+            box.setSizeAdjustPolicy(
+                W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            box.setMinimumContentsLength(6)
+            if box is not self.level:
+                options.addWidget(W.QLabel(label))
+            options.addWidget(box, 2 if box is self.detector else 1)
+            box.currentIndexChanged.connect(self._display)
+        self.message = W.QLabel()
+        self.message.setTextFormat(Qt.TextFormat.PlainText)
+        self.message.setWordWrap(True)
+        header.addWidget(self.message)
+        self._draft: Draft | None = None
+        self._field: str | None = None
+        self._preview = False
+        self._shown: tuple[Scope, Detector, str | None] | None = None
+        self._rows: Rows = ()
+        self._description = ""
+
+    @property
+    def active(self) -> bool:
+        """Whether the current tab shows project results."""
+        return self.tabs.currentWidget() in self._pages
+
+    def set_available(self, available: bool) -> None:
+        """Show these tabs only once a project has a saved revision."""
+        for page in self._pages:
+            self.tabs.setTabVisible(self.tabs.indexOf(page), available)
+
+    def reset(self) -> None:
+        """Forget the previous project's rows, selections and background work."""
+        self._clear_revision()
+        self._draft = None
+        self._field = None
+        with QSignalBlocker(self.detector):
+            self.detector.setCurrentIndex(0)
+        for box in (self.diagnostics.first, self.diagnostics.second, self.readout):
+            with QSignalBlocker(box):
+                box.clear()
+        with QSignalBlocker(self.level):
+            self.level.setCurrentIndex(0)
+        self._notice("")
+
+    def _clear_revision(self, revision: str | None = None) -> None:
+        self.worker.reset(revision)
+        self._shown = None
+        self._rows = ()
+        self.diagnostics.clear()
+        self.features.clear()
+
+    def display(self, draft: Draft, field: str | None, *, preview: bool) -> None:
+        """Respond to a revision or tab change without disturbing trace navigation."""
+        if not draft.base_revision:
+            return
+        if self._draft is None or self._draft.base_revision != draft.base_revision:
+            self._clear_revision(draft.base_revision)
+            names = readout_names(draft.readouts)
+            with QSignalBlocker(self.readout):
+                previous = self.readout.currentData()
+                self.readout.clear()
+                for key, name in names.items():
+                    self.readout.addItem(name, key)
+                self.readout.setCurrentIndex(max(0, self.readout.findData(previous)))
+            children = any(
+                roi.parent_id is not None for r in draft.recordings for roi in r.rois
+            )
+            with QSignalBlocker(self.level):
+                self.level.setVisible(children)
+                if not children:
+                    self.level.setCurrentIndex(0)
+        self._draft = draft
+        self._field = field if field in draft.metadata_fields else None
+        self._preview = preview
+        if self.active:
+            page = self.tabs.currentWidget()
+            if self.header.parentWidget() is not page:
+                self._pages[page].insertWidget(0, self.header)
+                self.header.show()
+            self._display()
+
+    def _notice(self, text: str) -> None:
+        self.message.setText(text)
+        self.message.setToolTip("")
+        self.detector.setToolTip("")
+        self.features.hide()
+        self.diagnostics.hide()
+        self.header.setSizePolicy(
+            W.QSizePolicy.Policy.Preferred, W.QSizePolicy.Policy.Expanding
+        )
+
+    def _progress(self, count: int) -> None:
+        if self.active and self._draft and not self._draft.dirty and not self._preview:
+            self._notice(f"Measuring saved observations… {count} processed.")
+
+    def _failed(self, text: str) -> None:
+        if self.active and self._draft and not self._draft.dirty and not self._preview:
+            self._notice(
+                f"Results could not be loaded. {text} Reopen the tab to retry."
+            )
+
+    def _display(self) -> None:
+        draft = self._draft
+        if draft is None or not self.active:
+            return
+        if draft.dirty:
+            self._notice(
+                "Unsaved changes · Save the project or undo the edits to see results."
+            )
+            return
+        if self._preview:
+            self._notice(
+                "Settings preview · Cancel the preview or apply and save it "
+                "to see results."
+            )
+            return
+        scope = Scope(
+            readout=self.readout.currentData(), children=self.level.currentIndex() == 1
+        )
+        detector = Detector(self.detector.currentData())
+        rows = self.worker.request(draft, scope)
+        if rows is None:
+            self._notice("Measuring saved observations…")
+            return
+        if not rows:
+            self._notice("No planned observations for this selection.")
+            return
+        choice = (scope, detector, self._field)
+        settings = draft.settings_for(scope.readout)
+        minimum = settings.support.minimum_intervals
+        if choice != self._shown:
+            self._shown = choice
+            self._rows = rows
+            self.diagnostics.display(rows, detector, self._field)
+            self.features.display(rows, detector, self._field, "")
+            # Derive the field description from the same catalog as the CSV dictionary.
+            name = f"{detector.value.lower()}_crossing_to_crossing_mean_s"
+            columns = column_catalog(
+                (settings,), draft.metadata_fields, project=True, spectra=False
+            )
+            column = next(c for c in columns["features"] if c.name == name)
+            self._description = f"{name}\n{column.definition}"
+        self.detector.setToolTip(self._description)
+        self.message.setText(
+            f"Saved revision {str(draft.base_revision)[:10]} · "
+            f"{len(rows)} planned observation{'s' if len(rows) != 1 else ''} · "
+            f"Minimum {minimum} consecutive interval{'s' if minimum != 1 else ''}"
+        )
+        self.message.setToolTip(f"Settings ID · {rows[0].settings_id}")
+        self.header.setSizePolicy(
+            W.QSizePolicy.Policy.Preferred, W.QSizePolicy.Policy.Preferred
+        )
+        self.diagnostics.show()
+        self.features.show()
+
+    def _filter(self, title: str, rows: Rows) -> None:
+        if self._shown is not None:
+            self.features.display(rows, self._shown[1], self._field, title)
+            self.tabs.setCurrentWidget(self.features_page)
+
+    def _clear_filter(self) -> None:
+        self._filter("", self._rows)

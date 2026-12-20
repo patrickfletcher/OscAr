@@ -108,8 +108,8 @@ class Cohort:
     groups: tuple[Group, ...]
 
 
-def _value(text: str) -> str | None:
-    # Keep identifiers exact. Only an absent or all-whitespace field is missing.
+def known_value(text: str) -> str | None:
+    """Keep identifiers exact. Only an absent or all-whitespace field is missing."""
     return text if text.strip() else None
 
 
@@ -126,9 +126,9 @@ def summarize(
     for entry in draft.recordings:
         top = sum(roi.parent_id is None for roi in entry.rois)
         metadata = dict(entry.metadata)
-        values = tuple(_value(metadata.get(k, "")) for k in fields)
+        values = tuple(known_value(metadata.get(k, "")) for k in fields)
         # Group on exact labels before adding arrows or exclusion annotations.
-        sequence = tuple(_value(w.condition) for w in entry.windows)
+        sequence = tuple(known_value(w.condition) for w in entry.windows)
         group = (
             sequence if by_protocol else values[index] if index is not None else None
         )

@@ -103,12 +103,19 @@ for each step. Preserve the distinction between display choices, measurement
 settings and curation. Review the changed task at laptop size. Ask for a
 design choice when it changes what the next step should do.
 
-### Project views to scope with the trace workflow
+### Project views
 
-Review the [proposed views](design/desktop.md#proposed-views) with the
-[larger example](../tests/desktop/README.md#browse-a-larger-project).
-Keep the same explorer as the recording list grows. Try revisiting one
-child in two repeated exposures at laptop size.
+Review [one saved mean](../tests/desktop/README.md#check-a-saved-mean)
+with the researcher. Test the [feature choices](design/desktop.md#choosing-features-and-diagnostics)
+on a contrasting measurement. A first candidate is mean peak amplitude.
+Use a single complete cycle with a measurable amplitude and no crossing
+interval. Verify signal units, support, reasons and the exported value.
+
+Then try a general **Diagnostics** summary across recordings. Start with
+sample support, baseline and reference spectrum status. Follow each count
+to its observations. Check a usable feature alongside an unavailable one.
+Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
+for project persistence and export distinct from layout review.
 
 Review the [trace controls](design/desktop.md#trace-controls) for clutter
 after the complete workflow works. Check whether users notice exclusions
@@ -121,15 +128,6 @@ to decide whether to save a biological unit designation. Revisit
 [column definitions](design/workflow.md#entering-recording-metadata)
 before consuming recording metadata as numbers.
 
-Start **Diagnostics** and **Features** with the same read-only observations.
-Use the [crossing interval example](design/desktop.md#proposed-views).
-Match planned rows, exclusions, availability and support to the saved
-export. Check distinct and paired IDs across recordings with repeated
-ROI names. Return to the selected trace and back to the same filtered
-row. Verify that editing the draft makes earlier results recognizable.
-Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
-for project persistence and export distinct from layout review.
-
 ## After the desktop
 
 | Step | Deliverable | Done when |
@@ -137,7 +135,7 @@ for project persistence and export distinct from layout review.
 | Reproduction check | The prototype converts a copy of its project, and the harness compares the full feature table | Its [conditions](design/reproduction.md#done-when) hold |
 | Documentation pass | Guides and the glossary for the rebuilt desktop and the final names, with every synonym. A measurement reference with idealized diagrams of a peak cycle and a plateau cycle, drawn by OscarKit from manufactured waveforms so each label matches the code. The diagrams show where each near-duplicate plateau pair differs: `cycle_up_to_up` against `up_to_up`, and state width against `up_to_down_s`. A settings reference and the column dictionary generated from the catalogs. | The starter walkthrough works from an installed wheel |
 | Collaborator handoff and lab session | The user chooses when to hand the study to its collaborator, once the desktop works at the prototype's level. Ask the [lab questions](design/decisions.md#lab-session) in the first session. | The findings have changed or confirmed labels, packaging and priorities |
-| Feature inspection | Scope a feature table, feature plots and model results from the exported feature table ([later questions](design/decisions.md#questions-with-a-later-trigger)) | The user has chosen what joins the desktop, and whether before 1.0 |
+| Further feature inspection | Scope additional column choices, feature plots and model results ([later questions](design/decisions.md#questions-with-a-later-trigger)) | The user has chosen what joins the desktop, and whether before 1.0 |
 | Release 1.0 | The changelog, settled citation and credit, and installed distributions tested on the supported platforms | The release is tagged |
 
 The user can push the [development code](project.md#sharing-and-reuse)

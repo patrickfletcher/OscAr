@@ -30,6 +30,8 @@ sampling interval when a file's time steps have no single most common value.
 [Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and compares condition counts by recording field or protocol in the current draft.
+[Diagnostics and Features](#project-views) link a saved mean crossing
+interval to its support, contributing observations and trace.
 [Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
 recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
@@ -56,7 +58,7 @@ the draft. On confirmation a worker verifies and writes the reviewed
 snapshot. The modal dialog keeps its target fixed while the event loop
 continues. Install the rebased draft on the GUI thread only on success.
 The [model](../../src/oscarkit/desktop/model.py)
-schedules measurements on one worker. The
+schedules trace measurements on one worker. The
 [desktop tests](../../tests/desktop/) check late results and navigation.
 The [inspector comparison](../../tests/integration/test_inspector_export.py)
 matches plotted events to the script export and checks failed recalculation.
@@ -303,12 +305,12 @@ Keep exact endpoints from scripts until a user moves one. Resolve overlaps
 and after-gap rules with the same full-clock mask as measurement. Report
 every affected window even when its measurements are excluded.
 
-### Proposed views
+### Project views
 
 **Traces** opens first. Saved projects and sessions with multiple recordings
 share the explorer and selection with **Cohort**. Keep a standalone file
-on the trace without a tab bar. Introduce **Diagnostics** and **Features**
-only when each can answer its question from the same saved results.
+on the trace without a tab bar. A saved project also has **Diagnostics**
+and **Features**. Both read the same saved observations on demand.
 
 The [cohort summary](../../src/oscarkit/desktop/cohort.py) reads the draft.
 The unit field is a display choice for the open session. The prototype
@@ -322,7 +324,7 @@ its windows without moving the explorer. **?** explains the protocol and
 denominators on demand. Keep the source of a derived field visible even
 when the researcher never opens help.
 
-Switching to **Cohort** clears queued trace jobs. A running job can
+Switching to a table clears queued trace jobs. A running job can
 populate its cache. Restoring **Traces** requests measurements for the
 current selection and restores that recording's view.
 
@@ -330,36 +332,62 @@ current selection and restores that recording's view.
 | --- | --- | --- |
 | **Cohort** | Does the experimental design match the plan? | Enter recording metadata. Inspect the [protocol](workflow.md#protocol-order-in-recording-metadata), gaps in the design, repeated exposures and unit counts before measuring. Select a recording to inspect its raw trace. |
 | **Traces** | Which samples and settings produced one observation? | Open here, including for a single file. Keep raw samples and marks above corrected signals. Fit or overlay readouts and show the detector input and spectrum independently. Keep sample diagnostics, acquired channels and parent comparisons close to the trace. |
-| **Diagnostics** (proposed) | Which observations support a particular feature and readout? | Start with the planned inventory. Show inclusion, usable samples and duration, measurement status and reasons. Count available and paired units by condition. Open the affected trace or feature rows. |
-| **Features** (proposed) | What values did the analysis produce? | One row per planned recording, window, ROI and readout. Start with a small set of columns, units, settings identity and unavailable reasons. Keep excluded rows. Open the exact trace from a row, then restore the same table position and filters on return. |
+| **Diagnostics** | Which observations support a comparison? | Count outcomes by condition for one readout, detector and ROI level. Count distinct and paired IDs separately. Each nonzero count opens its contributing observations. |
+| **Features** | What did the detector measure? | Show the mean crossing interval, cycles, intervals, longest run and result. Explain a missing value or exclusion beside the row. Show sample support and the baseline and reference spectrum status below it. Open its trace and return to the same filtered row. |
 
-Keep acquisition problems beside the trace and a missing value's reason
-beside that value. Reserve cross-recording checks of support for **Diagnostics**.
-Keep descriptive summaries and model results separate from design counts.
-Keep preview values out of saved results. Mark stale rows as pending until
-their current inputs have been measured. Browser filters never change export
-membership. Keep [metadata edits](workflow.md#entering-recording-metadata)
-separate from the session's column visibility, grouping and unit choice.
+The [worked example](../../tests/desktop/README.md#check-a-saved-mean)
+separates having a mean from meeting the minimum. The
+[counting rules](../../docs/peaks.md#check-crossing-intervals-across-recordings)
+apply within one ROI level. Pair by recording and ROI together unless the
+researcher chose a biological unit in **Cohort**. Count each known ID once
+if it contributes to both conditions. Keep all qualifying exposures.
+Matching IDs alone establishes neither independence nor a statistical model.
 
-Try one shared set of results for the saved revision. Use the same planned
-observations and calculations as export without requiring a file export.
-Start with mean crossing interval for one detector and readout. In
-**Diagnostics**, show planned, excluded, unavailable and available counts
-by condition. Within available rows, show how many meet the minimum number
-of adjacent intervals. A short run can still give a mean. Keep distinct and
-paired unit counts separate from row counts. Show which IDs contributed.
-Selecting a count should open those exact rows in **Features**, including
-excluded rows when requested. Keep recording, window, ROI and readout visible
-beside the value, unit and reason. Preserve that selection through a visit to
-**Traces**. Do not pool parent and child ROIs by default.
+The [Qt-free results model](../../src/oscarkit/desktop/results_model.py)
+uses `Draft.planned()` and `Draft.measure()` on a saved snapshot. It keeps
+scalar values, keys, reasons and metadata. One [worker](../../src/oscarkit/desktop/results_jobs.py)
+per inspector measures the requested readout and ROI level. It caches both
+detectors together for the opened revision. Changing scope cancels pending
+work between observations. Discard late deliveries by request identity.
+Keep full trace arrays in the trace workflow alone.
 
-Check this division on a copy of the [interrupted recording](../../tests/desktop/README.md#inspect-an-interruption).
-Exclude R1 in W2 only. For the plateau detector on ratio, R2 contributes
-a 120 s mean in both windows. Only W2 meets the two-interval minimum.
-For the peak detector, neither ROI supplies a W1 interval. Thus one
-recording and ROI pair has plateau values in both conditions and none
-meets the minimum in both. Keep the minimum visible as a count so a
-researcher can judge support without silently losing values.
+The [browser](../../src/oscarkit/desktop/results_view.py) shares controls
+across the two tables. It shows only complete results, hides them during
+previews and unsaved edits, and releases old rows on save or project change.
+Selecting a row leaves the explorer alone until **Show trace**. Disable
+edits to the explorer target here because it can differ from the row.
+The [export](architecture.md#exports) reads the saved project independently.
+
+### Choosing features and diagnostics
+
+Keep measurement settings, visible columns and export membership separate.
+The [column catalog](../../src/oscarkit/_columns.py) owns names, definitions,
+units and availability. Use those definitions for help. Choose a small set
+of companion columns for each task. Test the next set on a feature with
+different support before building a general column chooser.
+
+| Display option | Benefit | Cost |
+| --- | --- | --- |
+| Show every export column | Easy to locate a named column | Horizontal scrolling separates a value from its evidence and identity |
+| Let each user choose columns individually | Fits specialist tasks | Requires setup and makes it easy to hide units, support or reasons |
+| Start with groups for common questions | A value travels with its relevant checks | New groups require a deliberate choice of useful companions |
+
+Prefer the third option. Offer optional extra columns once repeated tasks
+show which combinations people need. Keep the following distinctions.
+
+- A feature's own evidence belongs beside its value. For example, one
+  interval supplies a mean. A run length qualifies that mean. A second
+  feature such as cycle amplitude needs its own support.
+- Sampling, exclusions, baseline and the reference spectrum can affect
+  several features. Explain each on **Traces** and give the status on a
+  selected row. A future **Diagnostics** overview can group recurring
+  problems across recordings. A spectrum status alone cannot disqualify
+  an interval. Apply only the library's feature-specific availability rules.
+- Keep the full CSV and optional matching workbook as the reproducible
+  export. A future smaller table for a named downstream task should be
+  additional and explicit. Keep observation keys, metadata, units, settings
+  identity, revision, exclusions, support and reasons with the chosen values.
+  Display filters must never silently change the exported population.
 
 ### Optional ROI map
 

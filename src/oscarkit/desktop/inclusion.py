@@ -19,6 +19,13 @@ SCOPES = {
 }
 
 
+def exclusion_text(scopes: tuple[tuple[str, str], ...]) -> str:
+    """Name each excluded scope with the reason the researcher entered."""
+    return "Excluded · " + "; ".join(
+        f"{SCOPES[scope]} · {reason}" for scope, reason in scopes
+    )
+
+
 class InclusionMenu(W.QMenu):
     """Show each decision independently, including those hidden by another exclusion."""
 
