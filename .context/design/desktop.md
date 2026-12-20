@@ -29,7 +29,7 @@ sampling interval when a file's time steps have no single most common value.
 [Open recording folders](workflow.md#opening-a-recording) starts a cohort.
 [Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
-and counts by condition from the current draft.
+and compares condition counts by recording field or protocol in the current draft.
 [Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
 recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
@@ -279,14 +279,20 @@ distinguish a local exclusion from one that spans a recording.
 
 **Traces** opens first. Saved projects and sessions with multiple recordings
 share the explorer and selection with **Cohort**. Keep a standalone file
-on the trace without a tab bar. Add **Features** with its first working task.
+on the trace without a tab bar. Introduce **Diagnostics** and **Features**
+only when each can answer its question from the same saved results.
 
 The [cohort summary](../../src/oscarkit/desktop/cohort.py) reads the draft.
 The unit field is a display choice for the open session. The prototype
 used a study-specific field. Here a metadata column can just as easily
 describe a batch, so leave the choice blank at first. Count known IDs
 exactly and report missing IDs separately. See the
-[guide](../../docs/import.md#check-a-cohort) for the counting rules.
+[guide](../../docs/import.md#compare-groups) for the counting rules.
+Use a matrix for comparing one count across groups. Retain the compact
+table of all counts when no grouping is selected. Inspecting a cell shows
+its windows without moving the explorer. **?** explains the protocol and
+denominators on demand. Keep the source of a derived field visible even
+when the researcher never opens help.
 
 Switching to **Cohort** clears queued trace jobs. A running job can
 populate its cache. Restoring **Traces** requests measurements for the
@@ -294,17 +300,18 @@ current selection and restores that recording's view.
 
 | View | Main question and scope | Task |
 | --- | --- | --- |
-| **Cohort** | Which recordings and biological units are present in the project? | One row per recording with missing metadata, [conditions in time order](workflow.md#protocol-order-in-recording-metadata), window count and separate counts of top-level and child ROIs. Show counts by condition and unit before measuring. Select a recording to inspect its raw trace. |
+| **Cohort** | Does the experimental design match the plan? | Enter recording metadata. Inspect the [protocol](workflow.md#protocol-order-in-recording-metadata), gaps in the design, repeated exposures and unit counts before measuring. Select a recording to inspect its raw trace. |
 | **Traces** | Which samples and settings produced one observation? | Open here, including for a single file. Keep raw samples and marks above corrected signals. Fit or overlay readouts and show the detector input and spectrum independently. Keep sample diagnostics, acquired channels and parent comparisons close to the trace. |
-| **Features** | Which planned observations have usable values? | One row per planned recording, window, ROI and readout. Start with a small set of columns, units, settings identity and unavailable reasons. Keep excluded rows. Open the exact trace from a row, then restore the same table position and filters on return. |
+| **Diagnostics** (proposed) | Which observations support a particular feature and readout? | Start with the planned inventory. Show inclusion, usable samples and duration, measurement status and reasons. Count available and paired units by condition. Open the affected trace or feature rows. |
+| **Features** (proposed) | What values did the analysis produce? | One row per planned recording, window, ROI and readout. Start with a small set of columns, units, settings identity and unavailable reasons. Keep excluded rows. Open the exact trace from a row, then restore the same table position and filters on return. |
 
-Put acquisition and sample diagnostics beside the trace. Put missing-value
-and inclusion summaries beside the feature table with links to the affected
-rows. A separate diagnostics tab would need a task that spans these views.
+Keep acquisition problems beside the trace and a missing value's reason
+beside that value. Reserve cross-recording checks of support for **Diagnostics**.
+Keep descriptive summaries and model results separate from design counts.
 Keep preview values out of saved results. Mark stale rows as pending until
 their current inputs have been measured. Browser filters never change export
 membership. Keep [metadata edits](workflow.md#entering-recording-metadata)
-separate from the session's column visibility and unit choice.
+separate from the session's column visibility, grouping and unit choice.
 
 ### Optional ROI map
 

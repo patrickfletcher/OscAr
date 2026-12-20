@@ -167,12 +167,28 @@ R8 selected. Compare two readouts of each ROI with the counts in the
 2. Choose **donor** for **Biological unit**. Each pair of consecutive
    recordings shares a donor. The **Low** row counts 12 units.
 3. Select **Run-24**. It has no marks and one unlabelled window.
-   **Run-25** lacks both metadata values. Its five windows contribute
+   **Run-25** lacks recording metadata. Its five windows contribute
    one missing donor ID to **Unlabelled**. Check the last row after
    resizing to 960 by 620 pixels.
 4. Select **Run-01** in the explorer. Choose **Show traces**.
    Check W4 and R8. Return to **Cohort** and check the donor choice.
    Browsing and counting leave **Save project** disabled on a clean project.
+
+### Compare the design
+
+1. Set **Biological unit** to **donor** and **Group by** to **treatment**.
+   Select **Known units** under **Count**. **Low** has 11 donors in Vehicle
+   and 12 in Treatment. Each of the first 11 donors has both treatments.
+   **All groups** must say 12.
+2. Select that total. Look for 23 recordings and 46 windows.
+   Open **Show windows…**. Check W2 and W4 on Run-03. W4 stays excluded.
+   Close the dialog and switch **Count** to **Windows**. Check 22 and 24.
+3. Under **Known units**, check **Unlabelled**. **Missing** has zero known
+   units. Treatment has no such window and shows a dash.
+4. Choose **Protocol**. Compare the four-window and five-window sequences.
+   Run-03 still groups with the other five-window recordings that have
+   those conditions. Return to **No grouping**. Check the original selection.
+   The [matrix test](test_cohort.py) also checks coincident group assignments.
 
 ### Enter recording metadata
 
@@ -181,7 +197,8 @@ separately from browsing. Try the last row so the recording ID must stay visible
 
 1. Choose **donor** for **Biological unit**. In **Columns**, hide **Marks**
    and **batch**. Check that the number of units and save state stay the same.
-2. Open **Edit metadata…** on Run-25. Enter `d0` under **donor**. Press
+2. Open **Edit metadata…** on Run-25. Check its five unlabelled windows
+   under **Protocol**. Enter `d0` under **donor**. Press
    Down and Escape. Check that the cell still says `d0`. Choose `D01`
    from the list. Add **group** and type `001`. Apply and check that
    the known unit count stays at 12 and the missing ID count falls to zero.

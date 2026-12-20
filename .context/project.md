@@ -53,6 +53,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - A [desktop inspector](design/desktop.md#working-now) with linked readout
   plots, background measurement and a manufactured starter. Check the
   [cohort](../docs/import.md#check-a-cohort) by recording and condition.
+  [Compare groups](../docs/import.md#compare-groups) by protocol or recording metadata.
   Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
@@ -81,9 +82,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: [cohort design](roadmap.md#cohort-design) in the
-inspector. Keep [experimental design and counts](design/workflow.md#cohort-results-and-models)
-separate from the availability of each measurement.
+**Next task**: Show [segments, bridges and excluded spans](roadmap.md#desktop-spectra-and-availability)
+on the traces. Use those checks to plan [Diagnostics](design/desktop.md#proposed-views)
+for feature availability across recordings. Keep design counts in **Cohort**.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

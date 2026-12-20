@@ -216,7 +216,7 @@ def create_cohort_project(path: Path) -> Project:
                 rec,
                 _settings(),
                 project_id="practice",
-                metadata_fields=("donor", "batch"),
+                metadata_fields=("donor", "batch", "treatment"),
             )
         else:
             draft = draft.add_recording(rec).select_recording(name)
@@ -226,6 +226,8 @@ def create_cohort_project(path: Path) -> Project:
                 metadata={
                     "donor": f"D{(i + 1) // 2:02d}",
                     "batch": str((i - 1) // 5 + 1),
+                    # Both treatments occur for each donor. Alternate their order.
+                    "treatment": "Vehicle" if i % 4 in (0, 1) else "Treatment",
                 },
             )
         for j in range(parents + 1, 4 * parents + 1):

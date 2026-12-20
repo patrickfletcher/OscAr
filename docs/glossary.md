@@ -24,6 +24,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Trace | The samples of one readout for one ROI, as drawn on the screen. | |
 | Window | The part of a recording selected for measurement. Its bounds are in seconds, and samples at both bounds are included. Every ROI in the recording shares the window. | Segment, in the MATLAB OscAr toolbox |
 | Condition | A label for what the protocol applied during a window, such as a solution. It never changes a calculation. | Baseline period |
+| Protocol | In [Cohort](import.md#check-a-cohort), the sequence of window conditions in time order. It includes repeats, unlabelled windows and excluded windows. | |
 | Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. | |
 | Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation. | |
 | Cohort | The recordings you inspect together. The [Cohort tab](import.md#check-a-cohort) shows their windows, conditions and ROI counts. | |

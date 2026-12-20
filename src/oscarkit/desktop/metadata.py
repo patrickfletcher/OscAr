@@ -8,6 +8,14 @@ from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QStringListModel,
 
 from oscarkit import Draft, ProjectError
 
+from .cohort import protocol_text
+
+PROTOCOL_HELP = (
+    "OscarKit builds the protocol from window conditions in time order. "
+    "Edit Condition on Traces. Group by Protocol on Cohort to compare sequences. "
+    "Excluded windows keep their place."
+)
+
 
 class TermEdit(W.QLineEdit):
     """Offer existing values without replacing typed text while browsing."""
@@ -64,13 +72,39 @@ class _CellEditor(W.QStyledItemDelegate):
         return editor
 
 
+class _Grid(W.QTableWidget):
+    """Keep the protocol selectable while Tab visits only editable columns."""
+
+    @override
+    def moveCursor(
+        self,
+        cursorAction: W.QAbstractItemView.CursorAction,
+        modifiers: Qt.KeyboardModifier,
+    ) -> QModelIndex:
+        target = super().moveCursor(cursorAction, modifiers)
+        action = W.QAbstractItemView.CursorAction
+        if target.column() == 0 and cursorAction in (
+            action.MoveNext,
+            action.MovePrevious,
+        ):
+            columns = [
+                j for j in range(1, self.columnCount()) if not self.isColumnHidden(j)
+            ]
+            if columns:
+                if cursorAction == action.MoveNext:
+                    return self.model().index(target.row(), columns[0])
+                previous = (target.row() - 1) % self.rowCount()
+                return self.model().index(previous, columns[-1])
+        return target
+
+
 class MetadataDialog(W.QDialog):
     """Stage a grid of text values by stable recording ID and field name."""
 
     def __init__(self, parent: W.QWidget, draft: Draft) -> None:
         super().__init__(parent)
         self.setWindowTitle("Recording metadata")
-        self.resize(740, 480)
+        self.resize(840, 480)
         self._draft = draft
         self.changed: Draft | None = None
         self._fields = list(draft.metadata_fields)
@@ -78,7 +112,8 @@ class MetadataDialog(W.QDialog):
         self._row = self._ids.index(draft.recording.recording_id)
         layout = W.QVBoxLayout(self)
         hint = W.QLabel(
-            "Enter values for each recording. Set window conditions on Traces."
+            "Protocol shows window conditions in time order. "
+            "Change them on Traces. Use Group by on Cohort to compare protocols."
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -100,21 +135,35 @@ class MetadataDialog(W.QDialog):
             "Use letters, numbers and underscores. Start with a letter or underscore."
         )
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.empty, 1)
-        self.table = W.QTableWidget(len(self._ids), len(self._fields))
+        layout.addWidget(self.empty)
+        self.table = _Grid(len(self._ids), len(self._fields) + 1)
         table = self.table
         table.setAccessibleName("Metadata by recording")
         table.setVerticalHeaderLabels(self._ids)
-        table.setHorizontalHeaderLabels(self._fields)
+        header = W.QTableWidgetItem("Protocol")
+        header.setToolTip(PROTOCOL_HELP)
+        table.setHorizontalHeaderItem(0, header)
+        for j, field in enumerate(self._fields, start=1):
+            self._field_header(j, field)
         table.setItemDelegate(_CellEditor(table))
         table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
         table.setAlternatingRowColors(True)
         table.verticalHeader().setDefaultSectionSize(table.fontMetrics().height() + 11)
-        table.horizontalHeader().setDefaultSectionSize(155)
+        table.horizontalHeader().setDefaultSectionSize(122)
         table.horizontalHeader().setStretchLastSection(True)
+        table.setColumnWidth(0, 266)
+        table.setHorizontalScrollMode(W.QAbstractItemView.ScrollMode.ScrollPerPixel)
+        table.currentCellChanged.connect(
+            lambda _i, column: self.remove.setEnabled(column > 0)
+        )
         for i, entry in enumerate(draft.recordings):
+            sequence, details = protocol_text(entry.windows)
+            protocol = W.QTableWidgetItem(sequence)
+            protocol.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            protocol.setToolTip(details)
+            table.setItem(i, 0, protocol)
             values = dict(entry.metadata)
-            for j, field in enumerate(self._fields):
+            for j, field in enumerate(self._fields, start=1):
                 table.setItem(i, j, W.QTableWidgetItem(values.get(field, "")))
         layout.addWidget(table, 1)
         self.help = W.QLabel(
@@ -136,18 +185,22 @@ class MetadataDialog(W.QDialog):
         layout.addWidget(self.buttons)
         for button in self.findChildren(W.QPushButton):
             button.setAutoDefault(False)
-        self._select_column(0 if self._fields else None)
+        self._select_column(1 if self._fields else None)
+
+    def _field_header(self, column: int, field: str) -> None:
+        label = f"metadata.{field}" if field == "Protocol" else field
+        self.table.setHorizontalHeaderItem(column, W.QTableWidgetItem(label))
 
     def _typing_name(self, text: str) -> None:
         self.add.setEnabled(bool(text.strip()))
         self.apply.setEnabled(not text.strip())
 
     def _select_column(self, column: int | None) -> None:
-        self.table.setVisible(column is not None)
         self.empty.setVisible(column is None)
         self.help.setVisible(column is not None)
         self.remove.setEnabled(column is not None)
         if column is None:
+            self.table.setCurrentCell(self._row, 0)
             self.name.setFocus()
         else:
             self.table.setCurrentCell(self._row, column)
@@ -168,17 +221,17 @@ class MetadataDialog(W.QDialog):
             max(0, self.table.currentRow()) if self.table.isVisible() else self._row
         )
         if field in self._fields:
-            column = self._fields.index(field)
+            column = self._fields.index(field) + 1
             if not self.table.isColumnHidden(column):
                 W.QMessageBox.information(
                     self, "Column name", f"{field} already exists."
                 )
             self.table.showColumn(column)
         else:
-            column = len(self._fields)
+            column = len(self._fields) + 1
             self._fields.append(field)
             self.table.insertColumn(column)
-            self.table.setHorizontalHeaderItem(column, W.QTableWidgetItem(field))
+            self._field_header(column, field)
             for row in range(len(self._ids)):
                 self.table.setItem(row, column, W.QTableWidgetItem(""))
         self.name.clear()
@@ -186,7 +239,9 @@ class MetadataDialog(W.QDialog):
 
     def _columns(self) -> dict[str, int]:
         return {
-            k: j for j, k in enumerate(self._fields) if not self.table.isColumnHidden(j)
+            k: j
+            for j, k in enumerate(self._fields, start=1)
+            if not self.table.isColumnHidden(j)
         }
 
     def _value(self, row: int, column: int) -> str:
@@ -196,7 +251,9 @@ class MetadataDialog(W.QDialog):
 
     def _remove(self) -> None:
         column = self.table.currentColumn()
-        field = self._fields[column]
+        if column < 1:
+            return
+        field = self._fields[column - 1]
         count = sum(bool(self._value(i, column)) for i in range(len(self._ids)))
         buttons = W.QMessageBox.StandardButton
         decision = W.QMessageBox.question(

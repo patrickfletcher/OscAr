@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Compare groups](docs/import.md#compare-groups) on **Cohort** by recording
+  metadata or **Protocol**. Count recordings, windows or known biological
+  units. **Show windows…** lists the contributors. **Edit metadata…**
+  shows the sequence generated from window conditions.
+
 - [Edit metadata](docs/import.md#enter-recording-metadata) adds and removes
   recording fields and suggests values from the same column. **Columns**
   controls visibility. `Draft.edit_metadata` applies the field and value

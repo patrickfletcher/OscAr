@@ -401,8 +401,9 @@ calls `Draft.edit_metadata` once. It adds or removes project fields and
 updates text by recording ID. `Draft.pending_changes()` compares the
 field list even if every cell is blank. Values and field declarations use
 the existing project and export tables. The [Cohort tab](desktop.md#proposed-views)
-keeps visible columns and the choice of a biological unit separate from
-saved metadata.
+keeps visible columns, grouping and the choice of a biological unit
+separate from saved metadata. [Protocol](workflow.md#protocol-order-in-recording-metadata)
+is derived in both recording tables.
 
 **Working layout.** Project tables use seconds and OscarKit's names. They
 carry no format version, and a project from an earlier development build is

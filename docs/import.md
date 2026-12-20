@@ -65,9 +65,10 @@ Use **Columns** to hide or show counts and metadata while you work.
 
 1. Compare **Marks** with **Windows**. A recording without marks starts
    with one window. Check the counts of top-level and child ROIs separately.
-2. Read **Conditions in time order**. **Unlabelled** means the window has
-   no condition. Hover over the sequence for window IDs and exclusion reasons.
-   An excluded window stays in the sequence.
+2. Read **Protocol**. OscarKit builds this sequence from the window conditions in time order.
+   **Unlabelled** means the window has no condition.
+   Hover over the sequence for window IDs and exclusion reasons.
+   Edit **Condition** on **Traces** to change a label.
 3. Check the recording metadata. A dash (—) marks a missing value.
    If the project has metadata fields, choose the field that identifies
    each **Biological unit**, such as a donor ID. Skip this step if no field
@@ -83,9 +84,36 @@ contribute one known unit when you choose the donor field.
 **Missing IDs** counts recordings without a value in that field.
 OscarKit leaves them out of the unit count.
 
-Opening another project or recording resets the visible columns and the
-unit choice. The counts describe the experimental design. Use the saved
-project's export to check which observations contributed measurements.
+### Compare groups
+
+1. Choose **Group by** and select a recording field such as treatment or batch.
+   Each column shows one value of that field. **Missing** collects recordings without a value.
+   Choose **Protocol** to compare sequences instead.
+2. Set **Count** to **Recordings** or **Windows**.
+   Choose a **Biological unit** field to make **Known units** available.
+3. Select a count. Check the totals below the table.
+   Choose **Show windows…** for the recording and window IDs behind it.
+   Choose **?** beside the controls for help with the counts.
+4. Choose **No grouping** to see all counts side by side again.
+
+| In the matrix | Meaning |
+| --- | --- |
+| Dash (—) | No window has this condition in this group. |
+| **0** under **Known units** | Windows exist here. Every contributing recording lacks a unit ID. |
+| **All groups** | OscarKit counts each distinct recording and each known unit once per condition across groups. A donor in both groups contributes just once to the total. |
+
+The counts describe the design, including exclusions. Use the saved project's
+export to check which observations contributed measurements.
+Opening another project resets the visible columns, grouping and unit choice.
+
+**Protocol** keeps repeated and excluded windows in their original positions.
+Excluding a window leaves the recording in the same group.
+Check each sequence against your recording notes before using it as a grouping variable.
+For example, two windows can cover one solution exposure.
+
+To reconstruct the sequence for analysis, use the project export's `inventory.csv`.
+Keep one row per `recording_id` and `window_id` before filtering exclusions.
+Order those rows by `window_start_s` within each recording. Read `condition` in that order.
 
 ## Enter recording metadata
 
@@ -94,13 +122,14 @@ two recordings can share a donor ID and have different treatment groups.
 Use the [window condition](peaks.md#edit-a-window) for a solution that changes during acquisition.
 
 1. Choose **Cohort → Edit metadata…** or **Edit → Recording metadata…**.
-   Check the recording IDs on the left. You can start with a single file.
+   Check the recording IDs and the read-only **Protocol** column.
+   You can start with a single file.
 2. Type a new column name such as `donor_id` or `treatment`. Use letters,
    numbers and underscores. Start with a letter or underscore. Choose **Add column**.
 3. Select a cell and type its value. OscarKit suggests entries from other
    recordings in the same column. Click a suggestion or press Down and Enter.
    Press Escape to close the list and keep your text.
-4. Press Tab to move to the next cell. Leave unknown values blank.
+4. Press Tab to move to the next editable cell. Leave unknown values blank.
    Double-click a cell to edit or clear its text. OscarKit keeps text such as
    `001`. Enter IDs consistently. For example, `A` and `a` count as different IDs.
 5. Choose **Apply to draft**. Check the columns and counts on **Cohort**.

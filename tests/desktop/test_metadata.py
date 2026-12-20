@@ -52,7 +52,13 @@ def test_enter_metadata_and_reuse_terms(
         # North, south, east and west have IDs A, B, B and C. Move west
         # to B and add two repeated text values, using different row order.
         assert table.currentRow() == 2
+        protocol = table.item(3, 0)
+        assert protocol is not None
+        assert protocol.text() == "B (excluded) → A"
+        assert not protocol.flags() & Qt.ItemFlag.ItemIsEditable
         table.setCurrentCell(3, 0)
+        assert not dialog.remove.isEnabled()
+        table.setCurrentCell(3, 1)
         QTest.keyClicks(table, "b")
         popup = app.activePopupWidget()
         assert isinstance(popup, W.QListView)
@@ -64,29 +70,32 @@ def test_enter_metadata_and_reuse_terms(
         QTest.keyClicks(dialog.name, "group")
         QTest.keyClick(dialog.name, key.Key_Return)
         assert dialog.isVisible()
-        assert table.currentColumn() == 3
-        table.setCurrentCell(2, 3)
+        assert table.currentColumn() == 4
+        table.setCurrentCell(2, 4)
         table.editItem(table.currentItem())
         active = app.focusWidget()
         assert isinstance(active, W.QLineEdit)
         QTest.keyClicks(active, "001")
         press(key.Key_Tab)
-        table.setCurrentCell(0, 3)
+        assert (table.currentRow(), table.currentColumn()) == (3, 1)
+        press(key.Key_Backtab)
+        assert (table.currentRow(), table.currentColumn()) == (2, 4)
+        table.setCurrentCell(0, 4)
         QTest.keyClicks(table, "0")
         press(key.Key_Down)
         press(key.Key_Escape)
         press(key.Key_Tab)
-        table.setCurrentCell(1, 3)
+        table.setCurrentCell(1, 4)
         QTest.keyClicks(table, "0")
         press(key.Key_Down)
         press(key.Key_Down)
         press(key.Key_Return)
         press(key.Key_Tab)
-        table.setCurrentCell(3, 1)
+        table.setCurrentCell(3, 2)
         dialog.remove.click()
-        assert not table.isColumnHidden(1)
+        assert not table.isColumnHidden(2)
         dialog.remove.click()
-        assert table.isColumnHidden(1)
+        assert table.isColumnHidden(2)
         dialog.apply.click()
         return dialog.result()
 
@@ -157,10 +166,12 @@ def test_first_and_last_field_and_cancel(
     dialog = MetadataDialog(parent, draft)
     dialog.show()
     assert dialog.empty.isVisible()
+    assert dialog.table.isVisible()
+    assert not dialog.remove.isEnabled()
     dialog.name.setText("unit")
     dialog.add.click()
     assert dialog.table.isVisible()
-    assert dialog.table.columnCount() == 1
+    assert dialog.table.columnCount() == 2
     monkeypatch.setattr(
         W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Yes
     )

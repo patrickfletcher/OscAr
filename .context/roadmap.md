@@ -103,15 +103,6 @@ for each step. Preserve the distinction between display choices, measurement
 settings and curation. Review the changed task at laptop size. Ask for a
 design choice when it changes what the next step should do.
 
-### Cohort design
-
-Follow [the workflow](design/workflow.md#cohort-results-and-models).
-Keep the recording and condition tables usable before any measurement.
-
-| Step | Deliverable | Check |
-| --- | --- | --- |
-| Compare the design | Try grouping condition counts by one recording field. Keep the unit field independent. | Keep blanks, repeated windows and missing unit IDs visible. Check a design where treatment and batch coincide. |
-
 ### Desktop spectra and availability
 
 Show what was analyzed, what was not and why, and export from the desktop.
@@ -130,10 +121,16 @@ Keep the same explorer as the recording list grows. Try revisiting one
 child in two repeated exposures at laptop size. Check whether the numeric
 fields earn their space and whether the baseline shortcut is easy to find.
 
-Use the [recording table](../tests/desktop/README.md#check-the-recording-table)
-to decide whether to save a biological unit designation. Before adding the feature table, check
-row identity, coverage, unavailable reasons and return to the selected
-trace against a saved export. Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
+Use the [matrix](../tests/desktop/README.md#compare-the-design)
+to decide whether to save a biological unit designation. Revisit
+[column definitions](design/workflow.md#entering-recording-metadata)
+before consuming recording metadata as numbers.
+
+Scope **Diagnostics** and **Features** together on one saved export.
+Pick one feature and readout. Reconcile each planned row with its inclusion,
+support and availability. Check counts of distinct and paired units against
+the contributing IDs. Return to the selected trace and back to the same row.
+Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.
 
 ## After the desktop

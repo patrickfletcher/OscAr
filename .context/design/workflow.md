@@ -142,17 +142,16 @@ and accepts a new label. A window's ID
 keeps edits and results attached to the right interval when its condition
 changes.
 
-Show the conditions in time order, for example **Low → High → Low**.
-Keep both occurrences of **Low**. Show a blank label as **Unlabelled**
-and flag the gap. Keep an excluded window in sequence and indicate its
-exclusion. The protocol still happened.
+Both recording tables derive **Protocol** from the windows. A second
+editable string could drift. [Group by Protocol](../../docs/import.md#compare-groups)
+compares ordered tuples of conditions. Preserve repeats and blank positions.
+The displayed arrows and exclusion annotations have no role in the key.
+The protocol still happened.
 
-Derive this display from the windows each time. A second editable string
-could disagree with the individual labels. Compare ordered labels across
-recordings and show where they differ. Offer corrections without silently
-changing another recording. The sequence describes the analyst's windows.
-One exposure can have several windows and a mark can be an annotation.
-Check these cases before using the sequence to group protocols.
+The sequence describes the analyst's windows. One exposure can have several
+windows and a mark can be an annotation. Verify these cases against recording
+notes before treating the sequence as an experimental predictor. Missing
+labels at the same positions do not establish identical exposures.
 
 ## Saving decisions
 
@@ -225,8 +224,8 @@ Use that distinction to organize the [proposed views](desktop.md#proposed-views)
 | Researcher's question | Where to look | What belongs there |
 | --- | --- | --- |
 | Which groups did I record? | **Cohort**, recordings | IDs and recording metadata, for example donor, batch and treatment group. Record one fact per field at the level where it varies. |
-| Which conditions did they experience? | **Cohort**, counts | All windows in order, then counts by condition. Next try grouping by one recording field. Show missing groups and keep excluded exposures in the design. |
-| Which data can support this comparison? | **Features**, proposed | For one feature and readout, start from the saved inventory. Show included observations, availability and reasons. Count contributing recordings, units and ROIs observed in both conditions as separate quantities. |
+| Which conditions did they experience? | **Cohort**, counts | Compare conditions by recording field or protocol. Keep missing groups and excluded exposures visible. Inspect the recording and window IDs behind a count. |
+| Which data can support this comparison? | **Diagnostics**, proposed | For one feature and readout, start from the saved inventory. Show included observations, availability and reasons. Count contributing recordings, units and ROIs observed in both conditions as separate quantities. |
 | How do the values vary? | Feature summaries, proposed | Show individual values and units. State whether each observation or each biological unit gets equal weight. Keep a route back to the rows. |
 | Why is a value suspect or missing? | **Traces** and the affected feature row | Show gaps, exclusions, processing, support and calculation failures where the decision can change. |
 
@@ -273,8 +272,16 @@ Use a case-insensitive prefix to find candidates. Require a choice to
 replace text. Preserve exact IDs, including case and leading zeros. Do
 not suggest values from another field, prefill the next row or combine
 near matches. Reusing a misspelling can spread it. Try a distinct-value
-review before imposing a fixed list. Add allowed levels, types, units
-and shared biological-unit records when an actual design needs them.
+review before imposing a fixed list.
+
+Keep metadata as text while the main task is comparing exact values.
+Before a numeric summary, unit conversion or model import needs typed
+fields, test a small column dictionary with an identifier, a category
+and a measured number with units. For example, keep `001` distinct
+from `1` for donor IDs and validate the unit of a temperature. Let the
+researcher declare each kind. Carry definitions into the export dictionary
+alongside the exact source values. Keep fixed and random effects with the
+model formula. A numeric code alone cannot distinguish these cases.
 
 Distinguish hiding a column locally from removing a field and its data
 across the project. Make removal explicit, reviewable and undoable.
