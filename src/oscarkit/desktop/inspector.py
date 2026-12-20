@@ -18,6 +18,7 @@ from oscarkit.io import (
     LayoutOptions,
     load_column_mapping,
     load_settings,
+    read_roi_outlines,
     reimport_channel_keys,
 )
 from oscarkit.model import ObservationKey, Recording
@@ -33,6 +34,7 @@ from .bounds import BoundsEditor, Grips
 from .dialogs import edit_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
+from .folders import open_folders
 from .jobs import BackgroundCompute
 from .model import (
     BaselineShortcuts,
@@ -81,9 +83,17 @@ class Inspector(W.QMainWindow):
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         open_example = toolbar.addAction("Open example…", self.open_example)
         open_project = toolbar.addAction("Open project…", self.choose_project)
-        self._open_actions = (self.open_action, open_example, open_project)
         file_menu = self.menuBar().addMenu("File")
         file_menu.addAction(self.open_action)
+        self.folders_action = file_menu.addAction(
+            "Open recording folders…", self.choose_folders
+        )
+        self._open_actions = (
+            self.open_action,
+            self.folders_action,
+            open_example,
+            open_project,
+        )
         file_menu.addAction(open_example)
         file_menu.addAction(open_project)
         file_menu.addSeparator()
@@ -97,6 +107,12 @@ class Inspector(W.QMainWindow):
         self.export_action = file_menu.addAction("Export result…", self.choose_export)
         self.reimport_action = file_menu.addAction(
             "Re-import source…", self.choose_reimport
+        )
+        self.outlines_action = file_menu.addAction(
+            "Attach ROI outlines…", self.choose_outlines
+        )
+        self.remove_outlines_action = file_menu.addAction(
+            "Remove ROI outlines", self.remove_outlines
         )
         edit_menu = self.menuBar().addMenu("Edit")
         self.settings_dialog: SettingsDialog | None = None
@@ -272,6 +288,53 @@ class Inspector(W.QMainWindow):
         )
         if path:
             self.open_path(Path(path))
+
+    def choose_folders(self) -> None:
+        """Start a project from one or more recording folders."""
+        location = W.QFileDialog.getExistingDirectory(
+            self, "Recording folder or parent folder"
+        )
+        if not location:
+            return
+        try:
+            draft = open_folders(self, Path(location))
+        except (OSError, ValueError) as exc:
+            W.QMessageBox.warning(self, "Could not open recording folders", str(exc))
+            return
+        if draft is not None and self._finish_editing():
+            self._open(draft, None)
+            self.statusBar().showMessage(
+                f"Recordings opened: {len(draft.recordings)}. "
+                "Use Save project to keep them."
+            )
+
+    def choose_outlines(self) -> None:
+        """Attach an explicitly chosen ROI file to the active recording."""
+        model = self.model
+        if model is None or not self._finish_bounds():
+            return
+        name = model.selection.recording_id
+        filename, _ = W.QFileDialog.getOpenFileName(
+            self, f"ROI outlines for {name}", "", "ROI outlines (*.RGN *.rgn)"
+        )
+        if not filename:
+            return
+        try:
+            outlines = read_roi_outlines(filename)
+            model.apply(lambda d: d.set_roi_outlines(outlines))
+        except (OSError, ValueError) as exc:
+            W.QMessageBox.warning(self, "Could not attach ROI outlines", str(exc))
+            return
+        self.statusBar().showMessage(
+            f"{name} · {outlines.filename} · "
+            f"{len(self.explorer.roi_map.boxes)} matched outlines"
+        )
+
+    def remove_outlines(self) -> None:
+        """Restore the workbook estimates as one undoable edit."""
+        if self.model is not None and self._finish_bounds():
+            self.model.apply(lambda d: d.set_roi_outlines(None))
+            self.statusBar().showMessage("Using the workbook estimates.")
 
     def open_example(self) -> None:
         """Create and open a writable starter in a chosen parent folder."""
@@ -713,6 +776,15 @@ class Inspector(W.QMainWindow):
             draft is not None and not moving and not editing
         )
         self.reimport_action.setEnabled(draft is not None and not editing)
+        can_change = draft is not None and not editing and not moving
+        self.outlines_action.setEnabled(
+            can_change and bool(self.explorer.roi_map.boxes)
+        )
+        self.remove_outlines_action.setEnabled(
+            can_change
+            and draft is not None
+            and draft.recording.roi_outlines is not None
+        )
         self.undo_action.setEnabled(
             not editing and draft is not None and draft.can_undo
         )
@@ -880,7 +952,7 @@ class Inspector(W.QMainWindow):
             return False
         try:
             if self.project is None or save_as:
-                name = draft.recording.recording_id + "-project"
+                name = draft.project_id + "-project"
                 path, _ = W.QFileDialog.getSaveFileName(
                     self, "Name a new project folder", name
                 )

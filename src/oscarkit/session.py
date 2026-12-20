@@ -26,6 +26,7 @@ from oscarkit.model import (
     ObservationKey,
     ReadoutSpec,
     Recording,
+    RoiOutlines,
     Window,
     build_observation,
 )
@@ -97,17 +98,28 @@ class Draft:
         settings: ReadoutSettings | ProjectSettings | None = None,
         *,
         project_id: str | None = None,
+        additional_recordings: tuple[Recording, ...] = (),
         readouts: tuple[ReadoutSpec, ...] | None = None,
         metadata_fields: tuple[str, ...] = (),
         windows: tuple[Window, ...] | None = None,
     ) -> Draft:
-        """Start a project with one recording and its readouts.
+        """Start a project with shared readouts, without creating undo history.
+
+        Additional recordings start with their own windows from marks.
+        Explicit windows apply to the first recording.
 
         Supply curated windows or let interior protocol marks start new
         windows. Without interior marks, W1 spans the recording.
         """
         if readouts is None:
             channels = {c.channel: c.unit for c in recording.columns}
+            for other in additional_recordings:
+                if {c.channel for c in other.columns} != channels.keys():
+                    raise ProjectError(
+                        f"{other.recording_id} and {recording.recording_id} "
+                        "have different channels. Supply shared readouts "
+                        "or select workbooks with the same channels."
+                    )
             keys = (
                 tuple(r.key for r in settings.readouts)
                 if isinstance(settings, ProjectSettings)
@@ -127,7 +139,10 @@ class Draft:
             )
         state = ProjectState(
             project_id or recording.recording_id,
-            (RecordingDecisions.start(recording, windows),),
+            (
+                RecordingDecisions.start(recording, windows),
+                *(RecordingDecisions.start(r, None) for r in additional_recordings),
+            ),
             settings,
             readouts,
             metadata_fields,
@@ -219,6 +234,11 @@ class Draft:
                 else tuple(metadata.items()),
             )
         )
+
+    def set_roi_outlines(self, outlines: RoiOutlines | None) -> Draft:
+        """Attach verified pixel outlines or remove them from the selected recording."""
+        recording = replace(self.recording, roi_outlines=outlines)
+        return self._edit_recording(replace(self.current, recording=recording))
 
     def set_roi(self, roi: Roi) -> Draft:
         """Edit a source ROI's label, parent, inclusion, reason and notes."""
@@ -517,7 +537,9 @@ class Draft:
         old = {c.roi_id for c in self.recording.columns}
         new = {c.roi_id for c in recording.columns}
         identical = self.recording == replace(
-            recording, recording_id=self.recording.recording_id
+            recording,
+            recording_id=self.recording.recording_id,
+            roi_outlines=self.recording.roi_outlines,
         )
         named = _named_rois(self.recording) & _named_rois(recording)
         return ReimportPlan(
@@ -543,6 +565,7 @@ class Draft:
         Map missing or ambiguous IDs explicitly. A None target accepts the
         removal of an ROI that has no exclusion. Read row overrides from the
         replacement import and confirm them if the source digest changed.
+        Recheck attached outlines against the replacement workbook boxes.
         """
         if not use_inferred_interval:
             recording = self._reimport_interval(recording)
@@ -602,7 +625,11 @@ class Draft:
         return self._edit_recording(
             replace(
                 self.current,
-                recording=replace(recording, recording_id=self.recording.recording_id),
+                recording=replace(
+                    recording,
+                    recording_id=self.recording.recording_id,
+                    roi_outlines=recording.roi_outlines or self.recording.roi_outlines,
+                ),
                 rois=tuple(rois[key] for key in sorted(rois, key=natural_id)),
                 window_rois=rows,
                 sample_exclusions=rules,

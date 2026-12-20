@@ -47,7 +47,8 @@ def _column_dialog(
     form = W.QFormLayout(dialog)
     source = W.QLabel()
     source.setTextFormat(Qt.TextFormat.PlainText)
-    source.setText(f"{path.name}  ·  {sheet}" if sheet else path.name)
+    filename = f"{path.parent.name} / {path.name}"
+    source.setText(f"{filename}  ·  {sheet}" if sheet else filename)
     source.setWordWrap(True)
     form.addRow(source)
     if previous is not None:
@@ -111,11 +112,16 @@ def _column_dialog(
 
 
 def _roles_dialog(
-    parent: W.QWidget, error: AmbiguousRowsError, original: MappingOptions
+    parent: W.QWidget, error: AmbiguousRowsError, original: MappingOptions, path: Path
 ) -> MappingOptions | None:
     dialog = W.QDialog(parent)
     dialog.setWindowTitle("Resolve source rows")
     layout = W.QVBoxLayout(dialog)
+    source = W.QLabel()
+    source.setTextFormat(Qt.TextFormat.PlainText)
+    source.setWordWrap(True)
+    source.setText(f"{path.parent.name} / {path.name}")
+    layout.addWidget(source)
     explanation = W.QLabel(
         "Check these rows against your worksheet. A protocol mark adds a "
         "dashed line at that time. A sample keeps the time and any measured "
@@ -193,6 +199,7 @@ def read_path(
     interval: float | None = None,
 ) -> ImportResult | None:
     """Resolve missing import choices and retry with the supplied information."""
+    location = f"{path.parent.name} / {path.name}"
     while True:
         try:
             if path.suffix.lower() == ".csv":
@@ -215,14 +222,14 @@ def read_path(
             )
         except SheetSelectionError as exc:
             sheet, ok = W.QInputDialog.getItem(
-                parent, "Choose a sheet", "Sheet", list(exc.sheets), 0, False
+                parent, "Choose a sheet", location, list(exc.sheets), 0, False
             )
             if not ok:
                 return None
         except MappingRequiredError as exc:
             if sheet is None and len(exc.sheets) > 1:
                 sheet, ok = W.QInputDialog.getItem(
-                    parent, "Choose a sheet", "Sheet", list(exc.sheets), 0, False
+                    parent, "Choose a sheet", location, list(exc.sheets), 0, False
                 )
                 if not ok:
                     return None
@@ -237,15 +244,23 @@ def read_path(
             if mapping is None:
                 return None
         except AmbiguousRowsError as exc:
-            mapping = _roles_dialog(parent, exc, mapping or LayoutOptions())
+            mapping = _roles_dialog(parent, exc, mapping or LayoutOptions(), path)
             if mapping is None:
                 return None
         except DataError as exc:
             if interval is not None:
-                W.QMessageBox.warning(parent, "Could not open recording", str(exc))
+                W.QMessageBox.warning(
+                    parent, "Could not open recording", f"{location}\n{exc}"
+                )
                 return None
             interval, ok = W.QInputDialog.getDouble(
-                parent, "Sampling interval", f"{exc}\n\nSeconds", 1.0, 1e-6, 1e9, 6
+                parent,
+                "Sampling interval",
+                f"{location}\n{exc}\n\nSeconds",
+                1.0,
+                1e-6,
+                1e9,
+                6,
             )
             if not ok:
                 return None
@@ -255,10 +270,12 @@ def read_path(
             W.QMessageBox.warning(
                 parent,
                 "Could not open recording",
-                f"{path.name} could not be read as an Excel workbook. "
+                f"{location} could not be read as an Excel workbook. "
                 f"Check that it opens in Excel and save a new .xlsx copy.\n\n{exc}",
             )
             return None
         except (ValueError, OSError, ImportError) as exc:
-            W.QMessageBox.warning(parent, "Could not open recording", str(exc))
+            W.QMessageBox.warning(
+                parent, "Could not open recording", f"{location}\n{exc}"
+            )
             return None

@@ -6,9 +6,40 @@ If several sheets match, choose the one with the recording times and
 signal values. OscarKit reads the source file. An export goes into a new
 folder you choose.
 
-The inspector uses the filename without its extension as the recording ID.
+**Open recording…** uses the filename without its extension as the recording ID.
 It removes trailing spaces and periods from this ID so the project can
 use it as a folder name. The project keeps the original source filename.
+
+## Open MetaFluor recording folders
+
+Use **File → Open recording folders…** to start a project with one or more
+recordings. Use the acquisition folders directly or copy the files you need
+into a separate folder for each recording. Keep each summary workbook
+with the matching region of interest (ROI) file, if available.
+OscarKit reads the signals from Excel. You can leave the image files behind.
+
+```text
+Experiment/
+    Run-A/
+        Sheet1.xlsx
+        Outlines.RGN
+    Run-B/
+        Sheet1.xlsx
+        Outlines.RGN
+```
+
+1. Select **Experiment** to see both recordings. Select **Run-A** to open just that recording.
+   OscarKit checks the selected folder and its immediate subfolders.
+2. Check one row per recording. Clear any folders you want to skip.
+   The folder names become the recording IDs. Choose workbooks with the same channels.
+3. In each row, check the `.xls` or `.xlsx` workbook and the `.RGN` file.
+   Confirm that both files came from the same acquisition. Identical ROI files appear once.
+   Choose **Workbook only** to skip the outlines.
+4. Choose **OK**. Resolve any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) for each workbook.
+   If **Check workbook import** appears, check the source rows it lists.
+   A [clock reset](#clock-resets) leaves out the earlier samples.
+   Check the names under **Recordings** and the [map](#locate-an-roi) for each recording.
+5. Choose **Save project** and name a new folder. Use **Open project…** to resume work there.
 
 ## Choose the ROI and signal
 
@@ -16,8 +47,8 @@ You can use a table from another acquisition program. It needs a time
 column and at least one measured signal on the same clock. Check the
 time unit in your recording notes. Column headings are optional.
 
-**Map recording columns** accepts one ratio column per region of interest
-(ROI). For other signals, use the [Python mapping](#optional-python-import).
+**Map recording columns** accepts one ratio column per ROI.
+For other signals, use the [Python mapping](#optional-python-import).
 
 | What you see in the file | What to do in the inspector |
 | --- | --- |
@@ -45,18 +76,40 @@ common one. Enter the interval from your acquisition settings, in seconds.
 Select a region under **ROIs**. If the workbook contains matching ROI
 boxes, look below the tree for **ROI map**. Click a shape to select
 its ROI. If shapes overlap, choose the ROI from the list that opens.
-Press Esc to keep the current selection. The selected ellipse has
+Press Esc to keep the current selection. The selected shape has
 a heavier outline and a stronger fill. Hover over the map to check the
 top-left location and size in pixels.
 
 The map fits the available boxes. The top of the map corresponds to the
-top of the image. The ellipses are estimates. Your original outlines can
-differ, especially if you drew them freehand. A dashed ellipse identifies
-the selected ROI's assigned parent. Overlap alone cannot identify a parent.
+top of the image. A dashed outline identifies the selected ROI's assigned
+parent. Overlap alone cannot identify a parent.
 
-**No box for** means the selected ROI lacks a unique match. If no ROI
-matches, the lists use the space. You can still measure the traces.
-**Save project** keeps the information needed to redraw the map.
+| Map label | What it means |
+| --- | --- |
+| **Recorded** | The shapes follow the vertices in the matching MetaFluor `.RGN` file. |
+| **Approximate** | The map estimates each shape with an ellipse inside its workbook box. Freehand shapes can differ considerably. |
+| **No box for** | The selected ROI lacks a unique match. You can still measure the trace. |
+
+If no ROI has a matching box, the lists use the space.
+OscarKit leaves out shapes without a measured signal.
+
+### Change the outlines for one recording
+
+Select the recording. Choose **File → Attach ROI outlines…** and select
+its `.RGN` file. Look for **Recorded** above the map. Hover over the map
+to check the filename. Choose **File → Remove ROI outlines** to return to
+the estimates. You can undo either change.
+
+OscarKit reads text region files with explicit vertices for supported shapes.
+It checks the ROI number, location and size against each matched workbook box.
+A mismatch stops the import. Check the file pair or use **Workbook only**.
+If **Attach ROI outlines…** is unavailable, check that the original ROI
+headings and locations are present. Re-importing a workbook also checks
+any attached outlines. Remove them first if the replacement needs different outlines.
+
+**Save project** keeps the outlines so you can reopen the map without the original files.
+Changing the outlines affects which shapes you can select. Measurements use the same
+recorded signals.
 
 ## Keep the protocol marks you made during acquisition
 
@@ -170,6 +223,25 @@ rec = read_workbook("example.xls", recording_id="trial").recording
 for box in resolve_roi_bounds(rec):
     print(box.roi_id, box.source_roi_id, box.x_px, box.y_px, box.width_px, box.height_px)
 ```
+
+Use `read_roi_outlines` to read a matching region file into `RoiOutlines`.
+Each `RoiOutline` holds one source ROI number and its pixel coordinates.
+Supply `image_size_px=(width, height)` only if you know the image dimensions in pixels.
+
+```python
+from oscarkit import Draft, read_roi_outlines
+
+outlines = read_roi_outlines("Outlines.RGN")
+draft = Draft.start(rec).set_roi_outlines(outlines)
+for box in resolve_roi_bounds(draft.recording):
+    print(box.roi_id, box.vertices_px)
+```
+
+An empty `vertices_px` means the box has no recorded outline.
+Use `draft.set_roi_outlines(None)` to return a draft with workbook boxes alone.
+To start a project with several recordings, use
+`Draft.start(rec, additional_recordings=(second, third))` with distinct
+recording IDs and shared channels.
 
 ## Clock resets
 

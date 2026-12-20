@@ -49,8 +49,9 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 - Settings files with shared project sections, processing for each readout, section notes and a reproducible settings identity.
 - Project exports with landmark-named features, detector records, reference spectrum bins on request, an inventory, a column dictionary and a copy of the saved curation.
 - A [desktop inspector](design/desktop.md#working-now) with linked readout
-  plots, an [approximate ROI map](design/desktop.md#optional-roi-map) for
-  matching workbook headers, background measurement and a manufactured starter.
+  plots, background measurement and a manufactured starter. Open recording
+  folders together and select ROIs on a [map](design/desktop.md#optional-roi-map)
+  of workbook estimates or matched MetaFluor `.RGN` outlines.
 
 [Getting started](../docs/getting-started.md)
 

@@ -1,4 +1,4 @@
-"""Resolve MetaFluor headings, acquisition metadata and mark conventions."""
+"""Resolve MetaFluor summary headings, metadata and mark conventions."""
 
 import re
 from collections.abc import Mapping

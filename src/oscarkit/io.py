@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import math
+import struct
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -16,7 +17,8 @@ from typing import Literal, cast
 
 import numpy as np
 
-from oscarkit import _metafluor
+from oscarkit._metafluor import table as _metafluor
+from oscarkit._metafluor.regions import read_roi_outlines as read_roi_outlines
 from oscarkit._reader_layout import Column, Role, Row, Table, _cell, _Layout, _text
 from oscarkit._reader_layout import ImportIssue as ImportIssue
 from oscarkit._reader_layout import ReaderError as ReaderError
@@ -447,6 +449,41 @@ def _read_rows(
     )
 
 
+def _binary_workbook(data: bytes, sheet: str | None) -> dict[str, Table]:
+    """Load binary Excel cells and report decoder failures as source errors."""
+    import xlrd  # type: ignore[import-untyped]
+
+    tables: dict[str, Table] = {}
+    try:
+        with xlrd.open_workbook(file_contents=data, on_demand=True) as book:
+            for name in book.sheet_names():
+                if sheet is None or name == sheet:
+                    table = book.sheet_by_name(name)
+                    values = []
+                    for row_number in range(table.nrows):
+                        row = table.row_values(row_number)
+                        for col, kind in enumerate(table.row_types(row_number)):
+                            if kind == xlrd.XL_CELL_ERROR:
+                                row[col] = xlrd.error_text_from_code.get(
+                                    row[col], "#ERROR"
+                                )
+                            elif kind == xlrd.XL_CELL_BOOLEAN:
+                                row[col] = bool(row[col])
+                            elif kind == xlrd.XL_CELL_DATE:
+                                row[col] = xlrd.xldate_as_datetime(
+                                    row[col], book.datemode
+                                )
+                        values.append(row)
+                    tables[name] = values
+    # A truncated sector table can make xlrd index beyond the available file.
+    except (xlrd.compdoc.CompDocError, xlrd.XLRDError, struct.error, IndexError) as exc:
+        raise ReaderError(
+            "Cannot read the binary Excel workbook. Check that it opens "
+            "in Excel and save a new copy."
+        ) from exc
+    return tables
+
+
 def read_workbook(
     path: Path | str,
     mapping: ColumnMapping | LayoutOptions | None = None,
@@ -466,32 +503,8 @@ def read_workbook(
     tables: dict[str, Table] = {}
     try:
         if data.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
-            import xlrd  # type: ignore[import-untyped]
-
             reader = "xlrd"
-            book = xlrd.open_workbook(file_contents=data, on_demand=True)
-            try:
-                for name in book.sheet_names():
-                    if sheet is None or name == sheet:
-                        table = book.sheet_by_name(name)
-                        values = []
-                        for row_number in range(table.nrows):
-                            row = table.row_values(row_number)
-                            for col, kind in enumerate(table.row_types(row_number)):
-                                if kind == xlrd.XL_CELL_ERROR:
-                                    row[col] = xlrd.error_text_from_code.get(
-                                        row[col], "#ERROR"
-                                    )
-                                elif kind == xlrd.XL_CELL_BOOLEAN:
-                                    row[col] = bool(row[col])
-                                elif kind == xlrd.XL_CELL_DATE:
-                                    row[col] = xlrd.xldate_as_datetime(
-                                        row[col], book.datemode
-                                    )
-                            values.append(row)
-                        tables[name] = values
-            finally:
-                book.release_resources()
+            tables = _binary_workbook(data, sheet)
         elif data.startswith(b"PK"):
             import openpyxl  # type: ignore[import-untyped]
 
@@ -611,8 +624,10 @@ def resolve_roi_bounds(recording: Recording) -> tuple[RoiBounds, ...]:
     An assigned ROI ID or a column position alone cannot locate a signal.
     """
     boxes = _metafluor.roi_boxes(recording.source.roi_headers)
-    if not boxes:
+    attachment = recording.roi_outlines
+    if not boxes and attachment is None:
         return ()
+    polygons = {p.source_roi_id: p for p in attachment.polygons} if attachment else {}
     sources: dict[str, set[str | None]] = {}
     targets: dict[str, set[str]] = {}
     for column in recording.columns:
@@ -628,6 +643,12 @@ def resolve_roi_bounds(recording: Recording) -> tuple[RoiBounds, ...]:
         (key,) = candidates
         if key is None or key not in boxes or len(targets[key]) != 1:
             continue
+        polygon = polygons.get(key)
+        if attachment and (not polygon or polygon.box_px != boxes[key]):
+            raise ReaderError(
+                f"{attachment.filename} does not match the workbook box for {key}. "
+                "Check that both files come from the same acquisition."
+            )
         x, y, width, height = boxes[key]
         matched.append(
             RoiBounds(
@@ -637,7 +658,12 @@ def resolve_roi_bounds(recording: Recording) -> tuple[RoiBounds, ...]:
                 y_px=y,
                 width_px=width,
                 height_px=height,
+                vertices_px=polygon.vertices_px if polygon else (),
             )
+        )
+    if attachment and not matched:
+        raise ReaderError(
+            "No measured ROI has a unique workbook box to verify the outlines."
         )
     return tuple(matched)
 
@@ -692,6 +718,7 @@ __all__ = [
     "load_column_mapping",
     "load_settings",
     "read_csv",
+    "read_roi_outlines",
     "read_workbook",
     "reimport_channel_keys",
     "resolve_roi_bounds",

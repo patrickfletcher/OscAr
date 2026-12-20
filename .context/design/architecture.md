@@ -55,7 +55,7 @@ its first caller exists.
 | `compute` | `analyze` and the public step functions | Working for the complete per-observation calculation. It imports no export code. |
 | `_rules` | Named numerical tolerances | Working |
 | `_support`, `_analysis_support`, `_baseline`, `_spectrum`, `_filters`, `_detect`, `_timing`, `_summaries`, `_agreement` | One method each | Working. The support record keeps the native runs shared by these steps. |
-| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. `_metafluor` recognizes the table and [ROI boxes](#bringing-in-roi-geometry). |
+| `io` | Mapped-table reader for Excel and CSV, with typed source provenance | Working. `_metafluor` recognizes tables and reads [ROI boxes and outlines](#bringing-in-roi-geometry). |
 | `export` | Column catalog and feature row (in `_columns`), feature, event, cycle and spectrum tables, data dictionary and manifest | Working. The catalog supplies the export headers, feature projection and dictionary. |
 | `project`, `session` | Project folder (`_project_files`), curation records and the project state (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. The file codec and the draft share the project state without importing each other. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working. The [desktop design](desktop.md#working-now) describes the available controls. |
@@ -313,7 +313,7 @@ format can hold several layouts. The same layout can occur in both formats.
 | Traces in memory | Times in seconds and values by channel and ROI on one clock | `Recording.from_arrays` serves scripts. Keep original sample order. |
 | A table of measured traces | Time column and unit, at least one signal, and a channel and ROI for each signal | `ColumnMapping` takes names or one-based positions. A header is optional. |
 | A known table layout | A recognizable arrangement of headings and optional acquisition information | A private recognizer resolves the layout before the common table reader selects rows. MetaFluor is the current example. |
-| A file accompanying measured traces | An explicit match to the acquisition and its signal identities | Proposed for ROI outlines. Read alongside the traces, with separate source provenance. |
+| A file accompanying measured traces | An explicit match to the acquisition and its signal identities | Optional ROI outlines have their own source record. |
 | Image frames without measured traces | A clock, channel order, ROI masks and a defined way to measure the pixels | Future extraction work. Its sampling, units and measurement choices need independent checks before creating a recording. |
 
 Keep the [recording](#data-model) as the common input to curation and
@@ -334,20 +334,19 @@ It can build the same recording without manufacturing spreadsheet rows.
   `_Layout`. The common reader applies row choices, checks the clock and
   builds the recording and source record. `column_mapping` can replay
   the selection by name or position.
-- `_metafluor` owns the heading patterns, wavelength and ROI headers, local
+- `_metafluor.table` owns the heading patterns, wavelength and ROI headers, local
   ROI assignment and the tests for acquisition mark conventions. Keep the
   conventions when a researcher maps a subset of the columns. Deciding
   whether a row can be a mark requires the full original row. A lone value
   in the second column can be a measurement in an ordinary table.
-- Keep the private module while it handles one layout family. Group the
-  table and region readers in a private MetaFluor package when the second
-  reader exists. Add a recognizer for another program when its files need
-  one. Avoid a registry until several recognizers need a choice among them.
+- `_metafluor.regions` reads the optional text file with recorded outlines.
+  Keep new vendor formats separate from the common reader. Add a registry
+  only when several recognizers need a choice among them.
 
 ### Bringing in ROI geometry
 
 **Workbook boxes.** `resolve_roi_bounds(recording)` returns one `RoiBounds`
-per uniquely matched signal ROI. `_metafluor` reads the source ROI number
+per uniquely matched signal ROI. `_metafluor.table` reads the source ROI number
 from each original signal heading and the location and size from its
 corresponding header. Use the saved headings even when a researcher mapped
 columns by position or gave an ROI a different ID. Reject a match if
@@ -358,30 +357,34 @@ a sole ratio is insufficient.
 The saved project already retains the headings and headers. Derive the boxes
 from that single source on reopen and from the replacement on re-import.
 Keep both identifiers and the top-left location, width and height in pixels.
-The [map](desktop.md#optional-roi-map) estimates an ellipse in each box.
+The [map](desktop.md#optional-roi-map) uses an ellipse when only a box is known.
 Size and reported area cannot establish an outline or a parent ROI. A box
 without a signal adds no observation. A trace without a box remains usable.
 
-**Future MetaFluor region files.** Attach outlines to measured traces
-independently of reading a movie. Keep this optional.
+**Recorded outlines.** `read_roi_outlines` decodes a MetaFluor text
+`.RGN` file into `RoiOutlines`. Each line contains numbered fields separated
+by commas. Support the observed records with explicit vertices, types 3 and
+5 in field 0 and two zeros in field 3. Field 6 is a vertex count followed
+by integer x and y pairs. Check that the minimum coordinates match field 2.
+Treat field 7 as a candidate source ROI number. Line order is unreliable.
+Check each polygon against the image dimensions when supplied. The furthest
+ROI pixel cannot establish the image size.
 
-1. Put the table and region readers together in the private MetaFluor
-   package. Check a manufactured `.RGN` file against the observed text
-   layout. Each line has numbered fields separated by commas. Field 6
-   gives the vertex count followed by x and y pairs. Check counts, shape
-   types and coordinate conventions before accepting polygons. Test a
-   freehand outline, a truncated line and an unsupported shape.
-2. Confirm which acquisition and coordinate frame the file describes.
-   Treat line order as a candidate source ROI number. Check against the
-   signal heading and workbook box. Verify inclusive pixel extents on both
-   axes (`max - min + 1`). Test reordered, conflicting and missing matches.
-   Require an explicit choice if candidate files differ. Leave uncertain
-   matches unlinked and report them. Never choose by folder proximity.
-3. Save the normalized outlines with their own file identity, digest,
-   reader version, image dimensions, origin, axes and units. Keep the trace
-   source separate. Verify reopening without the original files. Recheck
-   matches when either source changes. Distinguish recorded outlines from
-   estimates on the map. Verify unchanged sample selection and measurements.
+The researcher confirms that the workbook and region file belong together.
+Identical locations can recur in different acquisitions. On attachment,
+re-import and reopen, require at least one unique workbook match. For every
+resolved box require a polygon with the same source number, top-left pixel
+and inclusive extents (`max - min + 1` on both axes). Reject the attachment
+if any such check fails. Keep shapes without a signal in the source record
+alone. The [manufactured cases](../../tests/contracts/test_roi_outlines.py)
+include reordered columns and polygons, a one-pixel mismatch and a missing header.
+
+`Draft.set_roi_outlines` replaces or clears `Recording.roi_outlines`.
+The optional `[roi_outlines]` section in `recording.toml` keeps the vertices,
+coordinate convention, optional image dimensions, filename, SHA-256 digest,
+reader and reader version independently of the trace source. A matched
+`RoiBounds.vertices_px` gives the map the original polygon. The observation
+and measurement key depend on the measured signals and curation alone.
 
 ## Projects and curation
 
@@ -401,7 +404,7 @@ disposable. An export copies the project files as saved.
     settings.toml             project sections, and one set of readout sections per readout
     recordings.csv            one row per recording: ID, source file, include, reason, notes, declared metadata
     recordings/<recording_id>/
-        recording.toml        source provenance, time origin, sampling interval, column mapping
+        recording.toml        source provenance, time origin, sampling interval, column mapping, optional ROI outlines
         samples.csv           normalized samples: time_s, then one <channel>|<roi> column per signal
         marks.csv             protocol marks with their source rows
         windows.csv           window_id, condition, start_s, end_s, include, notes, reason, allow_mark_crossing

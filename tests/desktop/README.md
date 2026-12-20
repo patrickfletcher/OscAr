@@ -67,6 +67,23 @@ no box. R9 has a box and no trace, so it has no entry. Save the project
 and reopen it without the workbook. Check the same positions. Switch to
 a recording without geometry and check that the lists fill the pane.
 
+### Check recorded outlines
+
+Create two new recording folders with the same workbook name.
+
+```powershell
+uv run python -c "from pathlib import Path; from tests.workbooks import write_roi_pair; root=Path('.scratch/outline-pairs'); root.mkdir(parents=True); write_roi_pair(root/'A'); write_roi_pair(root/'B', reverse=True)"
+uv run oscarkit-inspect
+```
+
+Choose **File → Open recording folders…** and select `.scratch/outline-pairs`.
+Keep the outlines in A. Choose **Workbook only** in B. In A, select the
+diamond. Click in the cutout of the L and check that R2 stays selected.
+Click its left arm and check that R1 has a 12 s cycle. In B the columns
+are reversed. Attach the outlines for B and check the same cycle on R1.
+Save and reopen. Both maps should show **Recorded**.
+[Automated checks](test_folders.py) also cover cancellation and conflicting files.
+
 ## Keep the review passes separate
 
 Use the same selection in **comparison** for the first three passes.

@@ -168,6 +168,13 @@ def reconcile_source(
     dialog.setWindowTitle("Re-import source")
     form = W.QFormLayout(dialog)
     form.addRow(W.QLabel(f"Replace the source with {recording.source.filename}?"))
+    if draft.recording.roi_outlines is not None:
+        form.addRow(
+            W.QLabel(
+                "The attached ROI outlines must match the new workbook.\n"
+                "Use File → Remove ROI outlines first if the geometry changed."
+            )
+        )
     if plan.added:
         form.addRow(W.QLabel("New ROI labels: " + ", ".join(plan.added)))
     if plan.missing:

@@ -13,6 +13,7 @@ from numpy.typing import NDArray
 
 from oscarkit._rules import GAP_ATOL_S
 from oscarkit.errors import ProjectError
+from oscarkit.io import resolve_roi_bounds
 from oscarkit.model import ReadoutSpec, Recording, Window
 from oscarkit.settings import ProjectSettings
 
@@ -206,6 +207,8 @@ class RecordingDecisions:
             raise ProjectError(
                 f"{where}: use declared metadata fields with text values."
             )
+        if self.recording.roi_outlines is not None:
+            resolve_roi_bounds(self.recording)
         roi_map = {r.roi_id: r for r in self.rois}
         if len(roi_map) != len(self.rois) or roi_map.keys() != {
             c.roi_id for c in self.recording.columns

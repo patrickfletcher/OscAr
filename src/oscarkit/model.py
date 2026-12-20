@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from itertools import pairwise
 from numbers import Real
 from typing import Literal
 
@@ -244,6 +245,79 @@ class SourceInfo:
         return dict(self.attributes).get("roi_headers", ())
 
 
+def _pixel_pair(values: tuple[int, ...], minimum: int) -> bool:
+    return len(values) == 2 and all(type(v) is int and v >= minimum for v in values)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RoiOutline:
+    """One recorded polygon in image pixel coordinates, before signal matching."""
+
+    source_roi_id: str
+    vertices_px: tuple[tuple[int, int], ...]
+
+    def __post_init__(self) -> None:
+        """Reject incomplete or degenerate polygons."""
+        points = self.vertices_px
+        if (
+            not self.source_roi_id
+            or len(points) < 3
+            or any(not _pixel_pair(p, 0) for p in points)
+        ):
+            raise DataError(
+                "An ROI outline needs at least three image pixel coordinates."
+            )
+        # Close the ring for the shoelace sum. A path that doubles back
+        # on itself can have a valid box without enclosing any pixels.
+        if not sum(x * v - u * y for (x, y), (u, v) in pairwise((*points, points[0]))):
+            raise DataError(f"{self.source_roi_id} has no polygon area.")
+
+    @property
+    def box_px(self) -> tuple[int, int, int, int]:
+        """Return x, y and inclusive pixel width and height."""
+        xs, ys = zip(*self.vertices_px, strict=True)
+        x, y = min(xs), min(ys)
+        return x, y, max(xs) - x + 1, max(ys) - y + 1
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RoiOutlines:
+    """Recorded shapes with their own source, independent of the measured traces."""
+
+    filename: str
+    sha256: str
+    reader: str
+    reader_version: str
+    polygons: tuple[RoiOutline, ...]
+    image_size_px: tuple[int, int] | None = None
+    coordinates: str = "pixels from top left, x right, y down"
+
+    def __post_init__(self) -> None:
+        """Check identifiers, provenance and the available frame limits."""
+        if (
+            not self.filename
+            or len(self.sha256) != 64
+            or any(c not in "0123456789abcdef" for c in self.sha256)
+        ):
+            raise DataError("ROI outlines need a source filename and SHA-256 digest.")
+        if not self.polygons or len({p.source_roi_id for p in self.polygons}) != len(
+            self.polygons
+        ):
+            raise DataError("Supply one polygon per distinct source ROI number.")
+        if self.coordinates != "pixels from top left, x right, y down":
+            raise DataError("Unsupported ROI coordinate system.")
+        if self.image_size_px is not None:
+            if not _pixel_pair(self.image_size_px, 1):
+                raise DataError("Supply the image width and height in pixels.")
+            width, height = self.image_size_px
+            if any(
+                x >= width or y >= height
+                for p in self.polygons
+                for x, y in p.vertices_px
+            ):
+                raise DataError("ROI coordinates exceed the image dimensions.")
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RoiBounds:
     """Source box in pixels, with x increasing rightward and y downward."""
@@ -254,6 +328,7 @@ class RoiBounds:
     y_px: int
     width_px: int
     height_px: int
+    vertices_px: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -265,6 +340,7 @@ class Recording:
     columns: tuple[SignalColumn, ...]
     marks: tuple[ProtocolMark, ...]
     source: SourceInfo
+    roi_outlines: RoiOutlines | None = None
 
     @classmethod
     def from_arrays(

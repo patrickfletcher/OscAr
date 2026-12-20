@@ -11,6 +11,14 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Open recording folders…](docs/import.md#open-metafluor-recording-folders)
+  starts a project from Excel workbooks and optional MetaFluor `.RGN` files.
+  Check workbook warnings by recording before opening a project.
+  The ROI map can show recorded outlines. Attach or remove them per recording.
+  Projects and their export copies keep the vertices and source details in
+  an optional `[roi_outlines]` section of `recording.toml`.
+  [Use the Python reader](docs/import.md#locate-an-roi-from-python)
+
 - The [ROI map](docs/import.md#locate-an-roi) highlights the selected ROI
   below the explorer tree when a workbook provides its location and size.
   Click a shape to select it. Overlapping shapes offer a choice of ROIs.

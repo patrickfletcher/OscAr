@@ -26,8 +26,10 @@ improves. A control in an earlier inspector needs a task that justifies it.
 
 `oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
 sampling interval when a file's time steps have no single most common value.
-An [approximate ROI map](#optional-roi-map) follows the selection when
-the workbook supplies matching boxes. The inspector shows the selected ROI across windows on linked raw and corrected plots
+The [folder command](workflow.md#opening-a-recording) can open a cohort.
+The [ROI map](#optional-roi-map) follows the selection when the workbook
+supplies matching boxes. The inspector shows the selected ROI across
+windows on linked raw and corrected plots
 for each readout. The detector input can also have its own panel. The inspector adds
 windows and trims either edge by dragging, typing or stepping a sample.
 It excludes a window or an ROI in a window with a reason, undoes and
@@ -291,8 +293,10 @@ y increasing downward. Use the extent of the matched boxes for a compact
 view. The image dimensions need not be known. The [source rules](architecture.md#bringing-in-roi-geometry)
 determine which ROIs have a box.
 
-The resizable map below the tree follows selection. Draw the selected
-ellipse last with a stronger stroke and fill. For a selected child, show
+The resizable map below the tree follows selection. Label the map
+**Approximate** for ellipses based on boxes and **Recorded** for polygons.
+Draw each recorded vertex at its pixel centre. Attach or remove outlines
+for one recording as an undoable edit. Draw the selected shape last with a stronger stroke and fill. For a selected child, show
 its assigned parent dashed and its siblings in context. Keep the selected
 ID in the heading when names would crowd the shapes. Show a missing match
 explicitly, and give the space to the lists when no boxes match.

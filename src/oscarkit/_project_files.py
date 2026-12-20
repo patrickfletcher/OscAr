@@ -27,6 +27,8 @@ from oscarkit.model import (
     ProtocolMark,
     ReadoutSpec,
     Recording,
+    RoiOutline,
+    RoiOutlines,
     SelectedColumn,
     SignalColumn,
     SourceInfo,
@@ -192,6 +194,8 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
         }
     )
     metadata += "\n[source]\n" + _toml_fields(asdict(rec.source))
+    if rec.roi_outlines is not None:
+        metadata += "\n[roi_outlines]\n" + _toml_fields(asdict(rec.roi_outlines))
     for col in rec.columns:
         metadata += "\n[[columns]]\n" + _toml_fields(
             {
@@ -292,6 +296,19 @@ def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
     for name in ("sheet", "header_row", "reset_row"):
         fields.setdefault(name, None)
     source = SourceInfo(**fields)
+    outlines = None
+    if "roi_outlines" in metadata:
+        info = metadata["roi_outlines"]
+        info["polygons"] = tuple(
+            RoiOutline(
+                source_roi_id=item["source_roi_id"],
+                vertices_px=tuple(tuple(pair) for pair in item["vertices_px"]),
+            )
+            for item in info["polygons"]
+        )
+        if "image_size_px" in info:
+            info["image_size_px"] = tuple(info["image_size_px"])
+        outlines = RoiOutlines(**info)
     samples = csv.reader(io.StringIO(files["samples.csv"].decode("utf-8"), newline=""))
     header = next(samples)
     data = np.array(
@@ -334,6 +351,7 @@ def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
             for m in _rows(files["marks.csv"])
         ),
         source=source,
+        roi_outlines=outlines,
     )
 
 

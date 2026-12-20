@@ -39,6 +39,26 @@ def _fit(boxes: tuple[RoiBounds, ...], area: QRectF) -> dict[str, QRectF]:
     }
 
 
+def _outline(box: RoiBounds, rect: QRectF) -> QPainterPath:
+    """Draw recorded vertices at pixel centres or estimate an ellipse from a box."""
+    path = QPainterPath()
+    if not box.vertices_px:
+        path.addEllipse(rect)
+        return path
+    # Keep the interior when an acquisition traces a loop more than once
+    # in the same direction. Use the same fill rule for clicks and paint.
+    path.setFillRule(Qt.FillRule.WindingFill)
+    for index, (x, y) in enumerate(box.vertices_px):
+        px = rect.left() + (x - box.x_px + 0.5) * rect.width() / box.width_px
+        py = rect.top() + (y - box.y_px + 0.5) * rect.height() / box.height_px
+        if index == 0:
+            path.moveTo(px, py)
+        else:
+            path.lineTo(px, py)
+    path.closeSubpath()
+    return path
+
+
 class RoiMap(W.QWidget):
     """Select an ROI using the same paths that draw the map."""
 
@@ -47,7 +67,7 @@ class RoiMap(W.QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setMinimumHeight(max(108, 2 * self.fontMetrics().height() + 60))
-        self.setAccessibleName("Approximate ROI map")
+        self.setAccessibleName("ROI map")
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._paths: dict[str, QPainterPath] = {}
@@ -88,10 +108,15 @@ class RoiMap(W.QWidget):
             else f"No matching box for {self.selected}"
         )
         count = len(model.draft.current.rois)
+        outlines = recording.roi_outlines
+        source = (
+            f"Recorded outlines from {outlines.filename}."
+            if outlines
+            else "Ellipses estimate positions from the reported boxes."
+        )
         tip = (
             f"{info}\n{len(self.boxes)} of {count} ROIs have a matching box.\n"
-            "Ellipses estimate positions from the reported boxes. "
-            "The original outlines can differ. Click a shape to select an ROI."
+            f"{source} Click a shape to select an ROI."
         )
         self.setToolTip(tip)
         self.setAccessibleDescription(tip)
@@ -133,7 +158,7 @@ class RoiMap(W.QWidget):
         font = self.font()
         painter.setFont(font)
         regular = painter.fontMetrics()
-        caption = "Approximate"
+        caption = "Recorded" if self.boxes[0].vertices_px else "Approximate"
         width = regular.horizontalAdvance(caption)
         located = any(b.roi_id == self.selected for b in self.boxes)
         heading = ("ROI map   " if located else "No box for ") + self.selected
@@ -179,8 +204,9 @@ class RoiMap(W.QWidget):
             painter.fillRect(panel, QColor(style.background))
             rects = _fit(self.boxes, panel.adjusted(10, 10, -10, -10))
             # The selected ROI is always in front of nested or overlapping boxes.
-            order = sorted(rects, key=lambda key: key == self.selected)
-            for key in order:
+            order = sorted(self.boxes, key=lambda box: box.roi_id == self.selected)
+            for box in order:
+                key = box.roi_id
                 active = key == self.selected
                 peer = self._parent is not None and key in self._peers
                 color = (
@@ -199,8 +225,7 @@ class RoiMap(W.QWidget):
                 fill = QColor(color)
                 fill.setAlpha(76 if active else 28)
                 painter.setBrush(fill)
-                path = QPainterPath()
-                path.addEllipse(rects[key])
+                path = _outline(box, rects[key])
                 self._paths[key] = path
                 painter.drawPath(path)
             self._labels(painter, rects)
@@ -208,7 +233,7 @@ class RoiMap(W.QWidget):
             self._cursor_at(self.mapFromGlobal(QCursor.pos()).toPointF())
 
     def _labels(self, painter: QPainter, rects: dict[str, QRectF]) -> None:
-        # Keep a label inside its own ellipse. The heading can always identify
+        # Keep a label inside its own shape. The heading can always identify
         # a small selection, even among overlapping boxes.
         occupied: list[QRectF] = []
         for key in sorted(rects, key=lambda k: k != self.selected):
@@ -224,6 +249,7 @@ class RoiMap(W.QWidget):
             label.moveCenter(rect.center())
             if (
                 not rect.contains(label)
+                or (self.boxes[0].vertices_px and not self._paths[key].contains(label))
                 or any(label.intersects(r) for r in occupied)
                 or any(
                     other != key

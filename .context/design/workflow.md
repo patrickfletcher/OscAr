@@ -12,11 +12,22 @@ measures the initial windows and selects the first one. **Baseline** starts at *
 settings were supplied. Scripts and the desktop use the same reader.
 [Import guide](../../docs/import.md)
 
-**Save project** writes the source mapping, normalized samples, settings and
-decisions into a folder the researcher chooses. **Open project** reopens it,
-even after the source file has moved. A project can start with one recording.
-More recordings, and the metadata a comparison needs, can be added later
-through the same project draft.
+**Open recording folders…** starts a new draft from the selected folder
+and its immediate subfolders. One confirmed workbook per folder lets the
+recording ID come from the folder even if filenames repeat. Ask the
+researcher to choose between different files. Show byte-identical ROI
+files once. Accept **Workbook only** for any recording. Build the draft
+only after all choices and [outline checks](architecture.md#bringing-in-roi-geometry)
+succeed. Report import issues by folder before replacing the session. A
+clock reset can discard early rows, even if the remaining samples look
+complete. `Draft.start` accepts additional recordings without creating undo
+history. Require the same channels for automatic readouts so a channel
+found only in a later recording cannot disappear.
+
+**Save project** writes the source mapping, normalized samples, optional
+outlines, settings and decisions into a folder the researcher chooses.
+**Open project** reopens it even after the source files have moved.
+Adding recordings to an existing project remains a Python operation.
 
 ### Windows from protocol marks
 
