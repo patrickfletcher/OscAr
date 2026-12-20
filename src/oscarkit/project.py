@@ -331,6 +331,7 @@ class Project:
         draft: Draft | None = None,
         include_spectra: bool = False,
         include_samples: bool = False,
+        include_workbook: bool = False,
     ) -> Path:
         """Export measurements and a copy of the saved project decisions."""
         from oscarkit.export import export_project
@@ -341,6 +342,7 @@ class Project:
             draft=draft,
             include_spectra=include_spectra,
             include_samples=include_samples,
+            include_workbook=include_workbook,
         )
 
     def save(self, draft: Draft) -> Draft:

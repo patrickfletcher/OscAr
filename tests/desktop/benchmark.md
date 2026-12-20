@@ -63,6 +63,10 @@ On 20 December 2026 the background export took a median 6.21 s over three
 trials. The longest pauses were 58.53 ms, 51.96 ms and 41.06 ms. Sampling
 the worker during additional runs located repeated pauses in the final
 JSON encoding of the manifest. One pause coincided with garbage collection.
+Streaming that JSON to the staged file reduced the export pauses to
+9.40 ms, 7.01 ms and 11.73 ms in the next three trials. The median export
+time was 6.38 s. These trials wrote the default CSV export. They did not
+include the optional Excel workbook.
 
 Earlier runs caught an 81 ms pause during navigation and a 57 ms pause
 after the first improvements. Reusing window graphics, comparison traces

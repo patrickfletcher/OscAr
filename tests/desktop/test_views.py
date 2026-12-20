@@ -338,13 +338,18 @@ def test_missing_channel_never_displays_another_roi(
             "PySide6.QtWidgets.QFileDialog.getExistingDirectory",
             lambda *_: str(tmp_path),
         )
+        assert not view.include_workbook.isChecked()
+        view.include_workbook.trigger()
         view.choose_export()
+        assert not view.include_workbook.isEnabled()
         assert choices == ["a (b)"]
         assert "R2" in view.export_progress.text()
         view.model.select(roi_id="R1")
         finish_export(view)
 
-        with next(tmp_path.glob("*/features.csv")).open(encoding="utf-8-sig") as stream:
+        csv_path = next(tmp_path.glob("*/features.csv"))
+        assert csv_path.with_suffix(".xlsx").is_file()
+        with csv_path.open(encoding="utf-8-sig") as stream:
             (feature,) = csv.DictReader(stream)
         assert feature["readout_key"] == "b"
         assert feature["roi_id"] == "R2"

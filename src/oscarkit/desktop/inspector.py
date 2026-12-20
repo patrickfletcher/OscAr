@@ -128,6 +128,9 @@ class Inspector(W.QMainWindow):
         self.save_as_action = file_menu.addAction(
             "Save as project…", lambda: self.save_project(save_as=True)
         )
+        self.include_workbook = file_menu.addAction("Include Excel feature workbook")
+        self.include_workbook.setCheckable(True)
+        self.include_workbook.setToolTip("Write features.xlsx alongside the CSV tables")
         self.export_action = file_menu.addAction("Export result…", self.choose_export)
         self.reimport_action = file_menu.addAction(
             "Re-import source…", self.choose_reimport
@@ -882,6 +885,7 @@ class Inspector(W.QMainWindow):
             else "Export result…"
         )
         moving = self.model is not None and self.model.moving_bounds is not None
+        self.include_workbook.setEnabled(draft is not None and not exporting)
         self.export_action.setEnabled(
             not exporting
             and not pending
@@ -1331,7 +1335,10 @@ class Inspector(W.QMainWindow):
             parent = W.QFileDialog.getExistingDirectory(self, "Folder for this export")
             if parent:
                 try:
-                    request = self.model.export_request(readout=readout)
+                    request = self.model.export_request(
+                        readout=readout,
+                        include_workbook=self.include_workbook.isChecked(),
+                    )
                     self.exporter.start(request, Path(parent))
                     self.statusBar().clearMessage()
                     self.export_progress.setText(f"Exporting {request.label}…")

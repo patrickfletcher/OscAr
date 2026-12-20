@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- Choose **File → Include Excel feature workbook** to add
+  [`features.xlsx`](docs/peaks.md#read-the-tables) to an export.
+  Python callers can pass `include_workbook=True`.
+
 - Keep navigating while OscarKit exports a saved project or one selected
   result. The status bar identifies the export and its destination.
 

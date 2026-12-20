@@ -31,13 +31,15 @@ def test_export_uses_saved_revision_during_navigation(
     direct = manufactured_project.export(tmp_path / "direct")
     export = Project.export
 
-    def controlled(project: Project, folder: Path, *, draft: Draft) -> Path:
+    def controlled(
+        project: Project, folder: Path, *, draft: Draft, include_workbook: bool
+    ) -> Path:
         calls.append(threading.get_ident())
         started.set()
         assert release.wait(10)
         if len(calls) > 1:
             raise OSError("No space left")
-        return export(project, folder, draft=draft)
+        return export(project, folder, draft=draft, include_workbook=include_workbook)
 
     monkeypatch.setattr(Project, "export", controlled)
     monkeypatch.setattr(

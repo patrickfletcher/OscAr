@@ -36,6 +36,74 @@ def rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(stream))
 
 
+def test_feature_workbook_preserves_types_and_csv(tmp_path: Path) -> None:
+    # Excel infers a formula from the note and an error from the treatment.
+    # The original recording, ROI and metadata IDs also need their leading zeros.
+    excel = pytest.importorskip("openpyxl")
+    rec = Recording.from_arrays(
+        np.arange(12.0),
+        {"signal": {"003": np.full(12, 2.5), "004": np.arange(12)}},
+        recording_id="007",
+    )
+    values = {"note": "=1+1", "treatment": "#N/A", "genotype": "+/+", "donor": "001"}
+    draft = Draft.start(rec).edit_metadata({"007": values}, add_fields=tuple(values))
+    project = Project.create(tmp_path / "saved", draft.exclude("W1", "004", "=1+1"))
+    direct = project.export(tmp_path / "csv")
+    assert not (direct / "features.xlsx").exists()
+    folder = project.export(tmp_path / "both", include_workbook=True)
+    for path in direct.rglob("*"):
+        if path.is_file():
+            assert (folder / path.relative_to(direct)).read_bytes() == path.read_bytes()
+    features = rows(folder / "features.csv")
+    book = excel.load_workbook(folder / "features.xlsx", data_only=False)
+    try:
+        sheet = book["Features"]
+        header, measured, excluded = sheet.rows
+        assert [cell.value for cell in header] == list(features[0])
+        fields = [cell.value for cell in header]
+        assert all(cell.data_type == "s" for cell in header)
+        for cells in (measured, excluded):
+            for name, text in values.items():
+                cell = cells[fields.index(f"metadata.{name}")]
+                assert (cell.value, cell.data_type) == (text, "s")
+            recording = cells[fields.index("recording_id")]
+            assert (recording.value, recording.data_type) == ("007", "s")
+            assert all(cell.data_type not in ("e", "f") for cell in cells)
+        assert measured[fields.index("roi_id")].value == "003"
+        assert excluded[fields.index("exclusion_reason")].value == "=1+1"
+        assert excluded[fields.index("peak_n_cycles")].value is None
+        count = measured[fields.index("peak_n_cycles")]
+        assert (count.value, count.data_type) == (0, "n")
+        # A flat trace has no intervals and cannot meet the minimum.
+        enough = measured[fields.index("peak_timing_enough_adjacent_intervals")]
+        assert enough.value is False
+        assert enough.data_type == "b"
+        assert measured[fields.index("peak_crossing_to_crossing_mean_s")].value is None
+        end = measured[fields.index("window_end_s")]
+        assert (end.value, end.data_type) == (11, "n")
+    finally:
+        book.close()
+    single = analyze(rec.observation("003", "signal"))
+    out = export_results(single, tmp_path / "single", include_workbook=True)
+    assert (out / "features.xlsx").is_file()
+    # A failed export must never publish a partial workbook or tables.
+    with pytest.raises(ValueError, match="distinct observation"):
+        export_results((single, single), tmp_path / "bad", include_workbook=True)
+    assert not list((tmp_path / "bad").iterdir())
+
+
+def test_export_streams_the_same_manifest_bytes(tmp_path: Path) -> None:
+    rec = Recording.from_arrays(
+        [0, 1, 2], {"r": {"A": [1, 2, 1]}}, recording_id="trace"
+    )
+    folder = export_results(analyze(rec.observation("A", "r")), tmp_path)
+    data = (folder / "manifest.json").read_bytes()
+    expected = json.dumps(
+        json.loads(data), indent=2, ensure_ascii=False, allow_nan=False
+    )
+    assert data == (expected + "\n").encode("utf8")
+
+
 def test_project_copy_and_dictionary_cover_every_table(
     manufactured_project: Project, tmp_path: Path
 ) -> None:

@@ -27,6 +27,7 @@ from oscarkit._columns import (
     projected,
 )
 from oscarkit._curation import Roi
+from oscarkit._feature_workbook import feature_workbook
 from oscarkit._files import rename_new
 from oscarkit._support import contiguous_runs
 from oscarkit.errors import ProjectError
@@ -307,6 +308,7 @@ def _write(
     readout_settings: Mapping[tuple[str, str], ReadoutSettings],
     *,
     spectra: bool,
+    include_workbook: bool,
     metadata: tuple[str, ...] = (),
     settings: ProjectSettings | None = None,
     project_copy: Mapping[str, bytes] | None = None,
@@ -329,6 +331,13 @@ def _write(
         stage = Path(temp) / "export"
         stage.mkdir()
         with ExitStack() as stack:
+            append_feature = (
+                stack.enter_context(
+                    feature_workbook(stage / "features.xlsx", catalog["features"])
+                )
+                if include_workbook
+                else None
+            )
             writers = {
                 name: _table(stage / (name + ".csv"), cols, stack)
                 for name, cols in catalog.items()
@@ -356,7 +365,10 @@ def _write(
                     raise ValueError("Supply one result per distinct observation.")
                 seen.add(entry.key)
                 base = _base(entry)
-                write("features", _features(entry, catalog["features"]))
+                feature = _features(entry, catalog["features"])
+                write("features", feature)
+                if append_feature is not None:
+                    append_feature(feature)
                 if project_copy is not None:
                     write("inventory", {**base, **entry.inventory})
                 if entry.result is not None:
@@ -415,11 +427,13 @@ def _write(
             "sources": sources,
             "observations": info,
         }
-        (stage / "manifest.json").write_text(
-            json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-            encoding="utf8",
-            newline="\n",
-        )
+        # Avoid joining a large manifest into one string while the desktop
+        # is drawing traces. Keep the same UTF-8 bytes and final newline.
+        with (stage / "manifest.json").open(
+            "w", encoding="utf8", newline="\n"
+        ) as stream:
+            json.dump(manifest, stream, indent=2, ensure_ascii=False, allow_nan=False)
+            stream.write("\n")
         rename_new(stage, destination)
     return destination
 
@@ -429,8 +443,9 @@ def export_results(
     directory: Path | str,
     *,
     include_spectra: bool = False,
+    include_workbook: bool = False,
 ) -> Path:
-    """Export stored results, and frequency bins on request, into a new directory."""
+    """Export stored results with optional spectrum bins and feature workbook."""
     items = (results,) if isinstance(results, ObservationResult) else tuple(results)
     readout_settings: dict[tuple[str, str], ReadoutSettings] = {}
     for result in items:
@@ -454,6 +469,7 @@ def export_results(
         (_standalone(r) for r in items),
         readout_settings,
         spectra=include_spectra,
+        include_workbook=include_workbook,
     )
 
 
@@ -505,6 +521,7 @@ def export_project(
     draft: Draft | None = None,
     include_spectra: bool = False,
     include_samples: bool = False,
+    include_workbook: bool = False,
 ) -> Path:
     """Export saved measurements, metadata, curation and a project copy."""
     selected = project.draft if draft is None else draft
@@ -541,6 +558,7 @@ def export_project(
         (_project_entry(*p) for p in plans),
         readout_settings,
         spectra=include_spectra,
+        include_workbook=include_workbook,
         metadata=selected.metadata_fields,
         settings=selected.settings_file,
         project_copy=project_copy,

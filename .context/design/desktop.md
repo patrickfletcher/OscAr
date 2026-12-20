@@ -209,6 +209,7 @@ An unsaved recording must apply or cancel before exporting.
 | Fit the vertical axis on selection; lock overlay scales | On; off | Axis behavior |
 | Context ROIs, baseline, detector input, censored points | Shown | Layers |
 | Event layers | Peak-detector maxima and minima | Which detector points to draw |
+| Segment strip, excluded sample markers and plateau states | Hidden | Independent trace annotations in the View menu |
 | Reference spectrum | Hidden | Compare readouts in the selected window on separate or overlaid plots. Share the frequency axis and keep the density scales independent. |
 | Smooth line edges | On | Anti-aliasing changes the drawing only |
 | Plot theme | Light | The controls follow the system theme |
@@ -351,6 +352,14 @@ Selecting a count should open those exact rows in **Features**, including
 excluded rows when requested. Keep recording, window, ROI and readout visible
 beside the value, unit and reason. Preserve that selection through a visit to
 **Traces**. Do not pool parent and child ROIs by default.
+
+Check this division on a copy of the [interrupted recording](../../tests/desktop/README.md#inspect-an-interruption).
+Exclude R1 in W2 only. For the plateau detector on ratio, R2 contributes
+a 120 s mean in both windows. Only W2 meets the two-interval minimum.
+For the peak detector, neither ROI supplies a W1 interval. Thus one
+recording and ROI pair has plateau values in both conditions and none
+meets the minimum in both. Keep the minimum visible as a count so a
+researcher can judge support without silently losing values.
 
 ### Optional ROI map
 

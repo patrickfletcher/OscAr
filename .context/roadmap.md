@@ -103,14 +103,6 @@ for each step. Preserve the distinction between display choices, measurement
 settings and curation. Review the changed task at laptop size. Ask for a
 design choice when it changes what the next step should do.
 
-### Desktop spectra and availability
-
-Show what was analyzed, what was not and why, and export from the desktop.
-
-| Step | Deliverable | Check |
-| --- | --- | --- |
-| Feature workbook | With the `excel` extra, let the library also write `features.xlsx` on request. Give every string cell type `s`. Otherwise openpyxl stores leading `=` as a formula and `#N/A` as an error. | A note `=1+1`, a value `#N/A` and a genotype `+/+` reopen as string cells, checked by their data type, and numbers stay numbers. |
-
 ### Project views to scope with the trace workflow
 
 Review the [proposed views](design/desktop.md#proposed-views) with the
@@ -129,10 +121,12 @@ to decide whether to save a biological unit designation. Revisit
 [column definitions](design/workflow.md#entering-recording-metadata)
 before consuming recording metadata as numbers.
 
-Scope **Diagnostics** and **Features** together on one saved export.
-Start with one crossing interval feature for one readout. Reconcile each planned row with its inclusion,
-support and availability. Check counts of distinct and paired units against
-the contributing IDs. Return to the selected trace and back to the same row.
+Start **Diagnostics** and **Features** with the same read-only observations.
+Use the [crossing interval example](design/desktop.md#proposed-views).
+Match planned rows, exclusions, availability and support to the saved
+export. Check distinct and paired IDs across recordings with repeated
+ROI names. Return to the selected trace and back to the same filtered
+row. Verify that editing the draft makes earlier results recognizable.
 Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.
 

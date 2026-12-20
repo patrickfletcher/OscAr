@@ -404,6 +404,17 @@ manifest lists each excluded span and the excluded samples.
 
 ## Read the tables
 
+Choose **File → Include Excel feature workbook** before exporting.
+Open `features.xlsx` in the new folder. It contains the same rows and
+columns as `features.csv`. Excel keeps text such as `001`, `+/+` and
+`#N/A` as entered. Measurements stay numeric.
+A blank crossing interval means the detector could not measure it.
+Zero events means the detector ran and found none.
+
+This choice starts off. The export still includes the CSV tables.
+In Python, install `oscarkit[excel]` and pass `include_workbook=True`
+to `Project.export` or `export_results`.
+
 Columns in `features.csv` that start with `peak_` come from the peak
 detector. `data_dictionary.csv` in the same folder defines every column.
 

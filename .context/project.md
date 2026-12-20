@@ -84,8 +84,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Add an optional [Excel feature workbook](roadmap.md#desktop-spectra-and-availability)
-to the shared export writer. Preserve text and numeric cell types.
+**Next task**: Check the proposed [Diagnostics and Features views](design/desktop.md#proposed-views)
+against the [larger practice project](roadmap.md#project-views-to-scope-with-the-trace-workflow).
+Start with one shared set of read-only results for mean crossing interval.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

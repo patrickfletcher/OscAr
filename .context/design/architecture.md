@@ -503,6 +503,7 @@ Exports are working. `export_results` writes returned measurements. `Project.exp
 | File | One row per | Content |
 | --- | --- | --- |
 | `features.csv` | Observation | Key, units, settings identity, a status for each group, and the values. An excluded observation appears with its reason and no values. |
+| `features.xlsx` | Observation, only when requested | Same columns and rows as `features.csv`. Stream the same typed values to Excel, with literal text cells, native numbers and booleans, and blanks for missing values. |
 | `events.csv` | Event | Key, detector, kind, segment, native index, source row, time, value, confirmation time, censoring, cycle |
 | `cycles.csv` | Cycle | Key, detector, segment, bounds, amplitude, crossings, durations and status. Rejected cycles are included. |
 | `spectra.csv` | Frequency bin, only when requested | Key, estimator, frequency in hertz, density and its unit. Scripts that reanalyze the reference spectrum request it; it is not needed to read the features. |

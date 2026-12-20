@@ -369,13 +369,19 @@ class InspectorModel:
             self.preview = None
             self.apply(lambda draft: draft.set_settings(settings))
 
-    def export_request(self, *, readout: str | None = None) -> ExportRequest:
+    def export_request(
+        self, *, readout: str | None = None, include_workbook: bool = False
+    ) -> ExportRequest:
         """Capture the saved revision or the selected file result before navigation."""
         if self.project is not None:
             revision = self.draft.base_revision or ""
             return ExportRequest(
                 f"{self.project.path.name} · revision {revision[:10]}",
-                partial(self.project.export, draft=self.draft),
+                partial(
+                    self.project.export,
+                    draft=self.draft,
+                    include_workbook=include_workbook,
+                ),
             )
         if self.preview is not None:
             raise ValueError("Apply or revert the settings preview before exporting.")
@@ -389,12 +395,20 @@ class InspectorModel:
         key = current.result.observation.key
         return ExportRequest(
             f"{key.recording_id} · {key.window_id} · ROI {key.roi_id} · {key.readout}",
-            partial(export_results, current.result),
+            partial(export_results, current.result, include_workbook=include_workbook),
         )
 
-    def export(self, folder: Path, *, readout: str | None = None) -> Path:
+    def export(
+        self,
+        folder: Path,
+        *,
+        readout: str | None = None,
+        include_workbook: bool = False,
+    ) -> Path:
         """Export the same inputs synchronously for scripts and checks."""
-        return self.export_request(readout=readout).write(folder)
+        return self.export_request(
+            readout=readout, include_workbook=include_workbook
+        ).write(folder)
 
     def show_traces(self, visible: bool) -> None:
         """Suspend measurement requests while the researcher browses the cohort."""
