@@ -150,6 +150,9 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
   traces and the array budget limits long traces. Skip an oversized entry.
   These are working defaults for reuse. Python records, active results,
   plot data and the draft's undo history have separate lifetimes.
+  Before tuning the limits, compare repeated visits to windows and
+  recordings at different budgets. Measure cache hits, navigation delays
+  and memory together. A single traversal measures retention alone.
 - **Recalculation.** An evicted result takes the ordinary pending path.
   Navigating or undoing an edit must reproduce the returned records.
   A dispatched export keeps its own inputs. See the
@@ -408,21 +411,43 @@ show which combinations people need. Keep the following distinctions.
   identity, revision, exclusions, support and reasons with the chosen values.
   Display filters must never silently change the exported population.
 
-For the next discussion, organize candidates by the research question,
-the samples used and the unit. Separate measurements that require complete
-cycles from those that can describe a trace without any cycles. Check
-[sample summaries](methods.md) against spectral power before grouping them.
+**Proposed next group**: raw mean and corrected window P95–P5. These
+describe level and variation even when no complete cycle survives. Count
+availability for the selected value alone. A zero divisor in fractional
+change can leave a measured raw mean and no corrected spread. Show each
+value's unit and reason separately. Keep the detector choice with the
+measures that use it.
 
-- Corrected P95–P5 uses all retained finite corrected samples in the window.
-  Reference P95–P5 and centered root mean square variation use the reference
-  segment. An interruption can make these describe different parts of the recording.
-- Total power uses the reference spectrum. Show its support, units and
-  status. A window can supply a spread with too few samples for a spectrum.
-  A measured zero and an unavailable value must remain distinct.
-- Choose plots after comparing several feature groups. A scatter plot needs
-  a defined pairing key and a count of missing pairs. A condition comparison
-  needs to identify repeated observations and the biological unit. Follow
-  each plotted observation to the same row and trace as a table selection.
+| Question | Candidate | What to show beside it |
+| --- | --- | --- |
+| What was the average raw level? | Raw mean | Raw status and retained sample count. Each sample gets equal weight. Inspect irregular spacing and drift. |
+| How much did it vary? | Corrected window P95–P5 | Corrected status, usable samples before segment selection and segment count. Show signal range in details because an excursion occupying less than 5% of samples can disappear from the spread. |
+| Is the reference segment representative? | Reference P95–P5 and centered RMS variation | Reference bounds, runs and native sample count. Check for shifts between segments. These values require no spectrum. |
+| How large were the pulses? | Mean cycle amplitude from one detector | Accepted and rejected cycles, cycle status and analyzed duration. One accepted cycle can supply amplitude without a crossing interval. |
+| What fraction of known time was high? | High-state occupancy | Known and unknown duration, occupancy bounds and resolved thresholds. Clipped states can supply known time. Complete state widths and cycle fractions have different denominators. |
+| How much power did the reference spectrum contain? | Total power in squared corrected units | Spectrum status, coverage, detrending and native versus grid sampling. Distinguish adjusted timestamps from inserted points. Hann weighting gives a brief pulse near an edge less influence than one in the middle. |
+
+For a timescale question, inspect the [search or band limits](methods.md#spectrum-availability)
+with the result. A unique spectral maximum can occur in noise. Agreement
+at a harmonic can accompany different event and spectral periods.
+
+For baseline diagnostics, distinguish successful processing from the
+availability of a fitted baseline. With fitting off, the processing step
+can return `ok` while the fit summary reports `not_requested`.
+
+**Condition switches.** Keep the protocol mark, any measured solution
+arrival and the trimmed window start distinct. An onset or recovery
+measurement needs a named time reference, a response definition and a
+rule for incomplete observation. A fitted baseline within a window cannot
+supply an earlier exposure's level.
+
+**Plots to try after several groups.** Start with individual values in
+exposure order. In A → B → A, two ROIs can each contribute to the A versus B
+count while only one contributes to the first switch. Identify the window
+occurrence before filtering. Break lines at missing values. For a scatter
+plot across readouts, match recording, ROI and window, check overlapping
+support and count missing pairs. Keep the [biological unit](workflow.md#cohort-results-and-models)
+visible. Follow each point to the same observation and trace as a table row.
 
 ### Optional ROI map
 

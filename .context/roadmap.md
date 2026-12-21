@@ -105,12 +105,11 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-Discuss the [feature choices](design/desktop.md#choosing-features-and-diagnostics)
-before adding the next group. Compare corrected spread across the window,
-reference variation and spectral power with mean peak amplitude. Use a
-flat signal, an interrupted window and one complete cycle. Decide which
-questions matter most and which checks each value needs. Verify the chosen
-group against those cases and the exported rows.
+Choose the next [feature group](design/desktop.md#choosing-features-and-diagnostics).
+Check each value and its support against exported observations. Include
+a flat signal, an interrupted window, a brief pulse, a single complete
+cycle and a raw level that survives a failed correction. Follow a count
+through **Features** to the matching trace.
 
 Then try a general **Diagnostics** summary across recordings. Start with
 sample support, baseline and reference spectrum status. Follow each count
