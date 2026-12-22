@@ -314,12 +314,21 @@ def test_start_from_one_readout_without_settings() -> None:
     _enter(dialog, "x", "detector_input", "lowpass_cutoff_hz", "0.1")
     assert "1 recording." in dialog.message.text()
     assert "sampling limit" not in dialog.message.text()
-    bands = dialog.sections[None, "spectrum"].bands
+    spectrum = dialog.sections[None, "spectrum"]
+    fixed = spectrum.controls["estimator"]
+    assert isinstance(fixed, W.QLabel)
+    assert fixed.text() == "Hann (fixed)"
+    assert not spectrum.primary.isEnabled()
+    bands = spectrum.bands
     bands.findChildren(W.QPushButton)[0].click()
-    for j, text in enumerate(("primary", "0.02", "0.1")):
+    for j, text in enumerate(("slow", "0.02", "0.1")):
         item = bands.table.item(0, j)
         assert item is not None
         item.setText(text)
+    # Defining a band must not silently make it the primary band.
+    assert spectrum.primary.currentData() == "primary"
+    assert "no matching band" in spectrum.primary.currentText()
+    _enter(dialog, None, "spectrum", "primary_band", "slow")
     candidate = dialog.candidate
     assert candidate is not None, dialog.message.text()
     local = candidate.for_readout("x")
@@ -330,5 +339,9 @@ def test_start_from_one_readout_without_settings() -> None:
     assert local.detector_input.lowpass_cutoff_hz == 0.1
     assert not local.detector_input.spectrum_guided
     assert local.spectrum.bands[0].high_hz == 0.1
+    assert local.spectrum.primary_band == "slow"
+    bands.findChildren(W.QPushButton)[1].click()
+    assert spectrum.primary.currentData() == "slow"
+    assert not spectrum.primary.isEnabled()
     dialog.reject()
     parent.close()

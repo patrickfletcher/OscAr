@@ -95,6 +95,22 @@ a compact table and one feature in window order. Try the latter for
 repeated exposures. If it takes too much switching to compare changes in
 two features, try one ROI with a plot for each feature.
 
+### Which observations would a figure show?
+
+Before choosing a cohort plot, sketch the figure someone would present.
+Which quantity is on each axis, what does one point represent, and
+which points belong to the same ROI, recording or biological unit?
+
+| Intended comparison | What to draw | What to check |
+| --- | --- | --- |
+| Level or timing by condition | One window value per ROI. Keep the order of repeated exposures available. | Label which observations support each switch. Keep biological unit counts distinct from point counts. |
+| How events change during a recording | One event per point, with its recorded time and the window condition. | State the landmark and clock origin. Retain windows without events in the coverage summary. A window with many events contributes many points. |
+| One value per recording | Use a recording quantity or an explicitly chosen summary over ROIs and windows. | Record how the summary weights observations. A recording can share a biological unit with another recording. |
+
+During exploration, link marks to their rows and traces. A figure for a
+talk or paper must also explain units, exclusions, contributors and pairing
+without hover text. Test one intended figure before generalizing axis choices.
+
 For a relationship between two features, use both values from the same
 observation. Show X only and Y only along their measured axes, outside the
 plot. Count neither, exclusions and failures separately. Make overlapping

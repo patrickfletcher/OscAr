@@ -212,16 +212,19 @@ In Python, use `Draft.set_sample_exclusions` with the complete list of rules.
    the plots. The summary shows the sample count and included times while
    you drag. A time between samples stays where you placed it.
    The count includes recorded times with missing values.
-4. Release the edge. The inspector updates that window for all ROIs.
-   Markers disappear during the edit and return as measurements finish.
-   **Edit → Undo** restores the previous bounds.
+4. Release the edge. The inspector updates all ROIs in each affected window.
+   Their markers disappear during the edit and return as measurements finish.
+   **Edit → Undo** restores all the bounds from before the drag.
 
 Type a time and press Enter for an exact bound. Each arrow beside the
 field moves that bound to the previous or next recorded sample.
 The arrow skips missing times on the recording clock.
 
-Two windows cannot share a sample. If the bounds return to their previous
-positions, check the message below the plots.
+Extend a window into its neighbor to move both edges together.
+For example, suppose samples arrive every 6 s.
+If you extend W1 through 216 s, W2 starts at 222 s.
+Trimming W1 inward leaves unused samples. W2 keeps its start.
+Each window needs at least one sample. Check the message above the traces if the edit stops.
 
 **Add window…** becomes available when you trim samples out of a window.
 It suggests the first unused stretch. An excluded window still occupies
@@ -235,11 +238,9 @@ A blank condition appears as **Unlabelled** in [Cohort](import.md#check-a-cohort
 Repeated conditions keep separate window IDs.
 
 A solution can reach the sample after the valve changes.
-To extend a window past a protocol mark, first trim the adjacent window to free the samples.
-Check **Allow mark crossing** for the window you want to extend.
-Then move its edge. The project keeps the original mark and your permission.
+Drag across a protocol mark to adjust the window. The original mark stays in place.
+The inspector records the crossing with the window.
 You can add a note under **Inclusion and notes → Window**.
-A mark exactly at either bound needs no permission.
 
 ### Exclude or restore measurements
 
@@ -297,7 +298,9 @@ unsaved edits. For a single recording, finish the dialog before exporting.
 Under **Shared**, enter the shortest and longest target periods, separated
 by a comma. With time in minutes, `1, 10` covers periods from 1 to 10 min.
 Leave the range blank to remove the target. The target limits the search
-for the spectral peak. Each fixed band has its own frequency limits.
+for the spectral peak. **Estimator** shows **Hann (fixed)**, the supported spectrum method.
+Each fixed band has its own frequency limits. Choose **Primary band** from the names in the table.
+**No matching band** means the saved name has no corresponding band. Choose a defined band to measure its relative power.
 **Advanced** shows additional parameters and space for a settings note.
 
 ### Choose a minimum range
@@ -425,7 +428,9 @@ Cancel the preview, undo the edits or save the changes to see results again.
 5. Select a point or a missing value. Choose **Show trace** to open that window and ROI.
    Return to **Features** to resume at the same observation.
 
-**Show bars** starts each bar at zero. Each column uses its own scale across all planned observations.
+**Show value bars** draws a bar behind each number, from zero to that value.
+Compare lengths within one column. For example, a 20 s interval has twice the bar length of a 10 s interval.
+Each column keeps its own scale when you filter rows.
 In **Window order**, all ROIs use the same scale for the selected feature.
 The horizontal spacing represents window order. The time between windows can vary.
 Lines break at missing values, exclusions and windows outside the selected count.

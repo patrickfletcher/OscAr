@@ -20,6 +20,41 @@ class ManualCompute:
         self.accept = accept
 
 
+def test_resize_uses_the_recorded_clock_and_keeps_singleton_neighbors() -> None:
+    # No samples were taken between 4 and 12 s. The successor of 4 is 12.
+    rec = Recording.from_arrays(
+        [0, 2, 4, 12, 14, 16],
+        {"x": {"R1": [0, 1, 2, 3, 4, 5]}},
+        recording_id="gaps",
+    )
+    a = Window(window_id="A", start_s=0, end_s=2, notes="early")
+    b = Window(window_id="B", start_s=4, end_s=16, condition="late")
+    model = InspectorModel(Draft.start(rec, windows=(a, b)), compute=ManualCompute())
+    model.trim(0, 4.5)
+    assert model.draft.windows == (replace(a, end_s=4.5), replace(b, start_s=12))
+    model.trim(0, 14)
+    assert model.draft.observation("B", "R1", "x").time_s.tolist() == [16]
+    model.select(window_id="B")
+    model.trim(2, 16)
+    assert model.draft.observation("A", "R1", "x").time_s.tolist() == [0]
+    assert model.draft.windows[0].notes == "early"
+    assert model.window.condition == "late"
+
+
+def test_trim_preserves_untouched_edges_between_samples() -> None:
+    # These exact bounds share no samples. Both fall between 2 and 4 s.
+    rec = Recording.from_arrays(
+        [0, 2, 4, 6, 8], {"x": {"R1": [0, 1, 2, 3, 4]}}, recording_id="off_grid"
+    )
+    a = Window(window_id="A", start_s=0, end_s=3.8)
+    b = Window(window_id="B", start_s=3.2, end_s=8)
+    model = InspectorModel(Draft.start(rec, windows=(a, b)), compute=ManualCompute())
+    model.trim(1, 3.8)
+    model.select(window_id="B")
+    model.trim(3.2, 7)
+    assert model.draft.windows == (replace(a, start_s=1), replace(b, end_s=7))
+
+
 def test_late_preview_never_overwrites_an_unsaved_recording(tmp_path: Path) -> None:
     # Changing the peak threshold changes the request, not the samples. Simulate
     # completion after Revert while an ordinary unsaved window edit is present.

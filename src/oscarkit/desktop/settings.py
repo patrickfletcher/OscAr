@@ -5,7 +5,7 @@ from dataclasses import MISSING, fields, replace
 from typing import Any
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
 
 from oscarkit import Draft
 from oscarkit.settings import (
@@ -20,7 +20,7 @@ from oscarkit.settings import (
 
 from .preferences import TIME_UNITS, frequency_scale, readout_names
 
-type Control = W.QLineEdit | W.QComboBox | W.QCheckBox
+type Control = W.QLineEdit | W.QComboBox | W.QCheckBox | W.QLabel
 
 
 def _numbers(values: tuple[float, ...]) -> str:
@@ -163,13 +163,13 @@ class _Section(W.QGroupBox):
             if field == "bands":
                 self.bands = _Bands(original.bands, self._hz, self._frequency)
                 self.form.addRow(self.bands)
-                self.bands.changed.connect(lambda: self.changed.emit())
+                self.bands.changed.connect(self._bands_changed)
                 continue
             initial: Any
             if field == "note":
                 initial = note
             elif field == "estimator":
-                initial = "hann"
+                initial = SETTING_FIELDS[key].domain
             elif field == "smoothing":
                 initial = (
                     "spectrum_guided"
@@ -202,7 +202,18 @@ class _Section(W.QGroupBox):
         if unit not in ("1", "text"):
             label += f" ({unit})"
         widget: Control
-        if " | " in info.domain:
+        if field in ("estimator", "fit.anchor_degree", "fit.edge"):
+            # A single supported method should never look like a text entry.
+            widget = W.QLabel(f"{str(original).capitalize()} (fixed)")
+            self._read[field] = lambda: original
+        elif field == "primary_band":
+            self.primary = W.QComboBox()
+            self.primary.addItem(original, original)
+            self._bands_changed()
+            self.primary.currentIndexChanged.connect(lambda: self.changed.emit())
+            self._read[field] = self.primary.currentData
+            widget = self.primary
+        elif " | " in info.domain:
             combo = W.QComboBox()
             choices = info.domain.split(" | ")
             if field == "fit.method":
@@ -222,8 +233,6 @@ class _Section(W.QGroupBox):
         else:
             text = _display(original, factor)
             entry = W.QLineEdit(text)
-            if field in ("estimator", "fit.anchor_degree", "fit.edge"):
-                entry.setReadOnly(True)
             if field == "target_hz":
                 entry.setPlaceholderText("Shortest, longest · blank for no target")
             elif field == "fit.grid_interval_s":
@@ -241,7 +250,7 @@ class _Section(W.QGroupBox):
                         if field == "target_hz"
                         else original
                     )
-                if field in ("primary_band", "note"):
+                if field == "note":
                     return value
                 if not value.strip() and field in ("fit.grid_interval_s", "target_hz"):
                     return None
@@ -273,6 +282,25 @@ class _Section(W.QGroupBox):
         self.controls[field] = widget
         if info.advanced or (field == "note" and not original):
             self._advanced.add(field)
+
+    def _bands_changed(self) -> None:
+        """Keep the primary band visible when its definition is missing."""
+        current = self.primary.currentData()
+        table = self.bands.table
+        names = dict.fromkeys(
+            item.text().strip()
+            for i in range(table.rowCount())
+            if (item := table.item(i, 0)) and item.text().strip()
+        )
+        with QSignalBlocker(self.primary):
+            self.primary.clear()
+            if current not in names:
+                self.primary.addItem(f"{current} (no matching band)", current)
+            for name in names:
+                self.primary.addItem(name, name)
+            self.primary.setCurrentIndex(self.primary.findData(current))
+            self.primary.setEnabled(bool(names))
+        self.changed.emit()
 
     def update_rows(self, advanced: bool) -> None:
         """Keep only parameters for the chosen method in the form."""

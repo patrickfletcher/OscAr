@@ -105,6 +105,10 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
+First try the [import and window controls](project.md#current-work) on
+several recordings. Check whether readout choices, settings scope and the
+affected windows are clear before saving.
+
 Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
 to check whether a researcher can identify the rows for a specific switch
 and explain a missing interval. Try the [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics)

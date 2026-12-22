@@ -395,11 +395,14 @@ class Draft:
             _redo=self._redo[:-1],
         )
 
-    def set_window(self, window: Window) -> Draft:
-        """Create or change a named window with inclusive bounds in seconds."""
-        windows = [w for w in self.windows if w.window_id != window.window_id]
-        windows.append(window)
-        return self._edit_recording(replace(self.current, windows=tuple(windows)))
+    def set_window(self, window: Window, *related: Window) -> Draft:
+        """Set named windows together, validating their inclusive bounds in one edit."""
+        edits = (window, *related)
+        names = {w.window_id for w in edits}
+        if len(names) != len(edits):
+            raise ProjectError("Supply each window only once per edit.")
+        kept = tuple(w for w in self.windows if w.window_id not in names)
+        return self._edit_recording(replace(self.current, windows=kept + edits))
 
     def unused_bounds(self) -> tuple[float, float] | None:
         """Find the first stretch of recorded samples outside all windows."""

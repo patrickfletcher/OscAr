@@ -10,6 +10,97 @@ from oscarkit import Draft, Project, read_workbook
 from oscarkit.desktop.model import SynchronousCompute
 
 
+def test_select_workbooks_and_measure_only_the_two_chosen_channels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Both workbooks have the same two channels in different positions.
+    # Only the first has a third. The ROI geometry comes from the header.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+    from PySide6.QtCore import Qt
+
+    from oscarkit.desktop import Inspector
+
+    app = W.QApplication.instance() or W.QApplication([])
+    first = tmp_path / "A.xls"
+    for path, headings, values in (
+        (first, ["R1 W1 Avg", "R1 W2 Avg", "R1 R1"], [3, 4, 5]),
+        (tmp_path / "B.xlsx", ["R1 R1", "R1 W2 Avg"], [7, 8]),
+    ):
+        rows: list[list[object]] = [
+            ["Region 1: [Location: (10, 10), Size: (100, 100)]"],
+            ["Time (s)", *headings],
+        ]
+        for t in range(31):
+            rows.append([t, *values])
+        write_book(path, {"Signals": rows})
+    (tmp_path / "~$A.xls").touch()
+    (tmp_path / "skip.xls").touch()
+    write_roi_pair(tmp_path / "nested")
+    view = Inspector(SynchronousCompute())
+    warnings: list[str] = []
+    monkeypatch.setattr(W.QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    monkeypatch.setattr(
+        W.QMessageBox, "warning", lambda _, title, text: warnings.append(text)
+    )
+    cancel = False
+    single = True
+
+    def decide(dialog: W.QDialog) -> int:
+        table = dialog.findChild(W.QTableWidget)
+        assert table is not None
+        if dialog.windowTitle() == "Open folder":
+            assert [
+                table.model().index(i, 1).data() for i in range(table.rowCount())
+            ] == ["A", "B", "skip"]
+            skip = table.item(2, 0)
+            assert skip is not None
+            skip.setCheckState(Qt.CheckState.Unchecked)
+        else:
+            assert dialog.windowTitle() == "Choose readouts"
+            first_item = table.item(0, 0)
+            assert first_item is not None
+            assert first_item.text() == "W1 Avg"
+            if single:
+                first_item.setCheckState(Qt.CheckState.Unchecked)
+            else:
+                assert first_item.flags() == Qt.ItemFlag.NoItemFlags
+            if cancel:
+                return int(W.QDialog.DialogCode.Rejected)
+        return int(W.QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(W.QDialog, "exec", decide)
+    try:
+        assert view.open_path(first)
+        assert tuple(view.plots) == ("W2 Avg", "R1")
+        previous = view.model
+        single, cancel = False, True
+        view.folder_action.trigger()
+        assert view.model is previous
+        cancel = False
+        view.folder_action.trigger()
+        app.processEvents()
+        assert not warnings
+        model = view.model
+        assert model is not None
+        assert model is not previous
+        assert view.overlay is not None
+        assert len(view.explorer.roi_map.boxes) == 1
+        assert [r.recording.recording_id for r in model.draft.recordings] == ["A", "B"]
+        model.save(tmp_path / "saved")
+        saved = Project.open(tmp_path / "saved").draft
+        assert [s.key for s in saved.readouts] == ["W2 Avg", "R1"]
+        assert saved.recording.channel_values("W1 Avg", "R1")[0] == 3
+        assert len(list(saved.planned())) == 4
+        assert (
+            saved.select_recording("B").observation("W1", "R1", "W2 Avg").values[0] == 8
+        )
+    finally:
+        view.close()
+
+
 def test_open_folders_and_pick_a_concave_outline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -49,7 +140,7 @@ def test_open_folders_and_pick_a_concave_outline(
     choice = "cancel"
 
     def decide(dialog: W.QDialog) -> int:
-        assert dialog.windowTitle() == "Open recording folders"
+        assert dialog.windowTitle() == "Open acquisition folders"
         table = dialog.findChild(W.QTableWidget)
         assert table is not None
         assert table.rowCount() == 2

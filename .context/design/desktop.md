@@ -24,9 +24,9 @@ improves. A control in an earlier inspector needs a task that justifies it.
 
 ## Working now
 
-`oscarkit-inspect` opens one Excel file, CSV or saved project. It asks for the
+`oscarkit-inspect` opens an Excel file, CSV, folder of workbooks or saved project. It asks for the
 sampling interval when a file's time steps have no single most common value.
-[Open recording folders](workflow.md#opening-a-recording) starts a cohort.
+[Folder import and readout selection](workflow.md#opening-a-recording) start a cohort.
 [Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and compares condition counts by recording field or protocol in the current draft.
@@ -225,6 +225,14 @@ one save path for settings and curation. During a preview, allow navigation
 but suspend edits. Only a clean project can export its saved settings.
 An unsaved recording must apply or cancel before exporting.
 
+Keep [readout selection](workflow.md#opening-a-recording) with import.
+Within measurement settings, keep the scope visible. A readout tab holds
+its baseline and detectors. **Shared** holds the spectrum, sampling,
+support and agreement settings. A separate page for each processing
+step could shorten the forms but make the affected readouts harder to
+identify. Try section navigation within these tabs if scrolling proves
+costly. Use a label for a fixed method and a list for a finite choice.
+
 ### Display preferences
 
 | Preference | Default | Meaning |
@@ -290,7 +298,7 @@ distinguish a local exclusion from one that spans a recording.
   it. Keep menu routes to the same actions. Use short labels and help near
   the control so routine work needs no separate instructions.
 - Keep view commands over the plots. Follow with **Add window**, **Condition**,
-  **Allow mark crossing** on marked recordings, both bounds with sample arrows,
+  both bounds with sample arrows,
   then **Inclusion and notes**. Wrap before the bounds on narrow screens.
   Keep both edges draggable on the raw trace. An existing window needs
   no second form. [Window controls](../../docs/peaks.md#edit-a-window)

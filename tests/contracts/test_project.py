@@ -120,6 +120,26 @@ def test_custom_windows_are_authoritative() -> None:
         Draft.start(rec, windows=())
 
 
+def test_joint_window_edit_validates_the_final_sample_ownership() -> None:
+    rec = Recording.from_arrays(
+        [0, 1, 2, 3, 4], {"x": {"R1": [1, 2, 3, 4, 5]}}, recording_id="a"
+    )
+    a = Window(window_id="A", start_s=0, end_s=1)
+    b = Window(window_id="B", start_s=2, end_s=4)
+    draft = Draft.start(rec, windows=(a, b))
+    # Only the combined edit transfers the sample at 2 s away from B.
+    extended = replace(a, end_s=2)
+    with pytest.raises(ProjectError, match="overlaps"):
+        draft.set_window(extended, b)
+    with pytest.raises(ProjectError, match="only once"):
+        draft.set_window(a, extended)
+    moved = draft.set_window(extended, replace(b, start_s=3))
+    assert moved.observation("A", "R1", "x").time_s.tolist() == [0, 1, 2]
+    assert moved.observation("B", "R1", "x").time_s.tolist() == [3, 4]
+    assert moved.undo().windows == (a, b)
+    assert not moved.undo().can_undo
+
+
 def test_project_needs_a_positive_recording_span() -> None:
     rec = Recording.from_arrays(
         [0], {"a": {"R1": [1]}}, recording_id="one", sampling_interval_s=1

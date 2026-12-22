@@ -171,7 +171,7 @@ def test_open_dialogs_keep_headerless_first_sample_and_resolve_time_only_rows(
         view.close()
 
 
-def test_marked_workbook_keeps_row_choices_and_crossing_permission(
+def test_marked_workbook_moves_a_shared_edge_in_one_edit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The worksheet has a mark at 90 s beside a real sample, a missing
@@ -223,23 +223,41 @@ def test_marked_workbook_keeps_row_choices_and_crossing_permission(
         ]
         assert not view.model.draft.dirty
         assert not view.add_window_button.isEnabled()
-        view.model.select(window_id="W3")
-        view.model.trim(222, 360)
-        assert view.add_window_button.isEnabled()
         view.model.select(window_id="W2")
-        # W2 ends exactly on a mark. Moving beyond it needs permission,
-        # but the valve change can precede the solution reaching the ROI.
-        view.bounds.entered.emit(90, 216)
+        # W2 ends at the off-sample mark. Taking the first sample from
+        # W3 must leave the very next sample (222 s) to W3.
+        view._preview_bounds(90, 216)
         assert view.model.window.end_s == 213
-        assert "213 s" in view.statusBar().currentMessage()
-        view.allow_crossing.click()
-        view.bounds.entered.emit(90, 216)
+        assert view.model.measurement("W3", "R1", "ratio") is None
+        assert "W2, W3" in view.summary.text()
+        guides = view.plots["ratio"].guides
+        assert guides.regions[2][0].getRegion() == (222, 360)
+        view._preview_bounds(90, 210)
+        assert guides.regions[2][0].getRegion() == (213, 360)
+        assert view.model.measurement("W3", "R1", "ratio") is not None
+        view._preview_bounds(90, 216)
+        view._finish_drag()
         assert view.model.window.end_s == 216
-        view.allow_crossing.click()
-        assert view.allow_crossing.isChecked()
+        assert view.model.draft.windows[2].start_s == 222
         assert view.model.window.allow_mark_crossing
+        assert not view.add_window_button.isEnabled()
+        view.undo_action.trigger()
+        assert not view.model.draft.dirty
+        assert view.model.window.end_s == 213
+        assert view.model.draft.windows[2].start_s == 213
+        view.redo_action.trigger()
         view.model.select(window_id="W3")
-        assert not view.allow_crossing.isChecked()
+        assert view.model.window.start_s == 222
+        assert view.result is not None
+        assert view.result.observation.time_s[0] == 222
+        # Moving the other edge left uses W2's actual predecessor sample.
+        view._step_bound(0, -1)
+        assert view.model.window.start_s == 216
+        assert view.model.draft.windows[1].end_s == 210
+        view.model.undo()
+        view.bounds.entered.emit(90, 360)
+        assert "Keep at least one sample in W2" in view.bound_error.text()
+        assert view.model.window.start_s == 222
         view.model.select(window_id="W2")
         folder = tmp_path / "project"
         view.model.save(folder)
@@ -251,6 +269,7 @@ def test_marked_workbook_keeps_row_choices_and_crossing_permission(
         assert rec.source.sample_rows[15] == 18
         assert np.isnan(rec.channel_values("ratio", "R1")[25])
         window = saved.windows[1]
+        assert saved.windows[2].start_s == 222
         assert window.allow_mark_crossing
         assert window.notes == ""
         obs = saved.observation(window.window_id, "R1", "ratio")

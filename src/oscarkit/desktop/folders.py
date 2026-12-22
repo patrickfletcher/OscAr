@@ -6,13 +6,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt
 
 from oscarkit import Draft, Recording, read_roi_outlines, resolve_roi_bounds
 from oscarkit.io import ImportIssue, LayoutOptions, reimport_channel_keys
 
 from .dialogs import dialog_buttons
-from .sources import read_path
+from .readouts import start_project
+from .sources import read_path, recording_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,16 +50,90 @@ def _files(directory: Path) -> tuple[list[Path], list[Path]]:
     return workbooks, list(outlines.values())
 
 
-def _choose(parent: W.QWidget, root: Path) -> list[tuple[Path, Path | None]]:
-    dialog = W.QDialog(parent)
-    try:
-        return _select_files(dialog, root)
-    finally:
-        dialog.deleteLater()
+def _select_workbooks(dialog: W.QDialog, root: Path) -> list[tuple[Path, Path | None]]:
+    """Use one file per recording. No sidecar or directory traversal is needed."""
+    books = sorted(
+        path
+        for path in root.iterdir()
+        if path.suffix.lower() in {".xls", ".xlsx"}
+        and not path.name.startswith("~$")
+        and path.is_file()
+    )
+    if not books:
+        raise ValueError(
+            "No Excel workbooks in this folder. For one folder per recording, "
+            "choose File → Open acquisition folders…"
+        )
+    dialog.setWindowTitle("Open folder")
+    layout = W.QVBoxLayout(dialog)
+    hint = W.QLabel(
+        "Each checked workbook becomes a separate recording. "
+        "OscarKit reads ROI information from the workbook headings."
+    )
+    hint.setWordWrap(True)
+    layout.addWidget(hint)
+    table = W.QTableWidget(len(books), 2)
+    table.setHorizontalHeaderLabels(["Workbook", "Recording ID"])
+    table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.Stretch)
+    table.verticalHeader().hide()
+    table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+    layout.addWidget(table)
+    items = []
+    for row, path in enumerate(books):
+        item = W.QTableWidgetItem(path.name)
+        item.setCheckState(Qt.CheckState.Checked)
+        table.setItem(row, 0, item)
+        table.setItem(row, 1, W.QTableWidgetItem(recording_id(path)))
+        items.append(item)
+    controls = W.QHBoxLayout()
+    layout.addLayout(controls)
+    summary = W.QLabel()
+    buttons = dialog_buttons(dialog)
+
+    def update() -> None:
+        ids = [
+            recording_id(path).casefold()
+            for path, item in zip(books, items, strict=True)
+            if item.checkState() == Qt.CheckState.Checked
+        ]
+        unique = len(set(ids)) == len(ids)
+        summary.setText(
+            f"{len(ids)} of {len(books)} selected"
+            if unique
+            else "Select only one workbook per recording ID."
+        )
+        buttons.button(W.QDialogButtonBox.StandardButton.Ok).setEnabled(
+            bool(ids) and unique
+        )
+
+    def check_all(checked: bool) -> None:
+        with QSignalBlocker(table):
+            for item in items:
+                item.setCheckState(
+                    Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+                )
+        update()
+
+    for text, value in (("Select all", True), ("Clear all", False)):
+        button = W.QPushButton(text)
+        button.clicked.connect(lambda _, v=value: check_all(v))
+        controls.addWidget(button)
+    controls.addWidget(summary, 1)
+    controls.addWidget(buttons)
+    table.itemChanged.connect(update)
+    update()
+    dialog.resize(650, min(530, 156 + 35 * len(books)))
+    if dialog.exec() != W.QDialog.DialogCode.Accepted:
+        return []
+    return [
+        (path, None)
+        for path, item in zip(books, items, strict=True)
+        if item.checkState() == Qt.CheckState.Checked
+    ]
 
 
 def _select_files(dialog: W.QDialog, root: Path) -> list[tuple[Path, Path | None]]:
-    dialog.setWindowTitle("Open recording folders")
+    dialog.setWindowTitle("Open acquisition folders")
     layout = W.QVBoxLayout(dialog)
     info = W.QLabel(
         "Check that each workbook and ROI file come from the same acquisition. "
@@ -171,9 +246,17 @@ def _accept_issues(parent: W.QWidget, reports: list[str]) -> bool:
     return accepted
 
 
-def open_folders(parent: W.QWidget, root: Path) -> Draft | None:
-    """Read confirmed pairs together. Cancel and errors leave the session intact."""
-    selected = _choose(parent, root)
+def open_folders(parent: W.QWidget, root: Path, *, acquisition: bool) -> Draft | None:
+    """Both folder layouts share one import, issue review and readout choice."""
+    dialog = W.QDialog(parent)
+    try:
+        selected = (
+            _select_files(dialog, root)
+            if acquisition
+            else _select_workbooks(dialog, root)
+        )
+    finally:
+        dialog.deleteLater()
     if not selected:
         return None
     recordings: list[Recording] = []
@@ -185,8 +268,9 @@ def open_folders(parent: W.QWidget, root: Path) -> Draft | None:
     progress.setMinimumDuration(500)
     try:
         for i, (book, region) in enumerate(selected):
-            name = book.parent.name
-            progress.setLabelText(f"Reading {name} / {book.name}")
+            name = book.parent.name if acquisition else recording_id(book)
+            location = f"{book.parent.name} / {book.name}"
+            progress.setLabelText(f"Reading {location}")
             progress.setValue(i)
             if progress.wasCanceled():
                 return None
@@ -195,25 +279,20 @@ def open_folders(parent: W.QWidget, root: Path) -> Draft | None:
                 return None
             if imported.issues:
                 summary = _issue_summary(imported.issues)
-                reports.append(f"{name} / {book.name}\n{summary}")
+                reports.append(f"{location}\n{summary}")
             rec = replace(imported.recording, recording_id=name)
             if region:
                 rec = replace(rec, roi_outlines=read_roi_outlines(region))
                 resolve_roi_bounds(rec)
             recordings.append(rec)
     except (ValueError, OSError) as exc:
-        raise ValueError(f"{name} / {book.name}\n{exc}") from exc
+        raise ValueError(f"{location}\n{exc}") from exc
     finally:
         progress.close()
         progress.deleteLater()
-    draft = Draft.start(
-        recordings[0],
-        project_id=root.name,
-        additional_recordings=tuple(recordings[1:]),
-    )
     if reports and not _accept_issues(parent, reports):
         return None
-    return draft
+    return start_project(parent, recordings, root.name)
 
 
 def add_recording(parent: W.QWidget, draft: Draft, path: Path) -> Draft | None:

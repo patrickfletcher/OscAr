@@ -27,7 +27,8 @@ from .dialogs import dialog_buttons
 type MappingOptions = ColumnMapping | LayoutOptions
 
 
-def _recording_id(path: Path) -> str:
+def recording_id(path: Path) -> str:
+    """Suggest the same safe recording ID in the file list and the reader."""
     # A valid file like "run .xlsx" can have an invalid directory stem.
     # Only the suggested ID changes. The reader keeps the source name.
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", path.stem).rstrip(" .")
@@ -210,14 +211,14 @@ def read_path(
                 return read_csv(
                     path,
                     mapping,
-                    recording_id=_recording_id(path),
+                    recording_id=recording_id(path),
                     sampling_interval_s=interval,
                 )
             return read_workbook(
                 path,
                 mapping,
                 sheet=sheet,
-                recording_id=_recording_id(path),
+                recording_id=recording_id(path),
                 sampling_interval_s=interval,
             )
         except SheetSelectionError as exc:

@@ -12,7 +12,8 @@ measures the initial windows and selects the first one. **Baseline** starts at *
 settings were supplied. Scripts and the desktop use the same reader.
 [Import guide](../../docs/import.md)
 
-**Open recording folders…** starts a new draft from the selected folder
+**Open folder…** treats each selected Excel file as a recording.
+**Open acquisition folders…** starts a new draft from the selected folder
 and its immediate subfolders. One confirmed workbook per folder lets the
 recording ID come from the folder even if filenames repeat. Ask the
 researcher to choose between different files. Show byte-identical ROI
@@ -21,8 +22,16 @@ only after all choices and [outline checks](architecture.md#bringing-in-roi-geom
 succeed. Report import issues by folder before replacing the session. A
 clock reset can discard early rows, even if the remaining samples look
 complete. `Draft.start` accepts additional recordings without creating undo
-history. Require the same channels for automatic readouts so a channel
-found only in a later recording cannot disappear.
+history.
+
+**Readout selection belongs at import.** Show every source channel,
+including one found only in a later recording. Choose the measured subset
+once across files with compatible units. Keep the full source columns.
+The [import guide](../../docs/import.md#choose-readouts) describes the choices.
+Changing this set later would also affect settings, sample exclusions and
+observation keys. Try reopening the files first. If people need to revise
+the selection after curation, design explicit checks for those dependencies.
+Toggling a feature column affects only the display.
 
 **Save project** writes [protected raw files](architecture.md#projects-and-curation),
 the source mapping, normalized samples, optional outlines, settings and
@@ -51,7 +60,11 @@ clock must support all saved bounds. If it ends too early, trim first.
 
 Without interior marks, open one editable window for every source type.
 This gives an immediate measurement and preserves a common unit of analysis.
-Trimming and adding a window suits disjoint time ranges. For adjacent
+Trimming inward frees samples for disjoint time ranges. Extending into a
+neighbor [moves both edges together](../../docs/peaks.md#edit-a-window).
+Keep samples unique across windows. Consider overlapping windows only
+for a concrete question that needs the same samples twice, with a way
+to identify that reuse in comparisons. For adjacent
 ranges, consider a **Split window** action when revisiting window editing.
 Let the researcher specify the first sample of the second window and end
 the first on its predecessor. Preview both ranges and make one undoable

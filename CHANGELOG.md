@@ -75,7 +75,11 @@ inspector that use the same calculation.
   one window. The menu lists each decision and the summary names the
   scope of every exclusion.
 
-- [Open recording folders…](docs/import.md#open-metafluor-recording-folders)
+- [Open folder…](docs/import.md#start-a-project-from-excel-workbooks) starts
+  a project with one recording per selected Excel workbook. Choose the
+  measured readouts once across the files. Two readouts enable **Overlay**.
+
+- [Open acquisition folders…](docs/import.md#open-metafluor-recording-folders)
   starts a project from Excel workbooks and optional MetaFluor `.RGN` files.
   Check workbook warnings by recording before opening a project.
   The ROI map can show recorded outlines. Attach or remove them per recording.
@@ -158,14 +162,19 @@ inspector that use the same calculation.
 
 ### Changed
 
+- **Measurement settings…** labels fixed methods and lists the defined
+  frequency bands under **Primary band**.
+
 - The inspector limits memory used by earlier trace measurements.
   Revisiting an older selection can briefly show [**Pending**](docs/peaks.md#read-a-pulse-on-screen)
   while the inspector recalculates it.
 
 - [Window edits](docs/peaks.md#edit-a-window) sit above the traces.
   **Condition** suggests existing labels and shows them above the raw trace.
-  **Allow mark crossing** saves permission for that window. Notes are optional
-  in both the inspector and Python. Use **Inclusion and notes** for all
+  Dragging across a protocol mark records the crossing. Extending a
+  window into its neighbor moves both edges in one undoable edit.
+  Python callers can pass both windows to `Draft.set_window`.
+  Use **Inclusion and notes** for all
   exclusions and restorations. Each exclusion still needs a reason.
 - Alt+Up and Alt+Down no longer move the selection in the explorer.
 - `Draft.window_roi` returns the local decision for one window and ROI.

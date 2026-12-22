@@ -125,11 +125,11 @@ class FeatureView(W.QWidget):
         self.caption.setTextFormat(Qt.TextFormat.PlainText)
         self.caption.setWordWrap(True)
         actions.addWidget(self.caption, 1)
-        self.bars = W.QCheckBox("Show bars")
+        self.bars = W.QCheckBox("Show value bars")
         self.bars.setChecked(True)
         self.bars.setToolTip(
-            "Each column uses its own scale across all planned observations. "
-            "Bars start at zero."
+            "Compare values within one column. Each bar runs from zero to the "
+            "cell's value. Each column keeps its own scale when you filter rows."
         )
         actions.addWidget(self.bars)
         self.columns = W.QPushButton("Columns")

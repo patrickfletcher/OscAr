@@ -1,7 +1,14 @@
 # Open a recording
 
-Choose **File → Open recording…** (Ctrl+O on Windows) and select your Excel
-file or CSV. **Open project…** selects a saved project folder.
+Choose the **File** command that matches how you stored the recordings.
+
+| What you have | Command |
+| --- | --- |
+| One Excel file or CSV | **Open recording…** (Ctrl+O on Windows) |
+| Several Excel workbooks together | [**Open folder…**](#start-a-project-from-excel-workbooks) |
+| A separate folder for each acquisition, with optional region outlines | [**Open acquisition folders…**](#open-metafluor-recording-folders) |
+| A saved OscarKit folder containing `project.toml` | **Open project…** |
+
 If several sheets match, choose the one with the recording times and
 signal values. OscarKit reads the source file. An export goes into a new
 folder you choose.
@@ -10,12 +17,41 @@ folder you choose.
 It removes trailing spaces and periods from this ID so the project can
 use it as a folder name. The project keeps the original source filename.
 
+## Start a project from Excel workbooks
+
+1. Choose **File → Open folder…**. Select the folder containing your `.xls` or `.xlsx` files.
+2. Check the workbooks to open. For a small subset, choose **Clear all** first.
+   Each checked file becomes one recording. The list shows its recording ID.
+   OscarKit reads the region of interest (ROI) labels and available locations from the workbook.
+3. Choose **OK**. Check any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) against the worksheet.
+   In **Check workbook import**, review any [clock resets](#clock-resets). A reset leaves out earlier samples.
+4. [Choose the readouts](#choose-readouts). Check the names under **Recordings** and the traces for each ROI.
+5. Choose **File → Save project** to keep this work. Name a new folder and check the [input copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
+   Use **Open project…** to resume there.
+
+The list covers only the selected folder. OscarKit skips Excel lock files whose names start with `~$`.
+Cancelling a choice leaves the previous session open.
+
+### Choose readouts
+
+**Choose readouts** opens when the source files offer several channels.
+It also works for a single workbook. With one channel, the inspector opens it directly.
+
+1. Check the source channels you want to measure across the recordings.
+   The **Recordings** count shows how many files contain each channel.
+   Hover over a disabled channel's count to see which files lack it or whether units disagree.
+2. For two traces on one plot, select exactly two channels. Choose **OK**, then **Overlay** above the traces.
+   Check the readout name and units on each axis. An unknown unit means the source did not specify one.
+
+The project keeps all source channels. Only selected readouts appear in the measurements and feature export.
+Reopening a saved project restores that selection. To choose different channels, start a new project from the workbooks.
+
 ## Open MetaFluor recording folders
 
-Use **File → Open recording folders…** to start a project with one or more
+Use **File → Open acquisition folders…** to start a project with one or more
 recordings. Use the acquisition folders directly or copy the files you need
 into a separate folder for each recording. Keep each summary workbook
-with the matching region of interest (ROI) file, if available.
+with the matching ROI file, if available.
 OscarKit reads the signals from Excel. You can leave the image files behind.
 
 ```text
@@ -31,14 +67,14 @@ Experiment/
 1. Select **Experiment** to see both recordings. Select **Run-A** to open just that recording.
    OscarKit checks the selected folder and its immediate subfolders.
 2. Check one row per recording. Clear any folders you want to skip.
-   The folder names become the recording IDs. Choose workbooks with the same channels.
+   The folder names become the recording IDs. Choose workbooks that share the channels you want to measure.
 3. In each row, check the `.xls` or `.xlsx` workbook and the `.RGN` file.
    Confirm that both files came from the same acquisition. Identical ROI files appear once.
    Choose **Workbook only** to skip the outlines.
 4. Choose **OK**. Resolve any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) for each workbook.
    If **Check workbook import** appears, check the source rows it lists.
    A [clock reset](#clock-resets) leaves out the earlier samples.
-   Check the names under **Recordings** and the [map](#locate-an-roi) for each recording.
+   [Choose the readouts](#choose-readouts). Check the [map](#locate-an-roi) for each recording.
 5. Choose **Save project** and name a new folder. Check the input files and choose **Save**.
    Use **Open project…** to resume work there.
    [Check the protected copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
@@ -61,7 +97,7 @@ Experiment/
 
 ## Check a cohort
 
-Open a saved project or several recording folders. Select **Cohort** beside
+Open a saved project or several recordings. Select **Cohort** beside
 **Traces**. Each row shows one recording, including any unsaved edits.
 Use **Columns** to hide or show counts and metadata while you work.
 

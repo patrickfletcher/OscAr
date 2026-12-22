@@ -47,6 +47,7 @@ from .model import (
 from .overlay import ReadoutOverlay
 from .plots import Bounds, ReadoutPlots
 from .preferences import RecordingView
+from .readouts import start_project
 from .results_view import ResultsBrowser
 from .sample_exclusions import SampleExclusionsDialog
 from .save import SaveDialog
@@ -96,50 +97,7 @@ class Inspector(W.QMainWindow):
         self._redraw = QTimer(self)
         self._redraw.setSingleShot(True)
         self._redraw.timeout.connect(self.draw_results)
-        toolbar = self.addToolBar("Recording")
-        self.file_bar = toolbar
-        toolbar.setMovable(False)
-        self.open_action = toolbar.addAction("Open recording…", self.choose_recording)
-        self.open_action.setShortcut(QKeySequence.StandardKey.Open)
-        open_example = toolbar.addAction("Open example…", self.open_example)
-        open_project = toolbar.addAction("Open project…", self.choose_project)
-        file_menu = self.menuBar().addMenu("File")
-        file_menu.addAction(self.open_action)
-        self.folders_action = file_menu.addAction(
-            "Open recording folders…", self.choose_folders
-        )
-        self._open_actions = (
-            self.open_action,
-            self.folders_action,
-            open_example,
-            open_project,
-        )
-        file_menu.addAction(open_example)
-        file_menu.addAction(open_project)
-        file_menu.addSeparator()
-        self.add_recording_action = file_menu.addAction(
-            "Add recording…", self.choose_add_recording
-        )
-        self.save_action = file_menu.addAction(
-            "Save project", lambda: self.save_project()
-        )
-        self.save_action.setShortcut(QKeySequence.StandardKey.Save)
-        self.save_as_action = file_menu.addAction(
-            "Save as project…", lambda: self.save_project(save_as=True)
-        )
-        self.include_workbook = file_menu.addAction("Include Excel feature workbook")
-        self.include_workbook.setCheckable(True)
-        self.include_workbook.setToolTip("Write features.xlsx alongside the CSV tables")
-        self.export_action = file_menu.addAction("Export result…", self.choose_export)
-        self.reimport_action = file_menu.addAction(
-            "Re-import source…", self.choose_reimport
-        )
-        self.outlines_action = file_menu.addAction(
-            "Attach ROI outlines…", self.choose_outlines
-        )
-        self.remove_outlines_action = file_menu.addAction(
-            "Remove ROI outlines", self.remove_outlines
-        )
+        self._file_actions()
         edit_menu = self.menuBar().addMenu("Edit")
         self.undo_action = edit_menu.addAction("Undo", self._undo)
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
@@ -225,12 +183,69 @@ class Inspector(W.QMainWindow):
         self.plot_area.setWidget(stack)
         charts.addWidget(self.plot_area, 1)
         self.summary = W.QLabel(
-            "Open a recording, a project or the manufactured example."
+            "Open one recording or choose Open folder for one recording per Excel "
+            "workbook. Open project resumes a saved project."
         )
         self.summary.setWordWrap(True)
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
         self._update_controls()
+
+    def _file_actions(self) -> None:
+        """Share the opening actions between the toolbar and the File menu."""
+        toolbar = self.addToolBar("Recording")
+        self.file_bar = toolbar
+        toolbar.setMovable(False)
+        self.open_action = toolbar.addAction("Open recording…", self.choose_recording)
+        self.open_action.setShortcut(QKeySequence.StandardKey.Open)
+        self.folder_action = toolbar.addAction("Open folder…", self.choose_folder)
+        self.folder_action.setToolTip(
+            "Start a project with one recording per Excel workbook"
+        )
+        open_example = toolbar.addAction("Open example…", self.open_example)
+        open_project = toolbar.addAction("Open project…", self.choose_project)
+        file_menu = self.menuBar().addMenu("File")
+        file_menu.addAction(self.open_action)
+        file_menu.addAction(self.folder_action)
+        self.folders_action = file_menu.addAction(
+            "Open acquisition folders…", lambda: self.choose_folder(acquisition=True)
+        )
+        self.folders_action.setStatusTip(
+            "One recording per folder, with optional ROI outlines"
+        )
+        self._open_actions = (
+            self.open_action,
+            self.folder_action,
+            self.folders_action,
+            open_example,
+            open_project,
+        )
+        file_menu.addAction(open_example)
+        file_menu.addAction(open_project)
+        file_menu.addSeparator()
+        self.add_recording_action = file_menu.addAction(
+            "Add recording…", self.choose_add_recording
+        )
+        self.save_action = file_menu.addAction(
+            "Save project", lambda: self.save_project()
+        )
+        self.save_action.setShortcut(QKeySequence.StandardKey.Save)
+        self.save_as_action = file_menu.addAction(
+            "Save as project…", lambda: self.save_project(save_as=True)
+        )
+        self.include_workbook = file_menu.addAction("Include Excel feature workbook")
+        self.include_workbook.setCheckable(True)
+        self.include_workbook.setToolTip("Write features.xlsx alongside the CSV tables")
+        self.export_action = file_menu.addAction("Export result…", self.choose_export)
+        self.reimport_action = file_menu.addAction(
+            "Re-import source…", self.choose_reimport
+        )
+        self.outlines_action = file_menu.addAction(
+            "Attach ROI outlines…", self.choose_outlines
+        )
+        self.remove_outlines_action = file_menu.addAction(
+            "Remove ROI outlines", self.remove_outlines
+        )
 
     def _select_recording(self, name: str) -> None:
         if self.model is not None:
@@ -338,13 +353,6 @@ class Inspector(W.QMainWindow):
         self.condition.textEdited.connect(self._update_controls)
         self.condition.editingFinished.connect(self._condition_entered)
         self.condition.suggestions.activated.connect(self._finish_condition)
-        self.allow_crossing = W.QCheckBox("Allow mark crossing")
-        self.allow_crossing.setToolTip(
-            "Let this window extend past a protocol mark during a solution delay. "
-            "Free the samples in the adjacent window first."
-        )
-        self.allow_crossing.clicked.connect(self._set_crossing)
-        edits.addWidget(self.allow_crossing)
         self.bounds = BoundsEditor()
         self.bounds.entered.connect(self._trim)
         self.bounds.step.connect(self._step_bound)
@@ -362,6 +370,11 @@ class Inspector(W.QMainWindow):
         row.setVerticalSpacing(3)
         row.addRow(actions, trailing)
         charts.addLayout(row)
+        self.bound_error = W.QLabel()
+        self.bound_error.setTextFormat(Qt.TextFormat.PlainText)
+        self.bound_error.setWordWrap(True)
+        self.bound_error.hide()
+        charts.addWidget(self.bound_error)
 
     @property
     def draft(self) -> Draft | None:
@@ -419,17 +432,22 @@ class Inspector(W.QMainWindow):
                 f"Added {changed.recording.recording_id}. Use Save project to keep it."
             )
 
-    def choose_folders(self) -> None:
-        """Start a project from one or more recording folders."""
-        location = W.QFileDialog.getExistingDirectory(
-            self, "Recording folder or parent folder"
+    def choose_folder(self, *, acquisition: bool = False) -> None:
+        """Choose between one recording per workbook and one per directory."""
+        title = (
+            "Acquisition folder or parent folder"
+            if acquisition
+            else "Folder of Excel workbooks"
         )
-        if not location:
-            return
+        if location := W.QFileDialog.getExistingDirectory(self, title):
+            self.open_folder(Path(location), acquisition=acquisition)
+
+    def open_folder(self, path: Path, *, acquisition: bool = False) -> None:
+        """Replace the session only after the entire selection is ready."""
         try:
-            draft = open_folders(self, Path(location))
+            draft = open_folders(self, path, acquisition=acquisition)
         except (OSError, ValueError) as exc:
-            W.QMessageBox.warning(self, "Could not open recording folders", str(exc))
+            W.QMessageBox.warning(self, "Could not open folder", str(exc))
             return
         if draft is not None and self._finish_editing():
             self._open(draft, None)
@@ -495,14 +513,20 @@ class Inspector(W.QMainWindow):
     ) -> bool:
         """Start a session from a source recording."""
         imported = read_path(self, path, mapping, sheet)
-        if imported is None or not self._finish_editing():
+        if imported is None:
             return False
         try:
             if isinstance(settings, Path):
                 settings = load_settings(settings)
-            draft = Draft.start(imported.recording, settings)
+            draft = (
+                start_project(self, [imported.recording])
+                if settings is None
+                else Draft.start(imported.recording, settings)
+            )
         except (OSError, ValueError) as exc:
             W.QMessageBox.warning(self, "Could not start recording", str(exc))
+            return False
+        if draft is None or not self._finish_editing():
             return False
         self._open(draft, None)
         issues = ", ".join(sorted({i.kind for i in imported.issues}))
@@ -588,24 +612,30 @@ class Inspector(W.QMainWindow):
         model = self.model
         if model is None:
             return
-        window = model.window
-        first = model.moving_bounds is None
-        model.moving_bounds = (start, end)
+        previous = model.moving_windows.keys() if model.moving_bounds else set()
+        error = model.preview_trim(start, end)
+        moving = model.moving_windows
         for grips in self._grips:
             grips.move(start, end)
-        index = model.draft.windows.index(window)
-        for plots in self.plots.values():
-            plots.guides.preview_bounds(index, start, end)
+        guides = [p.guides for p in self.plots.values()]
         if self.overlay and not self.overlay.isHidden():
-            self.overlay.guides.preview_bounds(index, start, end)
+            guides.append(self.overlay.guides)
+        for index, original in enumerate(model.draft.windows):
+            name = original.window_id
+            if name in moving or name in previous:
+                w = moving.get(name, original)
+                for guide in guides:
+                    guide.preview_bounds(index, w.start_s, w.end_s)
         self.bounds.display(model, start, end)
         self._summary_tip("")
-        self.summary.setText(
-            f"Preview · {self.bounds.sample_text} · Release to measure."
+        self.bound_error.hide()
+        message = (
+            error
+            or f"{self.bounds.sample_text} · Release to measure {', '.join(moving)}."
         )
-        if first:
-            # Clear affected results immediately. Subsequent moves update only
-            # grips, shading and the sample count until mouse release.
+        self.summary.setText(f"Preview · {message}")
+        if previous != moving.keys():
+            # Hide stale results only for the windows affected at this position.
             self._arrivals.clear()
             self.draw_results()
 
@@ -623,24 +653,32 @@ class Inspector(W.QMainWindow):
         return not pair or self._trim(*pair)
 
     def _trim(self, start: float, end: float) -> bool:
-        if self.model:
-            try:
-                self.model.trim(start, end)
-            except ValueError as exc:
-                self.statusBar().showMessage(str(exc))
-                return False
-            else:
-                self.statusBar().clearMessage()
-        return True
+        return self._edit_bounds(lambda model: model.trim(start, end))
 
     def _step_bound(self, edge: int, direction: int) -> None:
-        if self.model:
+        self._edit_bounds(lambda model: model.step_bound(edge, direction))
+
+    def _edit_bounds(self, edit: Callable[[InspectorModel], None]) -> bool:
+        if model := self.model:
+            before = model.draft.windows
             try:
-                self.model.step_bound(edge, direction)
+                edit(model)
             except ValueError as exc:
-                self.statusBar().showMessage(str(exc))
-            else:
                 self.statusBar().clearMessage()
+                self.bound_error.setText(f"Window unchanged · {exc}")
+                self.bound_error.show()
+                return False
+            changed = [
+                w.window_id
+                for old, w in zip(before, model.draft.windows, strict=True)
+                if w != old
+            ]
+            if changed:
+                self.statusBar().showMessage(
+                    f"Updated {', '.join(changed)} · Undo restores the bounds.",
+                    5000,
+                )
+        return True
 
     @property
     def time_axis(self) -> Any:
@@ -772,12 +810,11 @@ class Inspector(W.QMainWindow):
         self._redraw.stop()
         self._arrivals.clear()
         model.moving_bounds = None
+        self.bound_error.hide()
         s = model.selection
         self.selection_caption.setText(self.explorer.display(model, self.plot_style))
         self.condition.setText(model.window.condition)
         self.condition.suggest_conditions(model.draft)
-        self.allow_crossing.setVisible(bool(model.draft.recording.marks))
-        self.allow_crossing.setChecked(model.window.allow_mark_crossing)
         self.bounds.display(model, model.window.start_s, model.window.end_s)
         self.settings_menu.display(model)
         if self.tabs.currentWidget() is self.cohort:
@@ -941,7 +978,6 @@ class Inspector(W.QMainWindow):
         self.add_window_button.setEnabled(self.add_window_action.isEnabled())
         self.condition_action.setEnabled(can_change and traces)
         self.condition.setEnabled(can_change)
-        self.allow_crossing.setEnabled(can_change)
         if draft is not None and self.model is not None:
             self.inclusion_menu.display(self.model)
             name = (
@@ -1011,19 +1047,6 @@ class Inspector(W.QMainWindow):
             self.condition.setText(label)
             self._update_controls()
 
-    def _set_crossing(self, checked: bool) -> None:
-        model = self.model
-        if model is None:
-            return
-        window = replace(model.window, allow_mark_crossing=checked)
-        try:
-            model.apply(lambda d: d.set_window(window))
-        except ValueError as exc:
-            self.allow_crossing.setChecked(model.window.allow_mark_crossing)
-            self.statusBar().showMessage(str(exc))
-        else:
-            self.statusBar().clearMessage()
-
     def _edit_inclusion(self, scope: str) -> None:
         model = self.model
         if model and self._finish_window():
@@ -1069,7 +1092,13 @@ class Inspector(W.QMainWindow):
         try:
             project = Project.open(path)
         except (OSError, ValueError) as exc:
-            W.QMessageBox.warning(self, "Could not open project", str(exc))
+            message = str(exc)
+            if not (path / "project.toml").is_file():
+                message += (
+                    "\n\nFor a folder of Excel workbooks, choose File → Open folder… "
+                    "to start a new project."
+                )
+            W.QMessageBox.warning(self, "Could not open project", message)
             return False
         self._open(project.draft, project)
         self.statusBar().showMessage(f"Opened project {project.path.name}")
@@ -1330,7 +1359,10 @@ def main() -> int:
     app = W.QApplication(sys.argv[:1])
     view = Inspector()
     if args.file and args.file.is_dir():
-        view.open_project(args.file)
+        if (args.file / "project.toml").exists():
+            view.open_project(args.file)
+        else:
+            view.open_folder(args.file)
     elif args.file:
         view.open_path(
             args.file,

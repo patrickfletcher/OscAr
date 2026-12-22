@@ -10,6 +10,7 @@ from oscarkit.session import Draft
 
 from .metadata import TermEdit
 from .preferences import TIME_UNITS
+from .window_edit import with_marks
 
 
 def dialog_buttons(dialog: W.QDialog) -> W.QDialogButtonBox:
@@ -41,13 +42,10 @@ def add_window(parent: W.QWidget, draft: Draft, unit: str) -> tuple[Draft, str] 
     factor = TIME_UNITS[unit]
     start = W.QLineEdit(str(unused[0] / factor))
     end = W.QLineEdit(str(unused[1] / factor))
-    allow = W.QCheckBox("Allow mark crossing")
     form.addRow("Window ID", name)
     form.addRow("Condition", condition)
     form.addRow(f"Start ({unit})", start)
     form.addRow(f"End ({unit})", end)
-    if draft.recording.marks:
-        form.addRow(allow)
     form.addRow(dialog_buttons(dialog))
 
     def seconds(field: W.QLineEdit, value: float) -> float:
@@ -68,10 +66,9 @@ def add_window(parent: W.QWidget, draft: Draft, unit: str) -> tuple[Draft, str] 
                     window_id=window_id,
                     start_s=seconds(start, unused[0]),
                     end_s=seconds(end, unused[1]),
-                    allow_mark_crossing=allow.isChecked(),
                     condition=condition.text().strip(),
                 )
-                return draft.set_window(window), window_id
+                return draft.set_window(with_marks(draft, window)), window_id
             except ValueError as exc:
                 W.QMessageBox.information(dialog, "Add window", str(exc))
         return None

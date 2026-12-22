@@ -23,6 +23,7 @@ from oscarkit.settings import BaselineSettings, PolynomialFit, ProjectSettings
 
 from .preferences import DisplayPreferences, RecordingView, readout_names
 from .trace_cache import TraceCache
+from .window_edit import resize
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -163,6 +164,7 @@ class InspectorModel:
         self.traces_visible = True
         self.selection = self._initial(draft)
         self.moving_bounds: tuple[float, float] | None = None
+        self.moving_windows: dict[str, Window] = {}
         self._refresh()
 
     @staticmethod
@@ -301,16 +303,28 @@ class InspectorModel:
         """Undo one draft edit while retaining reusable measurements."""
         self.apply(Draft.undo)
 
+    def preview_trim(self, start: float, end: float) -> str:
+        """Use the opening bounds on every move, even after reversing a drag."""
+        self.moving_bounds = (start, end)
+        w = self.window
+        try:
+            edits = resize(self.draft, w, start, end)
+        except ValueError as exc:
+            self.moving_windows = {w.window_id: replace(w, start_s=start, end_s=end)}
+            return str(exc)
+        self.moving_windows = {e.window_id: e for e in edits}
+        return ""
+
     def trim(self, start: float, end: float) -> None:
         """Commit one edit for the whole drag, retaining the window's metadata."""
         window = self.window
         self.moving_bounds = None
-        edited = replace(window, start_s=start, end_s=end)
-        if edited == window:
+        if (start, end) == (window.start_s, window.end_s):
             self._notify(ModelEvent())
             return
         try:
-            draft = self.draft.set_window(edited)
+            edited, *related = resize(self.draft, window, start, end)
+            draft = self.draft.set_window(edited, *related)
         except ValueError:
             # Restore the same selection, markers and bounds on an invalid edit.
             self._notify(ModelEvent())
@@ -330,6 +344,8 @@ class InspectorModel:
         if 0 <= index < len(t):
             bounds[edge] = float(t[index])
             self.trim(*bounds)
+        else:
+            raise ValueError("This edge is already at the limit of the recording.")
 
     def redo(self) -> None:
         """Redo one draft edit."""
@@ -514,7 +530,7 @@ class InspectorModel:
         self, window: str, roi: str, readout: str
     ) -> ProjectMeasurement | None:
         """Look up only a result for the current draft, including its bounds."""
-        if self.moving_bounds is not None and window == self.selection.window_id:
+        if self.moving_bounds is not None and window in self.moving_windows:
             return None
         request = self.request(window, roi, readout)
         return self._cached(request.key) if request else None

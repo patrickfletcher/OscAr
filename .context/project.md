@@ -59,7 +59,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   [Compare saved level, variation and timing](../docs/peaks.md#check-a-saved-feature)
   in a sortable table or in window order.
   Follow a count to its feature rows and their traces.
-  Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
+  [Open a folder of Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks),
+  choose readouts and [edit recording metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
 
@@ -87,11 +88,11 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
-to judge whether **Values** and **Window order** make the contributing
-ROIs clear at each switch. Decide which [shared diagnostics](roadmap.md#project-views)
-and [additional comparisons](design/feature-scope.md#which-design-to-try)
-would resolve a remaining difficulty.
+**Next task**: Try [opening several recordings](../docs/import.md#start-a-project-from-excel-workbooks)
+from a working folder. Check ROI locations, readout selection, overlay, moving
+adjacent windows and reopening the saved project. Use that experience to
+judge the [workflow](design/workflow.md#opening-a-recording) before expanding
+the [feature views](roadmap.md#project-views).
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

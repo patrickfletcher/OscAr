@@ -987,11 +987,12 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
         assert model.window.start_s == pytest.approx(180, abs=6)
         view.redo_action.trigger()
         assert model.window.end_s == pytest.approx(1440, abs=6)
-        # The window cannot cross the 1800 s mark. Restore the exact draft.
+        # Crossing the mark at 1800 s leaves the next window untouched.
         before = model.draft
         view.bounds.entered.emit(60, 1810)
-        assert model.draft is before
-        assert "protocol mark" in view.statusBar().currentMessage()
+        assert model.window.allow_mark_crossing
+        assert model.draft.windows[1] == before.windows[1]
+        view.undo_action.trigger()
         view.overlay_button.click()
         W.QApplication.processEvents()
         assert view.overlay is not None
