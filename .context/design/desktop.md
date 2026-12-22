@@ -382,70 +382,51 @@ The [export](architecture.md#exports) reads the saved project independently.
 
 ### Choosing features and diagnostics
 
-Keep measurement settings, visible columns and export membership separate.
-The [column catalog](../../src/oscarkit/_columns.py) owns names, definitions,
-units and availability. Use those definitions for help. Choose a small set
-of companion columns for each task. Test the next set on a feature with
-different support before building a general column chooser.
+**Proposed trial.** Use the [research questions and design alternatives](feature-scope.md)
+to choose a small group. Keep the existing readout and ROI level selectors.
+Try one feature selector shared by **Diagnostics** and **Features**.
+Group raw mean and corrected window P95–P5 under level and variation.
+Offer the mean crossing interval from each detector under timing.
 
-| Display option | Benefit | Cost |
-| --- | --- | --- |
-| Show every export column | Easy to locate a named column | Horizontal scrolling separates a value from its evidence and identity |
-| Let each user choose columns individually | Fits specialist tasks | Requires setup and makes it easy to hide units, support or reasons |
-| Start with groups for common questions | A value travels with its relevant checks | New groups require a deliberate choice of useful companions |
+- Count the selected feature. Name it above the counts. Show level and
+  variation on the same **Features** row with separate units and reasons.
+  Show the interval minimum and its count only for timing.
+- When the feature changes, clear the previous count filter. Keep the
+  observation selected by key where possible. Let the researcher follow
+  the new count to a row, **Show trace**, then return to that row.
+- Keep the planned count split into excluded, failed, unavailable and
+  available for the selected feature. A returned zero is available. A
+  support flag qualifies a value. A spectrum status alone cannot rule
+  out a crossing interval.
 
-Prefer the third option. Offer optional extra columns once repeated tasks
-show which combinations people need. Keep the following distinctions.
+Extend the [results model](../../src/oscarkit/desktop/results_model.py)
+with scalar records from `result.samples` and `result.support`. Select the
+outcome by feature instead of assuming every result has an interval.
+Check the records against `result.features()` and the saved export.
 
-- A feature's own evidence belongs beside its value. For example, one
-  interval supplies a mean. A run length qualifies that mean. A second
-  feature such as cycle amplitude needs its own support.
-- Sampling, exclusions, baseline and the reference spectrum can affect
-  several features. Explain each on **Traces** and give the status on a
-  selected row. A future **Diagnostics** overview can group recurring
-  problems across recordings. A spectrum status alone cannot disqualify
-  an interval. Apply only the library's feature-specific availability rules.
-- Keep the full CSV and optional matching workbook as the reproducible
-  export. A future smaller table for a named downstream task should be
-  additional and explicit. Keep observation keys, metadata, units, settings
-  identity, revision, exclusions, support and reasons with the chosen values.
-  Display filters must never silently change the exported population.
+| Selection | Export columns to check |
+| --- | --- |
+| Level | `raw_mean`, `raw_unit`, `raw_status` and `n_observed` |
+| Variation | `spread_p95_p5`, `unit`, `corrected_status`, `support_n_usable` and `support_n_segments`. Keep `signal_range` in the details. |
 
-**Proposed next group**: raw mean and corrected window P95–P5. These
-describe level and variation even when no complete cycle survives. Count
-availability for the selected value alone. A zero divisor in fractional
-change can leave a measured raw mean and no corrected spread. Show each
-value's unit and reason separately. Keep the detector choice with the
-measures that use it.
+Use the public `column_catalog` for definitions and unit labels.
+Switching between cached values needs no new calculation.
 
-| Question | Candidate | What to show beside it |
-| --- | --- | --- |
-| What was the average raw level? | Raw mean | Raw status and retained sample count. Each sample gets equal weight. Inspect irregular spacing and drift. |
-| How much did it vary? | Corrected window P95–P5 | Corrected status, usable samples before segment selection and segment count. Show signal range in details because an excursion occupying less than 5% of samples can disappear from the spread. |
-| Is the reference segment representative? | Reference P95–P5 and centered RMS variation | Reference bounds, runs and native sample count. Check for shifts between segments. These values require no spectrum. |
-| How large were the pulses? | Mean cycle amplitude from one detector | Accepted and rejected cycles, cycle status and analyzed duration. One accepted cycle can supply amplitude without a crossing interval. |
-| What fraction of known time was high? | High-state occupancy | Known and unknown duration, occupancy bounds and resolved thresholds. Clipped states can supply known time. Complete state widths and cycle fractions have different denominators. |
-| How much power did the reference spectrum contain? | Total power in squared corrected units | Spectrum status, coverage, detrending and native versus grid sampling. Distinguish adjusted timestamps from inserted points. Hann weighting gives a brief pulse near an edge less influence than one in the middle. |
+Keep shared diagnostics in the selected row's details and on **Traces**.
+Distinguish processing from the fit summary. With fitting off,
+`result.baseline.status` can be `ok` while `baseline_status` is `not_requested`.
+Try grouping recurring problems across recordings in **Diagnostics**.
 
-For a timescale question, inspect the [search or band limits](methods.md#spectrum-availability)
-with the result. A unique spectral maximum can occur in noise. Agreement
-at a harmonic can accompany different event and spectral periods.
-
-For baseline diagnostics, distinguish successful processing from the
-availability of a fitted baseline. With fitting off, the processing step
-can return `ok` while the fit summary reports `not_requested`.
-
-**Condition switches.** Keep the protocol mark, any measured solution
-arrival and the trimmed window start distinct. An onset or recovery
-measurement needs a named time reference, a response definition and a
-rule for incomplete observation. A fitted baseline within a window cannot
-supply an earlier exposure's level.
+Keep display choices independent of measurement settings and
+[export](architecture.md#exports). Export every planned observation even
+when the table is filtered. A smaller table for a named task would be
+additional and explicit, with keys, metadata, units, settings identity,
+revision, exclusions, support and reasons.
 
 **Plots to try after several groups.** Start with individual values in
-exposure order. In A → B → A, two ROIs can each contribute to the A versus B
-count while only one contributes to the first switch. Identify the window
-occurrence before filtering. Break lines at missing values. For a scatter
-plot across readouts, match recording, ROI and window, check overlapping
+[exposure order](feature-scope.md#which-observations-support-a-contrast).
+Break lines at missing values. For a scatter plot across readouts,
+match recording, ROI and window, check overlapping
 support and count missing pairs. Keep the [biological unit](workflow.md#cohort-results-and-models)
 visible. Follow each point to the same observation and trace as a table row.
 

@@ -34,7 +34,8 @@ and a larger download. conda-forge suits labs that already use conda.
 
 | When | What to settle | Evidence to bring |
 | --- | --- | --- |
-| Researchers have tried the [saved results](desktop.md#choosing-features-and-diagnostics) | Which feature groups and extra columns need shortcuts? Would a smaller additional table, feature plots or a view of mixed-effects results serve a repeated task? | The exported feature table on a real project and the questions researchers ask of it |
+| Researchers have tried the [saved results](desktop.md#choosing-features-and-diagnostics) | Which [questions](feature-scope.md) need shortcuts, plots, a smaller additional table or a view of mixed-effects results? | A repeated task that was hard to complete from the saved project and export |
+| An experiment needs [transient response measurements](feature-scope.md#how-big-was-the-transient) | What reference and response intervals does the question need? | A marked trace and the expected result for a brief response, a dip and a gap |
 | After 1.0, or when an inspection session cannot answer how much a value depends on a setting | Sensitivity evidence: threshold sweeps, waveform recurrence and the DPSS spectrum. Until then, live settings preview in the desktop serves this purpose. | The step functions already separate detector preparation from detection, so a sweep reuses one prepared signal |
 | A lab must combine recordings that give one readout in different units | Conversion between units of one quantity, such as nM and µM, declared in the project | The recordings, and the unit each instrument reports |
 | Real use shows that notes and reasons are not enough to recall what was done | Inspection tracking beyond notes, such as an "inspected" mark | What a researcher could not reconstruct from notes, reasons and exports |
@@ -86,6 +87,7 @@ name can still change cheaply before 1.0.
 | --- | --- |
 | Can they install and start the desktop from the guide? | The [installation decision](#installation) |
 | Do they read the landmark measures, amplitude, segment, censored and support as intended? | Labels, synonyms and glossary entries |
+| Can they explain a measured raw zero beside an unavailable corrected spread, then find the ROIs behind a count? | Which values belong together and which evidence stays visible |
 | Do notes and reasons let them recall what they did and why? | Whether inspection tracking returns |
 | Can they change a setting and judge its effect quickly enough? | The settings editor, and the priority of sensitivity evidence |
 | Do they think in minutes or seconds? | The display default |

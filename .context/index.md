@@ -18,6 +18,9 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
 - [design/desktop.md](design/desktop.md)
   - Purpose: define what the desktop shows, how a researcher navigates and edits, and how the desktop uses the library.
   - Read when: changing the inspector's views, controls, navigation, drawing or background computation.
+- [design/feature-scope.md](design/feature-scope.md)
+  - Purpose: choose which research questions need space in the inspector, which the library already answers and which need new work.
+  - Read when: choosing a feature group, comparing interface designs or considering a new measurement or contrast.
 - [design/methods.md](design/methods.md)
   - Purpose: state the numerical rules, availability conditions, statuses, intended differences and comparison tolerances that each calculation follows.
   - Read when: implementing, porting or checking a calculation, or judging whether a change alters a reproduced value.

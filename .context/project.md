@@ -86,9 +86,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Choose the next [feature group and its diagnostics](design/desktop.md#choosing-features-and-diagnostics)
-for the [project views](roadmap.md#project-views). The proposal pairs raw
-mean with corrected window P95–P5 and counts availability separately.
+**Next task**: Choose the next group for the [project views](roadmap.md#project-views).
+The [feature scope proposal](design/feature-scope.md) pairs raw mean with
+corrected window spread. Can a researcher tell which observations supply each?
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block
