@@ -245,6 +245,44 @@ def create_segment_project(path: Path) -> Project:
     return Project.create(path, draft)
 
 
+def create_feature_project(path: Path) -> Project:
+    """Compare repeated exposures with different support for each feature."""
+    t = np.arange(240.0)
+    wave = 3 + np.sin(2 * np.pi * t / 20)
+    fast = 3 + np.sin(2 * np.pi * t / 10)
+    flat = np.full_like(t, 3)
+    pulse = flat.copy()
+    pulse[116:125] = [3, 2, 1, 2, 5, 2, 1, 2, 3]
+    alternating = np.tile(np.repeat([2.0, 4.0], 10), 6)
+    interrupted = np.r_[alternating, np.nan, np.full(119, 10.0)]
+    recording = Recording.from_arrays(
+        np.arange(720.0),
+        {
+            "intensity": {
+                "R1": np.r_[fast, wave, flat],
+                "R2": np.r_[np.zeros_like(t), wave, fast],
+                "R3": np.r_[wave, fast, wave],
+                "R4": np.r_[interrupted, pulse, wave],
+            }
+        },
+        recording_id="switches",
+        units={"intensity": "counts"},
+        sampling_interval_s=1,
+        marks=(
+            ProtocolMark(source_row=241, time_s=240, label="B"),
+            ProtocolMark(source_row=481, time_s=480, label="A"),
+        ),
+    )
+    settings = ReadoutSettings(
+        baseline=BaselineSettings(fit=PolynomialFit(), correction="fractional")
+    )
+    draft = Draft.start(recording, settings, metadata_fields=("donor",))
+    for window, label in zip(draft.current.windows, ("A", "B", "A"), strict=True):
+        draft = draft.set_window(replace(window, condition=label))
+    draft = draft.set_recording(include=True, notes="", metadata={"donor": "D01"})
+    return Project.create(path, draft.exclude("W2", "R3", "Movement"))
+
+
 def create_cohort_project(path: Path) -> Project:
     """Exercise scrolling, repeated identifiers and unequal numbers of windows."""
     time = np.arange(0, 3601, 6, dtype=float)
@@ -332,6 +370,9 @@ if __name__ == "__main__":
         "--cohort", action="store_true", help="Write a larger practice project."
     )
     kind.add_argument(
+        "--features", action="store_true", help="Compare level, variation and timing."
+    )
+    kind.add_argument(
         "--segments",
         action="store_true",
         help="Show a gap, a bridge and sample exclusions.",
@@ -347,6 +388,8 @@ if __name__ == "__main__":
             create_roi_workbook(args.destination)
         elif args.cohort:
             create_cohort_project(args.destination)
+        elif args.features:
+            create_feature_project(args.destination)
         elif args.segments:
             create_segment_project(args.destination)
         else:

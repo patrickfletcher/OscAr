@@ -5,12 +5,13 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from tests.desktop.traces import create_segment_project
+from tests.desktop.traces import create_feature_project, create_segment_project
 
-from oscarkit import Draft, Project, Recording
+from oscarkit import Draft, Project, Recording, Status
 from oscarkit.desktop.results_model import (
     Detector,
     Outcome,
+    SampleFeature,
     Scope,
     by_condition,
     observations,
@@ -18,6 +19,80 @@ from oscarkit.desktop.results_model import (
 )
 
 _RATIO = Scope(readout="ratio", children=False)
+
+
+def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
+    project = create_feature_project(tmp_path / "project")
+    saved = Project.open(project.path)
+    rows = tuple(observations(saved.draft, Scope(readout="intensity", children=False)))
+    indexed = {(r.key.window_id, r.key.roi_id): r for r in rows}
+    level, spread = SampleFeature.RAW_MEAN, SampleFeature.SPREAD
+    # The zero fit cannot divide the measured zeros. The other flat trace
+    # has a nonzero divisor and a measured spread of zero.
+    zero = indexed["W1", "R2"]
+    assert zero.measurement
+    assert zero.measurement.samples.raw_mean == 0
+    assert zero.measurement.samples.n_observed == 240
+    assert zero.measurement.samples.corrected_status == Status.ZERO_DENOMINATOR
+    assert zero.outcome(level) == Outcome.AVAILABLE
+    assert zero.outcome(spread) == Outcome.UNAVAILABLE
+    flat = indexed["W3", "R1"]
+    assert flat.measurement
+    assert flat.measurement.samples.spread_p95_p5 == 0
+    assert flat.outcome(spread) == Outcome.AVAILABLE
+    # Seven excursions among 240 samples leave both percentiles at the
+    # same level. The troughs enclose one cycle and the range is 5 - 1.
+    pulse = indexed["W2", "R4"].measurement
+    assert pulse
+    assert pulse.peak.cycles == 1
+    assert pulse.peak.mean_s is None
+    assert pulse.samples.spread_p95_p5 == 0
+    assert pulse.samples.signal_range == pytest.approx(4 / (714 / 240))
+    # The first segment has 60 twos and 60 fours. The second
+    # has 119 tens. Both enter the spread even under longest_segment.
+    split = indexed["W1", "R4"].measurement
+    assert split
+    assert (split.segments, split.usable, split.selected) == (2, 239, 120)
+    mean = (120 * 3 + 119 * 10) / 239
+    assert split.samples.raw_mean == pytest.approx(mean)
+    assert split.samples.spread_p95_p5 == pytest.approx(8 / mean)
+    assert split.samples.reference_spread_p95_p5 == pytest.approx(2 / mean)
+
+    # Count both A windows. Only one of their eight spreads is missing.
+    a, b = by_condition(rows, spread, None)
+    assert tuple(c.value for c in a.counts) == (8, 0, 0, 1, 7, 4)
+    assert a.counts[3].rows == (zero,)
+    assert tuple(c.value for c in b.counts) == (4, 1, 0, 0, 3, 3)
+    for feature, n in ((level, 9), (spread, 8), (Detector.PEAK, 4)):
+        paired_rows = paired(rows, feature, None, "A", "B", minimum=False)
+        assert len(paired_rows.rows) == n
+        assert (zero in paired_rows.rows) == (feature == level)
+    with pytest.raises(ValueError, match="Only crossing intervals"):
+        paired(rows, level, None, "A", "B", minimum=True)
+
+
+def test_window_rows_match_the_fractional_export(tmp_path: Path) -> None:
+    saved = create_feature_project(tmp_path / "project")
+    rows = observations(saved.draft, Scope(readout="intensity", children=False))
+    indexed = {(r.key.window_id, r.key.roi_id): r for r in rows}
+    run = saved.export(tmp_path / "export")
+    with (run / "features.csv").open(newline="", encoding="utf8") as file:
+        for f in csv.DictReader(file):
+            row = indexed.pop((f["window_id"], f["roi_id"]))
+            if (m := row.measurement) is None:
+                assert f["status"] == "excluded"
+                assert f["raw_mean"] == f["spread_p95_p5"] == ""
+                continue
+            assert (m.raw_unit, m.unit) == (f["raw_unit"], f["unit"]) == ("counts", "1")
+            assert m.samples.raw_status == f["raw_status"]
+            assert m.samples.corrected_status == f["corrected_status"]
+            assert m.samples.n_observed == int(f["n_observed"])
+            assert m.segments == int(f["support_n_segments"])
+            assert m.usable == int(f["support_n_usable"])
+            for name in ("raw_mean", "spread_p95_p5", "signal_range"):
+                expected = float(f[name]) if f[name] else None
+                assert getattr(m.samples, name) == expected
+    assert not indexed
 
 
 def test_available_mean_below_the_minimum(tmp_path: Path) -> None:

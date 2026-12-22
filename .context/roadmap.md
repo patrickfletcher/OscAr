@@ -105,18 +105,11 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-Choose the next group using the [scope proposal](design/feature-scope.md).
-The proposed trial for [level and variation](design/desktop.md#choosing-features-and-diagnostics)
-has two steps.
-
-1. Check the saved rows without Qt. Compare values, units, support and
-   reasons with hand calculations and the export. Include a flat signal,
-   an interrupted window, a brief pulse, a single complete cycle and a
-   measured raw zero that survives a failed correction.
-2. Follow each count through **Features** to the matching trace and back.
-   Switch between raw mean, corrected spread and timing. Stop when the
-   counts follow the selected feature and every planned observation
-   reaches the export regardless of the display filter.
+Connect [level and variation](design/desktop.md#choosing-features-and-diagnostics)
+to the saved project views. Follow each count through **Features** to the
+matching trace and back. Switch between raw mean, corrected spread and timing.
+Stop when the counts follow the selected feature and every planned observation
+reaches the export regardless of the display filter.
 
 Then try a general **Diagnostics** summary across recordings. Start with
 sample support, baseline and reference spectrum status. Follow each count

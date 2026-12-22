@@ -399,10 +399,11 @@ Offer the mean crossing interval from each detector under timing.
   support flag qualifies a value. A spectrum status alone cannot rule
   out a crossing interval.
 
-Extend the [results model](../../src/oscarkit/desktop/results_model.py)
-with scalar records from `result.samples` and `result.support`. Select the
-outcome by feature instead of assuming every result has an interval.
-Check the records against `result.features()` and the saved export.
+The [results model](../../src/oscarkit/desktop/results_model.py) counts
+outcomes by feature. It keeps the returned sample summary, raw and corrected
+units and segment count. The [saved row checks](../../tests/desktop/test_results.py)
+compare measured zeros, unavailable values and interruptions with hand
+calculations and the saved export.
 
 | Selection | Export columns to check |
 | --- | --- |

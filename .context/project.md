@@ -86,9 +86,9 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Choose the next group for the [project views](roadmap.md#project-views).
-The [feature scope proposal](design/feature-scope.md) pairs raw mean with
-corrected window spread. Can a researcher tell which observations supply each?
+**Next task**: Connect the saved [level and variation rows](design/desktop.md#choosing-features-and-diagnostics)
+to the [project views](roadmap.md#project-views). Can a researcher tell
+which observations supply each value?
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

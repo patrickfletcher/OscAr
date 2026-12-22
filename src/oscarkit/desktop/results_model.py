@@ -7,7 +7,7 @@ from enum import StrEnum
 
 from oscarkit import Draft, settings_identity
 from oscarkit.model import ObservationKey
-from oscarkit.results import DetectorResult, ObservationResult, Status
+from oscarkit.results import DetectorResult, ObservationResult, SampleSummary, Status
 
 from .availability import interval_reason
 from .cohort import known_value
@@ -18,6 +18,16 @@ class Detector(StrEnum):
 
     PEAK = "Peak"
     PLATEAU = "Plateau"
+
+
+class SampleFeature(StrEnum):
+    """Window measurements that do not depend on a detector."""
+
+    RAW_MEAN = "raw_mean"
+    SPREAD = "spread_p95_p5"
+
+
+type Feature = Detector | SampleFeature
 
 
 class Outcome(StrEnum):
@@ -68,6 +78,10 @@ class Measurement:
 
     peak: Interval
     plateau: Interval
+    samples: SampleSummary
+    raw_unit: str
+    unit: str
+    segments: int
     usable: int
     selected: int
     excluded: int
@@ -99,16 +113,22 @@ class ResultRow:
             else self.measurement.plateau
         )
 
-    def outcome(self, detector: Detector) -> Outcome:
+    def outcome(self, feature: Feature) -> Outcome:
         """Distinguish a missing value from a failed or excluded observation."""
         if self.scopes:
             return Outcome.EXCLUDED
-        interval = self.interval(detector)
-        if interval is None:
+        if self.measurement is None:
             return Outcome.FAILED
-        if interval.mean_s is None:
-            return Outcome.UNAVAILABLE
-        return Outcome.AVAILABLE
+        # A failed correction can leave a raw mean, including a measured zero.
+        if isinstance(feature, Detector):
+            interval = self.interval(feature)
+            assert interval is not None
+            value = interval.mean_s
+        elif feature is SampleFeature.RAW_MEAN:
+            value = self.measurement.samples.raw_mean
+        else:
+            value = self.measurement.samples.spread_p95_p5
+        return Outcome.UNAVAILABLE if value is None else Outcome.AVAILABLE
 
     def meets_minimum(self, detector: Detector) -> bool:
         """Use the returned flag without imposing a second threshold."""
@@ -165,6 +185,10 @@ def observations(draft: Draft, scope: Scope) -> Iterator[ResultRow]:
                 measurement = Measurement(
                     peak=_interval(result, result.peak),
                     plateau=_interval(result, result.plateau),
+                    samples=result.samples,
+                    raw_unit=result.observation.unit,
+                    unit=result.baseline.unit,
+                    segments=support.n_segments,
                     usable=support.n_usable,
                     selected=support.n_selected,
                     excluded=support.n_excluded,
@@ -209,7 +233,7 @@ def _count(rows: Rows) -> Count:
 
 
 def by_condition(
-    rows: Rows, detector: Detector, field: str | None
+    rows: Rows, feature: Feature, field: str | None
 ) -> tuple[Condition, ...]:
     """Count planned rows, outcomes, support and distinct contributing IDs."""
     groups: dict[str | None, list[ResultRow]] = defaultdict(list)
@@ -219,22 +243,25 @@ def by_condition(
     for label, items in groups.items():
         parts: dict[Outcome, list[ResultRow]] = defaultdict(list)
         for item in items:
-            parts[item.outcome(detector)].append(item)
+            parts[item.outcome(feature)].append(item)
         available = parts[Outcome.AVAILABLE]
         known = tuple(row for row in available if row.unit(field) is not None)
-        counts = (
+        counts = [
             _count(tuple(items)),
             *(_count(tuple(parts[outcome])) for outcome in Outcome),
-            _count(tuple(row for row in available if row.meets_minimum(detector))),
-            Count(len({r.unit(field) for r in known}), known),
-        )
-        result.append(Condition(label, counts, len(available) - len(known)))
+        ]
+        if isinstance(feature, Detector):
+            counts.append(
+                _count(tuple(row for row in available if row.meets_minimum(feature)))
+            )
+        counts.append(Count(len({r.unit(field) for r in known}), known))
+        result.append(Condition(label, tuple(counts), len(available) - len(known)))
     return tuple(result)
 
 
 def paired(
     rows: Rows,
-    detector: Detector,
+    feature: Feature,
     field: str | None,
     first: str,
     second: str,
@@ -248,9 +275,12 @@ def paired(
         row
         for row in rows
         if row.condition in (first, second)
-        and row.outcome(detector) == Outcome.AVAILABLE
-        and (not minimum or row.meets_minimum(detector))
+        and row.outcome(feature) == Outcome.AVAILABLE
     )
+    if minimum:
+        if not isinstance(feature, Detector):
+            raise ValueError("Only crossing intervals have a minimum run length.")
+        usable = tuple(row for row in usable if row.meets_minimum(feature))
     left = {r.unit(field) for r in usable if r.condition == first}
     right = {r.unit(field) for r in usable if r.condition == second}
     ids = (left & right) - {None}
