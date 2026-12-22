@@ -230,9 +230,9 @@ Use that distinction to organize the [project views](desktop.md#project-views).
 | --- | --- | --- |
 | Which groups did I record? | **Cohort**, recordings | IDs and recording metadata, for example donor, batch and treatment group. Record one fact per field at the level where it varies. |
 | Which conditions did they experience? | **Cohort**, counts | Compare conditions by recording field or protocol. Keep missing groups and excluded exposures visible. Inspect the recording and window IDs behind a count. |
-| Which data can support this comparison? | **Diagnostics** | For one feature, readout and ROI level, compare planned observations with availability and support. Count distinct and paired ROIs or biological units. |
-| Which values contribute? | **Features** | Inspect the individual values, units, support and unavailable reasons for the selected rows. |
-| How do the values vary? | Feature summaries, proposed | Show individual values and units. State whether each observation or each biological unit gets equal weight. Keep a route back to the rows. |
+| What did I measure? | **Features** | Inspect values and units. Try [related columns and plots](feature-scope.md#which-design-to-try) with separate availability counts. |
+| Which data can support this comparison? | **Diagnostics** | For one feature, readout and ROI level, compare planned observations with availability and support. Count distinct and paired ROIs or biological units. Follow a count to its rows. |
+| How do groups differ? | Feature summaries, proposed | Show individual values. State whether each observation or each biological unit gets equal weight. Keep a route back to the rows. |
 | Why is a value suspect or missing? | **Traces** and the affected feature row | Show gaps, exclusions, processing, support and calculation failures where the decision can change. |
 
 An experimental parameter that stays constant across a recording can be
@@ -259,10 +259,18 @@ occur and whether condition can be separated from order or batch.
 An ID count alone cannot identify the experimental unit or establish
 independent replication.
 
-Choose fixed effects, random effects and contrasts for a specific question. A field has no permanent model role. A later view
-could read an existing fit for a saved export, including its formula,
-rows, contrast, estimate, interval and warnings. The project supplies
-the fitting code. [Scope](decisions.md#questions-with-a-later-trigger)
+Choose fixed effects, random effects and contrasts for a specific question.
+A field has no permanent model role. Try reading an existing fit from a
+downstream script when a researcher needs it. Let the researcher choose
+the response and contrast to inspect. Show the estimate, units, interval
+and warnings. Keep the formula, weighting, code identity, source revision
+and contributing or omitted observations with the fit. A different revision
+needs an explicit indication that the fit describes earlier data.
+
+One row of estimates can describe many observations. Keep that result
+separate from [selected features](feature-scope.md#what-should-a-selection-change).
+Use the fitted rows to highlight contributors. Sorting or filtering the
+display cannot change the fit. [Scope](decisions.md#questions-with-a-later-trigger)
 
 ### Entering recording metadata
 

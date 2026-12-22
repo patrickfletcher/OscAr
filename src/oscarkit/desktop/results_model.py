@@ -117,6 +117,19 @@ class ResultRow:
             else self.measurement.plateau
         )
 
+    def value(self, feature: Feature) -> float | None:
+        """Use the same full-precision value for counting, sorting and plotting."""
+        if self.measurement is None:
+            return None
+        if isinstance(feature, Detector):
+            interval = self.interval(feature)
+            assert interval is not None
+            return interval.mean_s
+        samples = self.measurement.samples
+        if feature is SampleFeature.RAW_MEAN:
+            return samples.raw_mean
+        return samples.spread_p95_p5
+
     def outcome(self, feature: Feature) -> Outcome:
         """Distinguish a missing value from a failed or excluded observation."""
         if self.scopes:
@@ -124,15 +137,7 @@ class ResultRow:
         if self.measurement is None:
             return Outcome.FAILED
         # A failed correction can leave a raw mean, including a measured zero.
-        if isinstance(feature, Detector):
-            interval = self.interval(feature)
-            assert interval is not None
-            value = interval.mean_s
-        elif feature is SampleFeature.RAW_MEAN:
-            value = self.measurement.samples.raw_mean
-        else:
-            value = self.measurement.samples.spread_p95_p5
-        return Outcome.UNAVAILABLE if value is None else Outcome.AVAILABLE
+        return Outcome.UNAVAILABLE if self.value(feature) is None else Outcome.AVAILABLE
 
     def meets_minimum(self, detector: Detector) -> bool:
         """Use the returned flag without imposing a second threshold."""
@@ -216,6 +221,25 @@ def observations(draft: Draft, scope: Scope) -> Iterator[ResultRow]:
 
 
 type Rows = tuple[ResultRow, ...]
+
+
+def window_order(planned: Rows, visible: Rows) -> dict[str, tuple[Rows, ...]]:
+    """Keep each ROI's original time slots, including windows outside a count.
+
+    Draft.planned visits windows chronologically. Use it before sorting or
+    filtering. A repeated condition can occupy several distinct slots.
+    """
+    wanted = {(r.key.recording_id, r.key.roi_id) for r in visible}
+    groups: dict[str, dict[str, list[ResultRow]]] = {}
+    for row in planned:
+        key = row.key
+        if (key.recording_id, key.roi_id) in wanted:
+            group = groups.setdefault(key.recording_id, {})
+            group.setdefault(key.roi_id, []).append(row)
+    return {
+        name: tuple(tuple(series) for series in group.values())
+        for name, group in groups.items()
+    }
 
 
 @dataclass(frozen=True, slots=True)

@@ -105,13 +105,14 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-Try displaying the [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics)
-in **Diagnostics**. Follow a count to its recordings, rows and traces.
-Check whether a researcher can explain why a row with an unavailable
-spectrum can still supply a mean crossing interval.
 Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
 to check whether a researcher can identify the rows for a specific switch
-before considering comparison plots.
+and explain a missing interval. Try the [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics)
+in **Diagnostics**. Check whether a researcher can explain why an unavailable
+spectrum can coexist with a measured mean crossing interval.
+Use the trial to decide which [other plots](design/feature-scope.md#which-design-to-try) and
+[selected outputs](design/feature-scope.md#what-should-a-selection-change)
+earn a place before handoff.
 Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.
 

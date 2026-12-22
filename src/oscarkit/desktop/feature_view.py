@@ -1,31 +1,31 @@
-"""Browse contributing observations without loading native curves into the table."""
+"""Follow one saved observation between a compact table, a plot and its trace."""
 
+from functools import partial
 from typing import override
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import (
-    QAbstractTableModel,
-    QModelIndex,
-    QPersistentModelIndex,
-    Qt,
-    Signal,
-)
+from PySide6.QtCore import QModelIndex, QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QAction, QMouseEvent
 
 from oscarkit.results import Status
 
 from .availability import sample_details
-from .cohort import condition_label
-from .inclusion import exclusion_text
-from .results_model import Detector, Feature, Outcome, ResultRow, Rows, SampleFeature
-
-type Index = QModelIndex | QPersistentModelIndex
-_DISPLAY = Qt.ItemDataRole.DisplayRole
-_DASH = "—"
-_ROOT = QModelIndex()
-
-
-def _value(value: float | None) -> str:
-    return _DASH if value is None else f"{value:.6g}"
+from .feature_table import (
+    LABELS,
+    FeatureTable,
+    ValueBars,
+    ValueSort,
+    explanation,
+)
+from .results_model import (
+    Detector,
+    Feature,
+    ResultRow,
+    Rows,
+    SampleFeature,
+    window_order,
+)
+from .window_order import WindowGrid, WindowPoints
 
 
 def _status(value: Status) -> str:
@@ -34,150 +34,117 @@ def _status(value: Status) -> str:
     return "OK" if value == Status.OK else value.description
 
 
-def _explanation(row: ResultRow, feature: Feature) -> str:
-    if row.scopes:
-        return exclusion_text(row.scopes)
-    if row.measurement is None:
-        return f"{Outcome.FAILED} · {row.failure}"
+def _details(row: ResultRow, feature: Feature, field: str | None) -> str:
+    key = row.key
+    target = f"{key.recording_id} · {key.window_id} · ROI {key.roi_id}"
+    if row.parent is not None:
+        target += f" · Parent {row.parent}"
+    if field:
+        target += f" · {field} {row.unit(field) or '—'}"
+    text = f"{target} · {key.readout} · {LABELS[feature]} · {explanation(row, feature)}"
+    m = row.measurement
+    if m is None:
+        return text
+    selected = f"{m.selected} of {m.usable} usable samples selected"
     if isinstance(feature, SampleFeature):
-        name = "Raw mean" if feature is SampleFeature.RAW_MEAN else "Spread"
-        return f"{name} · {row.outcome(feature)}"
-    interval = row.interval(feature)
-    assert interval is not None
-    if interval.mean_s is None:
-        return f"{Outcome.UNAVAILABLE} · {interval.reason}"
-    if interval.enough is None:
-        return Outcome.AVAILABLE
-    return "Meets minimum" if interval.enough else "Below minimum"
-
-
-class _Features(QAbstractTableModel):
-    """Format only visible cells. Keep selection anchored to the observation key."""
-
-    def __init__(self, parent: W.QWidget) -> None:
-        super().__init__(parent)
-        self.rows: Rows = ()
-        self.feature: Feature = Detector.PEAK
-        self.field: str | None = None
-        self.headers: tuple[str, ...] = ()
-
-    def display(self, rows: Rows, feature: Feature, field: str | None) -> None:
-        self.beginResetModel()
-        self.rows = rows
-        self.feature = feature
-        self.field = field
-        self.headers = (
-            "Recording",
-            "Window",
-            "Condition",
-            "ROI",
-            *((f"ID · {field}",) if field else ()),
+        text += "\n" + sample_details(m.samples, m.raw_unit, m.unit)
+        segments = "segment" if m.segments == 1 else "segments"
+        text += (
+            f"\n{m.samples.n_observed} observed · {m.segments} {segments} · "
+            f"{selected} for timing    "
+            f"Baseline fit · {_status(m.samples.baseline_status)}"
         )
-        if isinstance(feature, Detector):
-            self.headers += ("Mean (s)", "Cycles", "Intervals", "Longest run", "Result")
-        else:
-            # A saved readout has one unit and one correction for this revision.
-            m = next((r.measurement for r in rows if r.measurement), None)
-            self.headers += (
-                f"Raw mean ({m.raw_unit})" if m else "Raw mean",
-                "Observed",
-                f"Spread ({m.unit})" if m else "Spread",
-                "Usable",
-                "Raw mean result"
-                if feature is SampleFeature.RAW_MEAN
-                else "Spread result",
-            )
-        self.endResetModel()
+        if m.baseline != m.samples.corrected_status:
+            text += f"    Processing · {_status(m.baseline)}"
+    else:
+        interval = row.interval(feature)
+        assert interval is not None
+        duration = (
+            f"{m.observed_s:.6g} s observed"
+            if m.observed_s is not None
+            else "Observed duration unavailable"
+        )
+        cycles, intervals, longest = (
+            "—" if n is None else str(n)
+            for n in (interval.cycles, interval.intervals, interval.longest)
+        )
+        text += (
+            f"\nComplete cycles · {cycles}    Intervals · {intervals}"
+            f"    Longest run · {longest}"
+            f"\n{selected} · {m.excluded} excluded · {duration}"
+            f"\nBaseline · {_status(m.baseline)}"
+            f"    Reference spectrum · {_status(m.spectrum)}"
+        )
+    return text
+
+
+class _Header(W.QHeaderView):
+    """Leave sorting on the name. Clicking the availability line opens its counts."""
+
+    counts = Signal(int)
 
     @override
-    def rowCount(self, parent: Index = _ROOT) -> int:
-        return 0 if parent.isValid() else len(self.rows)
-
-    @override
-    def columnCount(self, parent: Index = _ROOT) -> int:
-        return 0 if parent.isValid() else len(self.headers)
-
-    @override
-    def headerData(
-        self, section: int, orientation: Qt.Orientation, role: int = _DISPLAY
-    ) -> object:
-        if orientation == Qt.Orientation.Horizontal:
-            name = self.headers[section]
-            if role == _DISPLAY:
-                return name
-            if role == Qt.ItemDataRole.ToolTipRole:
-                return {
-                    "Cycles": "Complete cycles",
-                    "Intervals": "Crossing intervals used for the mean",
-                    "Longest run": "Most consecutive crossing intervals",
-                    "Observed": "Finite raw samples outside exclusions",
-                    "Usable": "Usable corrected samples before segment selection",
-                    "Result": "Select a row for the reason and sample counts.",
-                }.get(name, name)
-        return None
-
-    @override
-    def data(self, index: Index, role: int = _DISPLAY) -> object:
-        if not index.isValid() or role not in (_DISPLAY, Qt.ItemDataRole.ToolTipRole):
-            return None
-        row = self.rows[index.row()]
-        key = row.key
-        values = [
-            key.recording_id,
-            key.window_id,
-            condition_label(row.condition),
-            key.roi_id,
-        ]
-        if self.field:
-            values.append(str(row.unit(self.field) or _DASH))
-        status = row.outcome(self.feature).value
-        if row.measurement is None:
-            values.extend([_DASH] * 4)
-        elif isinstance(self.feature, Detector):
-            interval = row.interval(self.feature)
-            assert interval is not None
-            values.extend(
-                _value(n)
-                for n in (
-                    interval.mean_s,
-                    interval.cycles,
-                    interval.intervals,
-                    interval.longest,
-                )
-            )
-            if interval.mean_s is not None and interval.enough is not None:
-                status = "Meets min." if interval.enough else "Below min."
-        else:
-            s = row.measurement.samples
-            values.extend(
-                (
-                    _value(s.raw_mean),
-                    str(s.n_observed),
-                    _value(s.spread_p95_p5),
-                    str(row.measurement.usable),
-                )
-            )
-        values.append(status if role == _DISPLAY else _explanation(row, self.feature))
-        return values[index.column()]
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        pos = event.position().toPoint()
+        column = self.logicalIndexAt(pos)
+        model = self.model()
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and pos.y() >= self.height() / 2
+            and column >= 0
+            and "\n" in str(model.headerData(column, Qt.Orientation.Horizontal))
+        ):
+            self.counts.emit(column)
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
 
 class FeatureView(W.QWidget):
-    """Keep the filtered rows and position when a researcher visits Traces."""
+    """Share one observation key and one focused feature between both views."""
 
     inspect = Signal(object)
-    clear_filter = Signal()
+    focus_feature = Signal(object)
+    show_counts = Signal(object)
 
     def __init__(self) -> None:
         super().__init__()
+        self._planned: Rows = ()
+        self._series: dict[str, tuple[Rows, ...]] = {}
+        self._feature: Feature = Detector.PEAK
         layout = W.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         actions = W.QHBoxLayout()
+        self.views = W.QTabBar()
+        self.views.setExpanding(False)
+        self.views.addTab("Values")
+        self.views.addTab("Window order")
+        self.views.setAccessibleName("Feature view")
+        actions.addWidget(self.views)
         self.caption = W.QLabel()
         self.caption.setTextFormat(Qt.TextFormat.PlainText)
         self.caption.setWordWrap(True)
         actions.addWidget(self.caption, 1)
+        self.bars = W.QCheckBox("Show bars")
+        self.bars.setChecked(True)
+        self.bars.setToolTip(
+            "Each column uses its own scale across all planned observations. "
+            "Bars start at zero."
+        )
+        actions.addWidget(self.bars)
+        self.columns = W.QPushButton("Columns")
+        menu = W.QMenu(self.columns)
+        self.columns.setMenu(menu)
+        self.choices: dict[Feature, QAction] = {}
+        for feature, label in LABELS.items():
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(True)
+            action.toggled.connect(partial(self._toggle, feature))
+            self.choices[feature] = action
+        actions.addWidget(self.columns)
         self.all_rows = W.QPushButton("All rows")
-        self.all_rows.clicked.connect(self.clear_filter)
+        self.all_rows.clicked.connect(self._restore)
         actions.addWidget(self.all_rows)
         self.show_trace = W.QPushButton("Show trace")
         self.show_trace.clicked.connect(self._inspect)
@@ -185,113 +152,283 @@ class FeatureView(W.QWidget):
         layout.addLayout(actions)
         self.table = W.QTableView()
         self.table.setAccessibleName("Feature values")
-        self.model = _Features(self.table)
-        self.table.setModel(self.model)
+        self.model = FeatureTable(self.table)
+        self.sort = ValueSort(self.table)
+        self.sort.setSourceModel(self.model)
+        self.table.setModel(self.sort)
+        self._bars = ValueBars(self.model, self.table)
+        self.table.setItemDelegate(self._bars)
+        self.bars.toggled.connect(self._show_bars)
+        header = _Header(Qt.Orientation.Horizontal, self.table)
+        self.table.setHorizontalHeader(header)
+        header.setSectionsClickable(True)
+        header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        header.setSortIndicatorClearable(True)
+        header.setMinimumSectionSize(48)
+        header.counts.connect(self._open_counts)
+        self.table.setSortingEnabled(True)
         self.table.setSelectionBehavior(
             W.QAbstractItemView.SelectionBehavior.SelectRows
         )
-        self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setAlternatingRowColors(True)
-        self.table.setWordWrap(False)
-        self.table.setShowGrid(False)
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.horizontalHeader().setDefaultAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        self.table.verticalHeader().setDefaultSectionSize(
+            max(25, self.table.fontMetrics().height() + 9)
         )
-        self.table.horizontalHeader().setMinimumSectionSize(42)
-        self.table.selectionModel().currentRowChanged.connect(self._details)
+        self.table.selectionModel().currentChanged.connect(self._cell)
         self.table.selectionModel().selectionChanged.connect(self._keep_selection)
-        self.table.activated.connect(self._inspect)
         layout.addWidget(self.table, 1)
-        # Long exclusion notes must remain readable at laptop size.
+
+        self.plot_options = W.QWidget()
+        options = W.QHBoxLayout(self.plot_options)
+        options.setContentsMargins(0, 0, 0, 0)
+        self.recording = W.QComboBox()
+        self.recording.setAccessibleName("Recording in window order")
+        self.recording.setSizeAdjustPolicy(
+            W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.recording.setMinimumContentsLength(10)
+        self.recording.currentIndexChanged.connect(self._change_recording)
+        options.addWidget(W.QLabel("Recording"))
+        options.addWidget(self.recording, 1)
+        self.scale = W.QLabel()
+        self.scale.setTextFormat(Qt.TextFormat.PlainText)
+        self.scale.setWordWrap(True)
+        options.addWidget(self.scale, 3)
+        layout.addWidget(self.plot_options)
+        self.plot = W.QTableView()
+        self.plot.setAccessibleName("Values in window order by ROI")
+        self.grid = WindowGrid(self.plot)
+        self.plot.setModel(self.grid)
+        self.plot.setItemDelegate(WindowPoints(self.plot))
+        self.plot.horizontalHeader().setMinimumSectionSize(
+            max(112, self.plot.fontMetrics().horizontalAdvance("Outside count") + 20)
+        )
+        self.plot.horizontalHeader().setSectionResizeMode(
+            W.QHeaderView.ResizeMode.Stretch
+        )
+        self.plot.verticalHeader().setDefaultSectionSize(
+            max(72, self.plot.fontMetrics().height() * 4 + 8)
+        )
+        self.plot.verticalHeader().setMinimumWidth(52)
+        self.plot.selectionModel().currentChanged.connect(self._point)
+        self.plot.selectionModel().selectionChanged.connect(self._keep_selection)
+        layout.addWidget(self.plot, 1)
+        for table in (self.table, self.plot):
+            table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
+            table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+            table.setAlternatingRowColors(True)
+            table.setWordWrap(False)
+            table.setShowGrid(False)
+            table.activated.connect(self._inspect)
         self.detail = W.QPlainTextEdit()
         self.detail.setAccessibleName("Observation details")
         self.detail.setReadOnly(True)
         self.detail.setFrameShape(W.QFrame.Shape.NoFrame)
-        self.detail.setFixedHeight(self.detail.fontMetrics().lineSpacing() * 4 + 10)
+        self.detail.setFixedHeight(self.detail.fontMetrics().lineSpacing() * 4 + 12)
         layout.addWidget(self.detail)
+        self.views.currentChanged.connect(self._switch)
+        self._switch()
 
     def clear(self) -> None:
-        """Release the previous revision, including a filtered selection."""
-        self.model.display((), Detector.PEAK, None)
+        """Release all references to the previous revision."""
+        self._planned = ()
+        self._series.clear()
+        self.model.display((), None, {})
+        self.grid.display((), set(), self._feature, None)
+        self.recording.clear()
         self.caption.clear()
-        self._details()
+        self.detail.clear()
+        self.detail.setToolTip("")
+        self.show_trace.setEnabled(False)
+
+    def reset(self) -> None:
+        """Use the full table on the next project."""
+        self.views.setCurrentIndex(0)
+        self.bars.setChecked(True)
+        self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        for action in self.choices.values():
+            action.setChecked(True)
 
     def display(
-        self, rows: Rows, feature: Feature, field: str | None, title: str
+        self,
+        rows: Rows,
+        feature: Feature,
+        field: str | None,
+        definitions: dict[Feature, str],
     ) -> None:
-        """Reset on a change of inputs or filter, never on ordinary tab switching."""
-        count = "1 row" if len(rows) == 1 else f"{len(rows)} rows"
-        self.caption.setText(f"{title or 'All planned observations'} · {count}")
-        self.all_rows.setEnabled(bool(title))
-        previous = self._current()
-        self.model.display(rows, feature, field)
-        fm = self.table.fontMetrics()
+        """Start a new scope with all observations and one shared set of units."""
+        previous = self.current()
+        self._planned = rows
+        self._feature = feature
+        self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.model.display(rows, field, definitions)
+        self.grid.display((), set(), feature, None)
+        self.choices[feature].setChecked(True)
+        single = all(r.key.recording_id == rows[0].key.recording_id for r in rows)
+        self.table.setColumnHidden(0, single)
+        header = self.table.horizontalHeader()
+        fm = header.fontMetrics()
+        if field:
+            self.table.setColumnHidden(
+                4, all(r.unit(field) == rows[0].unit(field) for r in rows)
+            )
         for j, name in enumerate(self.model.headers):
-            width = max(fm.horizontalAdvance(name) + 22, 118 if j == 0 else 64)
-            if j == len(self.model.headers) - 1:
-                width = max(width, fm.horizontalAdvance("Unavailable") + 16)
-            self.table.setColumnWidth(j, min(165, width))
-        self.table.scrollToTop()
-        index = 0
-        if previous:
-            index = next((i for i, r in enumerate(rows) if r.key == previous.key), 0)
-        self.table.selectRow(index)
-        self._details()
+            f = self.model.feature_at(j)
+            if f is not None:
+                self.table.setColumnHidden(j, not self.choices[f].isChecked())
+                header.setSectionResizeMode(j, W.QHeaderView.ResizeMode.Stretch)
+            elif not self.table.isColumnHidden(j):
+                header.setSectionResizeMode(j, W.QHeaderView.ResizeMode.Interactive)
+                width = max(
+                    fm.horizontalAdvance(name) + 28, 100 if j in (0, 2, 4) else 66
+                )
+                self.table.setColumnWidth(j, min(150, width))
+        self._populate("", previous)
+
+    def filter_rows(self, title: str, rows: Rows) -> None:
+        """Show the exact rows behind a count, keeping the source of that count."""
+        previous = self.current()
+        self.model.show_rows(rows)
+        self._populate(title, previous)
+
+    def _restore(self) -> None:
+        self.filter_rows("", self._planned)
+
+    def _populate(self, title: str, previous: ResultRow | None) -> None:
+        rows = self.model.rows
+        self._series = window_order(self._planned, rows)
+        with QSignalBlocker(self.recording):
+            self.recording.clear()
+            self.recording.addItems(list(self._series))
+        self.recording.setEnabled(len(self._series) > 1)
+        count = "1 row" if len(rows) == 1 else f"{len(rows)} rows"
+        self.all_rows.setEnabled(bool(title))
+        if not title:
+            title = (
+                next(iter(self._series)) if len(self._series) == 1 else "All recordings"
+            )
+            self.all_rows.hide()
+            field = self.model.field
+            if field and self.table.isColumnHidden(4):
+                title += f" · {field} {rows[0].unit(field) or '—'}"
+        else:
+            self.all_rows.show()
+        self.caption.setText(f"{title} · {count}")
+        row = next((r for r in rows if previous and r.key == previous.key), rows[0])
+        self._select(row)
+        self._draw()
+
+    def _toggle(self, feature: Feature, checked: bool) -> None:
+        active = [f for f, a in self.choices.items() if a.isChecked()]
+        for f, choice in self.choices.items():
+            choice.setEnabled(len(active) > 1 or f not in active)
+        if not self._planned:
+            return
+        column = self.model.column(feature)
+        if not checked and self.sort.sortColumn() == column:
+            self.table.horizontalHeader().setSortIndicator(
+                -1, Qt.SortOrder.AscendingOrder
+            )
+        if not checked and feature == self._feature:
+            self.focus_feature.emit(active[0])
+        self.table.setColumnHidden(column, not checked)
+
+    def focus(self, feature: Feature) -> None:
+        """Inspect another quantity without losing the selected count or row."""
+        self._feature = feature
+        self.choices[feature].setChecked(True)
+        if row := self.current():
+            self._select(row)
+        self._draw()
+
+    def _open_counts(self, column: int) -> None:
+        if feature := self.model.feature_at(column):
+            self.show_counts.emit(feature)
+
+    def _show_bars(self, enabled: bool) -> None:
+        self._bars.enabled = enabled
+        self.table.viewport().update()
+
+    def _switch(self) -> None:
+        plotting = self.views.currentIndex() == 1
+        self.plot.setVisible(plotting)
+        self.plot_options.setVisible(plotting)
+        self.table.setVisible(not plotting)
+        self.columns.setVisible(not plotting)
+        self.bars.setVisible(not plotting)
+        if plotting:
+            self._draw()
+        else:
+            self.table.scrollTo(self.table.currentIndex())
+
+    def _draw(self) -> None:
+        row = self.current()
+        if self.views.currentIndex() != 1 or row is None:
+            return
+        name = row.key.recording_id
+        with QSignalBlocker(self.recording):
+            self.recording.setCurrentText(name)
+        self.recording.setToolTip(name)
+        feature = self._feature
+        limits = self.model.limits[feature]
+        heading = self.model.headers[self.model.column(feature)]
+        bounds = "No values"
+        if limits is not None:
+            low, high = limits
+            bounds = f"{low:.6g} to {high:.6g}" if low != high else f"{low:.6g} only"
+        self.scale.setText(f"{heading} · {bounds} · Same scale for every ROI")
+        series = self._series[name]
+        self.grid.display(series, {r.key for r in self.model.rows}, feature, limits)
+        for i, items in enumerate(series):
+            if items[0].key.roi_id == row.key.roi_id:
+                self.plot.setCurrentIndex(self.grid.index(i, items.index(row)))
+                break
+
+    def _change_recording(self) -> None:
+        if name := self.recording.currentText():
+            self._select(next(r for r in self.model.rows if r.key.recording_id == name))
+            self._draw()
+
+    def _point(self, index: QModelIndex) -> None:
+        if row := self.grid.observation(index):
+            self._select(row)
+
+    def _select(self, row: ResultRow) -> None:
+        index = self.model.index(
+            self.model.rows.index(row), self.model.column(self._feature)
+        )
+        self.table.setCurrentIndex(self.sort.mapFromSource(index))
+        self._describe(row)
+
+    def _cell(self, index: QModelIndex) -> None:
+        if not index.isValid():
+            return
+        feature = self.model.feature_at(index.column())
+        if feature is not None and feature != self._feature:
+            self.focus_feature.emit(feature)
+        elif row := self.current():
+            self._describe(row)
 
     def _keep_selection(self) -> None:
-        # As in Cohort, Ctrl-click must not leave a hidden action target.
-        index = self.table.currentIndex()
-        if index.isValid() and not self.table.selectionModel().hasSelection():
-            self.table.selectRow(index.row())
+        # Ctrl-click must not leave a hidden action target.
+        for view in (self.table, self.plot):
+            index = view.currentIndex()
+            if index.isValid() and not view.selectionModel().hasSelection():
+                if view is self.table:
+                    view.selectRow(index.row())
+                else:
+                    view.setCurrentIndex(index)
 
-    def _current(self) -> ResultRow | None:
-        index = self.table.currentIndex()
+    def current(self) -> ResultRow | None:
+        """Resolve the selected observation through the table sort."""
+        index = self.sort.mapToSource(self.table.currentIndex())
         return self.model.rows[index.row()] if index.isValid() else None
 
     def _inspect(self) -> None:
-        if row := self._current():
+        if row := self.current():
             self.inspect.emit(row.key)
 
-    def _details(self) -> None:
-        row = self._current()
-        self.show_trace.setEnabled(row is not None)
-        if row is None:
-            self.detail.clear()
-            return
-        key = row.key
-        target = f"{key.recording_id} · {key.window_id} · ROI {key.roi_id}"
-        if row.parent is not None:
-            target += f" · Parent {row.parent}"
-        feature = self.model.feature
-        message = f"{target} · {key.readout} · {_explanation(row, feature)}"
-        if measured := row.measurement:
-            selected = (
-                f"{measured.selected} of {measured.usable} usable samples selected"
-            )
-            if isinstance(feature, SampleFeature):
-                message += "\n" + sample_details(
-                    measured.samples, measured.raw_unit, measured.unit
-                )
-                segments = "segment" if measured.segments == 1 else "segments"
-                message += f"\n{measured.segments} {segments} · {selected} for timing"
-                message += (
-                    f"    Baseline fit · {_status(measured.samples.baseline_status)}"
-                )
-                if measured.baseline != measured.samples.corrected_status:
-                    message += f"    Processing · {_status(measured.baseline)}"
-            else:
-                duration = (
-                    f"{_value(measured.observed_s)} s observed"
-                    if measured.observed_s is not None
-                    else "Observed duration unavailable"
-                )
-                message += (
-                    f"\n{selected} · {measured.excluded} excluded · {duration}"
-                    f"\nBaseline · {_status(measured.baseline)}"
-                    f"    Reference spectrum · {_status(measured.spectrum)}"
-                )
-        self.detail.setPlainText(message)
+    def _describe(self, row: ResultRow) -> None:
+        self.show_trace.setEnabled(True)
+        self.detail.setPlainText(_details(row, self._feature, self.model.field))
         self.detail.setToolTip(f"Settings ID · {row.settings_id}")

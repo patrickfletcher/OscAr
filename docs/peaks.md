@@ -24,7 +24,7 @@ above the traces too.
 | Preview project settings | **Measurement settings…** beside the tabs, or **Settings…** on a single file |
 | Choose which points to show | **Point types…** on the toolbar or under **Settings** |
 | Check when the plateau detector classified the signal as high or low | **View → Plateau states** |
-| [Check level, spread or timing](#check-a-saved-feature) in a saved project | **Diagnostics** and **Features** |
+| [Check level, spread or timing](#check-a-saved-feature) in a saved project | **Features** and **Diagnostics** |
 | Open, save or export | **File** |
 
 Each readout starts with its own plots. The upper plot shows the recorded samples.
@@ -413,21 +413,34 @@ Save the project. One recording is enough. You can leave the condition and recor
 Both views hide results during a settings preview or while you have unsaved edits.
 Cancel the preview, undo the edits or save the changes to see results again.
 
-1. Open **Diagnostics**. Choose a **Readout** and a **Feature**.
+1. Open **Features**. Choose a **Readout**.
    If your project has child ROIs, choose which level to inspect.
-2. Compare **Planned** with the next four counts for a condition.
+2. In **Values**, use **Columns** to choose the features to show.
+   Each row represents one recording, window and ROI for the selected readout.
+   Select a column name to sort. Missing values stay at the bottom.
+3. Select a value. **Inspect** names the feature explained below the table.
+   A dash means the calculation yielded no value. A zero is a measurement.
+4. Choose **Window order**. Find the same observation in the highlighted cell.
+   Choose another recording if needed. Each row follows one ROI across successive windows.
+5. Select a point or a missing value. Choose **Show trace** to open that window and ROI.
+   Return to **Features** to resume at the same observation.
+
+**Show bars** starts each bar at zero. Each column uses its own scale across all planned observations.
+In **Window order**, all ROIs use the same scale for the selected feature.
+The horizontal spacing represents window order. The time between windows can vary.
+Lines break at missing values, exclusions and windows outside the selected count.
+
+### Follow a count
+
+1. In **Values**, select the available count below a column name.
+   You can also choose **Show counts** for the feature in **Inspect**.
+2. In **Diagnostics**, compare **Planned** with the next four counts for a condition.
    These four counts add up to the planned observations.
-3. Select an underlined count to open those rows in **Features**.
-   Each row identifies one recording, window and ROI for the chosen readout.
-4. Select a row. Read its explanation below the table.
-   Choose **Show trace** to open that window and ROI.
-   Hover over the summary below the plots to check the values.
-5. Return to **Features** to resume at the same row.
-   Choose **All rows** to clear the filter.
-   Changing **Feature** also clears the filter and keeps the observation selected.
+3. Select an underlined count to see the contributing rows in **Features**.
+   The caption names the count. The column headings still count all planned observations for the readout and ROI level.
+4. Inspect another feature on the same rows. Choose **All rows** to clear the filter.
 
 The explorer hides while you inspect saved results. **Traces** and **Cohort** restore your explorer setting.
-The last column describes the selected feature. A dash in a value column means that value is missing.
 
 | Count | Meaning |
 | --- | --- |
@@ -436,34 +449,35 @@ The last column describes the selected feature. A dash in a value column means t
 | Unavailable | The calculation ran but yielded no value for the selected feature. Check the reason below the table. |
 | Available | The observation has a value for this feature. A measured zero counts. |
 
-Hover over **Feature** to find the export column. Hover over the saved revision to see the settings ID.
+Hover over **Inspect** or **Feature** to find the export column. Hover over the saved revision to see the settings ID.
 Filtering these views leaves the [project export](#read-the-tables) complete.
 
 ### Compare level and variation
 
-Choose **Raw mean** or **Corrected spread · P95 - P5**. Both choices show the same two values side by side.
+In **Values**, show **Raw mean** and **Spread** side by side.
 Check the units in each heading. The unit `1` denotes a dimensionless value, such as fractional change.
 
 | Value | Samples used |
 | --- | --- |
-| **Raw mean** | **Observed** counts finite raw samples outside exclusions. Each sample has equal weight. |
-| **Spread** | **Usable** counts corrected samples across all segments before segment selection or detector smoothing. Spread is the 95th percentile minus the 5th percentile. |
+| **Raw mean** | Observed samples are finite raw samples outside exclusions. Each sample has equal weight. |
+| **Spread** | Usable samples include corrected values across all segments before segment selection or detector smoothing. Spread is the 95th percentile minus the 5th percentile. |
 
 For example, a raw trace of zeros has a mean of zero.
 A fitted baseline of zero prevents fractional correction. The spread is then unavailable.
-Switch **Feature** to see how the same row contributes to each count.
+Select each value to check its support.
 
 A brief pulse can leave both percentiles equal. If spread is zero, check **Signal range** below the table.
 A positive range means the corrected signal varied. Open the trace to see when.
 
 ### Check crossing intervals across recordings
 
-Choose **Peak · mean crossing interval** or **Plateau · mean crossing interval**.
-**Mean (s)** gives the mean in seconds when the detector measured at least one interval.
-The details show sample counts, observed duration, baseline status and reference spectrum status.
+Select **Peak interval** or **Plateau interval** in **Values**.
+Both columns give mean crossing intervals in seconds when the detector measured at least one interval.
+The details show complete cycles, intervals, longest run, sample counts, observed duration, baseline status and reference spectrum status.
 A successful spectrum calculation alone says nothing about the number of crossing intervals.
 
-**Meet minimum** counts available means whose longest run reaches the displayed number of consecutive intervals.
+An asterisk marks a mean below the minimum run of consecutive intervals.
+In **Diagnostics**, **Meet minimum** counts available means whose longest run reaches that minimum.
 For example, one interval of 120 s gives a mean of 120 s.
 It falls below the default minimum of two consecutive intervals.
 The value remains in the table and export. The minimum alone cannot establish an oscillation.

@@ -11,10 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
-- Inspect [raw mean, corrected spread and mean crossing intervals](docs/peaks.md#check-a-saved-feature)
-  in saved projects. Follow each **Diagnostics** count to its rows in **Features**
-  and open a trace. Switch features to check the same observation.
-  The interval minimum applies only to timing.
+- Compare [raw mean, corrected spread and mean crossing intervals](docs/peaks.md#check-a-saved-feature)
+  in saved projects. Choose and sort columns in **Values** or follow each
+  ROI in **Window order**. Follow a **Diagnostics** count to its contributing
+  observations and traces. Inspect other features on those same rows.
 
 - Choose **File → Include Excel feature workbook** to add
   [`features.xlsx`](docs/peaks.md#read-the-tables) to an export.

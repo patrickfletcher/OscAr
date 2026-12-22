@@ -6,6 +6,7 @@ from PySide6.QtCore import QObject, QSignalBlocker, Qt
 from oscarkit import Draft, column_catalog
 
 from .diagnostics_view import DiagnosticsView
+from .feature_table import LABELS
 from .feature_view import FeatureView
 from .preferences import readout_names
 from .results_jobs import SavedResults
@@ -40,13 +41,14 @@ class ResultsBrowser(QObject):
         self.diagnostics = DiagnosticsView()
         self.features = FeatureView()
         self.diagnostics.inspect.connect(self._filter)
-        self.features.clear_filter.connect(self._clear_filter)
+        self.features.focus_feature.connect(self._focus)
+        self.features.show_counts.connect(self._counts)
         self._pages: dict[W.QWidget, W.QVBoxLayout] = {}
         self.diagnostics_page = W.QWidget()
         self.features_page = W.QWidget()
         for page, widget, title in (
-            (self.diagnostics_page, self.diagnostics, "Diagnostics"),
             (self.features_page, self.features, "Features"),
+            (self.diagnostics_page, self.diagnostics, "Diagnostics"),
         ):
             layout = W.QVBoxLayout(page)
             layout.setContentsMargins(6, 6, 6, 4)
@@ -63,6 +65,7 @@ class ResultsBrowser(QObject):
         header.addLayout(options)
         self.readout = W.QComboBox()
         self.feature = W.QComboBox()
+        self.feature_label = W.QLabel("Feature")
         for _, title, column in _FEATURES:
             self.feature.addItem(title, column)
         self.level = W.QComboBox()
@@ -77,10 +80,15 @@ class ResultsBrowser(QObject):
                 W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
             box.setMinimumContentsLength(6)
-            if box is not self.level:
+            if box is self.feature:
+                options.addWidget(self.feature_label)
+            elif box is not self.level:
                 options.addWidget(W.QLabel(label))
             options.addWidget(box, 2 if box is self.feature else 1)
             box.currentIndexChanged.connect(self._display)
+        self.counts = W.QPushButton("Show counts")
+        self.counts.clicked.connect(self._inspect_focus)
+        options.addWidget(self.counts)
         self.message = W.QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setWordWrap(True)
@@ -89,8 +97,7 @@ class ResultsBrowser(QObject):
         self._field: str | None = None
         self._preview = False
         self._shown: tuple[Scope, Feature, str | None] | None = None
-        self._rows: Rows = ()
-        self._description = ""
+        self._definitions: dict[Feature, str] = {}
 
     @property
     def active(self) -> bool:
@@ -105,6 +112,7 @@ class ResultsBrowser(QObject):
     def reset(self) -> None:
         """Forget the previous project's rows, selections and background work."""
         self._clear_revision()
+        self.features.reset()
         self._draft = None
         self._field = None
         with QSignalBlocker(self.feature):
@@ -119,7 +127,7 @@ class ResultsBrowser(QObject):
     def _clear_revision(self, revision: str | None = None) -> None:
         self.worker.reset(revision)
         self._shown = None
-        self._rows = ()
+        self._definitions.clear()
         self.diagnostics.clear()
         self.features.clear()
 
@@ -151,12 +159,16 @@ class ResultsBrowser(QObject):
             if self.header.parentWidget() is not page:
                 self._pages[page].insertWidget(0, self.header)
                 self.header.show()
+            values = page is self.features_page
+            self.feature_label.setText("Inspect" if values else "Feature")
+            self.counts.setVisible(values)
             self._display()
 
     def _notice(self, text: str) -> None:
         self.message.setText(text)
         self.message.setToolTip("")
         self.feature.setToolTip("")
+        self.counts.setEnabled(False)
         self.features.hide()
         self.diagnostics.hide()
         self.header.setSizePolicy(
@@ -191,7 +203,7 @@ class ResultsBrowser(QObject):
         scope = Scope(
             readout=self.readout.currentData(), children=self.level.currentIndex() == 1
         )
-        feature, _, name = _FEATURES[self.feature.currentIndex()]
+        feature = _FEATURES[self.feature.currentIndex()][0]
         rows = self.worker.request(draft, scope)
         if rows is None:
             self._notice("Measuring saved observations…")
@@ -202,22 +214,31 @@ class ResultsBrowser(QObject):
         choice = (scope, feature, self._field)
         settings = draft.settings_for(scope.readout)
         if choice != self._shown:
+            previous = self._shown
             self._shown = choice
-            self._rows = rows
             self.diagnostics.display(rows, feature, self._field)
-            self.features.display(rows, feature, self._field, "")
-            # Derive the field description from the same catalog as the CSV dictionary.
-            columns = column_catalog(
-                (settings,), draft.metadata_fields, project=True, spectra=False
-            )
-            column = next(c for c in columns["features"] if c.name == name)
-            self._description = f"{name}\n{column.definition}"
-        self.feature.setToolTip(self._description)
+            if previous and previous[0] == scope and previous[2] == self._field:
+                self.features.focus(feature)
+            else:
+                columns = column_catalog(
+                    (settings,), draft.metadata_fields, project=True, spectra=False
+                )
+                definitions = {c.name: c.definition for c in columns["features"]}
+                self._definitions = {
+                    f: f"{name}\n{definitions[name]}" for f, _, name in _FEATURES
+                }
+                self.features.display(rows, feature, self._field, self._definitions)
+        self.feature.setToolTip(self._definitions[feature])
+        self.counts.setEnabled(True)
+        self.counts.setToolTip(f"Check availability and support for {LABELS[feature]}")
         message = (
             f"Saved revision {str(draft.base_revision)[:10]} · "
             f"{len(rows)} planned observation{'s' if len(rows) != 1 else ''}"
         )
-        if isinstance(feature, Detector):
+        if self.tabs.currentWidget() is self.features_page:
+            minimum = settings.support.minimum_intervals
+            message += f" · — Unavailable · * Below minimum run of {minimum}"
+        elif isinstance(feature, Detector):
             minimum = settings.support.minimum_intervals
             intervals = "interval" if minimum == 1 else "intervals"
             message += f" · Minimum {minimum} consecutive {intervals}"
@@ -235,8 +256,17 @@ class ResultsBrowser(QObject):
 
     def _filter(self, title: str, rows: Rows) -> None:
         if self._shown is not None:
-            self.features.display(rows, self._shown[1], self._field, title)
+            self.features.filter_rows(f"{LABELS[self._shown[1]]} · {title}", rows)
             self.tabs.setCurrentWidget(self.features_page)
 
-    def _clear_filter(self) -> None:
-        self._filter("", self._rows)
+    def _focus(self, feature: Feature) -> None:
+        self.feature.setCurrentIndex(
+            next(i for i, (f, _, _) in enumerate(_FEATURES) if f == feature)
+        )
+
+    def _counts(self, feature: Feature) -> None:
+        self._focus(feature)
+        self._inspect_focus()
+
+    def _inspect_focus(self) -> None:
+        self.tabs.setCurrentWidget(self.diagnostics_page)

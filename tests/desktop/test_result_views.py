@@ -14,7 +14,13 @@ import pytest
 from tests.desktop.traces import create_feature_project, create_segment_project
 
 from oscarkit import Draft, Project
-from oscarkit.desktop.results_model import ResultRow, Scope, observations
+from oscarkit.desktop.results_model import (
+    Detector,
+    ResultRow,
+    SampleFeature,
+    Scope,
+    observations,
+)
 
 if TYPE_CHECKING:
     from oscarkit.desktop import Inspector
@@ -79,17 +85,13 @@ def test_feature_change_keeps_the_observation_and_recounts(
     assert model.rowCount() == 1
     assert model.headers[4:8] == (
         "Raw mean (counts)",
-        "Observed",
         "Spread (1)",
-        "Usable",
+        "Peak interval (s)",
+        "Plateau interval (s)",
     )
-    assert [model.index(0, j).data() for j in range(4, 9)] == [
-        "0",
-        "240",
-        "—",
-        "0",
-        "Unavailable",
-    ]
+    assert [model.index(0, j).data() for j in range(4, 8)] == ["0", "—", "—", "—"]
+    assert "240 observed" in features.detail.toPlainText()
+    assert "0 of 0 usable samples" in features.detail.toPlainText()
     assert "divisor is zero" in features.detail.toPlainText()
     key = model.rows[0].key
     features.show_trace.click()
@@ -106,11 +108,15 @@ def test_feature_change_keeps_the_observation_and_recounts(
     choice.setCurrentIndex(choice.findData("raw_mean"))
     assert not browser.worker.busy
     assert counts.groups[0].counts[4].value == 8
+    # Inspect the raw value without silently changing the spread count.
+    assert model.rowCount() == 1
+    assert "Spread · A · Unavailable" in features.caption.text()
+    features.all_rows.click()
     assert model.rowCount() == 12
     assert not features.all_rows.isEnabled()
     selected = features.table.currentIndex().row()
     assert model.rows[selected].key == key
-    assert model.index(selected, 8).data() == "Available"
+    assert "Raw mean · Available" in features.detail.toPlainText()
     assert "divisor is zero" in features.detail.toPlainText()
 
     # The brief pulse has a zero spread, a positive range and one cycle.
@@ -121,8 +127,8 @@ def test_feature_change_keeps_the_observation_and_recounts(
     )
     features.table.selectRow(index)
     choice.setCurrentIndex(choice.findData("spread_p95_p5"))
-    assert model.index(index, 6).data() == "0"
-    assert model.index(index, 8).data() == "Available"
+    assert model.index(index, 5).data() == "0"
+    assert "Spread · Available" in features.detail.toPlainText()
     assert "Signal range (1) · 1.34454" in features.detail.toPlainText()
     choice.setCurrentIndex(choice.findData("peak_crossing_to_crossing_mean_s"))
     assert "need two adjacent cycles" in features.detail.toPlainText()
@@ -176,7 +182,11 @@ def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     )
     assert viewer.tabs.currentWidget() is browser.features_page
     assert features.model.rowCount() == 1
-    assert features.model.index(0, 4).data() == "120"
+    assert (
+        features.model.index(0, features.model.column(Detector.PLATEAU)).data()
+        == "120 *"
+    )
+    assert "Intervals · 1" in features.detail.toPlainText()
     assert "Below minimum" in features.detail.toPlainText()
     assert "546 s observed" in features.detail.toPlainText()
     assert "Reference spectrum" in features.detail.toPlainText()
@@ -210,6 +220,96 @@ def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     viewer.tabs.setCurrentWidget(browser.features_page)
     assert features.table.currentIndex().row() == 1
     assert not model.draft.dirty
+
+
+def test_sort_plot_and_inspect_the_same_observation(
+    viewer: Inspector, tmp_path: Path
+) -> None:
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    project = create_feature_project(tmp_path / "switches")
+    assert viewer.open_project(project.path)
+    browser = viewer.results
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    wait_until(lambda: not browser.worker.busy)
+    f = browser.features
+    header = f.table.horizontalHeader()
+    level = f.model.column(SampleFeature.RAW_MEAN)
+    assert f.model.counts == {
+        SampleFeature.RAW_MEAN: 11,
+        SampleFeature.SPREAD: 10,
+        Detector.PEAK: 8,
+        Detector.PLATEAU: 8,
+    }
+    # The zero mean and the interrupted window are the two extremes.
+    # Sorting must put the excluded observation last in either direction.
+    for direction, first in (
+        (Qt.SortOrder.AscendingOrder, "0"),
+        (Qt.SortOrder.DescendingOrder, f"{(120 * 3 + 119 * 10) / 239:.6g}"),
+    ):
+        x = header.sectionViewportPosition(level) + header.sectionSize(level) // 2
+        QTest.mouseClick(
+            header.viewport(),
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            QPoint(x, header.height() // 4),
+        )
+        assert f.sort.sortColumn() == level
+        assert f.sort.sortOrder() == direction
+        assert f.sort.index(0, level).data() == first
+        assert f.sort.index(11, level).data() == "Excluded"
+    f.choices[Detector.PLATEAU].trigger()
+    assert f.table.isColumnHidden(f.model.column(Detector.PLATEAU))
+    f.views.setCurrentIndex(1)
+    grid = f.grid
+    assert (grid.rowCount(), grid.columnCount()) == (4, 3)
+    # First ROI slows from a 10 s to a 20 s sine. The return to A is flat.
+    assert [grid.height_fraction(0, j) for j in range(2)] == pytest.approx([0, 1])
+    assert grid.height_fraction(0, 2) is None
+    # A repeated A surrounds an exclusion, so the endpoints stay separate.
+    assert [grid.index(2, j).data() for j in range(3)] == ["20", "Excluded", "20"]
+    assert grid.height_fraction(2, 1) is None
+    QTest.mouseClick(
+        f.plot.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        f.plot.visualRect(grid.index(3, 1)).center(),
+    )
+    assert "need two adjacent cycles" in f.detail.toPlainText()
+    f.show_trace.click()
+    assert viewer.result is not None
+    key = viewer.result.observation.key
+    assert (key.window_id, key.roi_id) == ("W2", "R4")
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    assert f.plot.currentIndex() == grid.index(3, 1)
+    f.views.setCurrentIndex(0)
+    assert f.sort.sortColumn() == level
+    assert f.current() == f.model.rows[7]
+    # The availability line opens the whole spread denominator.
+    spread = f.model.column(SampleFeature.SPREAD)
+    x = header.sectionViewportPosition(spread) + header.sectionSize(spread) // 2
+    QTest.mouseClick(
+        header.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(x, 3 * header.height() // 4),
+    )
+    assert viewer.tabs.currentWidget() is browser.diagnostics_page
+    assert browser.feature.currentData() == "spread_p95_p5"
+    assert f.sort.sortColumn() == level
+    browser.diagnostics.table.cellClicked.emit(0, 5)
+    assert f.model.rowCount() == 7
+    assert f.model.planned == 12
+    f.views.setCurrentIndex(1)
+    # The A count omits all B windows. Plotting must keep that slot empty.
+    assert grid.columnCount() == 3
+    assert grid.index(0, 1).data() == "Outside count"
+    assert grid.height_fraction(0, 1) is None
+    assert grid.height_fraction(0, 2) == 0
+    f.all_rows.click()
+    assert grid.height_fraction(0, 1) is not None
+    assert not browser.worker.busy
 
 
 def test_preview_undo_save_and_reopen(viewer: Inspector, tmp_path: Path) -> None:

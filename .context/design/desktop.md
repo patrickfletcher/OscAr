@@ -30,8 +30,8 @@ sampling interval when a file's time steps have no single most common value.
 [Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and compares condition counts by recording field or protocol in the current draft.
-[Diagnostics and Features](#project-views) link saved values to their
-support, contributing observations and traces.
+[Features and Diagnostics](#project-views) link a sortable table and
+plots in window order to the contributing observations and traces.
 [Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
 recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
@@ -385,16 +385,20 @@ The [export](architecture.md#exports) reads the saved project independently.
 ### Choosing features and diagnostics
 
 **Working trial.** [Compare saved features](../../tests/desktop/README.md#compare-saved-features)
-with one selector shared by **Diagnostics** and **Features**. The [design
-alternatives](feature-scope.md#which-design-to-try) remain open for evaluation.
+in [Values and Window order](../../docs/peaks.md#check-a-saved-feature).
+The visible columns, focused feature and selected observation have separate roles.
 
-- Count the selected feature. Name it above the counts. Show level and
-  variation on the same **Features** row with separate units and reasons.
-  For timing, show the chosen detector's mean crossing interval, cycle
-  and interval counts, longest run and minimum flag.
-- When the feature changes, clear the previous count filter. Keep the
-  observation selected by key where possible. Let the researcher follow
-  the new count to a row, **Show trace**, then return to that row.
+- Sort the original numbers in **Values**. Keep the availability count and
+  bar scale for each column based on the full readout and ROI level.
+  Put sample counts, cycles, intervals, longest run and reasons in the details.
+- Keep window positions from `Draft.planned()` before sorting or filtering.
+  [Window order](../../src/oscarkit/desktop/window_order.py) draws one
+  recording at a time. Each ROI keeps its own row on the same feature scale.
+  Omitted windows retain their positions so lines never cross a missing value.
+- Keep the source count in the caption while inspecting another feature.
+  Clear it on **All rows**, a change of readout, ROI level or biological
+  unit field, or a new revision. Resolve the same observation by key across
+  sorting, a visit to **Traces** and a change of view.
 - Keep the planned count split into excluded, failed, unavailable and
   available for the selected feature. A returned zero is available. A
   support flag qualifies a value. A spectrum status alone cannot rule
@@ -433,8 +437,8 @@ On 22 December 2026 the [short-window check](../../tests/desktop/test_results.py
 found the expected mean peak crossing interval of 2 s in each of three
 observations across two recordings despite unavailable spectra.
 The exported observation keys matched the count.
-The [project views trial](../roadmap.md#project-views) will test how to
-show these groups alongside the existing feature counts.
+The [next trial](../roadmap.md#project-views) considers showing these
+shared counts in **Diagnostics** alongside feature availability.
 
 Keep display choices independent of measurement settings and
 [export](architecture.md#exports). Export every planned observation even
@@ -442,12 +446,11 @@ when the table is filtered. A smaller table for a named task would be
 additional and explicit, with keys, metadata, units, settings identity,
 revision, exclusions, support and reasons.
 
-**Plots to try after several groups.** Start with individual values in
-[exposure order](feature-scope.md#which-observations-support-a-contrast).
-Break lines at missing values. For a scatter plot across readouts,
-match recording, ROI and window, check overlapping
-support and count missing pairs. Keep the [biological unit](workflow.md#cohort-results-and-models)
-visible. Follow each point to the same observation and trace as a table row.
+**Relationship view, proposed.** Try [two features from one observation](feature-scope.md#which-design-to-try)
+first. A later scatter plot across readouts would
+need to match recording, ROI and window, check overlapping support and
+count missing pairs. Keep the [biological unit](workflow.md#cohort-results-and-models)
+visible when known.
 
 ### Optional ROI map
 

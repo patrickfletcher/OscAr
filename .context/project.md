@@ -56,7 +56,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   [plateau states](../docs/peaks.md#inspect-plateau-states) on each readout.
   Check the [cohort](../docs/import.md#check-a-cohort) by recording and condition.
   [Compare groups](../docs/import.md#compare-groups) by protocol or recording metadata.
-  [Inspect saved level, variation and timing](../docs/peaks.md#check-a-saved-feature).
+  [Compare saved level, variation and timing](../docs/peaks.md#check-a-saved-feature)
+  in a sortable table or in window order.
   Follow a count to its feature rows and their traces.
   Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
@@ -86,11 +87,11 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Try the [saved feature workflow](../tests/desktop/README.md#compare-saved-features).
-Check whether a researcher can explain the different counts and recover
-one switch. The [desktop model](design/desktop.md#choosing-features-and-diagnostics)
-can now locate recurring problems across recordings. Use the trial to decide
-how to present those counts in [Diagnostics](roadmap.md#project-views).
+**Next task**: Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
+to judge whether **Values** and **Window order** make the contributing
+ROIs clear at each switch. Decide which [shared diagnostics](roadmap.md#project-views)
+and [additional comparisons](design/feature-scope.md#which-design-to-try)
+would resolve a remaining difficulty.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

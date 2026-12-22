@@ -23,14 +23,15 @@ Use the inputs a question needs to decide where it belongs.
 | Task | Shortest useful route | Where to stop |
 | --- | --- | --- |
 | Inspect a recording | Open **Traces** without setting up a cohort. Check the clock, readouts and protocol. Trim a window across ROIs. Inspect the processing, events, states or spectrum on the samples used. | Explain one value from its trace and recover the same samples after saving. |
-| Check a saved result | Use **Cohort** to check the design. Follow a **Diagnostics** count through **Features** to the trace. Switch between level, variation and timing. | Explain a measured zero, an unavailable value and an exclusion. Return to the same row. |
+| Explore saved results | Start with **Features**. Compare related values across windows. Select a value to see its support or follow its count to **Diagnostics**. | Spot a change, explain a measured zero and recover a missing value's reason without losing the comparison. |
+| Investigate a count | Start with **Diagnostics**. Follow a count to its recordings, observations and traces. | Identify what contributed, including exclusions. Return to the same rows. |
 | Hand off a comparison | Start from the saved [inventory and feature rows](architecture.md#exports). Identify repeated windows and the observations available for the chosen measure. | Reconstruct one named comparison outside the inspector. Account for the unmatched observations. |
 
-The first two routes [work in the inspector](desktop.md#working-now).
-Use the [manufactured project](../../tests/desktop/README.md#compare-saved-features)
-to try all three. Ask someone to find the observation that contributes a raw
-mean but no spread. Then ask which ROIs support the first switch.
-Record where they need help before adding another control.
+In the first [inspector trial](desktop.md#choosing-features-and-diagnostics),
+navigation worked. IDs and diagnostics around a single timing value made
+it hard to scan for results. Try the [two routes](#which-design-to-try)
+through saved results independently. Keep **Traces** as the entry for one
+recording. **Cohort** can check the design whenever that matters.
 
 **Where to stop adding views.** Once those tasks and the remaining
 [desktop checks](../roadmap.md#project-views) work, proceed to the
@@ -60,33 +61,105 @@ These are candidates for display. The [method contract](methods.md#availability-
 defines what can be measured. A window chosen to represent sustained activity
 can still contain drift, a transient or a break.
 
-**Which group would earn a shortcut next?** Try cycle amplitude for repeated
-comparisons of detected pulses. Try occupancy first to distinguish brief
-from sustained high states. In a manufactured example, two waveforms have
-the same 20 s mean peak crossing interval and mean peak amplitude of
-2 arbitrary units (a.u.). Their high-state occupancies are about 26% and
-75%. Ask which distinction matters before building either view. Detailed
-shape measures remain available in the [export](architecture.md#exports).
+**Try editable starting sets.** Offer a question, preview each feature's
+source and available count, then let the researcher add or remove values.
+Allow overlap. A crossing interval helps answer both a timing question
+and a detector comparison. Adding a column should leave existing values
+and their denominators intact.
+
+| Starting set | Show together | What the combination reveals |
+| --- | --- | --- |
+| Level and variation | Raw mean, corrected window spread and signal range | A sustained shift can change the raw mean. A brief excursion can change the range while leaving the spread at zero. |
+| Pulse size and timing | Mean peak amplitude and mean peak crossing interval. Offer high-state occupancy alongside them. | One complete cycle can supply amplitude alone. Occupancy adds a different question about time in known states. |
+| Compare detectors | Peak and plateau mean crossing intervals | Select either value to inspect its own crossing direction, intervals and run length. |
+| Window and reference | Window and reference spreads, then reference root-mean-square variation | A gap can put most of the variation outside the reference segment. Try total power alongside these only with the [spectrum checks](#what-to-check-before-comparing-spectra). |
+
+In a manufactured sequence of 240 samples at 1 s intervals, switch between
+1 and 3 arbitrary units (a.u.) every cycle of 20 s. Use five high samples
+starting 3 s into each cycle, then invert the waveform. Mean peak amplitude stays at
+2 a.u. and mean peak crossing interval at 20 s. High-state occupancy changes
+from about 26% to 75%. A plot of amplitude against interval hides this
+difference. Following one ROI across windows makes it visible.
 
 ## Which design to try
 
 | Choice | Benefit | Cost or reason to reconsider |
 | --- | --- | --- |
-| Browse all export columns | Finds a known field quickly | The value and its evidence can scroll apart. Use the data dictionary for lookup. |
-| Choose every column individually | Suits recurring specialist comparisons | Requires setup. Units or missing-value reasons are easy to hide. Revisit when users repeatedly combine the same fields. |
-| **Show a few related values together** | Keeps level and variation in view. Selecting one determines which observations to count. | People may assume both share support. If the raw zero beside an unavailable spread confuses the count, try moving the second value into the row details. |
+| One feature surrounded by support and IDs | Explains one count well | The first timing table required switching views to compare timing with level. Keep the detail available for the selected value. |
+| Separate tables and plots | Each can fill a small screen | Independent choices of rows or features can make them disagree. Try this if a linked plot leaves too little space for the values. |
+| **One Features view with optional plots** | Sort a few value columns. Compare the same observations visually. Follow a point or a cell to its trace. | A plot can hide rows. Show the counts and retain the table as a way to find every observation. |
 
-The [first trial](desktop.md#choosing-features-and-diagnostics) uses one
-selector. The existing windows and inclusion decisions serve all four choices.
-Consider a separate **mode** when the task changes what people must mark or
-save. For example, [stimulus response](#how-big-was-the-transient) needs
-two linked intervals. First check that those can coexist with the sustained
-windows on the same recording.
+The [desktop trial](desktop.md#choosing-features-and-diagnostics) separates
+**which features are visible** from **which value to explain**. It offers
+a compact table and one feature in window order. Try the latter for
+repeated exposures. If it takes too much switching to compare changes in
+two features, try one ROI with a plot for each feature.
 
-A public catalog of display groups would tie scripts to a layout while it is still changing.
-Use the existing column catalog and returned results. New calculations
-belong in the library. If a script also needs the same selection of rows,
-consider a shared selection function then.
+For a relationship between two features, use both values from the same
+observation. Show X only and Y only along their measured axes, outside the
+plot. Count neither, exclusions and failures separately. Make overlapping
+points open every contributing row. Sharing a row does not guarantee that
+the features used the same samples.
+
+In the [practice project](../../tests/desktop/README.md#compare-saved-features),
+9 of 12 observations supply mean peak amplitude. Only 8 also supply a mean
+peak crossing interval. Those 8 occupy just three visible positions.
+The **largest** mean amplitude belongs to R4 in B. Its one complete cycle
+supplies no interval. Two other measured observations supply neither value
+and one is excluded. A scatter plot alone loses the largest pulse.
+
+**Test before adding controls.** Can someone find that pulse from its
+zero spread and positive signal range, explain the missing interval
+and return to the same comparison? Can they tell
+which ROI supplies [each switch](#which-observations-support-a-contrast)?
+Try an amplitude column if locating brief excursions requires opening
+many rows. Add a relationship plot when it answers a question those
+views make hard.
+
+### What should a selection change?
+
+| Choice | What to retain |
+| --- | --- |
+| Measure | The saved revision, curation and processing settings determine the [results](architecture.md#results). Changing them requires fresh results. |
+| Explore | The question chooses initial columns. The user controls columns, axes, sort and filters. A diagnostic count narrows the view temporarily. |
+| Deliver selected features | Resolve the requested field names against the saved configuration. Keep all planned observations in the stated scope. Name any narrower row selection explicitly. |
+| Compare or model | Specify eligible rows separately for each response, including matching, exclusions and any minimum. Preserve the contributing keys and reasons for omissions with the result. |
+
+Keep the [complete export](architecture.md#exports) available to scripts.
+Keep one row per observation separate from segments, cycles, states,
+intervals and frequency bins. Joining every cycle to an observation
+before summarizing would give more weight to observations with more cycles.
+
+Try a smaller workbook alongside it. Put values and just enough identity
+to distinguish rows first. Link them by key to evidence for each field,
+observation metadata, definitions and source revision. Keep machine-readable
+field names, original units, settings identity and full precision in the
+accompanying data. A percentage can display a stored fraction.
+
+Use the configured column catalog for field names and definitions.
+Its group labels and prose cannot reliably identify all supporting
+fields. For example, a peak amplitude needs accepted cycles, while a
+mean interval also needs adjacency.
+
+**What a script could recover.** A local trial used ten fields across two
+manufactured projects. It saved the requested field names in order, the
+evidence fields for each, the readout, settings identity, revision and
+row selection. A Python script recovered the selected CSV files exactly
+from the full exports. It joined the inventory and feature rows to the
+manifest by observation key. The manifest supplied baseline processing
+status and the minimum interval count. The fit status alone misses a
+zero divisor.
+
+Try sharing that field-to-evidence mapping between the library and
+inspector before defining a new output format. Keep the editable sets
+in the interface. Reject a mismatched revision when reproducing a result.
+To reuse the same fields on another project, check them against its own
+catalog, units and settings, then record that selection separately.
+
+Keep a future [model result](workflow.md#cohort-results-and-models) linked
+to its own comparison. A plot filter cannot define that analysis. Consider
+a separate **mode** when a question changes what people must mark or save.
+[Stimulus response](#how-big-was-the-transient) needs two linked intervals.
 
 ## What to check before comparing spectra
 
