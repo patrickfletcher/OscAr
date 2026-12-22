@@ -14,6 +14,7 @@ def rename_new(source: Path, destination: Path) -> None:
             source.rename(destination)
             return
         except PermissionError as exc:
-            if os.name != "nt" or exc.winerror not in (5, 32, 33) or attempt == 5:
+            winerror = getattr(exc, "winerror", None)
+            if os.name != "nt" or winerror not in (5, 32, 33) or attempt == 5:
                 raise
             time.sleep(0.015 * 2**attempt)

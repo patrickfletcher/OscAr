@@ -88,19 +88,14 @@ def test_recording_table_shares_the_explorer_selection(
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")
     from PySide6 import QtWidgets as W
-    from PySide6.QtCore import QSettings, Qt
+    from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     from tests.desktop.traces import create_roi_workbook
 
-    from oscarkit.desktop import Inspector, display
+    from oscarkit.desktop import Inspector
     from oscarkit.desktop.model import SynchronousCompute
 
     app = W.QApplication.instance() or W.QApplication([])
-    monkeypatch.setattr(
-        display,
-        "_store",
-        lambda: QSettings(str(tmp_path / "local.ini"), QSettings.Format.IniFormat),
-    )
     view = Inspector(SynchronousCompute())
     view.show()
     monkeypatch.setattr(
@@ -146,7 +141,10 @@ def test_recording_table_shares_the_explorer_selection(
         assert model.selection.roi_id == "R3"
         assert model.selection.window_id == "w2"
         assert model.wanted() == ()
-        QTest.keyClick(table, Qt.Key.Key_Return)
+        # On macOS, Return requests editing instead of activating a row.
+        pos = table.visualRect(table.currentIndex()).center()
+        QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+        QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
         app.processEvents()
         assert view.tabs.currentIndex() == 0
         assert view.summary.isVisible()

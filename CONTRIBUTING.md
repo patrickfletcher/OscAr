@@ -24,9 +24,16 @@ changes or editing dependencies.
 | Lint, format and repository checks | `uv run pre-commit run --all-files` |
 | Build the sdist and wheel | `uv build` |
 
-The CI workflow runs the tests on Linux, Windows and macOS with each supported
-Python version. It also tests the oldest supported dependency versions and
+On pushes to `main` and on pull requests, [CI](.github/workflows/ci.yml)
+runs the full test suite on Windows, including the offscreen desktop tests.
+It uses the Python version in [`.python-version`](.python-version) and the
+dependencies in [`uv.lock`](uv.lock). Ubuntu runs the pre-commit checks and
 checks the built distributions.
+
+For a compatibility check, select **Actions → CI → Run workflow** on GitHub.
+This runs the suite with coverage on Linux, Windows and macOS with Python
+3.13 and 3.14. It also tests the oldest supported direct dependencies on
+Linux with Python 3.13.
 
 ## Tests
 

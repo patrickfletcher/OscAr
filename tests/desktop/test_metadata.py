@@ -1,7 +1,6 @@
 """Use the actual editors, save review and immutable draft on manufactured rows."""
 
 import os
-from pathlib import Path
 
 import pytest
 
@@ -9,27 +8,22 @@ from oscarkit import Project
 
 
 def test_enter_metadata_and_reuse_terms(
-    manufactured_project: Project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    manufactured_project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")
     from PySide6 import QtWidgets as W
-    from PySide6.QtCore import QSettings, Qt
+    from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
     from tests.desktop.saving import confirm_save
 
-    from oscarkit.desktop import Inspector, display
+    from oscarkit.desktop import Inspector
     from oscarkit.desktop.metadata import MetadataDialog
     from oscarkit.desktop.model import SynchronousCompute
 
     app = W.QApplication.instance() or W.QApplication([])
     assert isinstance(app, W.QApplication)
-    monkeypatch.setattr(
-        display,
-        "_store",
-        lambda: QSettings(str(tmp_path / "local.ini"), QSettings.Format.IniFormat),
-    )
     choices = W.QMessageBox.StandardButton
     replies = iter([choices.No, choices.Yes])
     monkeypatch.setattr(
@@ -39,13 +33,14 @@ def test_enter_metadata_and_reuse_terms(
     view.show()
     key = Qt.Key
 
-    def press(k: Qt.Key) -> None:
-        target = app.activePopupWidget() or app.focusWidget()
-        assert target is not None
-        QTest.keyClick(target, k)
-        app.processEvents()
-
     def edit(dialog: MetadataDialog) -> int:
+        def press(k: Qt.Key) -> None:
+            # Offscreen Qt can have no active window after a popup closes.
+            target = app.activePopupWidget() or dialog.focusWidget()
+            assert target is not None
+            QTest.keyClick(target, k)
+            app.processEvents()
+
         dialog.show()
         app.processEvents()
         table = dialog.table
@@ -73,7 +68,7 @@ def test_enter_metadata_and_reuse_terms(
         assert table.currentColumn() == 4
         table.setCurrentCell(2, 4)
         table.editItem(table.currentItem())
-        active = app.focusWidget()
+        active = dialog.focusWidget()
         assert isinstance(active, W.QLineEdit)
         QTest.keyClicks(active, "001")
         press(key.Key_Tab)

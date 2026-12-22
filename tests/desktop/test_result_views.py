@@ -21,22 +21,16 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture
-def viewer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Inspector]:
+def viewer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Inspector]:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")
     from PySide6 import QtWidgets as W
-    from PySide6.QtCore import QSettings
 
-    from oscarkit.desktop import Inspector, display
+    from oscarkit.desktop import Inspector
     from oscarkit.desktop.model import SynchronousCompute
 
     app = W.QApplication.instance() or W.QApplication([])
-    monkeypatch.setattr(
-        display,
-        "_store",
-        lambda: QSettings(str(tmp_path / "local.ini"), QSettings.Format.IniFormat),
-    )
     monkeypatch.setattr(
         W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
     )

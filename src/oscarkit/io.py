@@ -222,6 +222,11 @@ def _clock_reset(times: list[tuple[int, float]]) -> tuple[int | None, float | No
     return times[falls[-1]]
 
 
+def _valid_row_role(row: object, role: object) -> bool:
+    """Check values from mapping files before relying on the RowOptions types."""
+    return type(row) is int and row >= 1 and role in ("sample", "mark")
+
+
 def _read_rows(
     rows: Table,
     layout: _Layout,
@@ -242,10 +247,7 @@ def _read_rows(
     if any(
         rule not in {"ask", "sample", "mark"}
         for rule in (options.time_only, options.numeric_marker)
-    ) or any(
-        role not in {"sample", "mark"} or type(row) is not int or row < 1
-        for row, role in options.row_roles.items()
-    ):
+    ) or not all(_valid_row_role(row, role) for row, role in options.row_roles.items()):
         raise ReaderError("Row roles must refer to one-based source rows.")
     header = layout.header
     first = 0 if header is None else header + 1

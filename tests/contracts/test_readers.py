@@ -31,6 +31,7 @@ from oscarkit.io import (
     ReaderError,
     classify_row,
     column_mapping,
+    load_column_mapping,
     reimport_channel_keys,
 )
 from oscarkit.model import FromChannel, ReadoutSpec
@@ -531,6 +532,19 @@ def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) 
         2,
     )
     assert mapped.source.sample_rows == (2, 3, 4)
+
+
+def test_mapping_file_rejects_an_unknown_row_role(tmp_path: Path) -> None:
+    table = tmp_path / "trace.csv"
+    table.write_text("0,1\n1,2\n", encoding="utf8")
+    mapping = tmp_path / "mapping.toml"
+    mapping.write_text(
+        'header = false\ntime_column = 1\ntime_unit = "s"\n'
+        'channels.ratio.R1 = 2\nrow_roles.1 = "signal"\n',
+        encoding="utf8",
+    )
+    with pytest.raises(ReaderError, match="Row roles"):
+        read_csv(table, load_column_mapping(mapping), recording_id="trace")
 
 
 def test_row_roles_use_explicit_choice_before_sheet_conventions() -> None:

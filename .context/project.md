@@ -75,9 +75,9 @@ spectra, detector smoothing, landmark summaries, harmonic agreement and saved pr
 The full-project comparison waits for the
 [reproduction check](roadmap.md#after-the-desktop).
 
-The prototype keeps its findings. The [CI workflow](../.github/workflows/ci.yml)
-runs on pushes to `main` and on pull requests.
-Installation on a colleague's computer, macOS and Linux remain untried.
+The prototype keeps its findings. The [contributor guide](../CONTRIBUTING.md#checks)
+distinguishes automatic checks from the manual compatibility run.
+Installation on a colleague's computer and lab trials on macOS and Linux remain open.
 
 **Where the design stands**: The [architecture](design/architecture.md) is
 the target design, with each part's status. Most remaining parts are adapted
