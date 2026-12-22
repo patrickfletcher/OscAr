@@ -105,9 +105,10 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-Try a general **Diagnostics** summary across recordings. Start with
-sample support, baseline and reference spectrum status. Follow each count
-to its observations. Check a usable feature alongside an unavailable one.
+Try displaying the [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics)
+in **Diagnostics**. Follow a count to its recordings, rows and traces.
+Check whether a researcher can explain why a row with an unavailable
+spectrum can still supply a mean crossing interval.
 Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
 to check whether a researcher can identify the rows for a specific switch
 before considering comparison plots.

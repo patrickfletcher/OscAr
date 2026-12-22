@@ -1,9 +1,10 @@
 """Read-only, scalar projections of the same planned observations as export."""
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 
 from oscarkit import Draft, settings_identity
 from oscarkit.model import ObservationKey
@@ -86,7 +87,10 @@ class Measurement:
     selected: int
     excluded: int
     observed_s: float | None
+    support: Status
     baseline: Status
+    unfitted: int
+    zero_denominator: int
     spectrum: Status
 
 
@@ -193,7 +197,10 @@ def observations(draft: Draft, scope: Scope) -> Iterator[ResultRow]:
                     selected=support.n_selected,
                     excluded=support.n_excluded,
                     observed_s=support.observed_duration_s,
+                    support=support.status,
                     baseline=result.baseline.status,
+                    unfitted=result.baseline.n_unfitted,
+                    zero_denominator=result.baseline.n_zero_denominator,
                     spectrum=result.spectrum.status,
                 )
         yield ResultRow(
@@ -230,6 +237,92 @@ class Condition:
 
 def _count(rows: Rows) -> Count:
     return Count(len(rows), rows)
+
+
+type StatusCounts = Mapping[Status, Count]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Diagnostics:
+    """Count observations, including those without the selected feature.
+
+    Each status distribution partitions the measured rows. The final six
+    counts describe overlapping sets of observations with affected samples.
+    """
+
+    planned: Count
+    excluded: Count
+    failed: Count
+    measured: Count
+    raw: StatusCounts
+    baseline_fit: StatusCounts
+    baseline_processing: StatusCounts
+    corrected: StatusCounts
+    support: StatusCounts
+    spectrum: StatusCounts
+    missing_samples: Count
+    excluded_samples: Count
+    multiple_segments: Count
+    partial_selection: Count
+    unfitted_samples: Count
+    zero_denominators: Count
+
+
+def _counts[K](groups: dict[K, list[ResultRow]]) -> Mapping[K, Count]:
+    return MappingProxyType({k: _count(tuple(items)) for k, items in groups.items()})
+
+
+def by_recording(rows: Iterable[ResultRow]) -> Mapping[str, Count]:
+    """Split contributing observations by recording in first-appearance order."""
+    groups: dict[str, list[ResultRow]] = defaultdict(list)
+    for row in rows:
+        groups[row.key.recording_id].append(row)
+    return _counts(groups)
+
+
+def diagnostics(rows: Iterable[ResultRow]) -> Diagnostics:
+    """Summarize one saved readout and ROI level independently of feature choice."""
+    planned = _count(tuple(rows))
+    excluded = []
+    failed = []
+    measured: list[tuple[ResultRow, Measurement]] = []
+    for row in planned.rows:
+        if row.scopes:
+            excluded.append(row)
+        elif row.measurement is None:
+            failed.append(row)
+        else:
+            measured.append((row, row.measurement))
+
+    def statuses(select: Callable[[Measurement], Status]) -> StatusCounts:
+        groups: dict[Status, list[ResultRow]] = defaultdict(list)
+        for row, measurement in measured:
+            groups[select(measurement)].append(row)
+        return _counts(groups)
+
+    def affected(test: Callable[[Measurement], bool]) -> Count:
+        # A successful calculation can still have lost some samples.
+        return _count(tuple(row for row, m in measured if test(m)))
+
+    return Diagnostics(
+        planned=planned,
+        excluded=_count(tuple(excluded)),
+        failed=_count(tuple(failed)),
+        measured=_count(tuple(row for row, _ in measured)),
+        raw=statuses(lambda m: m.samples.raw_status),
+        # A fitted zero exists even when it cannot serve as a divisor.
+        baseline_fit=statuses(lambda m: m.samples.baseline_status),
+        baseline_processing=statuses(lambda m: m.baseline),
+        corrected=statuses(lambda m: m.samples.corrected_status),
+        support=statuses(lambda m: m.support),
+        spectrum=statuses(lambda m: m.spectrum),
+        missing_samples=affected(lambda m: m.samples.n_missing > 0),
+        excluded_samples=affected(lambda m: m.excluded > 0),
+        multiple_segments=affected(lambda m: m.segments > 1),
+        partial_selection=affected(lambda m: m.selected < m.usable),
+        unfitted_samples=affected(lambda m: m.unfitted > 0),
+        zero_denominators=affected(lambda m: m.zero_denominator > 0),
+    )
 
 
 def by_condition(

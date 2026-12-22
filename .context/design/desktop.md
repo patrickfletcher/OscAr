@@ -414,10 +414,27 @@ calculations and the saved export.
 Use the public `column_catalog` for definitions and the returned units for labels.
 Switching between cached values needs no new calculation.
 
-Keep shared diagnostics in the selected row's details and on **Traces**.
-Distinguish processing from the fit summary. With fitting off,
-`result.baseline.status` can be `ok` while `baseline_status` is `not_requested`.
-Try grouping recurring problems across recordings in **Diagnostics**.
+**Diagnostics across recordings.** The [results model](../../src/oscarkit/desktop/results_model.py)
+can summarize the cached rows before any feature filter. Call `diagnostics(rows)`
+for one readout and ROI level. Each count keeps its contributing observations.
+Use `by_recording(count.rows)` to locate them even when window and ROI IDs repeat.
+
+- Planned observations split into excluded, failed and measured. Each
+  status group accounts for all measured rows, including unavailable values.
+- Count raw values, fitted baseline, baseline processing, corrected values,
+  sample support and reference spectrum separately. The export's `baseline_status`
+  describes the fit. Processing comes from `result.baseline.status`. A fit
+  can succeed while fractional correction fails on a zero divisor.
+- Counts of observations with missing, excluded or unfitted samples, zero
+  divisors, multiple segments or partial selection can overlap. A row with
+  two zero divisors contributes once. Check each feature on its own merits.
+
+On 22 December 2026 the [short-window check](../../tests/desktop/test_results.py)
+found the expected mean peak crossing interval of 2 s in each of three
+observations across two recordings despite unavailable spectra.
+The exported observation keys matched the count.
+The [project views trial](../roadmap.md#project-views) will test how to
+show these groups alongside the existing feature counts.
 
 Keep display choices independent of measurement settings and
 [export](architecture.md#exports). Export every planned observation even

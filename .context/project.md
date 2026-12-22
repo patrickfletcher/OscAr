@@ -88,8 +88,9 @@ from the prototype's working code
 
 **Next task**: Try the [saved feature workflow](../tests/desktop/README.md#compare-saved-features).
 Check whether a researcher can explain the different counts and recover
-one switch. The next [project view](roadmap.md#project-views) should help
-locate recurring problems across recordings.
+one switch. The [desktop model](design/desktop.md#choosing-features-and-diagnostics)
+can now locate recurring problems across recordings. Use the trial to decide
+how to present those counts in [Diagnostics](roadmap.md#project-views).
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

@@ -7,18 +7,122 @@ from pathlib import Path
 import pytest
 from tests.desktop.traces import create_feature_project, create_segment_project
 
-from oscarkit import Draft, Project, Recording, Status
+from oscarkit import Draft, ExcludedTimeSpan, Project, Recording, Status
 from oscarkit.desktop.results_model import (
     Detector,
     Outcome,
     SampleFeature,
     Scope,
     by_condition,
+    by_recording,
+    diagnostics,
     observations,
     paired,
 )
+from oscarkit.settings import BaselineSettings, PolynomialFit, ReadoutSettings
 
 _RATIO = Scope(readout="ratio", children=False)
+
+
+def test_short_windows_across_recordings_keep_timing_without_a_spectrum(
+    tmp_path: Path,
+) -> None:
+    # Nine samples fall below the ten needed for a spectrum. The alternating
+    # levels still give a spread of one and crossings every two seconds.
+    wave = [2, 3, 2, 3, 2, 3, 2, 3, 2]
+    first = Recording.from_arrays(
+        list(range(9)),
+        {"ratio": {"R1": wave, "R2": wave, "R3": wave}},
+        recording_id="first",
+    )
+    second = Recording.from_arrays(
+        list(range(9)), {"ratio": {"R1": wave}}, recording_id="second"
+    )
+    mask = ExcludedTimeSpan(
+        readout="ratio", roi_id="R3", start_s=0, end_s=8, reason="Movement"
+    )
+    draft = Draft.start(first).set_sample_exclusions((mask,)).add_recording(second)
+    project = Project.create(tmp_path / "project", draft)
+    saved = Project.open(project.path)
+    summary = diagnostics(observations(saved.draft, _RATIO))
+    one, two, masked, other = summary.planned.rows
+    assert summary.planned == summary.measured
+    assert summary.excluded.value == summary.failed.value == 0
+    # With fitting off, the fit summary is absent even on usable samples.
+    assert summary.baseline_fit[Status.NOT_REQUESTED] == summary.measured
+    short = summary.spectrum[Status.TOO_FEW_SAMPLES]
+    assert short.value == 3
+    assert short.rows == (one, two, other)
+    assert summary.baseline_processing[Status.OK] == summary.support[Status.OK] == short
+    sources = by_recording(short.rows)
+    assert tuple(sources) == ("first", "second")
+    assert sources["first"].rows == (one, two)
+    assert sources["second"].rows == (other,)
+    for row in short.rows:
+        assert row.measurement
+        assert row.measurement.samples.spread_p95_p5 == 1
+        assert row.measurement.peak.mean_s == pytest.approx(2)
+        assert row.outcome(Detector.PEAK) == Outcome.AVAILABLE
+    # A mask over the entire window still gives a measurement record.
+    assert summary.excluded_samples.rows == (masked,)
+    assert summary.support[Status.ALL_EXCLUDED].rows == (masked,)
+    assert summary.spectrum[Status.ALL_EXCLUDED].rows == (masked,)
+    # Both recordings use W1/R1. Check every contributing key in export order.
+    run = saved.export(tmp_path / "export")
+    with (run / "features.csv").open(newline="", encoding="utf8") as file:
+        exported = [
+            (e["recording_id"], e["window_id"], e["roi_id"], e["readout_key"])
+            for e in csv.DictReader(file)
+            if e["spectrum_status"] == "too_few_samples"
+        ]
+    assert [
+        (r.key.recording_id, r.key.window_id, r.key.roi_id, r.key.readout)
+        for r in short.rows
+    ] == exported
+
+
+def test_partial_baseline_loss_counts_observations_not_samples(tmp_path: Path) -> None:
+    # Fit each piece separately. One sample cannot support a line. The two
+    # zeros fit a line but give zero divisors. Only the final piece survives.
+    values = [3, float("nan"), 0, 0, float("nan"), 4, 4, 4]
+    recording = Recording.from_arrays(
+        list(range(len(values))), {"ratio": {"R1": values}}, recording_id="pieces"
+    )
+    settings = ReadoutSettings(
+        baseline=BaselineSettings(
+            fit=PolynomialFit(degree=1), correction="fractional", split="at_breaks"
+        )
+    )
+    project = Project.create(tmp_path / "pieces", Draft.start(recording, settings))
+    rows = tuple(observations(project.draft, _RATIO))
+    (row,) = rows
+    assert row.measurement
+    m = row.measurement
+    assert (m.unfitted, m.zero_denominator, m.usable) == (1, 2, 3)
+    summary = diagnostics(rows)
+    assert summary.baseline_processing[Status.OK].rows == rows
+    assert summary.unfitted_samples.rows == summary.zero_denominators.rows == rows
+    assert summary.zero_denominators.value == 1
+    assert summary.multiple_segments.value == 0
+    assert row.outcome(SampleFeature.SPREAD) == Outcome.AVAILABLE
+
+
+def test_fit_failure_without_correction_leaves_the_signal(tmp_path: Path) -> None:
+    # The one finite point cannot determine a line. Without subtraction
+    # or division that point still contributes its recorded value.
+    recording = Recording.from_arrays(
+        [0, 1], {"ratio": {"R1": [8, float("nan")]}}, recording_id="one"
+    )
+    settings = ReadoutSettings(baseline=BaselineSettings(fit=PolynomialFit(degree=1)))
+    project = Project.create(tmp_path / "project", Draft.start(recording, settings))
+    summary = diagnostics(observations(project.draft, _RATIO))
+    assert summary.baseline_processing[Status.FIT_FAILED] == summary.measured
+    assert (
+        summary.corrected[Status.OK] == summary.support[Status.OK] == summary.measured
+    )
+    (row,) = summary.measured.rows
+    assert row.measurement
+    assert row.measurement.samples.raw_mean == 8
 
 
 def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
@@ -73,8 +177,26 @@ def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
 
 def test_window_rows_match_the_fractional_export(tmp_path: Path) -> None:
     saved = create_feature_project(tmp_path / "project")
-    rows = observations(saved.draft, Scope(readout="intensity", children=False))
+    rows = tuple(observations(saved.draft, Scope(readout="intensity", children=False)))
     indexed = {(r.key.window_id, r.key.roi_id): r for r in rows}
+    summary = diagnostics(rows)
+    assert summary.planned.value == 12
+    assert summary.excluded.rows == (indexed["W2", "R3"],)
+    assert summary.measured.value == 11
+    # A fitted zero leaves the raw level available. Only the division fails.
+    zero = indexed["W1", "R2"]
+    assert summary.raw[Status.OK] == summary.baseline_fit[Status.OK] == summary.measured
+    assert summary.baseline_processing[Status.ZERO_DENOMINATOR].rows == (zero,)
+    assert summary.corrected[Status.ZERO_DENOMINATOR].rows == (zero,)
+    assert summary.support[Status.UPSTREAM_UNAVAILABLE].rows == (zero,)
+    assert summary.zero_denominators.rows == (zero,)
+    # The gap splits R4. Only the longer segment supplies timing.
+    assert summary.missing_samples.rows == (indexed["W1", "R4"],)
+    assert (
+        summary.multiple_segments
+        == summary.partial_selection
+        == summary.missing_samples
+    )
     run = saved.export(tmp_path / "export")
     with (run / "features.csv").open(newline="", encoding="utf8") as file:
         for f in csv.DictReader(file):
@@ -86,6 +208,11 @@ def test_window_rows_match_the_fractional_export(tmp_path: Path) -> None:
             assert (m.raw_unit, m.unit) == (f["raw_unit"], f["unit"]) == ("counts", "1")
             assert m.samples.raw_status == f["raw_status"]
             assert m.samples.corrected_status == f["corrected_status"]
+            assert m.samples.baseline_status == f["baseline_status"]
+            assert m.support == f["support_status"]
+            assert m.spectrum == f["spectrum_status"]
+            assert m.unfitted == int(f["n_unfitted"])
+            assert m.zero_denominator == int(f["n_zero_denominator"])
             assert m.samples.n_observed == int(f["n_observed"])
             assert m.segments == int(f["support_n_segments"])
             assert m.usable == int(f["support_n_usable"])
@@ -198,7 +325,8 @@ def test_saved_rows_match_inventory_and_feature_export(tmp_path: Path) -> None:
             continue
         measured = row.measurement
         assert measured is not None
-        assert measured.baseline == feature["baseline_status"]
+        assert measured.samples.baseline_status == feature["baseline_status"]
+        assert measured.support == feature["support_status"]
         assert measured.spectrum == feature["spectrum_status"]
         assert measured.selected == int(feature["support_n_selected"])
         assert measured.usable == int(feature["support_n_usable"])
@@ -237,6 +365,12 @@ def test_failed_measurements_are_separate_from_unavailable_values(
         Outcome.FAILED,
     ]
     assert rows[0].failure == "RuntimeError: Manufactured failure"
+    summary = diagnostics(rows)
+    assert summary.failed.rows == (rows[0], rows[1], rows[3])
+    assert summary.excluded.rows == (rows[2],)
+    assert summary.measured.value == 0
+    assert not summary.support
+    assert not summary.spectrum
 
 
 def test_missing_channel_can_still_have_an_exclusion(tmp_path: Path) -> None:
