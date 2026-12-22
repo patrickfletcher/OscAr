@@ -13,9 +13,10 @@ from PySide6.QtCore import (
 
 from oscarkit.results import Status
 
+from .availability import sample_details
 from .cohort import condition_label
 from .inclusion import exclusion_text
-from .results_model import Detector, Outcome, ResultRow, Rows
+from .results_model import Detector, Feature, Outcome, ResultRow, Rows, SampleFeature
 
 type Index = QModelIndex | QPersistentModelIndex
 _DISPLAY = Qt.ItemDataRole.DisplayRole
@@ -28,15 +29,21 @@ def _value(value: float | None) -> str:
 
 
 def _status(value: Status) -> str:
+    if value == Status.NOT_REQUESTED:
+        return "Not requested"
     return "OK" if value == Status.OK else value.description
 
 
-def _explanation(row: ResultRow, detector: Detector) -> str:
-    interval = row.interval(detector)
+def _explanation(row: ResultRow, feature: Feature) -> str:
     if row.scopes:
         return exclusion_text(row.scopes)
-    if interval is None:
+    if row.measurement is None:
         return f"{Outcome.FAILED} · {row.failure}"
+    if isinstance(feature, SampleFeature):
+        name = "Raw mean" if feature is SampleFeature.RAW_MEAN else "Spread"
+        return f"{name} · {row.outcome(feature)}"
+    interval = row.interval(feature)
+    assert interval is not None
     if interval.mean_s is None:
         return f"{Outcome.UNAVAILABLE} · {interval.reason}"
     if interval.enough is None:
@@ -50,14 +57,14 @@ class _Features(QAbstractTableModel):
     def __init__(self, parent: W.QWidget) -> None:
         super().__init__(parent)
         self.rows: Rows = ()
-        self.detector = Detector.PEAK
+        self.feature: Feature = Detector.PEAK
         self.field: str | None = None
         self.headers: tuple[str, ...] = ()
 
-    def display(self, rows: Rows, detector: Detector, field: str | None) -> None:
+    def display(self, rows: Rows, feature: Feature, field: str | None) -> None:
         self.beginResetModel()
         self.rows = rows
-        self.detector = detector
+        self.feature = feature
         self.field = field
         self.headers = (
             "Recording",
@@ -65,12 +72,21 @@ class _Features(QAbstractTableModel):
             "Condition",
             "ROI",
             *((f"ID · {field}",) if field else ()),
-            "Mean (s)",
-            "Cycles",
-            "Intervals",
-            "Longest run",
-            "Result",
         )
+        if isinstance(feature, Detector):
+            self.headers += ("Mean (s)", "Cycles", "Intervals", "Longest run", "Result")
+        else:
+            # A saved readout has one unit and one correction for this revision.
+            m = next((r.measurement for r in rows if r.measurement), None)
+            self.headers += (
+                f"Raw mean ({m.raw_unit})" if m else "Raw mean",
+                "Observed",
+                f"Spread ({m.unit})" if m else "Spread",
+                "Usable",
+                "Raw mean result"
+                if feature is SampleFeature.RAW_MEAN
+                else "Spread result",
+            )
         self.endResetModel()
 
     @override
@@ -94,6 +110,8 @@ class _Features(QAbstractTableModel):
                     "Cycles": "Complete cycles",
                     "Intervals": "Crossing intervals used for the mean",
                     "Longest run": "Most consecutive crossing intervals",
+                    "Observed": "Finite raw samples outside exclusions",
+                    "Usable": "Usable corrected samples before segment selection",
                     "Result": "Select a row for the reason and sample counts.",
                 }.get(name, name)
         return None
@@ -104,7 +122,6 @@ class _Features(QAbstractTableModel):
             return None
         row = self.rows[index.row()]
         key = row.key
-        interval = row.interval(self.detector)
         values = [
             key.recording_id,
             key.window_id,
@@ -113,7 +130,12 @@ class _Features(QAbstractTableModel):
         ]
         if self.field:
             values.append(str(row.unit(self.field) or _DASH))
-        if interval:
+        status = row.outcome(self.feature).value
+        if row.measurement is None:
+            values.extend([_DASH] * 4)
+        elif isinstance(self.feature, Detector):
+            interval = row.interval(self.feature)
+            assert interval is not None
             values.extend(
                 _value(n)
                 for n in (
@@ -123,12 +145,19 @@ class _Features(QAbstractTableModel):
                     interval.longest,
                 )
             )
+            if interval.mean_s is not None and interval.enough is not None:
+                status = "Meets min." if interval.enough else "Below min."
         else:
-            values.extend([_DASH] * 4)
-        status = row.outcome(self.detector).value
-        if interval and interval.mean_s is not None and interval.enough is not None:
-            status = "Meets min." if interval.enough else "Below min."
-        values.append(status if role == _DISPLAY else _explanation(row, self.detector))
+            s = row.measurement.samples
+            values.extend(
+                (
+                    _value(s.raw_mean),
+                    str(s.n_observed),
+                    _value(s.spread_p95_p5),
+                    str(row.measurement.usable),
+                )
+            )
+        values.append(status if role == _DISPLAY else _explanation(row, self.feature))
         return values[index.column()]
 
 
@@ -168,6 +197,9 @@ class FeatureView(W.QWidget):
         self.table.setShowGrid(False)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.table.horizontalHeader().setMinimumSectionSize(42)
         self.table.selectionModel().currentRowChanged.connect(self._details)
         self.table.selectionModel().selectionChanged.connect(self._keep_selection)
@@ -188,21 +220,25 @@ class FeatureView(W.QWidget):
         self._details()
 
     def display(
-        self, rows: Rows, detector: Detector, field: str | None, title: str
+        self, rows: Rows, feature: Feature, field: str | None, title: str
     ) -> None:
         """Reset on a change of inputs or filter, never on ordinary tab switching."""
         count = "1 row" if len(rows) == 1 else f"{len(rows)} rows"
         self.caption.setText(f"{title or 'All planned observations'} · {count}")
         self.all_rows.setEnabled(bool(title))
-        self.model.display(rows, detector, field)
+        previous = self._current()
+        self.model.display(rows, feature, field)
         fm = self.table.fontMetrics()
         for j, name in enumerate(self.model.headers):
-            width = max(fm.horizontalAdvance(name) + 13, 94 if j == 0 else 44)
-            if name == "Result":
-                width = fm.horizontalAdvance("Unavailable") + 16
+            width = max(fm.horizontalAdvance(name) + 22, 118 if j == 0 else 64)
+            if j == len(self.model.headers) - 1:
+                width = max(width, fm.horizontalAdvance("Unavailable") + 16)
             self.table.setColumnWidth(j, min(165, width))
         self.table.scrollToTop()
-        self.table.selectRow(0)
+        index = 0
+        if previous:
+            index = next((i for i, r in enumerate(rows) if r.key == previous.key), 0)
+        self.table.selectRow(index)
         self._details()
 
     def _keep_selection(self) -> None:
@@ -229,18 +265,33 @@ class FeatureView(W.QWidget):
         target = f"{key.recording_id} · {key.window_id} · ROI {key.roi_id}"
         if row.parent is not None:
             target += f" · Parent {row.parent}"
-        message = f"{target} · {key.readout} · {_explanation(row, self.model.detector)}"
+        feature = self.model.feature
+        message = f"{target} · {key.readout} · {_explanation(row, feature)}"
         if measured := row.measurement:
-            duration = (
-                f"{_value(measured.observed_s)} s observed"
-                if measured.observed_s is not None
-                else "Observed duration unavailable"
+            selected = (
+                f"{measured.selected} of {measured.usable} usable samples selected"
             )
-            message += (
-                f"\n{measured.selected} of {measured.usable} usable samples selected"
-                f" · {measured.excluded} excluded · {duration}"
-                f"\nBaseline · {_status(measured.baseline)}"
-                f"    Reference spectrum · {_status(measured.spectrum)}"
-            )
+            if isinstance(feature, SampleFeature):
+                message += "\n" + sample_details(
+                    measured.samples, measured.raw_unit, measured.unit
+                )
+                segments = "segment" if measured.segments == 1 else "segments"
+                message += f"\n{measured.segments} {segments} · {selected} for timing"
+                message += (
+                    f"    Baseline fit · {_status(measured.samples.baseline_status)}"
+                )
+                if measured.baseline != measured.samples.corrected_status:
+                    message += f"    Processing · {_status(measured.baseline)}"
+            else:
+                duration = (
+                    f"{_value(measured.observed_s)} s observed"
+                    if measured.observed_s is not None
+                    else "Observed duration unavailable"
+                )
+                message += (
+                    f"\n{selected} · {measured.excluded} excluded · {duration}"
+                    f"\nBaseline · {_status(measured.baseline)}"
+                    f"    Reference spectrum · {_status(measured.spectrum)}"
+                )
         self.detail.setPlainText(message)
         self.detail.setToolTip(f"Settings ID · {row.settings_id}")

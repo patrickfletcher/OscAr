@@ -872,7 +872,12 @@ class Inspector(W.QMainWindow):
         self.controls.setVisible(draft is not None)
         self.view_bar.setVisible(draft is not None)
         self.file_bar.setVisible(draft is None)
-        self.panel_action.setEnabled(draft is not None)
+        # A saved row can point to a different recording, window and ROI.
+        # Restore the user's explorer choice when they leave these tables.
+        self.panel_action.setEnabled(draft is not None and not self.results.active)
+        self.explorer.setVisible(
+            self.panel_action.isChecked() and not self.results.active
+        )
         # A standalone file opens straight onto its traces.
         cohort = draft is not None and (
             self.project is not None
@@ -948,9 +953,13 @@ class Inspector(W.QMainWindow):
             s = self.model.selection
             window = s.window_id
             prefix = "Preview · " if preview else ""
+            target = (
+                self.tabs.tabText(self.tabs.currentIndex())
+                if self.results.active
+                else f"{s.recording_id} · {window} · {s.roi_id}"
+            )
             self.setWindowTitle(
-                f"{prefix}{name}{' *' if draft.dirty else ''} — "
-                f"{s.recording_id} · {window} · {s.roi_id} — OscarKit"
+                f"{prefix}{name}{' *' if draft.dirty else ''} — {target} — OscarKit"
             )
 
     def _edit_metadata(self) -> None:

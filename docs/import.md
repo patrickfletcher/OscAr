@@ -104,8 +104,8 @@ OscarKit leaves them out of the unit count.
 | **0** under **Known units** | Windows exist here. Every contributing recording lacks a unit ID. |
 | **All groups** | OscarKit counts each distinct recording and each known unit once per condition across groups. A donor in both groups contributes just once to the total. |
 
-The counts describe the design, including exclusions. Use the saved project's
-export to check which observations contributed measurements.
+The counts describe the design, including exclusions. Save the project.
+Use [**Diagnostics**](peaks.md#check-a-saved-feature) to check which observations supply each measurement.
 Opening another project resets the visible columns, grouping and unit choice.
 
 **Protocol** keeps repeated and excluded windows in their original positions.

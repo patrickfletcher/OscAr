@@ -122,7 +122,8 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Standard deviation (SD) | The sample standard deviation. | |
 | Coefficient of variation (CV) | The SD of a measure divided by its mean. | Regularity |
 | Enough adjacent intervals | A support flag that is true when the longest run of adjacent intervals reaches the minimum, two by default. It counts intervals and does not test for an oscillation: white noise can set it. Its column ends in `timing_enough_adjacent_intervals`. | Period support; supported cadence |
-| Spread | The difference between two percentiles of the corrected signal, named with its percentiles, as in `spread_p95_p5`. It includes noise. | Size |
+| Raw mean | The arithmetic mean of the finite raw samples outside exclusions in a window, in the readout's units. | |
+| Spread | The difference between two percentiles of the corrected signal. The inspector shows the 95th minus the 5th percentile across the window (`spread_p95_p5`). It includes noise. | Size |
 | Signal range | The corrected signal's maximum minus its minimum. | |
 | Root-mean-square (RMS) variation | The root mean square of the corrected signal about its mean, on the reference segment. | |
 | Rhythm | A pattern that repeats at least twice in the observed window. | |

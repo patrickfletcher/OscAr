@@ -15,6 +15,7 @@ differences in the [desktop design](../../.context/design/desktop.md).
 | [Inspect an interruption](#inspect-an-interruption) | Change the bridge limit and revert | Raw samples, exclusion reasons and native times persist. The selected runs follow the preview. | [Trace views](test_views.py) and [export comparison](../integration/test_inspector_export.py) |
 | [Inspect plateau states](#inspect-plateau-states) | Show both readouts, hide points and zoom | State times, high and low levels, unknown intervals, censored boundaries and breaks | [Known transitions](test_views.py) and [state export](../integration/test_inspector_export.py) |
 | [Check a saved mean](#check-a-saved-mean) | Select a count, visit a row and open its trace | Distinguish availability from support. Preserve row identity, condition, ROI level and filter. Hide superseded results. | [Counts and export](test_results.py) and [tab navigation](test_result_views.py) |
+| [Compare saved features](#compare-saved-features) | Switch from spread to raw mean and timing | Keep the observation selected. Recount availability. Export every planned row. | [Window values](test_results.py) and [feature selection](test_result_views.py) |
 | Compare detector input and spectra | Move markers with the detector signal. Show the two spectra on separate or overlaid axes. | Keep each sample, event and density on the correct readout. Frequency zoom leaves time alone. | [Layer and density checks](test_display.py) and [export](../integration/test_inspector_export.py) |
 | Compare baselines in **comparison** | Apply a shortcut or preview a fit for one readout | Restore the original fit and values. Cancel discards a preview. Apply creates one undoable edit. | [Shortcuts](test_display.py) and [settings](test_settings.py) |
 | Trim A and undo | Move either edge by drag, time or sample | Check the exact included times, unaffected B and a rejected overlap. Check mark permission on the marked workbook. | [Edges](test_display.py) and [saved edits](test_inspector.py) |
@@ -138,6 +139,35 @@ On the [larger project](#browse-a-larger-project), choose **donor** in
 **Low**. Open Run-01 R8 in W2 and W4 in turn. Only W2 excludes R8.
 Check selection recovery in the filtered table after each visit.
 Compare the number of contributing rows with the number of distinct donors.
+
+## Compare saved features
+
+Create the [manufactured project](traces.py) in a new folder.
+It has four ROIs, one donor and three windows in the order A → B → A.
+
+```powershell
+uv run python -m tests.desktop.traces --features .scratch/inspect-features
+uv run oscarkit-inspect .scratch/inspect-features
+```
+
+1. In **Diagnostics**, choose **Corrected spread · P95 - P5**.
+   A has seven available observations. Open the one unavailable row.
+   W1/R2 has 240 observed samples, a raw mean of 0 counts and no usable corrected samples.
+   Choose **Show trace**. Check the raw zeros and the break in the corrected curve.
+2. Return to **Features**. Export with the Excel workbook while this row is still the only one shown.
+   Check all 12 keys in both feature tables. W2/R3 carries the exclusion reason **Movement**.
+3. Choose **Raw mean**. The filter clears and W1/R2 stays selected.
+   Check eight available observations in A. Select W1/R4 and switch back to spread.
+   Both segments supply the spread. Timing uses 120 of the 239 usable samples.
+4. Compare W2/R4 with W3/R1. Both spreads are zero.
+   Only W2/R4 has a positive signal range. Visit its trace.
+   Choose **Peak · mean crossing interval** in **Features**. One cycle supplies no interval.
+5. In **Diagnostics**, select **Available in both**. Find the rows for each switch.
+   Set **Biological unit** to **donor** in **Cohort** and repeat.
+   Explain the [different sets of rows](../../.context/design/feature-scope.md#which-observations-support-a-contrast).
+
+On 22 December 2026 the offscreen inspector showed all columns at 960 × 620 pixels with the donor field.
+The filtered export matched the reopened project for both window values, signal range and both mean crossing intervals.
 
 ## Check ROI positions
 

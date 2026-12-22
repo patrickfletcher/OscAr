@@ -566,8 +566,12 @@ def test_overlay_tracks_support_and_clears_old_exclusions(tmp_path: Path) -> Non
         # one usable interval on the 120 s wave, below the requested two.
         details = view.summary.toolTip()
         assert "ROI R1" not in details
-        heading, peak, plateau = details.split("\n\n")[0].splitlines()
+        heading, raw, spread, peak, plateau = details.split("\n\n")[0].splitlines()
         assert "ROI R2" in heading
+        # Subtraction preserves the readout's ratio units.
+        assert "Raw mean (ratio)" in raw
+        assert "Corrected spread (ratio)" in spread
+        assert "Signal range (ratio)" in spread
         assert "Peak" in peak
         assert "2 complete cycles" in peak
         assert "0 crossing intervals" in peak

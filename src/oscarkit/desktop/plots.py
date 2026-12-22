@@ -467,6 +467,7 @@ class ReadoutPlots(W.QWidget):
             *joined(
                 display_trace(r.observation.time_s, r.baseline.corrected, self.gap_s)
                 for r in results
+                if r.support.n_usable
             )
         )
         self.input_line.setData(*detector_trace(results, self.gap_s))

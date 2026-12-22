@@ -13,7 +13,7 @@ ROI tree. Drag the dividers to resize them. Choose a recording, then
 expand a parent under **ROIs** to see its children. Selecting a window
 keeps the same ROI. Returning to a recording restores its last selection.
 
-The window title identifies the current recording, window and ROI.
+On **Traces**, the window title identifies the current recording, window and ROI.
 Hide **Explorer** to give the plots more space. Your selection then appears
 above the traces too.
 
@@ -24,7 +24,7 @@ above the traces too.
 | Preview project settings | **Measurement settings…** beside the tabs, or **Settings…** on a single file |
 | Choose which points to show | **Point types…** on the toolbar or under **Settings** |
 | Check when the plateau detector classified the signal as high or low | **View → Plateau states** |
-| [Check crossing intervals](#check-crossing-intervals-across-recordings) in a saved project | **Diagnostics** and **Features** |
+| [Check level, spread or timing](#check-a-saved-feature) in a saved project | **Diagnostics** and **Features** |
 | Open, save or export | **File** |
 
 Each readout starts with its own plots. The upper plot shows the recorded samples.
@@ -406,44 +406,79 @@ that overlaps the marked interval contributes no amplitude, count or interval.
 `cycles.csv` keeps that cycle with status `crosses_exclusion`. The export
 manifest lists each excluded span and the excluded samples.
 
-## Check crossing intervals across recordings
+## Check a saved feature
 
-Save the project. **Diagnostics** and **Features** use the saved revision shown above the table.
+Save the project. One recording is enough. You can leave the condition and recording metadata blank.
+**Diagnostics** and **Features** use the saved revision shown above the table.
 Both views hide results during a settings preview or while you have unsaved edits.
 Cancel the preview, undo the edits or save the changes to see results again.
 
-1. Open **Diagnostics**. Choose a readout and the peak or plateau detector.
-   If your recording has child ROIs, choose which level to inspect.
+1. Open **Diagnostics**. Choose a **Readout** and a **Feature**.
+   If your project has child ROIs, choose which level to inspect.
 2. Compare **Planned** with the next four counts for a condition.
    These four counts add up to the planned observations.
 3. Select an underlined count to open those rows in **Features**.
    Each row identifies one recording, window and ROI for the chosen readout.
 4. Select a row. Read its explanation below the table.
-   **Show trace** opens that window and ROI. Return to **Features** to resume at the same row.
+   Choose **Show trace** to open that window and ROI.
+   Hover over the summary below the plots to check the values.
+5. Return to **Features** to resume at the same row.
    Choose **All rows** to clear the filter.
+   Changing **Feature** also clears the filter and keeps the observation selected.
+
+The explorer hides while you inspect saved results. **Traces** and **Cohort** restore your explorer setting.
+The last column describes the selected feature. A dash in a value column means that value is missing.
 
 | Count | Meaning |
 | --- | --- |
 | Excluded | An inclusion decision stopped measurement. Select the row to see the scope and reason. |
 | Failed | A source channel was missing or the calculation failed. |
-| Unavailable | The calculation ran but yielded no mean crossing interval. A dash in **Mean (s)** means there is no value. |
-| Available | The detector measured at least one interval. The table shows the mean in seconds. |
+| Unavailable | The calculation ran but yielded no value for the selected feature. Check the reason below the table. |
+| Available | The observation has a value for this feature. A measured zero counts. |
+
+Hover over **Feature** to find the export column. Hover over the saved revision to see the settings ID.
+Filtering these views leaves the [project export](#read-the-tables) complete.
+
+### Compare level and variation
+
+Choose **Raw mean** or **Corrected spread · P95 - P5**. Both choices show the same two values side by side.
+Check the units in each heading. The unit `1` denotes a dimensionless value, such as fractional change.
+
+| Value | Samples used |
+| --- | --- |
+| **Raw mean** | **Observed** counts finite raw samples outside exclusions. Each sample has equal weight. |
+| **Spread** | **Usable** counts corrected samples across all segments before segment selection or detector smoothing. Spread is the 95th percentile minus the 5th percentile. |
+
+For example, a raw trace of zeros has a mean of zero.
+A fitted baseline of zero prevents fractional correction. The spread is then unavailable.
+Switch **Feature** to see how the same row contributes to each count.
+
+A brief pulse can leave both percentiles equal. If spread is zero, check **Signal range** below the table.
+A positive range means the corrected signal varied. Open the trace to see when.
+
+### Check crossing intervals across recordings
+
+Choose **Peak · mean crossing interval** or **Plateau · mean crossing interval**.
+**Mean (s)** gives the mean in seconds when the detector measured at least one interval.
+The details show sample counts, observed duration, baseline status and reference spectrum status.
+A successful spectrum calculation alone says nothing about the number of crossing intervals.
 
 **Meet minimum** counts available means whose longest run reaches the displayed number of consecutive intervals.
 For example, one interval of 120 s gives a mean of 120 s.
 It falls below the default minimum of two consecutive intervals.
 The value remains in the table and export. The minimum alone cannot establish an oscillation.
 
-**Distinct IDs** counts each ROI with an available mean once per recording and condition.
+### Check which IDs contribute
+
+**Distinct IDs** counts each ROI with an available value once per recording and condition.
 To count donors instead, choose the donor field under [**Biological unit** in **Cohort**](import.md#compare-groups).
 Missing IDs stay in observation counts. Choose two labelled conditions to see how many IDs contribute to both.
-Select **Available in both** or **Meet minimum in both** to inspect the contributing rows.
-Repeated windows can give several rows for one ID.
+Select **Available in both** to inspect the contributing rows.
+For timing, **Meet minimum in both** shows only rows that meet the interval minimum.
 
-The details below a measured row show sample counts, observed duration, baseline status and reference spectrum status.
-A successful spectrum calculation alone says nothing about the number of crossing intervals.
-Hover over **Feature** to find the export column. Hover over the saved revision to see the settings ID.
-Filtering these views leaves the [project export](#read-the-tables) complete.
+In an A → B → A protocol, either A window can supply a value.
+To check the first switch, look for the first A and B on the same recording and ROI.
+One donor can contribute different ROIs to each condition.
 
 ## Read the tables
 

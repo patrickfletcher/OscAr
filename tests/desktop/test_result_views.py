@@ -11,7 +11,7 @@ from time import monotonic
 from typing import TYPE_CHECKING
 
 import pytest
-from tests.desktop.traces import create_segment_project
+from tests.desktop.traces import create_feature_project, create_segment_project
 
 from oscarkit import Draft, Project
 from oscarkit.desktop.results_model import ResultRow, Scope, observations
@@ -55,6 +55,89 @@ def wait_until(done: Callable[[], bool]) -> None:
     assert done()
 
 
+def test_feature_change_keeps_the_observation_and_recounts(
+    viewer: Inspector, tmp_path: Path
+) -> None:
+    project = create_feature_project(tmp_path / "features")
+    assert viewer.open_project(project.path)
+    browser = viewer.results
+    counts, features = browser.diagnostics, browser.features
+    viewer.tabs.setCurrentWidget(browser.diagnostics_page)
+    choice = browser.feature
+    choice.setCurrentIndex(choice.findData("spread_p95_p5"))
+    wait_until(lambda: not browser.worker.busy)
+    assert "spread_p95_p5" in choice.toolTip()
+    assert "Minimum" not in browser.message.text()
+    assert not viewer.explorer.isVisible()
+    assert not counts.qualified.isVisible()
+    # W1/R2 is the one A window where fractional change divided by zero.
+    assert counts.table.columnCount() == 7
+    assert [c.value for c in counts.groups[0].counts] == [8, 0, 0, 1, 7, 4]
+    counts.table.cellClicked.emit(0, 4)
+    assert viewer.tabs.currentWidget() is browser.features_page
+    model = features.model
+    assert model.rowCount() == 1
+    assert model.headers[4:8] == (
+        "Raw mean (counts)",
+        "Observed",
+        "Spread (1)",
+        "Usable",
+    )
+    assert [model.index(0, j).data() for j in range(4, 9)] == [
+        "0",
+        "240",
+        "—",
+        "0",
+        "Unavailable",
+    ]
+    assert "divisor is zero" in features.detail.toPlainText()
+    key = model.rows[0].key
+    features.show_trace.click()
+    assert viewer.explorer.isVisible()
+    assert viewer.result is not None
+    assert viewer.result.observation.key == key
+    assert "Raw mean (counts) · 0" in viewer.summary.toolTip()
+    plots = viewer.plots["intensity"]
+    # The raw trace includes the zero window. The corrected curve starts in B.
+    assert plots.raw_line.getData()[0][0] == 0
+    assert plots.corrected_line.getData()[0][0] == 240
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    assert model.rowCount() == 1
+    choice.setCurrentIndex(choice.findData("raw_mean"))
+    assert not browser.worker.busy
+    assert counts.groups[0].counts[4].value == 8
+    assert model.rowCount() == 12
+    assert not features.all_rows.isEnabled()
+    selected = features.table.currentIndex().row()
+    assert model.rows[selected].key == key
+    assert model.index(selected, 8).data() == "Available"
+    assert "divisor is zero" in features.detail.toPlainText()
+
+    # The brief pulse has a zero spread, a positive range and one cycle.
+    index = next(
+        i
+        for i, r in enumerate(model.rows)
+        if (r.key.window_id, r.key.roi_id) == ("W2", "R4")
+    )
+    features.table.selectRow(index)
+    choice.setCurrentIndex(choice.findData("spread_p95_p5"))
+    assert model.index(index, 6).data() == "0"
+    assert model.index(index, 8).data() == "Available"
+    assert "Signal range (1) · 1.34454" in features.detail.toPlainText()
+    choice.setCurrentIndex(choice.findData("peak_crossing_to_crossing_mean_s"))
+    assert "need two adjacent cycles" in features.detail.toPlainText()
+    viewer.tabs.setCurrentWidget(browser.diagnostics_page)
+    assert counts.qualified.isVisible()
+    assert counts.table.columnCount() == 8
+    assert "Minimum" in browser.message.text()
+    viewer.tabs.setCurrentWidget(viewer.cohort)
+    assert viewer.explorer.isVisible()
+    viewer.panel_action.trigger()
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    features.show_trace.click()
+    assert not viewer.explorer.isVisible()
+
+
 def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     from PySide6 import QtWidgets as W
     from PySide6.QtCore import Qt
@@ -71,13 +154,13 @@ def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     assert not diagnostics.rows
     viewer.time_axis.setXRange(800, 900, padding=0)
     viewer.tabs.setCurrentWidget(browser.diagnostics_page)
-    browser.detector.setCurrentIndex(1)
+    browser.feature.setCurrentIndex(1)
     wait_until(lambda: not browser.worker.busy)
     W.QApplication.processEvents()
     assert viewer.width() == 960
     assert viewer.tabs.currentWidget() is browser.diagnostics_page
     assert not viewer.inclusion_menu.isEnabled()
-    assert "plateau_crossing_to_crossing_mean_s" in browser.detector.toolTip()
+    assert "plateau_crossing_to_crossing_mean_s" in browser.feature.toolTip()
     assert diagnostics.both.isEnabled()
     assert not diagnostics.qualified.isEnabled()
     # Select the one available plateau mean in Rest, below the minimum.
@@ -204,7 +287,7 @@ def test_switch_scope_during_measurement(
     assert len(rows) == 6
     assert {r.key.readout for r in rows} == {"intensity"}
     assert all(r.parent for r in rows)
-    browser.detector.setCurrentIndex(1)
+    browser.feature.setCurrentIndex(1)
     viewer.tabs.setCurrentWidget(browser.diagnostics_page)
     assert browser.diagnostics.rows is rows
     assert not browser.worker.busy

@@ -30,8 +30,8 @@ sampling interval when a file's time steps have no single most common value.
 [Add recording](../../docs/import.md#add-a-recording) extends the draft.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and compares condition counts by recording field or protocol in the current draft.
-[Diagnostics and Features](#project-views) link a saved mean crossing
-interval to its support, contributing observations and trace.
+[Diagnostics and Features](#project-views) link saved values to their
+support, contributing observations and traces.
 [Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
 recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
@@ -354,12 +354,12 @@ current selection and restores that recording's view.
 | --- | --- | --- |
 | **Cohort** | Does the experimental design match the plan? | Enter recording metadata. Inspect the [protocol](workflow.md#protocol-order-in-recording-metadata), gaps in the design, repeated exposures and unit counts before measuring. Select a recording to inspect its raw trace. |
 | **Traces** | Which samples and settings produced one observation? | Open here, including for a single file. Keep raw samples and marks above corrected signals. Fit or overlay readouts and show the detector input and spectrum independently. Keep sample diagnostics, acquired channels and parent comparisons close to the trace. |
-| **Diagnostics** | Which observations support a comparison? | Count outcomes by condition for one readout, detector and ROI level. Count distinct and paired IDs separately. Each nonzero count opens its contributing observations. |
-| **Features** | What did the detector measure? | Show the mean crossing interval, cycles, intervals, longest run and result. Explain a missing value or exclusion beside the row. Show sample support and the baseline and reference spectrum status below it. Open its trace and return to the same filtered row. |
+| **Diagnostics** | Which observations support a comparison? | Count outcomes by condition for one readout, feature and ROI level. Count distinct and paired IDs separately. Each nonzero count opens its contributing observations. |
+| **Features** | What did this observation supply? | Show the [related values](#choosing-features-and-diagnostics) with their units, support and reasons. Open the trace and return to the same filtered row. |
 
 The [worked example](../../tests/desktop/README.md#check-a-saved-mean)
 separates having a mean from meeting the minimum. The
-[counting rules](../../docs/peaks.md#check-crossing-intervals-across-recordings)
+[counting rules](../../docs/peaks.md#check-which-ids-contribute)
 apply within one ROI level. Pair by recording and ROI together unless the
 researcher chose a biological unit in **Cohort**. Count each known ID once
 if it contributes to both conditions. Keep all qualifying exposures.
@@ -368,29 +368,30 @@ Matching IDs alone establishes neither independence nor a statistical model.
 The [Qt-free results model](../../src/oscarkit/desktop/results_model.py)
 uses `Draft.planned()` and `Draft.measure()` on a saved snapshot. It keeps
 scalar values, keys, reasons and metadata. One [worker](../../src/oscarkit/desktop/results_jobs.py)
-per inspector measures the requested readout and ROI level. It caches both
-detectors together for the opened revision. Changing scope cancels pending
+per inspector measures the requested readout and ROI level. It caches window
+values and both detectors for the opened revision. Changing scope cancels pending
 work between observations. Discard late deliveries by request identity.
 Keep full trace arrays in the trace workflow alone.
 
 The [browser](../../src/oscarkit/desktop/results_view.py) shares controls
 across the two tables. It shows only complete results, hides them during
 previews and unsaved edits, and releases old rows on save or project change.
-Selecting a row leaves the explorer alone until **Show trace**. Disable
-edits to the explorer target here because it can differ from the row.
+Hide the explorer in the two saved tables. It can highlight a different
+ROI from the selected row. At laptop size the extra width also keeps the
+result visible beside a donor ID. **Show trace** selects the row's target.
+Returning to **Traces** or **Cohort** restores the previous explorer setting.
 The [export](architecture.md#exports) reads the saved project independently.
 
 ### Choosing features and diagnostics
 
-**Proposed trial.** Use the [research questions and design alternatives](feature-scope.md)
-to choose a small group. Keep the existing readout and ROI level selectors.
-Try one feature selector shared by **Diagnostics** and **Features**.
-Group raw mean and corrected window P95–P5 under level and variation.
-Offer the mean crossing interval from each detector under timing.
+**Working trial.** [Compare saved features](../../tests/desktop/README.md#compare-saved-features)
+with one selector shared by **Diagnostics** and **Features**. The [design
+alternatives](feature-scope.md#which-design-to-try) remain open for evaluation.
 
 - Count the selected feature. Name it above the counts. Show level and
   variation on the same **Features** row with separate units and reasons.
-  Show the interval minimum and its count only for timing.
+  For timing, show the chosen detector's mean crossing interval, cycle
+  and interval counts, longest run and minimum flag.
 - When the feature changes, clear the previous count filter. Keep the
   observation selected by key where possible. Let the researcher follow
   the new count to a row, **Show trace**, then return to that row.
@@ -410,7 +411,7 @@ calculations and the saved export.
 | Level | `raw_mean`, `raw_unit`, `raw_status` and `n_observed` |
 | Variation | `spread_p95_p5`, `unit`, `corrected_status`, `support_n_usable` and `support_n_segments`. Keep `signal_range` in the details. |
 
-Use the public `column_catalog` for definitions and unit labels.
+Use the public `column_catalog` for definitions and the returned units for labels.
 Switching between cached values needs no new calculation.
 
 Keep shared diagnostics in the selected row's details and on **Traces**.
@@ -547,7 +548,8 @@ Keep the segment strip and excluded sample markers independent under
 **View**, both initially off. Keep the exclusion count visible and leave
 event points independent. Show the selected window's peak counts and
 crossing interval below the plots. Give both detectors' counts and reasons
-on hover. Keep readouts aligned and give each its own row in the overlay.
+on hover along with raw mean, corrected spread and signal range.
+Keep readouts aligned and give each its own row in the overlay.
 Preserve the strip height during a drag and
 clear the moving window's results. Scroll the plot stack when the axes
 and captions need more height. The controls stay visible.

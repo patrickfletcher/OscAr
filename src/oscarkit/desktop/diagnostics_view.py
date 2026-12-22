@@ -1,4 +1,4 @@
-"""Show the observations and distinct IDs behind one interval comparison."""
+"""Show the observations and distinct IDs that supply the selected feature."""
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
@@ -8,6 +8,7 @@ from .results_model import (
     Condition,
     Count,
     Detector,
+    Feature,
     Outcome,
     Rows,
     by_condition,
@@ -29,7 +30,7 @@ class DiagnosticsView(W.QWidget):
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
         self.table = W.QTableWidget()
-        self.table.setAccessibleName("Mean crossing interval by condition")
+        self.table.setAccessibleName("Feature availability by condition")
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setAlternatingRowColors(True)
@@ -78,7 +79,7 @@ class DiagnosticsView(W.QWidget):
         self.groups: tuple[Condition, ...] = ()
         self.rows: Rows = ()
         self._field: str | None = None
-        self._detector = Detector.PEAK
+        self._feature: Feature = Detector.PEAK
         self._paired: dict[bool, Count] = {}
 
     def clear(self) -> None:
@@ -88,18 +89,21 @@ class DiagnosticsView(W.QWidget):
         self._paired.clear()
         self.table.setRowCount(0)
 
-    def display(self, rows: Rows, detector: Detector, field: str | None) -> None:
+    def display(self, rows: Rows, feature: Feature, field: str | None) -> None:
         """Use counts for decisions and the returned support flag for qualification."""
-        self.rows, self._field, self._detector = rows, field, detector
-        self.groups = by_condition(rows, detector, field)
+        self.rows, self._field, self._feature = rows, field, feature
+        self.groups = by_condition(rows, feature, field)
+        timing = isinstance(feature, Detector)
+        self.qualified.setVisible(timing)
         headers = [
             "Condition",
             "Planned",
             *(s.value for s in Outcome),
-            "Meet\nminimum",
+            *(["Meet\nminimum"] if timing else []),
             "Distinct\nIDs",
         ]
         table = self.table
+        table.setCurrentCell(-1, -1)
         table.setColumnCount(len(headers))
         table.setHorizontalHeaderLabels(headers)
         table.setRowCount(len(self.groups))
@@ -119,18 +123,19 @@ class DiagnosticsView(W.QWidget):
                     item.setToolTip(f"Show {count} in Features")
                 table.setItem(i, j, item)
         header = table.horizontalHeader()
-        header.setMinimumSectionSize(44)
-        for j in range(1, len(headers)):
-            header.setSectionResizeMode(j, W.QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(0, W.QHeaderView.ResizeMode.Stretch)
-        self.note.setText(
-            "Select a count to see its rows. Available includes short runs."
+        header.setMinimumSectionSize(
+            header.fontMetrics().horizontalAdvance("Unavailable") + 16
         )
+        header.setSectionResizeMode(W.QHeaderView.ResizeMode.Stretch)
+        note = (
+            "Available includes short runs."
+            if timing
+            else "A measured zero is available."
+        )
+        self.note.setText(f"Select a count to see its rows. {note}")
         ids = table.horizontalHeaderItem(len(headers) - 1)
         assert ids is not None
-        ids.setToolTip(
-            "Distinct IDs with an available mean, including those below the minimum."
-        )
+        ids.setToolTip("Distinct IDs with a value for the selected feature.")
         labels = [g.label for g in self.groups if g.label is not None]
         for i, box in enumerate((self.first, self.second)):
             with QSignalBlocker(box):
@@ -173,18 +178,20 @@ class DiagnosticsView(W.QWidget):
             self.hint.setText(text + " Choose two different conditions.")
         else:
             self.hint.setText(
-                text + " Paired counts include each ID once across repeated windows."
+                text + " Values can come from any repeat. Each matching ID counts once."
             )
         for minimum, button, label in (
             (False, self.both, "Available in both"),
             (True, self.qualified, "Meet minimum in both"),
         ):
+            if minimum and not isinstance(self._feature, Detector):
+                continue
             count = (
                 Count(0, ())
                 if first == second
                 else paired(
                     self.rows,
-                    self._detector,
+                    self._feature,
                     self._field,
                     first,
                     second,

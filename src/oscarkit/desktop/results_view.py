@@ -9,7 +9,22 @@ from .diagnostics_view import DiagnosticsView
 from .feature_view import FeatureView
 from .preferences import readout_names
 from .results_jobs import SavedResults
-from .results_model import Detector, Rows, Scope
+from .results_model import Detector, Feature, Rows, SampleFeature, Scope
+
+_FEATURES: tuple[tuple[Feature, str, str], ...] = (
+    (
+        Detector.PEAK,
+        "Peak · mean crossing interval",
+        "peak_crossing_to_crossing_mean_s",
+    ),
+    (
+        Detector.PLATEAU,
+        "Plateau · mean crossing interval",
+        "plateau_crossing_to_crossing_mean_s",
+    ),
+    (SampleFeature.RAW_MEAN, "Raw mean", SampleFeature.RAW_MEAN.value),
+    (SampleFeature.SPREAD, "Corrected spread · P95 - P5", SampleFeature.SPREAD.value),
+)
 
 
 class ResultsBrowser(QObject):
@@ -47,16 +62,14 @@ class ResultsBrowser(QObject):
         options = W.QHBoxLayout()
         header.addLayout(options)
         self.readout = W.QComboBox()
-        self.detector = W.QComboBox()
-        for detector in Detector:
-            self.detector.addItem(
-                f"{detector} · mean crossing interval", detector.value
-            )
+        self.feature = W.QComboBox()
+        for _, title, column in _FEATURES:
+            self.feature.addItem(title, column)
         self.level = W.QComboBox()
         self.level.addItems(["Top-level ROIs", "Child ROIs"])
         for label, box in (
             ("Readout", self.readout),
-            ("Feature", self.detector),
+            ("Feature", self.feature),
             ("ROI level", self.level),
         ):
             box.setAccessibleName(label)
@@ -66,7 +79,7 @@ class ResultsBrowser(QObject):
             box.setMinimumContentsLength(6)
             if box is not self.level:
                 options.addWidget(W.QLabel(label))
-            options.addWidget(box, 2 if box is self.detector else 1)
+            options.addWidget(box, 2 if box is self.feature else 1)
             box.currentIndexChanged.connect(self._display)
         self.message = W.QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
@@ -75,7 +88,7 @@ class ResultsBrowser(QObject):
         self._draft: Draft | None = None
         self._field: str | None = None
         self._preview = False
-        self._shown: tuple[Scope, Detector, str | None] | None = None
+        self._shown: tuple[Scope, Feature, str | None] | None = None
         self._rows: Rows = ()
         self._description = ""
 
@@ -94,8 +107,8 @@ class ResultsBrowser(QObject):
         self._clear_revision()
         self._draft = None
         self._field = None
-        with QSignalBlocker(self.detector):
-            self.detector.setCurrentIndex(0)
+        with QSignalBlocker(self.feature):
+            self.feature.setCurrentIndex(0)
         for box in (self.diagnostics.first, self.diagnostics.second, self.readout):
             with QSignalBlocker(box):
                 box.clear()
@@ -143,7 +156,7 @@ class ResultsBrowser(QObject):
     def _notice(self, text: str) -> None:
         self.message.setText(text)
         self.message.setToolTip("")
-        self.detector.setToolTip("")
+        self.feature.setToolTip("")
         self.features.hide()
         self.diagnostics.hide()
         self.header.setSizePolicy(
@@ -178,7 +191,7 @@ class ResultsBrowser(QObject):
         scope = Scope(
             readout=self.readout.currentData(), children=self.level.currentIndex() == 1
         )
-        detector = Detector(self.detector.currentData())
+        feature, _, name = _FEATURES[self.feature.currentIndex()]
         rows = self.worker.request(draft, scope)
         if rows is None:
             self._notice("Measuring saved observations…")
@@ -186,27 +199,33 @@ class ResultsBrowser(QObject):
         if not rows:
             self._notice("No planned observations for this selection.")
             return
-        choice = (scope, detector, self._field)
+        choice = (scope, feature, self._field)
         settings = draft.settings_for(scope.readout)
-        minimum = settings.support.minimum_intervals
         if choice != self._shown:
             self._shown = choice
             self._rows = rows
-            self.diagnostics.display(rows, detector, self._field)
-            self.features.display(rows, detector, self._field, "")
+            self.diagnostics.display(rows, feature, self._field)
+            self.features.display(rows, feature, self._field, "")
             # Derive the field description from the same catalog as the CSV dictionary.
-            name = f"{detector.value.lower()}_crossing_to_crossing_mean_s"
             columns = column_catalog(
                 (settings,), draft.metadata_fields, project=True, spectra=False
             )
             column = next(c for c in columns["features"] if c.name == name)
             self._description = f"{name}\n{column.definition}"
-        self.detector.setToolTip(self._description)
-        self.message.setText(
+        self.feature.setToolTip(self._description)
+        message = (
             f"Saved revision {str(draft.base_revision)[:10]} · "
-            f"{len(rows)} planned observation{'s' if len(rows) != 1 else ''} · "
-            f"Minimum {minimum} consecutive interval{'s' if minimum != 1 else ''}"
+            f"{len(rows)} planned observation{'s' if len(rows) != 1 else ''}"
         )
+        if isinstance(feature, Detector):
+            minimum = settings.support.minimum_intervals
+            intervals = "interval" if minimum == 1 else "intervals"
+            message += f" · Minimum {minimum} consecutive {intervals}"
+        elif feature is SampleFeature.RAW_MEAN:
+            message += " · All observed samples in the window"
+        else:
+            message += " · All usable samples before segment selection"
+        self.message.setText(message)
         self.message.setToolTip(f"Settings ID · {rows[0].settings_id}")
         self.header.setSizePolicy(
             W.QSizePolicy.Policy.Preferred, W.QSizePolicy.Policy.Preferred

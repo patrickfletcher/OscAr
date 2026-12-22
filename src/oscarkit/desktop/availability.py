@@ -1,6 +1,6 @@
-"""Explain the counts and timing returned for one measured window."""
+"""Explain window values, counts and timing for one observation."""
 
-from oscarkit.results import DetectorResult, ObservationResult, Status
+from oscarkit.results import DetectorResult, ObservationResult, SampleSummary, Status
 
 from .preferences import frequency_scale, status_text, time_text
 
@@ -84,10 +84,26 @@ def trace_summary(result: ObservationResult, unit: str) -> str:
     return " · ".join(parts)
 
 
+def sample_details(samples: SampleSummary, raw_unit: str, unit: str) -> str:
+    """Give the reason for each missing value, even beside a measured zero."""
+
+    def value(x: float | None, status: Status) -> str:
+        return f"{x:.6g}" if x is not None else f"Unavailable · {status.description}"
+
+    raw = value(samples.raw_mean, samples.raw_status)
+    spread = value(samples.spread_p95_p5, samples.corrected_status)
+    if samples.signal_range is not None:
+        spread += f"    Signal range ({unit}) · {samples.signal_range:.6g}"
+    return f"Raw mean ({raw_unit}) · {raw}\nCorrected spread ({unit}) · {spread}"
+
+
 def detector_details(result: ObservationResult, unit: str) -> str:
-    """Describe both detectors without adding permanent rows to Traces."""
+    """Describe the window and both detectors without adding rows to Traces."""
     key = result.observation.key
     lines = [f"{key.readout} · ROI {key.roi_id} · Window {key.window_id}"]
+    lines.append(
+        sample_details(result.samples, result.observation.unit, result.baseline.unit)
+    )
     for detector in (result.peak, result.plateau):
         name = detector.detector.capitalize()
         summary = detector_summary(result, detector, unit)

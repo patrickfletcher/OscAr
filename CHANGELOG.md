@@ -11,10 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
-- Inspect [mean crossing intervals](docs/peaks.md#check-crossing-intervals-across-recordings)
-  in saved projects. Follow counts in **Diagnostics** to the contributing
-  rows in **Features** and open each trace. Check available values and
-  paired IDs separately from the minimum number of consecutive intervals.
+- Inspect [raw mean, corrected spread and mean crossing intervals](docs/peaks.md#check-a-saved-feature)
+  in saved projects. Follow each **Diagnostics** count to its rows in **Features**
+  and open a trace. Switch features to check the same observation.
+  The interval minimum applies only to timing.
 
 - Choose **File → Include Excel feature workbook** to add
   [`features.xlsx`](docs/peaks.md#read-the-tables) to an export.
@@ -251,6 +251,9 @@ inspector that use the same calculation.
   marks its last commit at the repository root.
 
 ### Fixed
+
+- Keep the raw trace visible when fractional correction fails for a whole
+  window. Skip the empty corrected curve to prevent a plotting warning.
 
 - **Edit metadata…** keeps the exact value you choose from the suggestion
   list, even if the cell loses focus as the list closes.

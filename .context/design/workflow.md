@@ -103,7 +103,7 @@ ROI in that window can leave its other windows and its siblings usable.
 
 The [working inspector](desktop.md#working-now) covers the trace tasks
 and recording metadata. [Diagnostics and Features](desktop.md#project-views)
-let a researcher inspect saved mean crossing intervals. A researcher can start
+let a researcher inspect saved level, variation and timing. A researcher can start
 with one recording, revisit any decision or resume a saved project
 without exporting.
 

@@ -105,17 +105,12 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-Connect [level and variation](design/desktop.md#choosing-features-and-diagnostics)
-to the saved project views. Follow each count through **Features** to the
-matching trace and back. Switch between raw mean, corrected spread and timing.
-Stop when the counts follow the selected feature and every planned observation
-reaches the export regardless of the display filter.
-
-Then try a general **Diagnostics** summary across recordings. Start with
+Try a general **Diagnostics** summary across recordings. Start with
 sample support, baseline and reference spectrum status. Follow each count
 to its observations. Check a usable feature alongside an unavailable one.
-Use the [repeated exposure example](design/feature-scope.md#which-observations-support-a-contrast)
-to check what a condition count means before considering comparison plots.
+Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
+to check whether a researcher can identify the rows for a specific switch
+before considering comparison plots.
 Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.
 

@@ -56,8 +56,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   [plateau states](../docs/peaks.md#inspect-plateau-states) on each readout.
   Check the [cohort](../docs/import.md#check-a-cohort) by recording and condition.
   [Compare groups](../docs/import.md#compare-groups) by protocol or recording metadata.
-  [Inspect saved mean crossing intervals](../docs/peaks.md#check-crossing-intervals-across-recordings)
-  from either detector. Follow a count to its feature rows and their traces.
+  [Inspect saved level, variation and timing](../docs/peaks.md#check-a-saved-feature).
+  Follow a count to its feature rows and their traces.
   Add recordings and [edit their metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
@@ -86,9 +86,10 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Connect the saved [level and variation rows](design/desktop.md#choosing-features-and-diagnostics)
-to the [project views](roadmap.md#project-views). Can a researcher tell
-which observations supply each value?
+**Next task**: Try the [saved feature workflow](../tests/desktop/README.md#compare-saved-features).
+Check whether a researcher can explain the different counts and recover
+one switch. The next [project view](roadmap.md#project-views) should help
+locate recurring problems across recordings.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block

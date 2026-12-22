@@ -23,13 +23,14 @@ Use the inputs a question needs to decide where it belongs.
 | Task | Shortest useful route | Where to stop |
 | --- | --- | --- |
 | Inspect a recording | Open **Traces** without setting up a cohort. Check the clock, readouts and protocol. Trim a window across ROIs. Inspect the processing, events, states or spectrum on the samples used. | Explain one value from its trace and recover the same samples after saving. |
-| Check a saved result | Use **Cohort** to check the design. Follow a **Diagnostics** count through **Features** to the trace. Add level and variation beside the existing timing choice. | Explain a measured zero, an unavailable value and an exclusion. Return to the same row. |
+| Check a saved result | Use **Cohort** to check the design. Follow a **Diagnostics** count through **Features** to the trace. Switch between level, variation and timing. | Explain a measured zero, an unavailable value and an exclusion. Return to the same row. |
 | Hand off a comparison | Start from the saved [inventory and feature rows](architecture.md#exports). Identify repeated windows and the observations available for the chosen measure. | Reconstruct one named comparison outside the inspector. Account for the unmatched observations. |
 
-The first route [works now](desktop.md#working-now). The second currently
-shows saved mean crossing intervals from either detector. Level and
-variation are the next trial because they remain useful without cycles
-and expose assumptions in the current detector controls.
+The first two routes [work in the inspector](desktop.md#working-now).
+Use the [manufactured project](../../tests/desktop/README.md#compare-saved-features)
+to try all three. Ask someone to find the observation that contributes a raw
+mean but no spread. Then ask which ROIs support the first switch.
+Record where they need help before adding another control.
 
 **Where to stop adding views.** Once those tasks and the remaining
 [desktop checks](../roadmap.md#project-views) work, proceed to the
@@ -73,11 +74,16 @@ shape measures remain available in the [export](architecture.md#exports).
 | --- | --- | --- |
 | Browse all export columns | Finds a known field quickly | The value and its evidence can scroll apart. Use the data dictionary for lookup. |
 | Choose every column individually | Suits recurring specialist comparisons | Requires setup. Units or missing-value reasons are easy to hide. Revisit when users repeatedly combine the same fields. |
-| **Try a question with a few companion values** | Keeps related values in view. Selecting one determines which observations to count. | People may assume companions share support. If the raw zero beside an unavailable spread confuses the count, move the companion into the row details. |
+| **Show a few related values together** | Keeps level and variation in view. Selecting one determines which observations to count. | People may assume both share support. If the raw zero beside an unavailable spread confuses the count, try moving the second value into the row details. |
 
-Keep the [first trial](desktop.md#choosing-features-and-diagnostics) in the
-inspector. A detector choice makes no sense for raw level. A public catalog
-of display groups would tie scripts to a layout while it is still changing.
+The [first trial](desktop.md#choosing-features-and-diagnostics) uses one
+selector. The existing windows and inclusion decisions serve all four choices.
+Consider a separate **mode** when the task changes what people must mark or
+save. For example, [stimulus response](#how-big-was-the-transient) needs
+two linked intervals. First check that those can coexist with the sustained
+windows on the same recording.
+
+A public catalog of display groups would tie scripts to a layout while it is still changing.
 Use the existing column catalog and returned results. New calculations
 belong in the library. If a script also needs the same selection of rows,
 consider a shared selection function then.
@@ -102,14 +108,16 @@ Recommending a band or smoothing rule needs evidence for its intended use.
 
 ## Which observations support a contrast?
 
-In a manufactured A₁ → B → A₂ recording, four ROIs share one biological
-unit. R1 is flat in A₂ and R2 is flat in A₁. In B, R3 is excluded and R4
-has one brief excursion. Each cell lists ROIs with values in **all windows
-named by that column**.
+In the [practice project](../../tests/desktop/README.md#compare-saved-features),
+four ROIs share one donor. W1, W2 and W3 represent A₁ → B → A₂.
+R1 is flat in A₂. R2 stays at 0 counts in A₁, so the constant baseline
+fit gives a zero divisor. In B, R3 is excluded and R4 has one brief excursion.
+Each cell lists ROIs with values in **all windows named by that column**.
 
 | Measure | A₁ and B | B and A₂ | A₁ and A₂ | All three |
 | --- | --- | --- | --- | --- |
-| Raw mean or corrected window spread, counted separately | R1, R2, R4 | R1, R2, R4 | R1, R2, R3, R4 | R1, R2, R4 |
+| Raw mean | R1, R2, R4 | R1, R2, R4 | R1, R2, R3, R4 | R1, R2, R4 |
+| Corrected window spread | R1, R4 | R1, R2, R4 | R1, R3, R4 | R1, R4 |
 | Mean crossing interval, peak detector | R1 | R2 | R3, R4 | None |
 | High-state occupancy | R1, R4 | R2, R4 | R3, R4 | R4 |
 
@@ -123,8 +131,10 @@ of ID changes which rows open.
   values in both conditions. Its qualifying rows include R3 and R4,
   which supply only A values.
 
-A₂ minus A₁ compares the two A windows. R3 can contribute despite the
-exclusion in B.
+R1's mean crossing interval increases from 10 s to 20 s at the first switch.
+R2's decreases from 20 s to 10 s at the second. Calling that a reversal
+within one ROI would combine two different ROIs. A₂ minus A₁ compares the
+two A windows. R3 can contribute despite the exclusion in B.
 
 ### What a downstream script needs
 
