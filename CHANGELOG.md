@@ -173,6 +173,8 @@ inspector that use the same calculation.
   **Condition** suggests existing labels and shows them above the raw trace.
   Dragging across a protocol mark records the crossing. Extending a
   window into its neighbor moves both edges in one undoable edit.
+  During a drag, the inspector disables **Undo** and **Redo** to protect earlier edits.
+  The **Open** commands and **Save as project…** also wait for release.
   Python callers can pass both windows to `Draft.set_window`.
   Use **Inclusion and notes** for all
   exclusions and restorations. Each exclusion still needs a reason.

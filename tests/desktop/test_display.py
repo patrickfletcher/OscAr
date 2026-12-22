@@ -941,6 +941,19 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
                 assert (
                     tuple(line.value() for line in grips.lines) == model.moving_bounds
                 )
+            # The drag has no undo entry until release. A shortcut must not
+            # consume a previous edit or abandon the unfinished gesture.
+            draft = model.draft
+            if draft.can_undo:
+                QTest.keySequence(view, view.undo_action.shortcut())
+            if draft.can_redo:
+                QTest.keySequence(view, view.redo_action.shortcut())
+            assert model.draft is draft
+            assert model.moving_bounds is not None
+            assert not view.undo_action.isEnabled()
+            assert not view.redo_action.isEnabled()
+            assert not view.open_action.isEnabled()
+            assert not view.save_as_action.isEnabled()
             if switch:
                 # With the explorer hidden the summary is the only visible count.
                 before = view.bounds.sample_text
@@ -974,6 +987,8 @@ def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
         W.QApplication.processEvents()
         original = plot.raw.viewRange()[0]
         drag(plot.raw, 60, 180, 8)
+        assert view.open_action.isEnabled()
+        assert view.save_as_action.isEnabled()
         assert model.window.start_s == pytest.approx(180, abs=6)
         assert model.window.end_s == 1620
         assert plot.guides.labels == [((model.window.start_s + 1620) / 2, "A")]

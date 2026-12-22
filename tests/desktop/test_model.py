@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from oscarkit import Draft, Project, Recording
+from oscarkit.desktop.commands import Commands, available_commands
 from oscarkit.desktop.model import InspectorModel, Navigation, Receiver, Request
 from oscarkit.model import Window
 from oscarkit.settings import SectionNote
@@ -18,6 +19,71 @@ class ManualCompute:
     def submit(self, requests: tuple[Request, ...], accept: Receiver) -> None:
         self.queued = requests
         self.accept = accept
+
+
+def test_file_export_needs_an_applied_result() -> None:
+    assert available_commands(None) == Commands(open_session=True)
+    compute = ManualCompute()
+    recording = Recording.from_arrays(
+        [0, 1, 2, 3], {"x": {"R1": [0, 1, 0, 1]}}, recording_id="raw"
+    )
+    model = InspectorModel(Draft.start(recording), compute=compute)
+    # Saving needs only the recording. Export needs the selected measurement.
+    assert available_commands(model).save
+    assert not available_commands(model).export
+    request = compute.queued[0]
+    compute.accept(request.key, request.measure())
+    assert available_commands(model).export
+    assert not available_commands(model, settings_open=True).export
+    assert not available_commands(model, pending=True).export
+
+
+def test_project_commands_follow_the_saved_revision(
+    manufactured_project: Project,
+) -> None:
+    model = InspectorModel(
+        manufactured_project.draft, manufactured_project, ManualCompute()
+    )
+    # The project can export its saved revision even during a settings preview.
+    settings = available_commands(model, settings_open=True)
+    assert settings.export
+    assert not settings.edit_project
+    assert not settings.save_as
+    assert not available_commands(model).save
+    assert not available_commands(model, exporting=True).export
+    typed = available_commands(model, pending=True)
+    assert typed.save
+    assert not typed.export
+    model.apply(lambda d: d.set_recording(include=True, notes="checked"))
+    changed = available_commands(model)
+    assert changed.undo
+    assert changed.save
+    assert not changed.export
+    # A running export owns its inputs. Editing the draft remains safe.
+    busy = available_commands(model, exporting=True)
+    assert busy.edit_project
+    assert busy.undo
+    assert not busy.open_session
+    assert not busy.save
+    assert not busy.save_as
+    assert not busy.choose_workbook
+
+
+def test_result_rows_are_independent_of_the_explorer(
+    manufactured_project: Project,
+) -> None:
+    model = InspectorModel(
+        manufactured_project.draft, manufactured_project, ManualCompute()
+    )
+    assert available_commands(model).edit_window
+    model.show_traces(False)
+    cohort = available_commands(model)
+    assert cohort.edit_selection
+    assert not cohort.edit_window
+    results = available_commands(model, results_active=True)
+    assert results.edit_project
+    assert not results.edit_selection
+    assert not results.edit_window
 
 
 def test_resize_uses_the_recorded_clock_and_keeps_singleton_neighbors() -> None:
@@ -120,6 +186,7 @@ def test_model_import_needs_no_gui() -> None:
             "-c",
             """
 import sys
+from oscarkit.desktop.commands import available_commands
 from oscarkit.desktop.model import InspectorModel
 assert not {"PySide6", "pyqtgraph"} & sys.modules.keys()
 """,

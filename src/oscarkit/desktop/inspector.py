@@ -31,6 +31,7 @@ from oscarkit.settings import (
 from .availability import detector_details, trace_summary
 from .bounds import BoundsEditor, Grips
 from .cohort_view import CohortView
+from .commands import available_commands
 from .dialogs import add_window, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
@@ -872,49 +873,12 @@ class Inspector(W.QMainWindow):
             else:
                 self.time_axis.setXRange(*state.time_range_s, padding=0)
 
-    def _update_controls(self) -> None:
+    def _update_workspace(self) -> None:
+        """Show the tabs and tools that belong to the open recording or project."""
         draft = self.draft
-        editing = self.settings_dialog is not None
-        exporting = self.exporter.busy
-        preview = self.model is not None and self.model.preview is not None
-        for action in self._open_actions:
-            action.setEnabled(not editing and not exporting)
-        self.bounds.setEnabled(not editing)
-        for grips in self._grips:
-            for line in grips.lines:
-                line.setVisible(not editing and self.model is not None)
-        pending = self.bounds.pending() is not None or (
-            self.model is not None
-            and self.condition.text() != self.model.window.condition
-        )
-        self.export_action.setText(
-            "Export saved project…"
-            if editing and self.project
-            else "Export project…"
-            if self.project is not None
-            else "Export result…"
-        )
-        moving = self.model is not None and self.model.moving_bounds is not None
-        self.include_workbook.setEnabled(draft is not None and not exporting)
-        self.export_action.setEnabled(
-            not exporting
-            and not pending
-            and not moving
-            and (
-                draft is not None and not draft.dirty
-                if self.project
-                else not editing and bool(self._available_readouts())
-            )
-        )
         self.controls.setVisible(draft is not None)
         self.view_bar.setVisible(draft is not None)
         self.file_bar.setVisible(draft is None)
-        # A saved row can point to a different recording, window and ROI.
-        # Restore the user's explorer choice when they leave these tables.
-        self.panel_action.setEnabled(draft is not None and not self.results.active)
-        self.explorer.setVisible(
-            self.panel_action.isChecked() and not self.results.active
-        )
         # A standalone file opens straight onto its traces.
         cohort = draft is not None and (
             self.project is not None
@@ -924,6 +888,11 @@ class Inspector(W.QMainWindow):
         self.tabs.setTabVisible(1, cohort)
         self.results.set_available(self.project is not None)
         self.tabs.tabBar().setVisible(cohort)
+        # Restore the user's explorer choice when they leave a results table.
+        self.panel_action.setEnabled(draft is not None and not self.results.active)
+        self.explorer.setVisible(
+            self.panel_action.isChecked() and not self.results.active
+        )
         # The menu action stays available from either tab. A single file has
         # no tab bar, so give the same command a compact toolbar button there.
         self.project_settings.setVisible(cohort)
@@ -936,59 +905,75 @@ class Inspector(W.QMainWindow):
         traces = self.model is not None and self.model.traces_visible
         self.view_menu.fit.setEnabled(traces)
         self.view_menu.follow.setEnabled(traces)
-        self.save_action.setEnabled(
-            draft is not None
-            and not exporting
-            and not editing
-            and not moving
-            and (pending or draft.dirty or self.project is None)
+
+    def _update_controls(self) -> None:
+        # Hiding a tab can change the selection before we enable its commands.
+        self._update_workspace()
+        model = self.model
+        draft = self.draft
+        editing = self.settings_dialog is not None
+        pending = self.bounds.pending() is not None or (
+            model is not None and self.condition.text() != model.window.condition
         )
-        self.save_as_action.setEnabled(
-            draft is not None and not editing and not exporting
+        commands = available_commands(
+            model,
+            settings_open=editing,
+            exporting=self.exporter.busy,
+            pending=pending,
+            results_active=self.results.active,
         )
-        self.settings_action.setEnabled(
-            draft is not None and not moving and not editing
+        for action in self._open_actions:
+            action.setEnabled(commands.open_session)
+        self.save_action.setEnabled(commands.save)
+        self.save_as_action.setEnabled(commands.save_as)
+        self.undo_action.setEnabled(commands.undo)
+        self.redo_action.setEnabled(commands.redo)
+        self.include_workbook.setEnabled(commands.choose_workbook)
+        self.export_action.setEnabled(commands.export)
+        self.export_action.setText(
+            "Export saved project…"
+            if editing and self.project
+            else "Export project…"
+            if self.project is not None
+            else "Export result…"
         )
-        can_change = draft is not None and not editing and not moving
-        self.add_recording_action.setEnabled(can_change)
-        self.metadata_action.setEnabled(can_change)
-        self.cohort.edit_metadata.setEnabled(can_change)
-        # Result rows can be filtered independently of the explorer.
-        can_edit_selection = can_change and not self.results.active
-        self.reimport_action.setEnabled(can_edit_selection)
-        self.inclusion_menu.setEnabled(can_edit_selection)
-        self.inclusion_button.setEnabled(can_change)
+        self.settings_action.setEnabled(commands.edit_project)
+        self.add_recording_action.setEnabled(commands.edit_project)
+        self.metadata_action.setEnabled(commands.edit_project)
+        self.cohort.edit_metadata.setEnabled(commands.edit_project)
+        self.reimport_action.setEnabled(commands.edit_selection)
+        self.inclusion_menu.setEnabled(commands.edit_selection)
+        self.inclusion_button.setEnabled(commands.edit_selection)
         self.outlines_action.setEnabled(
-            can_edit_selection and bool(self.explorer.roi_map.boxes)
+            commands.edit_selection and bool(self.explorer.roi_map.boxes)
         )
         self.remove_outlines_action.setEnabled(
-            can_edit_selection
+            commands.edit_selection
             and draft is not None
             and draft.recording.roi_outlines is not None
         )
-        self.undo_action.setEnabled(
-            not editing and draft is not None and draft.can_undo
-        )
-        self.redo_action.setEnabled(
-            not editing and draft is not None and draft.can_redo
-        )
         self.add_window_action.setEnabled(
-            can_change and traces and self._space_for_window
+            commands.edit_window and self._space_for_window
         )
         self.add_window_button.setEnabled(self.add_window_action.isEnabled())
-        self.condition_action.setEnabled(can_change and traces)
-        self.condition.setEnabled(can_change)
-        if draft is not None and self.model is not None:
-            self.inclusion_menu.display(self.model)
+        self.condition_action.setEnabled(commands.edit_window)
+        self.condition.setEnabled(commands.edit_window)
+        # Keep the active grip visible until the mouse is released.
+        self.bounds.setEnabled(not editing)
+        for grips in self._grips:
+            for line in grips.lines:
+                line.setVisible(not editing and model is not None)
+        if draft is not None and model is not None:
+            self.inclusion_menu.display(model)
             name = (
                 draft.recording.source.filename
                 if self.project is None
                 else self.project.path.name
             )
             # Keep the edit target visible when scrolling or collapsing a family.
-            s = self.model.selection
+            s = model.selection
             window = s.window_id
-            prefix = "Preview · " if preview else ""
+            prefix = "Preview · " if model.preview is not None else ""
             target = (
                 self.tabs.tabText(self.tabs.currentIndex())
                 if self.results.active
@@ -1296,21 +1281,12 @@ class Inspector(W.QMainWindow):
             W.QToolTip.hideText()
         self.summary.setToolTip(details)
 
-    def _available_readouts(self) -> dict[str, str]:
-        if self.model is None:
-            return {}
-        return {
-            self.model.readout_names[r.key]: r.key
-            for r in self.model.draft.readouts
-            if (item := self.model.for_readout(r.key)) and item.result is not None
-        }
-
     def choose_export(self) -> None:
         """Choose a readout only when exporting one result from a single file."""
         if self.model and self.export_action.isEnabled():
             readout = None
             if self.project is None and len(self.model.draft.readouts) > 1:
-                choices = self._available_readouts()
+                choices = self.model.available_readouts()
                 choice, ok = W.QInputDialog.getItem(
                     self,
                     "Export result",

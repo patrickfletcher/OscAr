@@ -212,6 +212,7 @@ In Python, use `Draft.set_sample_exclusions` with the complete list of rules.
    the plots. The summary shows the sample count and included times while
    you drag. A time between samples stays where you placed it.
    The count includes recorded times with missing values.
+   The inspector disables **Undo** and **Redo** while you drag.
 4. Release the edge. The inspector updates all ROIs in each affected window.
    Their markers disappear during the edit and return as measurements finish.
    **Edit → Undo** restores all the bounds from before the drag.

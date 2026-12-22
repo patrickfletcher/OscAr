@@ -396,6 +396,14 @@ class InspectorModel:
             self.preview = None
             self.apply(lambda draft: draft.set_settings(settings))
 
+    def available_readouts(self) -> dict[str, str]:
+        """Map selectable labels to readouts that have a single result to export."""
+        return {
+            self.readout_names[r.key]: r.key
+            for r in self.draft.readouts
+            if (item := self.for_readout(r.key)) and item.result is not None
+        }
+
     def export_request(
         self, *, readout: str | None = None, include_workbook: bool = False
     ) -> ExportRequest:

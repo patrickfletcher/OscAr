@@ -111,6 +111,26 @@ tests. `Selection`, `Navigation`, `ModelEvent` and `DisplayPreferences` are
 desktop types. A `ProjectMeasurement` already tells excluded, failed and
 measured results apart.
 
+### Command availability
+
+An unfinished drag has no entry in the draft's history. Pressing Ctrl+Z
+during a drag used to cancel the drag and undo the preceding edit.
+Disable Undo, Redo, opening and saving until release. A change of selection
+still cancels the drag. Check both paths with [mouse and keyboard input](../../tests/desktop/test_display.py).
+
+The [command rules](../../src/oscarkit/desktop/commands.py) combine the model
+with pending text, the active tab, the settings dialog and export progress.
+The inspector sets up the visible tabs first, then applies the same decisions
+to menus, buttons and shortcuts. Test new combinations [without Qt](../../tests/desktop/test_model.py).
+Keep three distinctions when adding a command.
+
+- A result row can refer to a different ROI from the explorer selection.
+  Project metadata remains editable from a results tab. Selection edits wait.
+- A [settings preview](#settings-preview) can coexist with a saved revision.
+  A single file needs an applied measurement for export.
+- A running export has captured its inputs. Editing can continue, but
+  saving, opening another session and starting another export must wait.
+
 ### Library calls
 
 The desktop uses only the public API. These calls serve its main actions.
@@ -209,7 +229,8 @@ Reverting restores the draft with any earlier unsaved edits.
 
 The [Settings menu](../../src/oscarkit/desktop/settings_menu.py) owns
 per-readout shortcuts and the editor's lifetime. The inspector finishes
-pending window edits before opening the dialog and handles action availability.
+pending window edits before opening the dialog and applies the
+[command rules](#command-availability).
 The model owns the preview and remembered baseline settings. Replacing the
 session releases the old shortcuts and their measurement references.
 
@@ -638,6 +659,19 @@ Figure-panel export is a later option. A first candidate is one ROI across two
 exposures at matched scales. Export the plotted values with window identities,
 units, axes and the applied style. A panel of a magnified interval carries
 that range.
+
+## Maintenance decisions
+
+Use the [next inspection of several recordings](../project.md#current-work)
+to decide which changes would help.
+
+| Deferred change | What we know | When to act |
+| --- | --- | --- |
+| Split the main window further | Command rules can be tested independently. The inspector still coordinates tabs, plots and dialogs. | If another view needs the same dialog, give one component responsibility for opening it, applying edits and cleaning up. The [Settings menu](#settings-preview) is an example. |
+| Read workbooks in the background | [Folder import](../../src/oscarkit/desktop/folders.py) checks for cancellation between workbooks. One slow read can delay Cancel. | If a single file causes a noticeable pause, time that read separately. Move reading to a worker if it accounts for the pause. Keep choices and warnings on the GUI thread. |
+| Change readouts after curation | Import keeps unused source columns. Changing the measured set affects saved decisions. | If reopening files would cost substantial curation time, first specify which [settings and exclusions](workflow.md#opening-a-recording) can carry over to the new selection. |
+| Split measurement settings into dialogs | Baseline and detector settings share one preview and one undo step. | If people lose their place, try links to [sections within a readout](#which-controls-belong-together) first. Check that they can predict which readouts will change. |
+| Change the trace cache again | [Pauses above 50 ms](../../tests/desktop/benchmark.md#trace-history) occurred with both cache designs. | If a pause recurs, profile initial display and switching to the largest recording separately before changing retention. |
 
 ## Ideas to keep open
 
