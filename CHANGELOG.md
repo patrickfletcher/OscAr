@@ -252,6 +252,9 @@ inspector that use the same calculation.
 
 ### Fixed
 
+- **Edit metadata…** keeps the exact value you choose from the suggestion
+  list, even if the cell loses focus as the list closes.
+
 - The **Baseline** list keeps each readout's configured fit available after
   you switch to **Subtract constant** or **None** during a session.
 - A request key covers the window's native samples and source rows, so two

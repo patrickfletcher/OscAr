@@ -144,6 +144,35 @@ def test_enter_metadata_and_reuse_terms(
         view.close()
 
 
+def test_choice_after_cell_loses_focus(manufactured_project: Project) -> None:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop.metadata import MetadataDialog, TermEdit
+
+    W.QApplication.instance() or W.QApplication([])
+    parent = W.QWidget()
+    dialog = MetadataDialog(parent, manufactured_project.draft)
+    table = dialog.table
+    table.setCurrentCell(3, 1)
+    cell = table.currentItem()
+    assert cell is not None
+    table.editItem(cell)
+    editor = table.indexWidget(table.currentIndex())
+    assert isinstance(editor, TermEdit)
+    editor.setText("b")
+    # Closing the popup can move focus before Qt delivers the chosen value.
+    table.setCurrentCell(0, 1)
+    assert cell.text() == "b"
+    editor.suggestions.activated.emit("B")
+    assert cell.text() == "B"
+    assert table.currentIndex().data() == "A"
+    dialog.reject()
+    assert dialog.changed is None
+
+
 def test_first_and_last_field_and_cancel(
     manufactured_project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:

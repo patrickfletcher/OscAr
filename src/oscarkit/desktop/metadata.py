@@ -69,6 +69,10 @@ class _CellEditor(W.QStyledItemDelegate):
                 if row != index.row()
             ),
         )
+        # Hiding the popup can commit the typed prefix before Qt delivers
+        # the choice. Apply the exact value to the cell that opened it.
+        cell = QPersistentModelIndex(index)
+        editor.suggestions.activated.connect(lambda text: model.setData(cell, text))
         return editor
 
 
