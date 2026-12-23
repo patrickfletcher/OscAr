@@ -851,7 +851,14 @@ _RECORD = {
     "frequency_hz": ("Hz", "Frequency of this spectral bin."),
     "density": ("density_unit", "One-sided power spectral density."),
     "density_unit": ("text", "Unit of the power spectral density."),
-    "included": ("1", "All four applicable inclusion scopes permit this observation."),
+    "included": (
+        "1",
+        "All inclusion scopes permit this row and no parent review is pending.",
+    ),
+    "parent_review": (
+        "text",
+        "Reason this ROI is pending a parent decision. These rows have no features.",
+    ),
     "exclusion_scopes": (
         "text",
         "Applicable excluded scopes in broad-to-narrow order.",
@@ -897,7 +904,7 @@ TABLE_FIELDS = {
     "spectra": "estimator estimator_role frequency_hz density density_unit",
     "inventory": (
         "included exclusion_scopes exclusion_reason readout_label "
-        "roi_label parent_id recording_notes window_notes roi_notes "
+        "roi_label parent_id parent_review recording_notes window_notes roi_notes "
         "window_roi_notes"
     ),
 }

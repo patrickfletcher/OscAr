@@ -9,15 +9,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 from tests.desktop.exporting import finish_export
+from tests.workbooks import write_book
 
 from oscarkit import (
     Draft,
     ExcludedTimeSpan,
+    LayoutOptions,
     Project,
     ProjectError,
     Recording,
     analyze,
     export_results,
+    read_workbook,
 )
 from oscarkit.model import Observation
 from oscarkit.results import ObservationResult
@@ -34,6 +37,87 @@ from oscarkit.settings import (
 def rows(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf8", newline="") as stream:
         return list(csv.DictReader(stream))
+
+
+def test_unassigned_small_roi_has_inventory_but_no_feature_rows(tmp_path: Path) -> None:
+    # R3 is outside both larger boxes. Its area is a quarter of R1's.
+    # R4 has no box. All four ROIs have two readouts in both windows.
+    excel = pytest.importorskip("openpyxl")
+    path = tmp_path / "shapes.xlsx"
+    data: list[list[object]] = [
+        ["Region 1: [Location: (0, 0), Size: (100, 100)]"],
+        ["Region 2: [Location: (140, 0), Size: (90, 90)]"],
+        ["Region 3: [Location: (300, 0), Size: (50, 50)]"],
+        ["Time (s)", *(f"R{i} {c}" for i in range(1, 5) for c in ("R1", "R2"))],
+        *([i, *range(8)] for i in range(30)),
+    ]
+    data.insert(19, [14.5])
+    write_book(path, {"Signals": data})
+    rec = read_workbook(
+        path, LayoutOptions(time_only="mark"), recording_id="run"
+    ).recording
+    project = Project.create(tmp_path / "saved", Draft.start(rec))
+    draft = Project.open(project.path).draft
+    assert set(draft.current.pending_roi_parents) == {"R3"}
+    assert draft.measure("W1", "R3", "R1").result is not None  # inspect the trace
+    assert len(list(draft.planned())) == 12
+    assert len(list(draft.planned(include_pending=True))) == 16
+    output = project.export(tmp_path, include_workbook=True, include_spectra=True)
+    inventory = rows(output / "inventory.csv")
+    held = [r for r in inventory if r["parent_review"]]
+    assert len(held) == 4
+    assert {r["roi_id"] for r in held} == {"R3"}
+    assert {r["included"] for r in held} == {"false"}
+    assert {r["exclusion_reason"] for r in held} == {""}
+    assert len(rows(output / "features.csv")) == 12
+    for table in ("features", "events", "segments", "spectra"):
+        assert all(r["roi_id"] != "R3" for r in rows(output / f"{table}.csv"))
+    book = excel.load_workbook(output / "features.xlsx", read_only=True)
+    try:
+        header, *values = book["Features"].values
+        assert len(values) == 12
+        assert {r[header.index("roi_id")] for r in values} == {"R1", "R2", "R4"}
+    finally:
+        book.close()
+    linked = draft.set_roi_parents({"run": {"R3": "R1"}})
+    assert not linked.current.pending_roi_parents
+    assert len(list(linked.planned())) == 16
+    assert (
+        linked.undo().current.pending_roi_parents == draft.current.pending_roi_parents
+    )
+    excluded = draft.set_roi(
+        replace(draft.current.rois[2], include=False, reason="Ambiguous parent")
+    )
+    project.save(excluded)
+    output = Project.open(project.path).export(tmp_path)
+    audit = [r for r in rows(output / "features.csv") if r["roi_id"] == "R3"]
+    assert len(audit) == 4
+    assert {r["status"] for r in audit} == {"excluded"}
+    assert {r["exclusion_reason"] for r in audit} == {"Ambiguous parent"}
+
+
+def test_child_size_reference_is_local_to_one_recording(tmp_path: Path) -> None:
+    # No fourfold difference here. R3 is as small as R2, a known child of
+    # R1 only in A. R4 has the same size as R1 and stays at the top level.
+    path = tmp_path / "boxes.xlsx"
+    data: list[list[object]] = [
+        [f"Region {i}: [Location: ({100 * i}, 0), Size: ({s}, {s})]"]
+        for i, s in enumerate((80, 55, 55, 80, 45), 1)
+    ]
+    data += [
+        ["Time (s)", "R1 R1", "R2 R1", "R3 R1", "R4 R1", "R5 R1"],
+        [0, 1, 2, 3, 4, 5],
+        [1, 2, 3, 4, 5, 6],
+    ]
+    write_book(path, {"Signals": data})
+    rec = read_workbook(path, recording_id="A").recording
+    draft = Draft.start(rec, additional_recordings=(replace(rec, recording_id="B"),))
+    linked = draft.set_roi_parents({"A": {"R2": "R1"}})
+    assert set(linked.current.pending_roi_parents) == {"R3", "R5"}
+    nested = linked.set_roi_parents({"A": {"R5": "R2"}})
+    assert set(nested.current.pending_roi_parents) == {"R3"}
+    assert not linked.select_recording("B").current.pending_roi_parents
+    assert not linked.undo().current.pending_roi_parents
 
 
 def test_feature_workbook_preserves_types_and_csv(tmp_path: Path) -> None:

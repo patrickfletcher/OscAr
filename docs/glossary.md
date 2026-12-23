@@ -171,7 +171,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Preset | A named settings file shipped with OscarKit, such as `demo` for the practice recording. A preset is not a validated scientific choice. | |
 | Settings identity | The `settings_id` code computed from one readout's settings. Equal codes mean equal settings. Notes do not change it. | |
 | Export | A new folder of tables written from results. Its name starts with `export-`, and a name is never reused. Spectrum tables and the [Excel feature workbook](peaks.md#read-the-tables) are optional. CSV files keep text exactly as saved. Excel can read text starting with `=`, `+`, `-` or `@` as a formula. Use the workbook for features. For other tables, choose **Data > From Text/CSV** and import those columns as text. | Snapshot, run folder |
-| Inventory | `inventory.csv` in a project export: every planned observation, with its inclusion and the reasons for any exclusion. | Membership |
+| Inventory | `inventory.csv` lists each observation, its inclusion, any exclusion reasons and [pending ROI parent decisions](import.md#check-roi-parents). | Membership |
 | Data dictionary | `data_dictionary.csv`: the name, unit, group, availability rule and definition of every exported column. | |
 | Manifest | `manifest.json`: the package version, source revision, settings, source file digests and the samples behind each observation. | |
 

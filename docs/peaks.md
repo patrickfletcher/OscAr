@@ -513,6 +513,10 @@ One donor can contribute different ROIs to each condition.
 
 ## Read the tables
 
+First check `parent_review` in the project's `inventory.csv`.
+An ROI awaiting a [parent decision](import.md#check-roi-parents) has no feature rows.
+Use the recording, window, ROI and readout identifiers to match rows across tables.
+
 Choose **File → Include Excel feature workbook** before exporting.
 Open `features.xlsx` in the new folder. It contains the same rows and
 columns as `features.csv`. Excel keeps text such as `001`, `+/+` and

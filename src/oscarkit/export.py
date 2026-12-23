@@ -33,6 +33,7 @@ from oscarkit._support import contiguous_runs
 from oscarkit.errors import ProjectError
 from oscarkit.model import Observation, ObservationKey, ReadoutSpec, SourceInfo, Window
 from oscarkit.results import DetectorEvent, EdgeTiming, ObservationResult, Status
+from oscarkit.session import ProjectMeasurement
 from oscarkit.settings import (
     ProjectSettings,
     ReadoutSettings,
@@ -249,6 +250,8 @@ def _manifest_entry(entry: _Entry) -> dict[str, object]:
         "excluded_spans": None,
         "excluded_sample_ranges": None,
     }
+    if entry.inventory.get("parent_review"):
+        data["parent_review"] = entry.inventory["parent_review"]
     if obs is not None:
         data.update(
             sample_slice=[obs.sample_offset, obs.sample_offset + obs.time_s.size],
@@ -365,10 +368,11 @@ def _write(
                     raise ValueError("Supply one result per distinct observation.")
                 seen.add(entry.key)
                 base = _base(entry)
-                feature = _features(entry, catalog["features"])
-                write("features", feature)
-                if append_feature is not None:
-                    append_feature(feature)
+                if not entry.inventory.get("parent_review"):
+                    feature = _features(entry, catalog["features"])
+                    write("features", feature)
+                    if append_feature is not None:
+                        append_feature(feature)
                 if project_copy is not None:
                     write("inventory", {**base, **entry.inventory})
                 if entry.result is not None:
@@ -474,11 +478,24 @@ def export_results(
 
 
 def _project_entry(
-    draft: Draft, window: Window, roi: Roi, readout: ReadoutSpec
+    draft: Draft, window: Window, roi: Roi, readout: ReadoutSpec, review: str | None
 ) -> _Entry:
     key = window.window_id
-    measured = draft.measure(key, roi.roi_id, readout.key, capture_error=True)
     entry = draft.current
+    if review:
+        measured = ProjectMeasurement(
+            key=ObservationKey(
+                recording_id=entry.recording.recording_id,
+                window_id=key,
+                roi_id=roi.roi_id,
+                readout=readout.key,
+            ),
+            scopes=entry.exclusion_scopes(window, roi.roi_id),
+            observation=None,
+            result=None,
+        )
+    else:
+        measured = draft.measure(key, roi.roi_id, readout.key, capture_error=True)
     local = next(
         (r for r in entry.window_rois if r.window_id == key and r.roi_id == roi.roi_id),
         None,
@@ -490,7 +507,8 @@ def _project_entry(
         **{"metadata." + k: dict(entry.metadata).get(k) for k in draft.metadata_fields},
     }
     inventory: dict[str, Cell] = {
-        "included": not measured.scopes,
+        "included": not measured.scopes and not review,
+        "parent_review": review,
         "exclusion_scopes": ", ".join(s for s, _ in measured.scopes),
         "exclusion_reason": "; ".join(r for _, r in measured.scopes),
         "readout_label": readout.label,
@@ -526,9 +544,17 @@ def export_project(
     """Export saved measurements, metadata, curation and a project copy."""
     selected = project.draft if draft is None else draft
     project_copy = project._export_copy(selected, include_samples=include_samples)
-    plans = list(selected.planned())
+    pending = {
+        e.recording.recording_id: e.pending_roi_parents for e in selected.recordings
+    }
+    plans = [
+        (view, win, roi, readout, pending[view.recording.recording_id].get(roi.roi_id))
+        for view, win, roi, readout in selected.planned(include_pending=True)
+    ]
     missing = []
-    for view, win, roi, readout in plans:
+    for view, win, roi, readout, review in plans:
+        if review:
+            continue
         if not view.current.exclusion_scopes(win, roi.roi_id) and not any(
             c.roi_id == roi.roi_id and c.channel == readout.expr.channel
             for c in view.recording.columns

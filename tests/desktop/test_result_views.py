@@ -178,15 +178,15 @@ def test_review_roi_parents_and_reopen_the_two_levels(
     assert view.model is not None
     view.model.select(roi_id="R4")
     assert view.model.parent_id == "R1"
-    # R5 is still a small top-level ROI. The saved results must flag the
-    # size difference only in the group where it occurs.
+    # The 170 by 145 px box makes R5, R6 and R7 at most a quarter of
+    # its area. R8 lacks a box, so the geometry cannot flag it.
     view.tabs.setCurrentWidget(view.results.features_page)
     assert view.results.roi_warning.isVisible()
     assert "families" in view.results.roi_warning.toolTip()
     assert not view.parent_action.isEnabled()
     wait_until(lambda: not view.results.worker.busy)
     table = view.results.features.model
-    assert {r.key.roi_id for r in table.rows} == {f"R{i}" for i in range(1, 9)} - {"R4"}
+    assert {r.key.roi_id for r in table.rows} == {"R1", "R2", "R3", "R8"}
     view.results.level.setCurrentIndex(1)
     wait_until(lambda: not view.results.worker.busy)
     assert [(r.key.roi_id, r.parent) for r in table.rows] == [("R4", "R1")]

@@ -500,8 +500,9 @@ before deciding how to pool measurements.
 subregions in the same top-level list. Show the [size reminder and parent editor](../../docs/import.md#check-roi-parents)
 beside the tree. Repeat the reminder over saved top-level results, including
 recordings the researcher has not visited. A fourfold box area difference
-corresponds to twice each dimension for similar shapes. Use it provisionally
-to prompt review, never to assign or exclude an ROI. The editor marks every
+corresponds to twice each dimension for similar shapes. The library
+[withholds flagged rows](architecture.md#projects-and-curation) from feature
+tables without assigning a parent or recording an exclusion. The editor marks every
 enclosing box and keeps the saved choice. It omits the selected ROI and
 its descendants to avoid cycles. Use `Draft.set_roi` for a single undoable link.
 

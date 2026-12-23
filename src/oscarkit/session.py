@@ -606,12 +606,22 @@ class Draft:
             exclusion_digest=digest.hexdigest(),
         )
 
-    def planned(self) -> Iterator[tuple[Draft, Window, Roi, ReadoutSpec]]:
-        """Iterate the recording, window, ROI and readout combinations."""
+    def planned(
+        self, *, include_pending: bool = False
+    ) -> Iterator[tuple[Draft, Window, Roi, ReadoutSpec]]:
+        """Iterate feature rows, including explicit exclusions with their reasons.
+
+        Set include_pending for the complete inventory. Unassigned ROIs in
+        each recording's pending_roi_parents are available for inspection
+        but require a decision before contributing features.
+        """
         for entry in self.recordings:
             selected = self.select_recording(entry.recording.recording_id)
+            pending = {} if include_pending else entry.pending_roi_parents
             for window in entry.windows:
                 for roi in entry.rois:
+                    if roi.roi_id in pending:
+                        continue
                     for readout in self.readouts:
                         yield selected, window, roi, readout
 

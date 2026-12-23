@@ -181,6 +181,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- Hold [small ROIs awaiting parent review](docs/import.md#check-roi-parents) out of project feature tables.
+  `Draft.planned()` skips them. `inventory.csv` and `manifest.json` retain
+  the observations with a `parent_review` reason. Match tables by observation key.
+
 - **Measurement settings…** labels fixed methods and lists the defined
   frequency bands under **Primary band**.
 

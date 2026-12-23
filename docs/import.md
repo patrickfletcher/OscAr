@@ -60,7 +60,7 @@ Start by exploring **Traces**. Keep your acquisition notes nearby.
 | When | What to check |
 | --- | --- |
 | After checking each trace against the protocol | Select each window on **Traces**. Enter **Condition** and press Enter. Check the sequence on **Cohort**. **Unlabelled** means the condition is blank. |
-| Before comparing regions | [Check ROI parents](#check-roi-parents). Unassigned subregions appear among top-level ROIs. |
+| Before comparing regions | [Check ROI parents](#check-roi-parents). Resolve small ROIs that are missing from the feature table. |
 | Before grouping recordings | [Enter recording metadata](#enter-recording-metadata) such as donor ID and treatment. A dash in the recording table marks a missing value. |
 | Before interpreting saved features | Choose **Save changes**. [Check the cohort](#check-a-cohort) for repeated conditions, missing IDs and exclusions. |
 
@@ -269,9 +269,20 @@ OscarKit leaves out shapes without a measured signal.
 
 ### Check ROI parents
 
-**Top-level ROIs** includes every ROI without an assigned parent.
-An unassigned subregion therefore appears alongside larger ROIs.
+Check small regions of interest (ROIs) before comparing **Top-level ROIs**.
 Use your acquisition notes or the original image to check which regions belong together.
+
+OscarKit holds some unassigned ROIs out of feature tables, even if no larger shape overlaps them.
+You can still inspect their traces. Check every recording, including those without a size warning.
+
+The size check uses workbook box areas in square pixels within one recording.
+It applies to included ROIs that have neither a parent nor children. Either rule prompts review.
+
+- The box covers at most one quarter of the largest top-level box area.
+- The box is no larger than a linked child's box and smaller than every matched top-level parent's box.
+
+These provisional rules can flag a small independent ROI. Missing boxes or similar sizes can hide a real subregion.
+An ROI without a parent or a pending check appears among the top-level results.
 
 **Sizes vary** appears when the largest matched top-level box covers at least four times the area of the smallest.
 Hover over **ROI parent…** to see the two box areas in square pixels.
@@ -309,8 +320,10 @@ It can miss real subregions. Use the individual editor for any remaining links.
    Hover over the size warning to identify recordings to check.
 
 The project export includes both levels. Read `parent_id` in `inventory.csv`.
-A blank means no assigned parent. Check these rows before combining measurements.
-Match rows to `features.csv` on `recording_id`, `window_id`, `roi_id` and `readout_key` together.
+A blank means no assigned parent. Check `parent_review` for a pending decision.
+These inventory rows have `included=false` and no matching feature row.
+An explicit exclusion keeps a feature row with its reason and blank measurements.
+Match the tables on `recording_id`, `window_id`, `roi_id` and `readout_key` together.
 
 ### Change the outlines for one recording
 
@@ -474,6 +487,11 @@ draft = draft.set_roi_parents({"Run-A": {"R3": "R1", "R4": "R1"}, "Run-B": {"R3"
 
 Use `None` to clear a link. Omit an ROI to keep its parent.
 OscarKit rejects the whole edit if any link would form a cycle or refer to an unknown ROI.
+
+`draft.current.pending_roi_parents` maps the selected recording's flagged ROI IDs to the reasons for review.
+`draft.planned()` skips those ROIs for every window and readout.
+Use `draft.planned(include_pending=True)` for the full inventory.
+An individual `draft.measure(...)` call remains available for trace inspection.
 
 ### Edit recording metadata from Python
 

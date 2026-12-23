@@ -459,6 +459,13 @@ An empty row would require a match for an otherwise removable ROI on re-import.
 complete set of links before recording one undo step. A repeated ROI ID
 in another recording has its own assignment.
 
+`RecordingDecisions.pending_roi_parents` derives [size checks](../../docs/import.md#check-roi-parents)
+from matched boxes and current links. The check is independent of whether
+an ellipse suggests a parent. It leaves saved inclusion and individual trace
+inspection intact. `Draft.planned()` omits these ROIs across windows and
+readouts. Pass `include_pending=True` to enumerate the inventory, including
+observations awaiting review. Recompute after changes to source, links or inclusion.
+
 `Recording.import_issues` belongs to the imported recording. Replacing the
 source replaces the report. The project and its exported copy keep the
 addresses and consequences of reader findings. The immediate `ImportResult`
@@ -523,7 +530,7 @@ Exports are working. `export_results` writes returned measurements. `Project.exp
 | `cycles.csv` | Cycle | Key, detector, segment, bounds, amplitude, crossings, durations and status. Rejected cycles are included. |
 | `spectra.csv` | Frequency bin, only when requested | Key, estimator, frequency in hertz, density and its unit. Scripts that reanalyze the reference spectrum request it; it is not needed to read the features. |
 | `segments.csv`, `states.csv`, `points.csv`, `timing_intervals.csv` | Returned segment, plateau state, supplementary extremum or adjacent crossing interval at segment and pooled scope | Native addresses, landmark measures and statuses |
-| `inventory.csv` | Planned observation | Key, labels and metadata, inclusion, exclusion scopes and reasons (project exports) |
+| `inventory.csv` | Every observation | Key, labels, metadata, inclusion, exclusion scopes and reasons. A populated `parent_review` gives the reason for withholding the row from measurement tables. The manifest records it too. |
 | `data_dictionary.csv` | Column | Name, unit, group, availability rule and definition, from the column catalog |
 | `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
 | `manifest.json` | Export | Package version and source-control revision, settings, identities and notes per readout, each recording's source once, sample ranges and excluded spans per observation, row counts |

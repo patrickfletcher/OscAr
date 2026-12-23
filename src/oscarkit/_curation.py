@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 from oscarkit._rules import GAP_ATOL_S
 from oscarkit.errors import ProjectError
 from oscarkit.io import resolve_roi_bounds
-from oscarkit.model import ReadoutSpec, Recording, Window
+from oscarkit.model import ReadoutSpec, Recording, RoiBounds, Window
 from oscarkit.settings import ProjectSettings
 
 
@@ -155,6 +155,39 @@ def source_rois(recording: Recording) -> tuple[Roi, ...]:
     """Start one top-level ROI per source ROI, in natural identifier order."""
     ids = sorted({c.roi_id for c in recording.columns}, key=natural_id)
     return tuple(Roi(roi_id=k, label=k) for k in ids)
+
+
+def pending_parents(
+    rois: tuple[Roi, ...], boxes: tuple[RoiBounds, ...]
+) -> dict[str, str]:
+    """Identify small unassigned leaves independently of overlap with a parent."""
+    areas = {b.roi_id: b.width_px * b.height_px for b in boxes}
+    parents = {r.parent_id for r in rois if r.parent_id is not None}
+    top = {r.roi_id for r in rois if r.parent_id is None}
+    largest = max((areas[k] for k in top & areas.keys()), default=0)
+    # A child can itself have children. A new grandchild must not turn
+    # the intermediate ROI into a size reference for whole regions.
+    smallest_parent = min((areas[p] for p in parents & top if p in areas), default=0)
+    largest_child = max(
+        (areas.get(r.roi_id, 0) for r in rois if r.parent_id is not None), default=0
+    )
+    pending = {}
+    for roi in rois:
+        key = roi.roi_id
+        if not roi.include or roi.parent_id is not None or key in parents:
+            continue
+        area = areas.get(key)
+        if area is None:
+            continue
+        # Four times the area corresponds to twice both dimensions for
+        # similar shapes. Size calls for a decision, never an automatic link.
+        if 4 * area <= largest:
+            pending[key] = (
+                f"Small ROI ({area} px², largest top-level box {largest} px²)"
+            )
+        elif area <= largest_child and area < smallest_parent:
+            pending[key] = f"No larger than a linked child ROI ({area} px²)"
+    return pending
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -298,6 +331,13 @@ class RecordingDecisions:
                     f"{name}: use a nonnegative count and a gap of more than one "
                     "interval."
                 )
+
+    @property
+    def pending_roi_parents(self) -> dict[str, str]:
+        """Map ROI IDs held out of feature tables to the reasons for review."""
+        if not self.include:
+            return {}
+        return pending_parents(self.rois, resolve_roi_bounds(self.recording))
 
     def exclusion_scopes(self, window: Window, roi: str) -> tuple[tuple[str, str], ...]:
         """Return every applicable exclusion and its reason in broad-to-narrow order."""
