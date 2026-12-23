@@ -444,10 +444,9 @@ in the user's configuration folder, keyed by project.
 | ROI in one window | `window_rois.csv` | Excludes one ROI in one window, with a reason. An included ROI can have a note. | Working |
 | Sample exclusion | `sample_exclusions.csv` | A closed time span, or a number of samples after every acquisition gap, for named readouts and ROIs, with a reason. Its times stay fixed when a window moves. | Working |
 
-An observation is included when its recording, window, ROI and ROI in that
-window are all included. Inclusion is the same for every readout. A narrower
+The four saved inclusion decisions apply to every readout. A narrower
 scope never re-includes what a broader one excludes. The desktop can still
-show excluded data for inspection, and exports keep it out with its reason.
+show excluded data for inspection. An included ROI can also await parent review.
 
 `Draft.window_roi(window_id, roi_id)` returns the local decision alone.
 The default is included. `Draft.exclude` preserves local notes.
@@ -522,9 +521,15 @@ reasons are not enough.
 
 Exports are working. `export_results` writes returned measurements. `Project.export` and **Export project** use the same writer and saved revision. Every project row has an explicit window ID and bounds. Each observation table carries the window condition and all declared recording metadata in `metadata.<field>` columns.
 
+In a project export the inventory and manifest cover the same observation
+keys. Match on `recording_id`, `window_id`, `roi_id` and `readout_key`.
+The feature table covers every inventory key with a blank `parent_review`,
+including explicit exclusions. Both exclusions and pending decisions set
+`included=false`. [Export checks](../../tests/integration/test_project_export.py)
+
 | File | One row per | Content |
 | --- | --- | --- |
-| `features.csv` | Observation | Key, units, settings identity, a status for each group, and the values. An excluded observation appears with its reason and no values. |
+| `features.csv` | Planned observation | Key, units, settings identity, a status for each group, and the values. An excluded observation appears with its reason and no values. |
 | `features.xlsx` | Observation, only when requested | Same columns and rows as `features.csv`. Stream the same typed values to Excel, with literal text cells, native numbers and booleans, and blanks for missing values. |
 | `events.csv` | Event | Key, detector, kind, segment, native index, source row, time, value, confirmation time, censoring, cycle |
 | `cycles.csv` | Cycle | Key, detector, segment, bounds, amplitude, crossings, durations and status. Rejected cycles are included. |

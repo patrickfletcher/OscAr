@@ -34,75 +34,55 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
 
 ## Current Reality
 
-**What works**:
+The [inspector](design/desktop.md#working-now) now covers the path from a
+[single recording](../docs/getting-started.md) or a [folder of Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks)
+to saved results. The folder trial found readout order, overlay fits, window
+adjustment, the active ROI highlight and [parent review](../docs/import.md#check-roi-parents)
+usable. The accuracy of suggested links still needs independently known families.
 
-- Readers for original MetaFluor `.xls`, edited `.xlsx` and CSV, with protocol marks.
-- Initial windows from protocol marks and [exact sample membership](design/methods.md#sampling-interval-windows-and-segments).
-- Polynomial and quadratic-anchored Butterworth baselines, with subtraction or fractional change.
-- Segments with bridged exclusions.
-- Peak and plateau detection on shared unsmoothed or fixed-low-pass input,
-  with resolved thresholds, crossing timing and censored plateau states.
-- Reference support, a Hann spectrum with named bands and an adaptive peak, and optional spectrum-guided detector smoothing.
-- Landmark timing, plateau occupancy and widths, raw levels, corrected spreads, reference RMS variation and harmonic agreement.
-- A status with a description for every unavailable value.
-- Multi-recording projects with ROI parents, window conditions, declared metadata, notes, inclusion at four scopes with reasons, and full-clock sample exclusions.
-- [Project saves](design/architecture.md#projects-and-curation) with read-only
-  input copies, a review of pending edits across recordings and background writes.
-- Settings files with shared project sections, processing for each readout, section notes and a reproducible settings identity.
-- Project exports with landmark-named features, detector records, reference spectrum bins on request, an inventory, a column dictionary and a copy of the saved curation.
-- A [desktop inspector](design/desktop.md#working-now) with linked readout
-  plots, background measurement and a manufactured starter.
-  Inspect [interruptions](../docs/peaks.md#check-an-interruption) and
-  [plateau states](../docs/peaks.md#inspect-plateau-states) on each readout.
-  Check the [cohort](../docs/import.md#check-a-cohort) by recording and condition.
-  [Compare groups](../docs/import.md#compare-groups) by protocol or recording metadata.
-  [Compare saved level, variation and timing](../docs/peaks.md#check-a-saved-feature)
-  in a sortable table or in window order.
-  Follow a count to its feature rows and their traces.
-  [Create a project from Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks),
-  [reopen the import report](../docs/import.md#read-the-import-report),
-  [order readouts](../docs/import.md#choose-readouts), inspect fitted baselines
-  in the overlay and [edit recording metadata](../docs/import.md#enter-recording-metadata).
-  Select ROIs on a [map](design/desktop.md#optional-roi-map)
-  of workbook estimates or matched MetaFluor `.RGN` outlines.
-  [Check proposed ROI parents across recordings](../docs/import.md#check-roi-parents).
+- **Traces** opens MetaFluor `.xls`, edited `.xlsx` and CSV. Inspect baseline fits,
+  [interruptions](../docs/peaks.md#check-an-interruption), peak and plateau
+  detection and the reference spectrum on the [selected samples](design/methods.md#sampling-interval-windows-and-segments).
+- **Cohort** shows the draft's [protocol order and recording metadata](../docs/import.md#check-a-cohort).
+  [Saving](design/architecture.md#projects-and-curation) keeps input copies,
+  readout settings, window conditions, parent links, exclusions and reasons.
+- **Features** shows saved level, variation and timing in [Values and Window order](../docs/peaks.md#check-a-saved-feature).
+  **Diagnostics** links counts to observations and traces. A condition can recur.
+  A count across conditions alone cannot identify the ROIs measured at a particular switch.
+- The [library and full export](design/architecture.md#exports) cover more
+  measurements than the inspector displays. Pending ROIs stay in the inventory
+  with a reason. They supply no feature rows until parent review is resolved.
 
-[Getting started](../docs/getting-started.md)
-
-**How it is checked**: Known-answer tests check each method against its
+**Checks and limits.** Known-answer tests check each method against its
 definition. Property tests check four of the
 [method contract's invariants](design/methods.md#invariants-for-property-tests)
 on generated signals. The manufactured references check both detectors.
 The [desktop benchmark](../tests/desktop/benchmark.md) checks the time to
 open projects, measure, draw and export.
-Comparisons with the prototype matched workbook import, window membership, baselines,
-spectra, detector smoothing, landmark summaries, harmonic agreement and saved project decisions. Every row of the [coverage table](design/reproduction.md#coverage) is Done, Deferred or Adopter.
-The full-project comparison waits for the
-[reproduction check](roadmap.md#after-the-desktop).
+Comparisons with the prototype matched workbook import, window membership,
+baselines, spectra, detector smoothing, landmark summaries, harmonic agreement
+and saved project decisions. [Full-project reproduction](design/reproduction.md#done-when)
+remains open.
 
 The prototype keeps its findings. The [contributor guide](../CONTRIBUTING.md#checks)
 distinguishes automatic checks from the manual compatibility run.
 Installation on a colleague's computer and lab trials on macOS and Linux remain open.
 
-**Where the design stands**: The [architecture](design/architecture.md) is
-the target design, with each part's status. Most remaining parts are adapted
-from the prototype's working code
-([port modes](design/reproduction.md#how-a-port-is-done)).
-
 ## Current Work
 
-**Next task**: Compare [proposed parents](../docs/import.md#check-roi-parents)
-with known ROI families. Check pending decisions and unflagged rows.
-Verify both levels after saving. Match the exported inventory to the feature
-rows by key, accounting for any withheld ROIs. Use the
-[inspection workflow](roadmap.md#project-views) to judge how much help
-the researcher needs before expanding the feature views.
+**Recommended next task.** Which ROIs have measurements on both sides of
+a specific switch? Follow [one comparison](roadmap.md#project-views) from the saved
+features to a small Python example using only the export. Earlier examples
+assumed matching inventory and feature rows. A [manufactured project with
+pending ROIs](design/feature-scope.md#what-a-downstream-script-needs)
+shows why that assumption fails.
 
-**Open decision**: installation
-([decision register](design/decisions.md#open-decisions)). It does not block
-the next task.
-
-**Milestone**: the study's [collaborator handoff](roadmap.md#after-the-desktop).
+**Decision to make.** Can a researcher identify the same contributors and
+explain each omission in both places? Use the first disagreement to choose
+between clarifying the guide, improving the inspector or changing the output.
+If the rows agree and the task is clear, move to [full-project reproduction](design/reproduction.md#done-when).
+The [installation choice](design/decisions.md#installation) comes before
+the [lab session](roadmap.md#after-the-desktop).
 
 ## Scientific Work, Evidence, and Outputs
 
@@ -122,7 +102,8 @@ measured when it is not.
 - A restructuring can change a value that no test covers.
 - Features can look plausible from windows too short to support them.
 - An unavailable value can be replaced by a zero.
-- [Parent review](../docs/import.md#check-roi-parents) can miss a subregion or hold back a small independent ROI. Check the original shapes where available.
+- A comparison can silently combine different ROIs or visits to the same condition.
+- A size check can miss a subregion or hold back a small independent ROI.
 
 **Smallest useful check**: Run `uv run pytest tests/reference`.
 The [record comparison](../tests/reference/test_detector_records.py) checks
@@ -133,7 +114,6 @@ validated for a scientific use.
 
 - One complete pulse has a measurable amplitude, but no interval between same-direction crossings.
 - Spectrum-guided smoothing can find a unique spectral maximum in pure noise, so it stays an explicit option ([evidence](design/decisions.md#questions-with-a-later-trigger)).
-- Tests verify implementation behavior. No preset has been validated for a scientific use.
 
 **What later work depends on**: shared sample selection, the captured
 reference, results consumed as returned, and unchanged values across

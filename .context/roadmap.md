@@ -4,16 +4,18 @@ Purpose: order the remaining work into slices, each with a deliverable, a check 
 Read when: choosing the next task, starting or finishing a slice, or writing a prompt for an implementation agent.
 Update when: a slice, a step of one or a work-stream item lands (delete it, and update the statuses in the architecture and the coverage table), or the scope, order or way of working changes.
 
-The calculation and the saved formats are ported: every
-[coverage](design/reproduction.md#coverage) row is Done, Deferred or Adopter.
-The library audit findings are fixed, or deferred until a measured need. The
-remaining work rebuilds the desktop around the prototype's working parts, then
-checks reproduction on a full project and prepares the release. Each slice
-follows the [three port steps](design/reproduction.md#how-a-port-is-done). No
-slice waits for a lab session or for an open decision.
+The calculation, saved formats and [core inspector workflow](design/desktop.md#working-now)
+are in place. Every [coverage](design/reproduction.md#coverage) row is Done,
+Deferred or Adopter. The immediate question is whether someone can recover
+a comparison from a saved project. Keep that trial small so the
+[full-project comparison](#after-the-desktop) can expose remaining
+compatibility problems before handoff.
 
 ## Working rules
 
+- **Port in [three steps](design/reproduction.md#how-a-port-is-done).** Keep one
+  commit per step. The next slice can start before the lab session or
+  installation decision.
 - **Adapt before rewriting.** Keep OscarKit's verified code. Adapt the
   prototype's code for the rest. Redesign only where OscarKit's design
   differs. `.local/reference.md` maps each prototype module.
@@ -92,54 +94,60 @@ deletes it. Work in the prototype is recorded in its transition plan, which
 
 ## Desktop
 
-The desktop phase rebuilds the inspector on the
-[desktop design](design/desktop.md), which names each view, control and
-[library call](design/desktop.md#library-calls). The library needs no change
-to start it. Each slice lists its steps in order, and each step is one
-commit. A step that needs a library change says so.
-
 Use the [task checks](../tests/desktop/README.md#verify-one-task-at-a-time)
-for each step. Preserve the distinction between display choices, measurement
-settings and curation. Review the changed task at laptop size. Ask for a
-design choice when it changes what the next step should do.
+and [desktop design](design/desktop.md). Review a changed task at laptop size.
+Keep display choices, measurement settings and curation separate.
 
 ### Project views
 
-Before extending comparisons, [check the ROI levels](project.md#current-work).
-Try **New project** with repeated marks and a missed sample. Can the
-researcher find a clock reset after reopening? Compare [suggested links](design/desktop.md#optional-roi-map)
-with known families on both workbook estimates and recorded outlines.
-Count wrong suggestions, missed children and cases left for review separately.
-Check whether the researcher can resolve [pending ROIs](../docs/import.md#check-roi-parents)
-from the saved results. Look for small independent ROIs held back by size
-and missed subregions still in top-level results.
-Use errors to decide whether the rule or the review needs to change.
+**Recommended next slice.** Reconstruct one comparison from the
+[saved feature exercise](../tests/desktop/README.md#compare-saved-features).
+Ask which ROIs supply values on both sides of the first switch in A → B → A. Repeat at the
+second switch. A change in the pool of contributors can look like a reversal.
 
-Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
-to check whether a researcher can identify the rows for a specific switch
-and explain a missing interval. Try the [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics)
-in **Diagnostics**. Check whether a researcher can explain why an unavailable
-spectrum can coexist with a measured mean crossing interval.
-Use the trial to decide which [other plots](design/feature-scope.md#which-design-to-try) and
-[selected outputs](design/feature-scope.md#what-should-a-selection-change)
-earn a place before handoff.
-Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
-for project persistence and export distinct from layout review.
+1. **Make a worked Python example.** Read a fresh export and specify
+   the two window IDs for each recording. Start with
+   raw mean, corrected window spread and mean peak crossing interval.
+   Return the two source keys, values, units, reasons and difference where
+   available. Check against the [expected contributors](design/feature-scope.md#which-observations-support-a-contrast)
+   and the [two-recording case](design/feature-scope.md#what-a-downstream-script-needs).
+   A reader should be able to run the example without Qt or the original traces.
+2. **Try the same question in the inspector.** Start in **Features**, follow
+   **Window order** and use **Diagnostics** to inspect the IDs behind
+   **Available in both**. Explain one missing interval from its trace.
+   Switch from ROI to donor counts. Return to the same comparison.
+   [Check export separately](../tests/desktop/README.md#keep-the-review-passes-separate)
+   after reopening the project. Filter the view and verify the full export.
+   Match keys, reasons and values for the same windows at the saved revision.
 
-The folder trials found window adjustment, readout order, overlay fits
-and the gold ROI highlight usable. Defer additional styling while testing
-the workflow. Review [trace controls](design/desktop.md#trace-controls)
-for clutter after the complete workflow works. Check whether users find
-**Condition** and notice missing labels and recording metadata on **Cohort**.
-Check whether users notice exclusions
-with the optional layers off, find their reasons and distinguish visible
-markers from complete cycles. Try moving marker totals to hover text on
-long protocols. Keep frequent actions on the view and fine choices in menus.
+**Stop when** both routes identify the same ROIs for each switch and the
+researcher can explain why **Available in both** can include more IDs.
+If a row is lost, duplicated or attributed to the wrong
+window, correct that first. If only the meaning of a count is unclear,
+try clearer wording with the same example. Try an occurrence selector only
+if finding the exact windows remains difficult. If several windows could
+represent one exposure, record the unresolved mapping and consult the
+recording notes. Avoid guessing from label order.
 
-Use the [matrix](../tests/desktop/README.md#compare-the-design)
-to decide whether to save a biological unit designation. Revisit
-[column definitions](design/workflow.md#entering-recording-metadata)
-before consuming recording metadata as numbers.
+Then proceed to the [reproduction check](#after-the-desktop). The example
+can also inform [selected outputs](design/feature-scope.md#what-should-a-selection-change)
+without committing to a new file format, feature set or statistical model.
+
+### Follow-up questions
+
+Keep these checks available when the relevant case arises. They can run
+alongside the handoff preparations.
+
+| Trigger | Decision and check |
+| --- | --- |
+| Known ROI families or a disputed parent | Compare [estimates and recorded outlines](design/desktop.md#optional-roi-map) with known assignments. Separate wrong links, missed children, unresolved cases and small independent ROIs held back. Decide whether to adjust suggestions or allow confirmation of an independent ROI. |
+| A support problem is hard to locate | Try [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics) with a short window that has timing but no usable spectrum. Add a control if it helps find the contributing observations. |
+| A figure is needed for a specific question | Sketch [one intended comparison](design/feature-scope.md#which-observations-would-a-figure-show) and name the unit behind each point. Check missing values and repeated exposures before choosing new axes or feature groups. |
+| Recording metadata will drive analysis | Use the [matrix](../tests/desktop/README.md#compare-the-design) to test whether to save the biological unit choice. Revisit [column definitions](design/workflow.md#entering-recording-metadata) before consuming metadata as numbers. |
+
+Collect remaining [workflow questions](design/decisions.md#lab-session)
+during use. Keep additional styling and [maintenance](design/desktop.md#maintenance-decisions)
+tied to observed difficulty.
 
 ## After the desktop
 

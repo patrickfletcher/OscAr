@@ -468,12 +468,12 @@ Use `by_recording(count.rows)` to locate them even when window and ROI IDs repea
   divisors, multiple segments or partial selection can overlap. A row with
   two zero divisors contributes once. Check each feature on its own merits.
 
-On 22 December 2026 the [short-window check](../../tests/desktop/test_results.py)
-found the expected mean peak crossing interval of 2 s in each of three
-observations across two recordings despite unavailable spectra.
-The exported observation keys matched the count.
-The [next trial](../roadmap.md#project-views) considers showing these
-shared counts in **Diagnostics** alongside feature availability.
+The [short-window check](../../tests/desktop/test_results.py) found the
+expected mean peak crossing interval of 2 s in each of three observations
+across two recordings despite unavailable spectra. The exported observation
+keys matched the count. The inspector shows availability for the selected
+feature. Showing the shared counts alongside it remains a
+[possible follow-up](../roadmap.md#follow-up-questions).
 
 Keep display choices independent of measurement settings and
 [export](architecture.md#exports). Export every planned observation even
@@ -524,6 +524,8 @@ only an unambiguous parent with the prototype's 75% child coverage
 Above 50% parent overlap the two sizes may be too similar. Leave such
 pairs, possible nested families and other uncertain choices unselected.
 Show small ROIs below the overlap cutoff first, with no proposed parent.
+Resolve an outer ROI before offering it as a parent. Otherwise a link to
+an inner ROI can silently clear the outer ROI's pending decision.
 Size can still signal a missed subregion when the workbook ellipse fits poorly.
 List missing and invalid shapes separately. Apply the reviewed links
 through `Draft.set_roi_parents`. [Geometry checks](../../tests/desktop/test_roi_review.py)
@@ -706,8 +708,8 @@ that range.
 
 ## Maintenance decisions
 
-Use the [next inspection of several recordings](../project.md#current-work)
-to decide which changes would help.
+Use observed difficulty during the [comparison](../roadmap.md#project-views)
+or [lab session](decisions.md#lab-session) to decide which changes would help.
 
 | Deferred change | What we know | When to act |
 | --- | --- | --- |
@@ -715,6 +717,7 @@ to decide which changes would help.
 | Read workbooks in the background | [Folder import](../../src/oscarkit/desktop/folders.py) checks for cancellation between workbooks. One slow read can delay Cancel. | If a single file causes a noticeable pause, time that read separately. Move reading to a worker if it accounts for the pause. Keep choices and warnings on the GUI thread. |
 | Change readouts after curation | Import keeps unused source columns. Changing the measured set affects saved decisions. | If reopening files would cost substantial curation time, first specify which [settings and exclusions](workflow.md#opening-a-recording) can carry over to the new selection. |
 | Split measurement settings into dialogs | Baseline and detector settings share one preview and one undo step. | If people lose their place, try links to [sections within a readout](#which-controls-belong-together) first. Check that they can predict which readouts will change. |
+| Simplify [trace controls](#trace-controls) | Marker totals describe visible layers. The summary counts complete cycles. | If totals obscure a long protocol or confuse the counts, try showing marker totals on hover. Keep frequent actions visible. |
 | Change the trace cache again | [Pauses above 50 ms](../../tests/desktop/benchmark.md#trace-history) occurred with both cache designs. | If a pause recurs, profile initial display and switching to the largest recording separately before changing retention. |
 
 ## Ideas to keep open

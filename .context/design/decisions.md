@@ -87,8 +87,11 @@ name can still change cheaply before 1.0.
 | Question | What it could change |
 | --- | --- |
 | Can they install and start the desktop from the guide? | The [installation decision](#installation) |
+| Can they find a missed sample or a clock reset in the import report after reopening a folder project with repeated marks? | Which import warnings need to remain visible on Traces |
+| Can they find **Condition** after inspecting a trace and notice missing labels and recording metadata on **Cohort**? | Where to prompt for missing information before comparing windows |
+| Can they find an exclusion and its reason with optional layers hidden, and distinguish visible markers from complete cycles? | The [trace controls](desktop.md#trace-controls) and summary |
 | Do they read the landmark measures, amplitude, segment, censored and support as intended? | Labels, synonyms and glossary entries |
 | Can they explain a measured raw zero beside an unavailable corrected spread, then find the ROIs behind a count? | Which values belong together and which evidence stays visible |
 | Do notes and reasons let them recall what they did and why? | Whether inspection tracking returns |
-| Can they change a setting and judge its effect quickly enough? | The settings editor, and the priority of sensitivity evidence |
+| Can they find the baseline setting, predict which readout will change and judge its effect quickly enough? | The settings editor and the priority of sensitivity evidence |
 | Do they think in minutes or seconds? | The display default |

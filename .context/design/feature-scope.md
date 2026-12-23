@@ -27,11 +27,11 @@ Use the inputs a question needs to decide where it belongs.
 | Investigate a count | Start with **Diagnostics**. Follow a count to its recordings, observations and traces. | Identify what contributed, including exclusions. Return to the same rows. |
 | Hand off a comparison | Start from the saved [inventory and feature rows](architecture.md#exports). Identify repeated windows and the observations available for the chosen measure. | Reconstruct one named comparison outside the inspector. Account for the unmatched observations. |
 
-In the first [inspector trial](desktop.md#choosing-features-and-diagnostics),
-navigation worked. IDs and diagnostics around a single timing value made
-it hard to scan for results. Try the [two routes](#which-design-to-try)
-through saved results independently. Keep **Traces** as the entry for one
-recording. **Cohort** can check the design whenever that matters.
+The [inspector trial](desktop.md#choosing-features-and-diagnostics) favored
+related values with details on demand. **Traces** remains the entry for one
+recording. **Cohort** shows its place in the design. The open question is
+whether a researcher can carry a [specific comparison](#which-observations-support-a-contrast)
+from **Features** to the exported observations without losing its meaning.
 
 **Where to stop adding views.** Once those tasks and the remaining
 [desktop checks](../roadmap.md#project-views) work, proceed to the
@@ -157,14 +157,13 @@ Its group labels and prose cannot reliably identify all supporting
 fields. For example, a peak amplitude needs accepted cycles, while a
 mean interval also needs adjacency.
 
-**What a script could recover.** A local trial used ten fields across two
-manufactured projects. It saved the requested field names in order, the
-evidence fields for each, the readout, settings identity, revision and
-row selection. A Python script recovered the selected CSV files exactly
-from the full exports. It joined the inventory and feature rows to the
-manifest by observation key. The manifest supplied baseline processing
-status and the minimum interval count. The fit status alone misses a
-zero divisor.
+**What a script could recover.** A local trial recovered selected CSV
+files exactly for ten fields across two manufactured projects. It kept
+the field order, evidence fields, readout, settings identity, revision
+and row selection. The manifest supplied baseline processing status and
+the minimum interval count. The fit status alone misses a zero divisor.
+Those projects had a feature row for every inventory key.
+[Pending parent decisions](#what-a-downstream-script-needs) break that assumption.
 
 Try sharing that field-to-evidence mapping between the library and
 inspector before defining a new output format. Keep the editable sets
@@ -232,16 +231,38 @@ two A windows. R3 can contribute despite the exclusion in B.
 2. Read the full [window order](workflow.md#protocol-order-in-recording-metadata)
    before filtering. Confirm which window represents each exposure. Preserve
    blank labels, repeats and exclusions. Flag absent or ambiguous exposures.
-3. Join the inventory to features by recording, window, ROI and readout.
-   Keep units, settings identity, revision and reasons. Count both sides
-   available, first only, second only and neither. Retain the source rows.
-4. Check [biological and experimental units](workflow.md#cohort-results-and-models),
+3. Start with [the full inventory](architecture.md#exports). Match the
+   manifest and feature rows by recording, window, ROI and readout.
+   Check for duplicate, unexpected or missing keys and inconsistent settings.
+   Account for pending ROIs before splitting the remaining rows by ROI level.
+4. For each feature, count both values available, first only, second only
+   and neither. Keep both source keys, units, settings identity, revision
+   and reasons. Subtract only comparable values from the same ROI and readout.
+   Keep a measured zero. Show any minimum run requirement separately.
+5. Check [biological and experimental units](workflow.md#cohort-results-and-models),
    shared windows and whether condition can be separated from order.
    Specify weighting, model and contrasts in the downstream analysis.
 
-The exported rows suffice to recover these IDs and explain each missing
-side. The example has one window per exposure. If several windows describe
-one exposure, establish that mapping before assigning a contrast.
+**Two checks for the reader.** The practice export recovers the two
+switches above. It has one window per exposure. Multiple windows in one
+exposure need an explicit mapping before comparison.
+
+For a second manufactured case, give two recordings the same three
+window IDs and four ROI IDs, with one readout. Use square boxes for
+R1 to R4 with sides of 100, 90, 40 and 30 px respectively.
+Link R4 to R1 in both recordings. Link R3 to R2 in one recording and
+leave R3 pending in the other. Exclude R2 in one window of one recording.
+Reopening and exporting gave the expected 24 inventory rows and 21 feature
+rows. Nine feature rows belong to children. The 12 top-level rows include
+the explicit exclusion.
+
+The local trials for comparing switches and recovering selected columns
+both rejected that export because they required equal key sets.
+An inner join would silently drop the unmatched rows.
+The three pending keys carry `parent_review` in the inventory and manifest.
+They have no feature rows. [Explicit exclusions](../../tests/integration/test_project_export.py)
+retain rows with reasons and blank measurements. A missing feature row
+without a pending decision needs investigation.
 
 ## How big was the transient?
 
