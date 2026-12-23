@@ -74,6 +74,9 @@ def _inputs(recording: Recording) -> _Fields:
         ("Recording", "Column headings"): selection.header,
         ("Recording", "Heading row"): source.header_row,
         ("Recording", "Clock reset row"): source.reset_row,
+        ("Recording", "Import issues"): len(recording.import_issues)
+        if recording.import_issues is not None
+        else None,
         ("Recording", "Missing values"): tuple(
             repr(v) for v in selection.missing_values
         ),

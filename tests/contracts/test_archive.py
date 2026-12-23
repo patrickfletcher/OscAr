@@ -29,6 +29,35 @@ def _csv(file: Path, value: int) -> Draft:
     return Draft.start(read_csv(file, mapping, recording_id="trial").recording)
 
 
+def test_project_import_report_keeps_locations_without_raw_text(tmp_path: Path) -> None:
+    # A nonnumeric cell at B3 and an unused heading at C1. Neither piece
+    # of arbitrary worksheet text belongs in the normalized export.
+    source = tmp_path / "run.csv"
+    source.write_text("time,A,unused label\n0,1,\n1,cell note,\n2,2,\n")
+    mapping = ColumnMapping(
+        header=True, time_column="time", time_unit="s", channels={"ratio": {"R1": "A"}}
+    )
+    imported = read_csv(source, mapping, recording_id="A")
+    assert {i.message for i in imported.issues} == {"unused label", "cell note"}
+    clean = _csv(tmp_path / "clean.csv", 5).recording
+    draft = Draft.start(imported.recording, additional_recordings=(clean,))
+    project = Project.create(tmp_path / "saved", draft)
+    source.unlink()
+    reopened = Project.open(project.path)
+    assert reopened.draft.select_recording("trial").recording.import_issues == ()
+    issues = reopened.draft.recording.import_issues
+    assert issues is not None
+    assert [(i.kind, i.row, i.column) for i in issues] == [
+        ("unmapped_column", 1, 3),
+        ("nonnumeric_signal", 3, 2),
+    ]
+    snapshot = reopened.export(tmp_path / "out", include_samples=True) / "project"
+    assert Project.open(snapshot).draft.recording.import_issues == issues
+    text = (snapshot / "recordings/A/recording.toml").read_text()
+    assert "unused label" not in text
+    assert "cell note" not in text
+
+
 def test_capture_the_actual_import_and_keep_raw_files_out_of_exports(
     tmp_path: Path,
 ) -> None:

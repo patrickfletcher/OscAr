@@ -421,7 +421,7 @@ disposable. An export copies the saved decisions and omits the raw files.
     recordings.csv            one row per recording: ID, source file, include, reason, notes, declared metadata
     raw/<recording_id>/<file_code>/<filename>   protected capture of the original file
     recordings/<recording_id>/
-        recording.toml        source provenance, time origin, sampling interval, column mapping, optional ROI outlines
+        recording.toml        source provenance, import issues, time origin, sampling interval, column mapping, optional ROI outlines
         samples.csv           normalized samples: time_s, then one <channel>|<roi> column per signal
         marks.csv             protocol marks with their source rows
         windows.csv           window_id, condition, start_s, end_s, include, notes, reason, allow_mark_crossing
@@ -454,6 +454,16 @@ The default is included. `Draft.exclude` preserves local notes.
 Use `set_window_roi` to restore inclusion and clear the exclusion reason.
 An included decision without notes or a reason needs no saved row.
 An empty row would require a match for an otherwise removable ROI on re-import.
+
+`Draft.set_roi_parents` edits only parent IDs across recordings. Validate the
+complete set of links before recording one undo step. A repeated ROI ID
+in another recording has its own assignment.
+
+`Recording.import_issues` belongs to the imported recording. Replacing the
+source replaces the report. The project and its exported copy keep the
+addresses and consequences of reader findings. The immediate `ImportResult`
+retains raw text for unmapped headings and nonnumeric cells. An absent
+report is distinct from an empty report, including on normalized inputs.
 
 **Protected files.** The Excel, CSV and MetaFluor outline readers keep
 the bytes they decoded. Capturing them on import prevents a workbook

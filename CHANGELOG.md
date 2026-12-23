@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- Keep import issues and worksheet addresses in `recording.toml` with each
+  imported recording. Read them through `Recording.import_issues`.
+  Apply [ROI parent assignments](docs/import.md#assign-roi-parents-from-python)
+  across recordings in one edit with `Draft.set_roi_parents`.
+
 - Compare [raw mean, corrected spread and mean crossing intervals](docs/peaks.md#check-a-saved-feature)
   in saved projects. Choose and sort columns in **Values** or follow each
   ROI in **Window order**. Follow a **Diagnostics** count to its contributing

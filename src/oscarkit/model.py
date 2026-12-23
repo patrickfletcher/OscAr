@@ -13,6 +13,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from oscarkit._reader_layout import ImportIssue
 from oscarkit.errors import DataError
 
 
@@ -342,6 +343,8 @@ class Recording:
     marks: tuple[ProtocolMark, ...]
     source: SourceInfo
     roi_outlines: RoiOutlines | None = None
+    # None distinguishes an unavailable report from a clean import.
+    import_issues: tuple[ImportIssue, ...] | None = None
     # Preserve exactly what the reader used, even if the file moves before Save.
     _source_bytes: bytes | None = field(default=None, repr=False)
 

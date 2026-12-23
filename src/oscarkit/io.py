@@ -439,6 +439,12 @@ def _read_rows(
         selection=selection,
         attributes=layout.attributes,
     )
+    # The project also travels with exports. Keep addresses and consequences
+    # there, leaving arbitrary cell contents in the immediate reader result.
+    descriptions = {
+        "unmapped_column": "Column left out.",
+        "nonnumeric_signal": "Signal stored as missing.",
+    }
     return ImportResult(
         Recording(
             recording_id=recording_id,
@@ -446,6 +452,12 @@ def _read_rows(
             columns=tuple(columns),
             marks=tuple(marks),
             source=source,
+            import_issues=tuple(
+                ImportIssue(i.kind, descriptions[i.kind], i.row, i.column)
+                if i.kind in descriptions
+                else i
+                for i in issues
+            ),
             _source_bytes=source_bytes,
         ),
         tuple(issues),

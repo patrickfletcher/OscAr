@@ -23,6 +23,7 @@ from oscarkit._curation import (
     WindowRoi,
     recording_folder,
 )
+from oscarkit._reader_layout import ImportIssue
 from oscarkit.errors import ProjectError
 from oscarkit.model import (
     FromChannel,
@@ -244,6 +245,11 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
             "origin": axis.origin,
             "sampling_interval_s": axis.sampling_interval_s,
             "declared_interval_s": axis.declared_interval_s,
+            "import_issues": (
+                [asdict(issue) for issue in rec.import_issues]
+                if rec.import_issues is not None
+                else None
+            ),
         }
     )
     metadata += "\n[source]\n" + _toml_fields(asdict(rec.source))
@@ -409,6 +415,11 @@ def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
         ),
         source=source,
         roi_outlines=outlines,
+        import_issues=(
+            tuple(ImportIssue(**issue) for issue in metadata["import_issues"])
+            if "import_issues" in metadata
+            else None
+        ),
     )
 
 

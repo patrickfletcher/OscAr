@@ -323,6 +323,29 @@ class Draft:
             )
         )
 
+    def set_roi_parents(self, updates: Mapping[str, Mapping[str, str | None]]) -> Draft:
+        """Apply reviewed parent assignments across recordings as one edit.
+
+        Map recording IDs to ROI IDs and their new parent IDs. Use None to
+        clear a parent. Omitted ROIs keep all their decisions. Validate the
+        resulting families together so a failed edit changes no recording.
+        """
+        if updates.keys() - {d.recording.recording_id for d in self.recordings}:
+            raise ProjectError("Use existing recording IDs for parent assignments.")
+        entries = []
+        for entry in self.recordings:
+            edits = updates.get(entry.recording.recording_id)
+            if edits:
+                if edits.keys() - {r.roi_id for r in entry.rois}:
+                    raise ProjectError("Choose an existing source ROI.")
+                rois = tuple(
+                    replace(r, parent_id=edits[r.roi_id]) if r.roi_id in edits else r
+                    for r in entry.rois
+                )
+                entry = replace(entry, rois=rois)
+            entries.append(entry)
+        return self._edit(replace(self._current, recordings=tuple(entries)))
+
     def set_sample_exclusions(self, rules: tuple[SampleExclusion, ...]) -> Draft:
         """Replace this recording's explicit full-clock sample rules."""
         return self._edit_recording(replace(self.current, sample_exclusions=rules))
@@ -618,6 +641,8 @@ class Draft:
             recording_id=self.recording.recording_id,
             _source_bytes=self.recording._source_bytes,
             roi_outlines=self.recording.roi_outlines,
+            # A newly available report cannot move a positional column.
+            import_issues=self.recording.import_issues,
         )
         named = _named_rois(self.recording) & _named_rois(recording)
         return ReimportPlan(

@@ -426,6 +426,18 @@ To start a project with several recordings, use
 `Draft.start(rec, additional_recordings=(second, third))` with distinct
 recording IDs and shared channels.
 
+### Assign ROI parents from Python
+
+Use `draft.set_roi_parents` to apply reviewed links across recordings in one edit.
+Give each recording ID, then each child ID and its parent ID.
+
+```python
+draft = draft.set_roi_parents({"Run-A": {"R3": "R1", "R4": "R1"}, "Run-B": {"R3": "R2"}})
+```
+
+Use `None` to clear a link. Omit an ROI to keep its parent.
+OscarKit rejects the whole edit if any link would form a cycle or refer to an unknown ROI.
+
 ### Edit recording metadata from Python
 
 Use `Draft.edit_metadata` for one or more recordings. Supply the recording
@@ -446,6 +458,9 @@ field and all its values. The saved export uses the heading `metadata.donor_id`.
 ### Inspect the inputs and pending edits from Python
 
 `rec.raw_filenames` lists the original files available to save.
+`rec.import_issues` gives the reader's findings, including worksheet addresses where available.
+An empty tuple means the reader reported no issues. `None` means no report is available.
+Use the original reader result to inspect the contents of nonnumeric cells.
 `draft.pending_changes()` returns one `PendingChange` per changed field since
 the last save or the start of the draft. An empty tuple means no pending edits.
 

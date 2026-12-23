@@ -502,6 +502,13 @@ def test_reimport_reorders_named_rois_and_requires_explicit_mapping(
     recording = read_csv(
         ambiguous_path, positional, recording_id="replacement"
     ).recording
+    # Reopening the identical positional input can add the missing report
+    # from an earlier project without changing the identity of either ROI.
+    legacy = Draft.start(replace(recording, import_issues=None))
+    assert legacy.preview_reimport(recording).ambiguous == ()
+    refreshed = legacy.reimport_recording(recording)
+    assert refreshed.recording.import_issues == recording.import_issues
+    assert [c.field for c in refreshed.pending_changes()] == ["Import issues"]
     assert rebound.preview_reimport(recording).missing == ("R2",)
     assert rebound.preview_reimport(recording).ambiguous == ("R1",)
     with pytest.raises(ValueError, match="R1, R2"):
@@ -535,6 +542,25 @@ def test_mark_permission_never_allows_a_shared_sample(tmp_path: Path) -> None:
     assert accepted.windows[1].start_s == 190
     with pytest.raises(ValueError, match="protocol mark"):
         accepted.set_window(replace(accepted.windows[1], allow_mark_crossing=False))
+
+
+def test_parent_edits_are_one_project_decision(manufactured_project: Project) -> None:
+    # The same ROI ID can have different parents in different recordings.
+    draft = manufactured_project.draft.select_recording("east")
+    changed = draft.set_roi_parents(
+        {"east": {"R3": None, "R4": "R2"}, "north": {"R3": "R2"}}
+    )
+    assert changed.current.rois[2] == replace(draft.current.rois[2], parent_id=None)
+    assert changed.current.rois[3].parent_id == "R2"
+    assert changed.select_recording("north").current.rois[2].parent_id == "R2"
+    assert changed.undo().recordings == draft.recordings
+    assert changed.undo().redo().recordings == changed.recordings
+    with pytest.raises(ProjectError, match="ROI parents"):
+        draft.set_roi_parents({"north": {"R3": "R2"}, "east": {"R1": "R3"}})
+    with pytest.raises(ProjectError, match="recording IDs"):
+        draft.set_roi_parents({"unknown": {"R1": None}})
+    with pytest.raises(ProjectError, match="existing source ROI"):
+        draft.set_roi_parents({"east": {"unknown": "R1"}})
 
 
 def test_multi_recording_scopes_and_two_readout_round_trip(

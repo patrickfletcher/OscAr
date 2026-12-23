@@ -31,6 +31,8 @@ Thumbs.db
 *.*~
 
 # Raw recordings and acquisition files stay outside the repository.
+# The inspector's suggested project folder also contains normalized samples.
+/*-project/
 *.xls
 *.xlsx
 *.mat
