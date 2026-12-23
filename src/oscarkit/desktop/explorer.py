@@ -8,13 +8,17 @@ from PySide6.QtCore import QSignalBlocker, QSize, Qt
 from .model import InspectorModel, roi_tree_order
 from .preferences import time_text
 from .roi_map import RoiMap
+from .roi_review import size_warning
 from .style import PlotStyle
 
 _ID = Qt.ItemDataRole.UserRole
 
 
 def _section(
-    splitter: W.QSplitter, items: W.QListWidget | W.QTreeWidget, name: str
+    splitter: W.QSplitter,
+    items: W.QListWidget | W.QTreeWidget,
+    name: str,
+    button: W.QPushButton | None = None,
 ) -> W.QLabel:
     def keep_selection() -> None:
         # Ctrl-click can toggle off the highlight without changing the target.
@@ -33,6 +37,8 @@ def _section(
     font.setBold(True)
     title.setFont(font)
     layout.addWidget(title)
+    if button is not None:
+        layout.addWidget(button)
     items.setAccessibleName(name)
     items.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     items.setTextElideMode(Qt.TextElideMode.ElideRight)
@@ -92,7 +98,8 @@ class Explorer(W.QWidget):
         self.rois.setIndentation(16)
         self.recording_title = _section(self.splitter, self.recordings, "Recordings")
         self.window_title = _section(self.splitter, self.windows, "Windows")
-        self.roi_title = _section(self.splitter, self.rois, "ROIs")
+        self.parent_button = W.QPushButton()
+        self.roi_title = _section(self.splitter, self.rois, "ROIs", self.parent_button)
         self.roi_map = RoiMap()
         self.splitter.addWidget(self.roi_map)
         self.roi_map.picked.connect(self._pick_roi)
@@ -190,11 +197,18 @@ class Explorer(W.QWidget):
                 self.roi_items[roi.roi_id].setData(0, _ID, roi.roi_id)
         top = self.rois.topLevelItemCount()
         children = len(rois) - top
-        self.roi_title.setText(
-            f"ROIs   {top} top level · {children} children"
-            if children
-            else f"ROIs   {top}"
+        warning = size_warning(rois, self.roi_map.boxes)
+        self.parent_button.setVisible(len(rois) > 1)
+        self.parent_button.setText(
+            "Sizes vary · ROI parent…" if warning else "ROI parent…"
         )
+        tip = f"Choose or clear the parent of {s.roi_id} for all windows."
+        self.parent_button.setToolTip(f"{warning}\n{tip}" if warning else tip)
+        count = str(top)
+        if children:
+            noun = "child" if children == 1 else "children"
+            count += f" top level · {children} {noun}"
+        self.roi_title.setText(f"ROIs   {count}")
         local = {
             row.roi_id: row
             for row in draft.current.window_rois

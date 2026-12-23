@@ -111,7 +111,8 @@ window ends at 30 s.
 
 **ROIs.** ROIs come from the source columns. The project's ROI table can give
 an ROI a parent, so ROIs form a forest. A top-level ROI has no parent. Parent
-links are curated. Roles and parent suggestions from geometry are deferred.
+links are curated. The [desktop review](desktop.md#optional-roi-map) uses box
+sizes and enclosure as prompts. Roles and automatic assignments remain open.
 
 **Observation.** An observation is the numerical input of one measurement:
 one readout of one ROI in one window. `build_observation(recording, window,
@@ -579,7 +580,7 @@ A plug-in registry waits until a second package needs to add methods.
 | Plan binding and named exports that verify a confirmed set of observations | A downstream analysis depends on a confirmed export population |
 | A long-format feature table with catalog versions | A downstream script needs one |
 | An edit protocol with descriptions | An edit-history view |
-| ROI roles, and parent suggestions from ROI geometry | A project needs roles, or geometry is imported |
+| ROI roles and batch suggestions for parent links | A project needs roles, or checking [individual parents](desktop.md#optional-roi-map) repeatedly costs time and checked families are available for comparison |
 | Ratios computed from two channels | A project needs a ratio the instrument did not export |
 | Review records and concerns | Real use shows that notes and reasons are not enough |
 | Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |

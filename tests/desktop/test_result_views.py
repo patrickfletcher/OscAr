@@ -11,7 +11,11 @@ from time import monotonic
 from typing import TYPE_CHECKING
 
 import pytest
-from tests.desktop.traces import create_feature_project, create_segment_project
+from tests.desktop.traces import (
+    create_feature_project,
+    create_roi_workbook,
+    create_segment_project,
+)
 
 from oscarkit import Draft, Project
 from oscarkit.desktop.results_model import (
@@ -59,6 +63,68 @@ def wait_until(done: Callable[[], bool]) -> None:
         QTimer.singleShot(20, loop.quit)
         loop.exec()
     assert done()
+
+
+def test_review_roi_parents_and_reopen_the_two_levels(
+    viewer: Inspector, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The workbook puts R4's box inside R1, but supplies no family links.
+    from PySide6 import QtWidgets as W
+
+    path = tmp_path / "families.xlsx"
+    create_roi_workbook(path)
+    view = viewer
+    assert view.open_path(path)
+    model = view.model
+    assert model is not None
+    model.select(roi_id="R4")
+    original = model.roi
+    assert original.parent_id is None
+    assert "Sizes vary" in view.explorer.parent_button.text()
+    assert view.plot_style.selected_roi not in view.plot_style.readouts
+    target: str | None = "R1"
+
+    def choose(dialog: W.QDialog) -> int:
+        choices = dialog.findChild(W.QComboBox)
+        assert choices is not None
+        assert choices.currentData() == model.parent_id
+        assert choices.findData("R4") == -1
+        assert "enclosing box" in choices.itemText(choices.findData("R1"))
+        choices.setCurrentIndex(choices.findData(target) if target else 0)
+        return int(W.QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(W.QDialog, "exec", choose)
+    view.explorer.parent_button.click()
+    assert model.roi == replace(original, parent_id="R1")
+    items = view.explorer.roi_items
+    assert items["R4"].parent() is items["R1"]
+    target = "R2"
+    view.parent_action.trigger()
+    assert model.parent_id == "R2"
+    target = None
+    view.parent_action.trigger()
+    assert model.roi == original
+    model.undo()
+    model.undo()
+    assert model.parent_id == "R1"
+    model.save(tmp_path / "reviewed")
+    assert view.open_project(tmp_path / "reviewed")
+    assert view.model is not None
+    view.model.select(roi_id="R4")
+    assert view.model.parent_id == "R1"
+    # R5 is still a small top-level ROI. The saved results must flag the
+    # size difference only in the group where it occurs.
+    view.tabs.setCurrentWidget(view.results.features_page)
+    assert view.results.roi_warning.isVisible()
+    assert "families" in view.results.roi_warning.toolTip()
+    assert not view.parent_action.isEnabled()
+    wait_until(lambda: not view.results.worker.busy)
+    table = view.results.features.model
+    assert {r.key.roi_id for r in table.rows} == {f"R{i}" for i in range(1, 9)} - {"R4"}
+    view.results.level.setCurrentIndex(1)
+    wait_until(lambda: not view.results.worker.busy)
+    assert [(r.key.roi_id, r.parent) for r in table.rows] == [("R4", "R1")]
+    assert view.results.roi_warning.isHidden()
 
 
 def test_feature_change_keeps_the_observation_and_recounts(

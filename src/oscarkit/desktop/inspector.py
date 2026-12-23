@@ -32,7 +32,7 @@ from .availability import detector_details, trace_summary
 from .bounds import BoundsEditor, Grips
 from .cohort_view import CohortView
 from .commands import available_commands
-from .dialogs import add_window, reconcile_source
+from .dialogs import add_window, edit_parent, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
 from .folders import add_recording, open_folders
@@ -107,6 +107,7 @@ class Inspector(W.QMainWindow):
         self.metadata_action = edit_menu.addAction(
             "Recording metadata…", self._edit_metadata
         )
+        self.parent_action = edit_menu.addAction("ROI parent…", self._edit_parent)
         self.add_window_action = edit_menu.addAction("Add window…", self._add_window)
         self.condition_action = edit_menu.addAction(
             "Window condition", self._focus_condition
@@ -141,6 +142,7 @@ class Inspector(W.QMainWindow):
         layout.addWidget(self.controls, 1)
         self.explorer = Explorer()
         self.controls.addWidget(self.explorer)
+        self.explorer.parent_button.clicked.connect(self.parent_action.trigger)
         canvas = W.QWidget()
         self.tabs = W.QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -944,6 +946,12 @@ class Inspector(W.QMainWindow):
         self.reimport_action.setEnabled(commands.edit_selection)
         self.inclusion_menu.setEnabled(commands.edit_selection)
         self.inclusion_button.setEnabled(commands.edit_selection)
+        self.parent_action.setEnabled(
+            commands.edit_selection
+            and draft is not None
+            and len(draft.current.rois) > 1
+        )
+        self.explorer.parent_button.setEnabled(self.parent_action.isEnabled())
         self.outlines_action.setEnabled(
             commands.edit_selection and bool(self.explorer.roi_map.boxes)
         )
@@ -982,6 +990,15 @@ class Inspector(W.QMainWindow):
             self.setWindowTitle(
                 f"{prefix}{name}{' *' if draft.dirty else ''} — {target} — OscarKit"
             )
+
+    def _edit_parent(self) -> None:
+        model = self.model
+        if model and self._finish_window():
+            changed = edit_parent(
+                self, model.draft, model.roi, self.explorer.roi_map.boxes
+            )
+            if changed is not None:
+                model.apply(lambda draft: draft.set_roi(changed))
 
     def _edit_metadata(self) -> None:
         model = self.model

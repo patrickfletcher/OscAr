@@ -63,6 +63,7 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   choose readouts and [edit recording metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
+  [Check possible subregions and assign parents](../docs/import.md#check-roi-parents).
 
 [Getting started](../docs/getting-started.md)
 
@@ -88,11 +89,11 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Try [opening several recordings](../docs/import.md#start-a-project-from-excel-workbooks)
-from a working folder. Check ROI locations, readout selection, overlay, moving
-adjacent windows and reopening the saved project. Use that experience to
-judge the [workflow](design/workflow.md#opening-a-recording) before expanding
-the [feature views](roadmap.md#project-views).
+**Next task**: Check [ROI parents](../docs/import.md#check-roi-parents) on
+recordings with known subregions. Verify both levels after saving, then
+match the exported inventory to the feature rows. Use the
+[inspection workflow](roadmap.md#project-views) to judge how much help
+the researcher needs before expanding the feature views.
 
 **Open decision**: installation
 ([decision register](design/decisions.md#open-decisions)). It does not block
@@ -118,6 +119,7 @@ measured when it is not.
 - A restructuring can change a value that no test covers.
 - Features can look plausible from windows too short to support them.
 - An unavailable value can be replaced by a zero.
+- Unassigned subregions can enter a top-level comparison. Box sizes alone cannot identify them.
 
 **Smallest useful check**: Run `uv run pytest tests/reference`.
 The [record comparison](../tests/reference/test_detector_records.py) checks

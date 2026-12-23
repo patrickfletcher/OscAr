@@ -92,6 +92,10 @@ inspector that use the same calculation.
   Click a shape to select it. Overlapping shapes offer a choice of ROIs.
   `resolve_roi_bounds` returns the matched pixel boxes as `RoiBounds`.
 
+- [ROI parent…](docs/import.md#check-roi-parents) lets you assign, change or clear a parent for all windows.
+  The map highlights the selected ROI in gold. A size warning in the explorer,
+  **Features** and **Diagnostics** helps you check for unassigned subregions.
+
 - **View → Reference spectrum** shows the spectral peak, search range and
   named bands alongside the traces. A gap that prevents baseline fitting
   now has an explanation above the plot.

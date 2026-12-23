@@ -105,9 +105,12 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-First try the [import and window controls](project.md#current-work) on
-several recordings. Check whether readout choices, settings scope and the
-affected windows are clear before saving.
+The first folder trial found window adjustment and the ROI map usable.
+Before extending comparisons, [check the ROI levels](project.md#current-work).
+Do people notice the size reminder and find the recordings behind it?
+Compare manual links with known families. If assigning many children is
+slow, test [automatic suggestions](design/desktop.md#optional-roi-map)
+against those decisions. Stop short of inferring a biological unit from size.
 
 Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
 to check whether a researcher can identify the rows for a specific switch

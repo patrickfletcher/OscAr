@@ -210,7 +210,7 @@ class RoiMap(W.QWidget):
                 active = key == self.selected
                 peer = self._parent is not None and key in self._peers
                 color = (
-                    style.readouts[0]
+                    style.selected_roi
                     if active
                     else style.parent
                     if peer

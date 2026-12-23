@@ -490,6 +490,27 @@ Keep each ROI's measurement and inclusion independent. Separate top-level
 and child rows in summaries, and carry the parent link into comparisons
 before deciding how to pool measurements.
 
+**Checking subregions.** A folder of workbooks can mix larger ROIs and
+subregions in the same top-level list. Show the [size reminder and parent editor](../../docs/import.md#check-roi-parents)
+beside the tree. Repeat the reminder over saved top-level results, including
+recordings the researcher has not visited. A fourfold box area difference
+corresponds to twice each dimension for similar shapes. Use it provisionally
+to prompt review, never to assign or exclude an ROI. The editor marks every
+enclosing box and keeps the saved choice. It omits the selected ROI and
+its descendants to avoid cycles. Use `Draft.set_roi` for a single undoable link.
+
+**Possible automatic suggestions.** The prototype approximates workbook
+boxes with ellipses. It chooses the larger ellipse covering the greatest
+fraction of the smaller one, subject to 75% child coverage (0.5 percentage
+point tolerance) and 1% parent overlap. A tie can depend on ID order.
+That rule can miss a very small child or misrepresent a freehand outline.
+Before offering batch suggestions, compare the two overlap fractions from
+estimated ellipses and [recorded outlines](architecture.md#bringing-in-roi-geometry)
+against manually checked families. Include competing parents, partial overlap,
+unrelated sizes, equal boxes and missing geometry. Count missed children,
+wrong links and ambiguous cases separately. Leave ambiguous cases for the
+researcher and require confirmation before saving any suggestion.
+
 Like the prototype, fit the ROI positions at equal pixel scales, with
 y increasing downward. Use the extent of the matched boxes for a compact
 view. The image dimensions need not be known. The [source rules](architecture.md#bringing-in-roi-geometry)
@@ -498,7 +519,8 @@ determine which ROIs have a box.
 The resizable map below the tree follows selection. Label the map
 **Approximate** for ellipses based on boxes and **Recorded** for polygons.
 Draw each recorded vertex at its pixel centre. Attach or remove outlines
-for one recording as an undoable edit. Draw the selected shape last with a stronger stroke and fill. For a selected child, show
+for one recording as an undoable edit. Draw the selected shape last in gold
+so the highlight stays distinct from either readout. For a selected child, show
 its assigned parent dashed and its siblings in context. Keep the selected
 ID in the heading when names would crowd the shapes. Show a missing match
 explicitly, and give the space to the lists when no boxes match.

@@ -3,7 +3,7 @@
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QObject, QSignalBlocker, Qt
 
-from oscarkit import Draft, column_catalog
+from oscarkit import Draft, column_catalog, resolve_roi_bounds
 
 from .diagnostics_view import DiagnosticsView
 from .feature_table import LABELS
@@ -11,6 +11,7 @@ from .feature_view import FeatureView
 from .preferences import readout_names
 from .results_jobs import SavedResults
 from .results_model import Detector, Feature, Rows, SampleFeature, Scope
+from .roi_review import size_warning
 
 _FEATURES: tuple[tuple[Feature, str, str], ...] = (
     (
@@ -89,6 +90,11 @@ class ResultsBrowser(QObject):
         self.counts = W.QPushButton("Show counts")
         self.counts.clicked.connect(self._inspect_focus)
         options.addWidget(self.counts)
+        self.roi_warning = W.QLabel()
+        self.roi_warning.setTextFormat(Qt.TextFormat.PlainText)
+        self.roi_warning.setWordWrap(True)
+        self.roi_warning.hide()
+        header.addWidget(self.roi_warning)
         self.message = W.QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setWordWrap(True)
@@ -98,6 +104,7 @@ class ResultsBrowser(QObject):
         self._preview = False
         self._shown: tuple[Scope, Feature, str | None] | None = None
         self._definitions: dict[Feature, str] = {}
+        self._size_checks: tuple[str, ...] | None = None
 
     @property
     def active(self) -> bool:
@@ -127,6 +134,8 @@ class ResultsBrowser(QObject):
     def _clear_revision(self, revision: str | None = None) -> None:
         self.worker.reset(revision)
         self._shown = None
+        self._size_checks = None
+        self.roi_warning.hide()
         self._definitions.clear()
         self.diagnostics.clear()
         self.features.clear()
@@ -189,6 +198,7 @@ class ResultsBrowser(QObject):
         draft = self._draft
         if draft is None or not self.active:
             return
+        self.roi_warning.setVisible(False)
         if draft.dirty:
             self._notice(
                 "Unsaved changes · Save the project or undo the edits to see results."
@@ -203,6 +213,26 @@ class ResultsBrowser(QObject):
         scope = Scope(
             readout=self.readout.currentData(), children=self.level.currentIndex() == 1
         )
+        # Review all recordings once per saved revision, including recordings
+        # the researcher has not yet visited in Traces.
+        if self._size_checks is None:
+            self._size_checks = tuple(
+                f"{entry.recording.recording_id} · {warning}"
+                for entry in draft.recordings
+                if (
+                    warning := size_warning(
+                        entry.rois, resolve_roi_bounds(entry.recording)
+                    )
+                )
+            )
+        if self._size_checks and not scope.children:
+            n = len(self._size_checks)
+            self.roi_warning.setText(
+                f"Top-level ROI sizes vary in {n} recording{'s' if n != 1 else ''}. "
+                "Check for subregions in Traces → ROI parent…"
+            )
+            self.roi_warning.setToolTip("\n".join(self._size_checks))
+            self.roi_warning.show()
         feature = _FEATURES[self.feature.currentIndex()][0]
         rows = self.worker.request(draft, scope)
         if rows is None:

@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PySide6 import QtWidgets as W
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 
+from oscarkit import Roi, RoiBounds
 from oscarkit.model import Recording, Window
 from oscarkit.session import Draft
 
 from .metadata import TermEdit
 from .preferences import TIME_UNITS
+from .roi_review import encloses, possible_parents
 from .window_edit import with_marks
 
 
@@ -21,6 +26,55 @@ def dialog_buttons(dialog: W.QDialog) -> W.QDialogButtonBox:
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     return buttons
+
+
+def edit_parent(
+    parent: W.QWidget, draft: Draft, roi: Roi, boxes: tuple[RoiBounds, ...]
+) -> Roi | None:
+    """Keep the current decision selected, even when several boxes enclose this ROI."""
+    dialog = W.QDialog(parent)
+    dialog.setWindowTitle("ROI parent")
+    layout = W.QVBoxLayout(dialog)
+    bounds = {b.roi_id: b for b in boxes}
+    selected = bounds.get(roi.roi_id)
+
+    def describe(item: Roi) -> str:
+        label = item.roi_id
+        if item.label and item.label != label:
+            label += f" · {item.label}"
+        if box := bounds.get(item.roi_id):
+            label += f" · {box.width_px} by {box.height_px} px"
+            if selected and encloses(box, selected):
+                label += " · enclosing box"
+        return label
+
+    title = W.QLabel()
+    title.setTextFormat(Qt.TextFormat.PlainText)
+    title.setText(f"{draft.recording.recording_id} · {describe(roi)} · all windows")
+    title.setWordWrap(True)
+    layout.addWidget(title)
+    help_text = W.QLabel(
+        "Choose a parent only if this ROI is a subregion. Check the recording "
+        "or your notes. An enclosing box alone cannot establish a parent."
+    )
+    help_text.setWordWrap(True)
+    layout.addWidget(help_text)
+    choices = W.QComboBox()
+    choices.setAccessibleName("Parent ROI")
+    choices.addItem("No parent · top level")
+    for other in possible_parents(draft.current.rois, roi.roi_id):
+        choices.addItem(describe(other), other.roi_id)
+    if roi.parent_id:
+        choices.setCurrentIndex(choices.findData(roi.parent_id))
+    layout.addWidget(choices)
+    layout.addWidget(dialog_buttons(dialog))
+    dialog.resize(420, dialog.sizeHint().height())
+    try:
+        if dialog.exec() and choices.currentData() != roi.parent_id:
+            return replace(roi, parent_id=choices.currentData())
+        return None
+    finally:
+        dialog.deleteLater()
 
 
 def add_window(parent: W.QWidget, draft: Draft, unit: str) -> tuple[Draft, str] | None:

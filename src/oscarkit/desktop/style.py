@@ -17,6 +17,7 @@ class PlotStyle:
     detector: str = "#6a51a3"
     context: str = "#afbdc6"
     parent: str = "#7a909e"
+    selected_roi: str = "#966400"
     excluded: str = "#af522b"
     bridge: str = "#773db4"
     window: str = "#508e9f"
@@ -38,6 +39,7 @@ class PlotStyle:
             detector="#d0acff",
             context="#627989",
             parent="#bfd0db",
+            selected_roi="#ffdb66",
             excluded="#ffb45e",
             bridge="#deaaff",
             peak="#ff8395",

@@ -103,6 +103,7 @@ Use **Columns** to hide or show counts and metadata while you work.
 
 1. Compare **Marks** with **Windows**. A recording without marks starts
    with one window. Check the counts of top-level and child ROIs separately.
+   [Check parent links](#check-roi-parents) before comparing recordings that include subregions.
 2. Read **Protocol**. OscarKit builds this sequence from the window conditions in time order.
    **Unlabelled** means the window has no condition.
    Hover over the sequence for window IDs and exclusion reasons.
@@ -215,7 +216,7 @@ Select a region under **ROIs**. If the workbook contains matching ROI
 boxes, look below the tree for **ROI map**. Click a shape to select
 its ROI. If shapes overlap, choose the ROI from the list that opens.
 Press Esc to keep the current selection. The selected shape has
-a heavier outline and a stronger fill. Hover over the map to check the
+a gold outline and a stronger fill. Hover over the map to check the
 top-left location and size in pixels.
 
 The map fits the available boxes. The top of the map corresponds to the
@@ -230,6 +231,34 @@ parent. Overlap alone cannot identify a parent.
 
 If no ROI has a matching box, the lists use the space.
 OscarKit leaves out shapes without a measured signal.
+
+### Check ROI parents
+
+**Top-level ROIs** includes every ROI without an assigned parent.
+An unassigned subregion therefore appears alongside larger ROIs.
+Use your acquisition notes or the original image to check which regions belong together.
+
+**Sizes vary** appears when the largest matched top-level box covers at least four times the area of the smallest.
+Hover over **ROI parent…** to see the two box areas in square pixels.
+This reminder can also appear for unrelated ROIs.
+Missing boxes or similar sizes can hide a real difference.
+
+1. Select a subregion in the tree or on the map.
+2. Choose **ROI parent…** above the tree or under **Edit**.
+   Check the recording and selected ROI at the top.
+   **Enclosing box** means the larger workbook box surrounds the selected box.
+   The actual outlines can differ.
+3. Select the parent and choose **OK**. Expand the parent to find the child.
+   This link applies to every window in the recording.
+   To correct a link, choose another parent or **No parent · top level**.
+   **Edit → Undo** reverses one change.
+4. Save the project. In **Features** or **Diagnostics**, switch between **Top-level ROIs** and **Child ROIs**.
+   The choice appears once a saved ROI has a parent.
+   Hover over the size warning to identify recordings to check.
+
+The project export includes both levels. Read `parent_id` in `inventory.csv`.
+A blank means no assigned parent. Check these rows before combining measurements.
+Match rows to `features.csv` on `recording_id`, `window_id`, `roi_id` and `readout_key` together.
 
 ### Change the outlines for one recording
 
