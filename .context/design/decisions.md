@@ -62,6 +62,7 @@ and a larger download. conda-forge suits labs that already use conda.
 | The count of adjacent intervals is named `enough_adjacent_intervals`, for what it counts. Spectrum tables leave exports unless requested. CSV text stays exactly as saved. An apostrophe guard would change IDs, negative numbers and genotypes such as `+/+` for scripts. The optional feature workbook uses literal text cells for labels and IDs. | [Glossary](../../docs/glossary.md), [exports](architecture.md#exports) |
 | Project and readout settings sections, each with a note | [Architecture](architecture.md#settings) |
 | A project holds many recordings, with inclusion and notes in each table, ROI parents, one draft and one **Save project** | [Architecture](architecture.md#projects-and-curation) |
+| Create a saved project from a folder. Enter window conditions after inspecting the traces. | [Opening a recording](workflow.md#opening-a-recording), [windows from protocol marks](workflow.md#windows-from-protocol-marks) |
 | No review records; an export freezes an analysis | [Architecture](architecture.md#projects-and-curation), [exports](architecture.md#exports) |
 | Sensitivity evidence deferred; live settings preview in the desktop | [Reproduction coverage](reproduction.md#coverage), [desktop](desktop.md#settings-preview) |
 | Generic readers, with no acquisition program in the public names | [Architecture](architecture.md#readers) |
@@ -90,5 +91,4 @@ name can still change cheaply before 1.0.
 | Can they explain a measured raw zero beside an unavailable corrected spread, then find the ROIs behind a count? | Which values belong together and which evidence stays visible |
 | Do notes and reasons let them recall what they did and why? | Whether inspection tracking returns |
 | Can they change a setting and judge its effect quickly enough? | The settings editor, and the priority of sensitivity evidence |
-| With filenames and protocol notes to hand, when do they know each window's condition? Try a repeated protocol and one exception. | Keep **Condition** beside the trace for now. Try optional labels on import if people repeatedly enter the same sequence. Require a way to check each recording against its marks and correct exceptions. |
 | Do they think in minutes or seconds? | The display default |

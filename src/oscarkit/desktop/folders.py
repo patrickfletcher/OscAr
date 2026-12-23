@@ -13,7 +13,7 @@ from oscarkit.io import ImportIssue, LayoutOptions, reimport_channel_keys
 
 from .dialogs import dialog_buttons
 from .readouts import start_project
-from .sources import read_path, recording_id
+from .sources import PendingRows, read_path, recording_id, resolve_rows
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,13 +62,14 @@ def _select_workbooks(dialog: W.QDialog, root: Path) -> list[tuple[Path, Path | 
     if not books:
         raise ValueError(
             "No Excel workbooks in this folder. For one folder per recording, "
-            "choose File → Open acquisition folders…"
+            "choose File → New project from acquisition folders…"
         )
-    dialog.setWindowTitle("Open folder")
+    dialog.setWindowTitle("New project from Excel workbooks")
     layout = W.QVBoxLayout(dialog)
     hint = W.QLabel(
         "Each checked workbook becomes a separate recording. "
-        "OscarKit reads ROI information from the workbook headings."
+        "OscarKit reads ROI information from the workbook headings. "
+        "Review the import and choose where to save before opening the project."
     )
     hint.setWordWrap(True)
     layout.addWidget(hint)
@@ -133,7 +134,7 @@ def _select_workbooks(dialog: W.QDialog, root: Path) -> list[tuple[Path, Path | 
 
 
 def _select_files(dialog: W.QDialog, root: Path) -> list[tuple[Path, Path | None]]:
-    dialog.setWindowTitle("Open acquisition folders")
+    dialog.setWindowTitle("New project from acquisition folders")
     layout = W.QVBoxLayout(dialog)
     info = W.QLabel(
         "Check that each workbook and ROI file come from the same acquisition. "
@@ -259,28 +260,59 @@ def open_folders(parent: W.QWidget, root: Path, *, acquisition: bool) -> Draft |
         dialog.deleteLater()
     if not selected:
         return None
-    recordings: list[Recording] = []
-    reports = []
+    # Collect ambiguous rows first. Retain completed readings in the original
+    # selection order even when only the first workbook needs a second pass.
+    pending: dict[Path, PendingRows] = {}
+    digests: dict[Path, str] = {}
+    readings: dict[Path, Recording] = {}
     progress = W.QProgressDialog(
         "Opening recordings", "Cancel", 0, len(selected), parent
     )
     progress.setWindowModality(Qt.WindowModality.WindowModal)
     progress.setMinimumDuration(500)
     try:
-        for i, (book, region) in enumerate(selected):
-            name = book.parent.name if acquisition else recording_id(book)
+        for i, (book, _) in enumerate(selected):
             location = f"{book.parent.name} / {book.name}"
             progress.setLabelText(f"Reading {location}")
             progress.setValue(i)
             if progress.wasCanceled():
                 return None
-            imported = read_path(progress, book, None, None)
-            if imported is None or progress.wasCanceled():
+            # A later pass must never apply confirmed row numbers to an edited
+            # workbook. Compare with the bytes the reader ultimately used.
+            with book.open("rb") as stream:
+                digests[book] = hashlib.file_digest(stream, "sha256").hexdigest()
+            imported = read_path(progress, book, None, None, deferred=pending)
+            if progress.wasCanceled() or (imported is None and book not in pending):
                 return None
-            if imported.issues:
-                summary = _issue_summary(imported.issues)
-                reports.append(f"{location}\n{summary}")
-            rec = replace(imported.recording, recording_id=name)
+            if imported is not None:
+                readings[book] = imported.recording
+        if pending:
+            mappings = resolve_rows(progress, list(pending.values()))
+            if mappings is None or progress.wasCanceled():
+                return None
+            progress.setMaximum(len(selected) + len(pending))
+            for i, (book, request) in enumerate(pending.items(), start=len(selected)):
+                location = f"{book.parent.name} / {book.name}"
+                progress.setLabelText(f"Applying row choices to {location}")
+                progress.setValue(i)
+                if progress.wasCanceled():
+                    return None
+                imported = read_path(
+                    progress, book, mappings[book], request.sheet, request.interval
+                )
+                if imported is None or progress.wasCanceled():
+                    return None
+                if imported.recording.source.sha256 != digests[book]:
+                    raise ValueError(
+                        "The workbook changed during import. Reopen the folder "
+                        "and check its rows again."
+                    )
+                readings[book] = imported.recording
+        recordings = []
+        for book, region in selected:
+            location = f"{book.parent.name} / {book.name}"
+            name = book.parent.name if acquisition else recording_id(book)
+            rec = replace(readings[book], recording_id=name)
             if region:
                 rec = replace(rec, roi_outlines=read_roi_outlines(region))
                 resolve_roi_bounds(rec)
@@ -290,9 +322,7 @@ def open_folders(parent: W.QWidget, root: Path, *, acquisition: bool) -> Draft |
     finally:
         progress.close()
         progress.deleteLater()
-    if reports and not _accept_issues(parent, reports):
-        return None
-    return start_project(parent, recordings, root.name)
+    return start_project(parent, recordings, root.name or "Recordings")
 
 
 def add_recording(parent: W.QWidget, draft: Draft, path: Path) -> Draft | None:

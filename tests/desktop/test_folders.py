@@ -20,8 +20,10 @@ def test_select_workbooks_and_measure_only_the_two_chosen_channels(
     pytest.importorskip("pyqtgraph")
     from PySide6 import QtWidgets as W
     from PySide6.QtCore import Qt
+    from tests.desktop.saving import confirm_save
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.save import SaveDialog
 
     app = W.QApplication.instance() or W.QApplication([])
     first = tmp_path / "A.xls"
@@ -47,11 +49,20 @@ def test_select_workbooks_and_measure_only_the_two_chosen_channels(
     )
     cancel = False
     single = True
+    execute = W.QDialog.exec
+    monkeypatch.setattr(
+        W.QFileDialog, "getSaveFileName", lambda *_: (str(tmp_path / "saved"), "")
+    )
 
     def decide(dialog: W.QDialog) -> int:
+        if isinstance(dialog, SaveDialog):
+            assert dialog.windowTitle() == "Create project"
+            dialog.change.click()
+            confirm_save()
+            return execute(dialog)
         table = dialog.findChild(W.QTableWidget)
         assert table is not None
-        if dialog.windowTitle() == "Open folder":
+        if dialog.windowTitle() == "New project from Excel workbooks":
             assert [
                 table.model().index(i, 1).data() for i in range(table.rowCount())
             ] == ["A", "B", "skip"]
@@ -99,11 +110,14 @@ def test_select_workbooks_and_measure_only_the_two_chosen_channels(
         assert model is not previous
         assert view.overlay is not None
         assert tuple(view.plots) == ("R1", "W2 Avg")
-        assert view.save_button.text() == "Save project…"
+        assert view.save_button.text() == "Saved"
+        assert view.tabs.isTabVisible(2)
+        assert view.tabs.isTabVisible(3)
         assert len(view.explorer.roi_map.boxes) == 1
         assert view.explorer.recordings.item(0).text() == "1. A.xls"
         assert [r.recording.recording_id for r in model.draft.recordings] == ["A", "B"]
-        model.save(tmp_path / "saved")
+        assert model.project is not None
+        assert model.project.path == tmp_path / "saved"
         saved = Project.open(tmp_path / "saved").draft
         assert [s.key for s in saved.readouts] == ["R1", "W2 Avg"]
         assert view.open_project(tmp_path / "saved")
@@ -117,6 +131,77 @@ def test_select_workbooks_and_measure_only_the_two_chosen_channels(
         view.close()
 
 
+def test_one_row_review_across_files_keeps_exceptions_local(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The same source row is a protocol mark in A, a missed sample in C.
+    # B needs no decision and must stay between them after the second pass.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from PySide6 import QtWidgets as W
+
+    from oscarkit.desktop.folders import open_folders
+
+    W.QApplication.instance() or W.QApplication([])
+    for name in ("A.xls", "B.xlsx", "C.xlsx"):
+        rows: list[list[object]] = [
+            ["Time (s)", "Ratio"],
+            [0, 1],
+            [1, 2],
+            [2, 3 if name == "B.xlsx" else None],
+            [3, 4],
+            [4, 5],
+            [5, 6],
+        ]
+        write_book(tmp_path / name, {"Sheet": rows})
+    dialogs = []
+    change_source = False
+
+    def choose(dialog: W.QDialog) -> int:
+        dialogs.append(dialog.windowTitle())
+        if dialog.windowTitle() == "Resolve source rows":
+            table = dialog.findChild(W.QTableWidget)
+            assert table is not None
+            assert table.rowCount() == 2
+            assert table.model().index(0, 0).data().endswith("A.xls")
+            assert table.model().index(1, 0).data().endswith("C.xlsx")
+            choice = table.cellWidget(1, 4)
+            assert isinstance(choice, W.QComboBox)
+            choice.setCurrentText("Sample")
+            if change_source:
+                # A value has replaced the blank. Applying the earlier
+                # annotation choice could now discard a real sample.
+                write_book(
+                    tmp_path / "A.xls",
+                    {
+                        "Sheet": [
+                            ["Time (s)", "Ratio"],
+                            [0, 1],
+                            [1, 2],
+                            [2, 3],
+                            [3, 4],
+                        ]
+                    },
+                )
+        return int(W.QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(W.QDialog, "exec", choose)
+    draft = open_folders(W.QWidget(), tmp_path, acquisition=False)
+    assert draft is not None
+    assert dialogs.count("Resolve source rows") == 1
+    a, b, c = [e.recording for e in draft.recordings]
+    assert (a.recording_id, b.recording_id, c.recording_id) == ("A", "B", "C")
+    assert a.marks[0].source_row == 4
+    assert a.source.selection.row_roles == ()
+    assert 4 in c.source.sample_rows
+    assert c.source.selection.row_roles == ((4, "sample"),)
+    assert not c.marks
+    change_source = True
+    with pytest.raises(ValueError, match="workbook changed"):
+        open_folders(W.QWidget(), tmp_path, acquisition=False)
+
+
 def test_open_folders_and_pick_a_concave_outline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -128,8 +213,10 @@ def test_open_folders_and_pick_a_concave_outline(
     from PySide6 import QtWidgets as W
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
+    from tests.desktop.saving import confirm_save
 
     from oscarkit.desktop import Inspector
+    from oscarkit.desktop.save import SaveDialog
 
     app = W.QApplication.instance() or W.QApplication([])
     root = tmp_path / "inputs"
@@ -156,7 +243,10 @@ def test_open_folders_and_pick_a_concave_outline(
     choice = "cancel"
 
     def decide(dialog: W.QDialog) -> int:
-        assert dialog.windowTitle() == "Open acquisition folders"
+        if isinstance(dialog, SaveDialog):
+            confirm_save()
+            return execute(dialog)
+        assert dialog.windowTitle() == "New project from acquisition folders"
         table = dialog.findChild(W.QTableWidget)
         assert table is not None
         assert table.rowCount() == 2
@@ -228,11 +318,7 @@ def test_open_folders_and_pick_a_concave_outline(
         assert view.remove_outlines_action.isEnabled()
         assert view.draft is not None
         assert view.draft.dirty
-        saved = tmp_path / "saved"
-        monkeypatch.setattr(
-            W.QFileDialog, "getSaveFileName", lambda *_: (str(saved), "")
-        )
-        from tests.desktop.saving import confirm_save
+        saved = tmp_path / "inputs-project"
 
         monkeypatch.setattr(W.QDialog, "exec", execute)
         confirm_save()
@@ -269,15 +355,31 @@ def test_folder_import_reports_clock_resets_and_catches_broken_excel(
     monkeypatch.setattr(
         W.QMessageBox, "warning", lambda _, title, text: warnings.append(text)
     )
+    from tests.desktop.saving import confirm_save
+
+    from oscarkit.desktop.save import SaveDialog
+
+    execute = W.QDialog.exec
     accept = False
 
     def decide(dialog: W.QDialog) -> int:
-        if dialog.windowTitle() == "Check workbook import":
-            details = dialog.findChild(W.QPlainTextEdit)
-            assert details is not None
-            summaries.append(details.toPlainText())
+        if isinstance(dialog, SaveDialog):
+            assert any(
+                "Earlier rows" in label.text()
+                for label in dialog.findChildren(W.QLabel)
+            )
+            dialog.report.click()
             if not accept:
                 return int(W.QDialog.DialogCode.Rejected)
+            confirm_save()
+            return execute(dialog)
+        if dialog.windowTitle() == "Import report":
+            details = dialog.findChild(W.QPlainTextEdit)
+            assert details is not None
+            lookup = dialog.findChild(W.QComboBox)
+            assert lookup is not None
+            lookup.setCurrentText("B")
+            summaries.append(details.toPlainText())
         return int(W.QDialog.DialogCode.Accepted)
 
     monkeypatch.setattr(W.QDialog, "exec", decide)
@@ -305,9 +407,10 @@ def test_folder_import_reports_clock_resets_and_catches_broken_excel(
         second.write_bytes(data)
         view.folders_action.trigger()
         assert view.model is previous
+        assert not (tmp_path / "inputs-project").exists()
         summary = summaries.pop()
-        assert "B / Sheet1.xls" in summary
-        assert "A /" not in summary
+        assert "B  ·  Sheet1.xls" in summary
+        assert "A  ·" not in summary
         assert "row 4" in summary
         assert "Earlier rows" in summary
         accept = True
@@ -315,6 +418,10 @@ def test_folder_import_reports_clock_resets_and_catches_broken_excel(
         app.processEvents()
         assert view.draft is not None
         assert view.draft.recordings[1].recording.source.reset_row == 4
+        second.unlink()
+        assert view.open_project(tmp_path / "inputs-project")
+        view.report_action.trigger()
+        assert summaries == [summary, summary]
         assert not warnings
     finally:
         view.close()

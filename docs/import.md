@@ -5,8 +5,8 @@ Choose the **File** command that matches how you stored the recordings.
 | What you have | Command |
 | --- | --- |
 | One Excel file or CSV | **Open recording…** (Ctrl+O on Windows) |
-| Several Excel workbooks together | [**Open folder…**](#start-a-project-from-excel-workbooks) |
-| A separate folder for each acquisition, with optional region outlines | [**Open acquisition folders…**](#open-metafluor-recording-folders) |
+| Several Excel workbooks together | [**New project…**](#start-a-project-from-excel-workbooks) |
+| A separate folder for each acquisition, with optional region outlines | [**New project from acquisition folders…**](#open-metafluor-recording-folders) |
 | A saved OscarKit folder containing `project.toml` | **Open project…** |
 
 If several sheets match, choose the one with the recording times and
@@ -19,15 +19,15 @@ use it as a folder name. The project keeps the original source filename.
 
 ## Start a project from Excel workbooks
 
-1. Choose **File → Open folder…**. Select the folder containing your `.xls` or `.xlsx` files.
+1. Choose **File → New project…**. Select the folder containing your `.xls` or `.xlsx` files.
 2. Check the workbooks to open. For a small subset, choose **Clear all** first.
    Each checked file becomes one recording. The list shows its recording ID.
    OscarKit reads the region of interest (ROI) labels and available locations from the workbook.
-3. Choose **OK**. Check any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) against the worksheet.
-   In **Check workbook import**, review any [clock resets](#clock-resets). A reset leaves out earlier samples.
-4. [Choose the readouts](#choose-readouts). Check the names under **Recordings** and the traces for each ROI.
-5. Choose **File → Save project** to keep this work. Name a new folder and check the [input copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
-   Use **Open project…** to resume there.
+3. Choose **OK**. Check any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) together, then [choose the readouts](#choose-readouts).
+4. In **Create project**, check the source files and [import summary](#read-the-import-report).
+   OscarKit suggests a new folder beside the input folder. Choose **Change folder…** to name a different destination.
+5. Choose **Create project**. Check the recordings on **Traces**.
+   **Features** and **Diagnostics** are now available. Use **Open project…** to resume from the new folder.
 
 The list covers only the selected folder. OscarKit skips Excel lock files whose names start with `~$`.
 Cancelling a choice leaves the previous session open.
@@ -37,9 +37,32 @@ When the ID matches the filename stem, the list numbers the files in project ord
 Use the recording ID to match exports. The row number can change between projects.
 When the ID differs from the stem, it appears before the filename.
 
-The button at the bottom right shows **Save project…** for a new import.
+The button at the bottom right shows **Saved** after project creation.
+If you started with **Open recording…**, choose **Save project…** there to see **Features** and **Diagnostics**.
 After an edit, choose the highlighted **Save changes** to review changes across all recordings.
 Choose **Save** to confirm. The button reads **Saved** when the draft matches the saved project.
+
+### Read the import report
+
+Check the summary for [clock resets](#clock-resets) before creating the project. A reset leaves out earlier samples.
+Choose **Import report…** for details. Later, choose **File → Import report…** and select a recording.
+Check the sheet, protocol marks, row choices and worksheet addresses against the source.
+**Issue report unavailable** means the recording has no saved issue list.
+You can still check its marks and any clock reset.
+
+The project keeps [read-only copies](getting-started.md#save-a-cohort-and-protect-the-original-files) of the inputs.
+Re-importing a recording replaces its report when you save the changes.
+
+### When to enter metadata
+
+Start by exploring **Traces**. Keep your acquisition notes nearby.
+
+| When | What to check |
+| --- | --- |
+| After checking each trace against the protocol | Select each window on **Traces**. Enter **Condition** and press Enter. Check the sequence on **Cohort**. **Unlabelled** means the condition is blank. |
+| Before comparing regions | [Check ROI parents](#check-roi-parents). Unassigned subregions appear among top-level ROIs. |
+| Before grouping recordings | [Enter recording metadata](#enter-recording-metadata) such as donor ID and treatment. A dash in the recording table marks a missing value. |
+| Before interpreting saved features | Choose **Save changes**. [Check the cohort](#check-a-cohort) for repeated conditions, missing IDs and exclusions. |
 
 ### Choose readouts
 
@@ -64,7 +87,7 @@ To choose different channels or change their order, start a new project from the
 
 ## Open MetaFluor recording folders
 
-Use **File → Open acquisition folders…** to start a project with one or more
+Use **File → New project from acquisition folders…** to start a project with one or more
 recordings. Use the acquisition folders directly or copy the files you need
 into a separate folder for each recording. Keep each summary workbook
 with the matching ROI file, if available.
@@ -87,13 +110,9 @@ Experiment/
 3. In each row, check the `.xls` or `.xlsx` workbook and the `.RGN` file.
    Confirm that both files came from the same acquisition. Identical ROI files appear once.
    Choose **Workbook only** to skip the outlines.
-4. Choose **OK**. Resolve any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) for each workbook.
-   If **Check workbook import** appears, check the source rows it lists.
-   A [clock reset](#clock-resets) leaves out the earlier samples.
-   [Choose the readouts](#choose-readouts). Check the [map](#locate-an-roi) for each recording.
-5. Choose **Save project** and name a new folder. Check the input files and choose **Save**.
-   Use **Open project…** to resume work there.
-   [Check the protected copies](getting-started.md#save-a-cohort-and-protect-the-original-files).
+4. Choose **OK**. Resolve any [uncertain rows](#keep-the-protocol-marks-you-made-during-acquisition) and [choose the readouts](#choose-readouts).
+5. Check the destination and [import summary](#read-the-import-report). Choose **Create project**.
+   Check the [map](#locate-an-roi) for each recording.
 
 ## Add a recording
 
@@ -259,6 +278,23 @@ Hover over **ROI parent…** to see the two box areas in square pixels.
 This reminder can also appear for unrelated ROIs.
 Missing boxes or similar sizes can hide a real difference.
 
+**Check many subregions together**
+
+1. Choose **Edit → Assign subregions…**. You can do this even without a size warning.
+   OscarKit checks all recordings in the project. Existing links stay in place.
+2. Check the rows at the top first. Several possible parents or uncertain overlap leave **Keep top-level** selected.
+   Choose a parent only when you can identify it. Check missing or unusable shapes separately.
+3. Check the suggested links. The first percentage shows how much of the child overlaps the parent.
+   The second shows how much of the parent overlaps the child.
+   An ellipse estimates the shape from the workbook. An outline uses the recorded vertices.
+4. Select **Keep top-level** for any suggestion you want to skip. Apply the links and check the map.
+   **Edit → Undo** reverses the whole batch. Save the changes after checking both levels.
+
+OscarKit only lists larger shapes that cover at least half the smaller shape.
+It can miss real subregions. Use the individual editor for any remaining links.
+
+**Assign or correct one parent**
+
 1. Select a subregion in the tree or on the map.
 2. Choose **ROI parent…** above the tree or under **Edit**.
    Check the recording and selected ROI at the top.
@@ -302,11 +338,12 @@ a missed measurement. In an original export, a lone number may be a mark
 label or the only measured value in that row.
 
 If **Resolve source rows** opens, compare the listed rows with your
-worksheet and recording notes.
+worksheet and recording notes. Folder import lists uncertain rows from all selected workbooks together.
 
-1. Set **Default for listed rows** to the choice that fits most rows.
+1. Leave **Default for listed rows** at **Protocol mark** if the rows are annotations.
+   Choose **Sample** if most rows are measurements.
 2. Check **Use row as**. Entries starting with **Default** follow the
-   choice above the table. Change individual rows as needed.
+   choice above the table. An individual exception applies only to that row in that workbook.
 3. Choose **OK**. Check the dashed lines against your acquisition notes.
 
 | Choice | What the inspector keeps |

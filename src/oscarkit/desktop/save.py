@@ -7,7 +7,10 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt, QThread, Slot
 from PySide6.QtGui import QAction
 
-from oscarkit import Draft, PendingChange, Project
+from oscarkit import Draft, PendingChange, Project, resolve_roi_bounds
+
+from .import_report import import_summary, show_report
+from .roi_review import size_warning
 
 
 class SaveButton(W.QPushButton):
@@ -66,6 +69,28 @@ class _Write(QThread):
             self.error = exc
 
 
+def new_project(parent: W.QWidget, draft: Draft, root: Path) -> Project | None:
+    """Offer a new folder beside the input folder and let the user change it."""
+    name = root.name or "Recordings"
+    destination = root.parent / f"{name}-project"
+    number = 2
+    while destination.exists():
+        destination = root.parent / f"{name}-{number}-project"
+        number += 1
+    review = SaveDialog(parent, draft, destination, None)
+    review.setWindowTitle("Create project")
+    # There is no earlier value to compare on the first import.
+    review.message.setText(f"Recordings · {len(draft.recordings)}")
+    for column in (1, 2, 3):
+        review.table.hideColumn(column)
+    review.table.setHorizontalHeaderItem(4, W.QTableWidgetItem("Input files"))
+    review.buttons.button(W.QDialogButtonBox.StandardButton.Save).setText(
+        "Create project"
+    )
+    review.change.show()
+    return review.save()
+
+
 class SaveDialog(W.QDialog):
     """Protect the reviewed draft while allowing the main event loop to run."""
 
@@ -81,8 +106,14 @@ class SaveDialog(W.QDialog):
         self.destination = W.QLabel()
         self.destination.setTextFormat(Qt.TextFormat.PlainText)
         self.destination.setWordWrap(True)
-        self.destination.setText(str(path))
-        layout.addWidget(self.destination)
+        self.destination.setText(f"Project folder · {path}")
+        location = W.QHBoxLayout()
+        location.addWidget(self.destination, 1)
+        self.change = W.QPushButton("Change folder…")
+        self.change.clicked.connect(self._choose_destination)
+        self.change.hide()
+        location.addWidget(self.change)
+        layout.addLayout(location)
         changes = draft.pending_changes()
         rows = []
         if project is None:
@@ -118,9 +149,28 @@ class SaveDialog(W.QDialog):
                 table.setItem(i, j, item)
         layout.addWidget(table)
         if project is None and any(e.recording.raw_filenames for e in draft.recordings):
+            report = W.QHBoxLayout()
+            summary = W.QLabel(import_summary(draft))
+            summary.setWordWrap(True)
+            report.addWidget(summary, 1)
+            self.report = W.QPushButton("Import report…")
+            self.report.clicked.connect(lambda: show_report(self, draft))
+            report.addWidget(self.report)
+            layout.addLayout(report)
             message = (
-                "The new project keeps read-only copies of the listed input files."
+                "The project keeps read-only input copies. Saving makes Features "
+                "and Diagnostics available. Find details under File → Import report."
             )
+            warnings = sum(
+                bool(size_warning(entry.rois, resolve_roi_bounds(entry.recording)))
+                for entry in draft.recordings
+            )
+            if warnings:
+                message += (
+                    f"\nROI sizes vary in {warnings} "
+                    f"recording{'s' if warnings != 1 else ''}. "
+                    "Check Edit → Assign subregions… before comparing ROIs."
+                )
             if draft.base_revision is not None:
                 message += " Earlier versions stay in the original project."
             hint = W.QLabel(message)
@@ -132,17 +182,28 @@ class SaveDialog(W.QDialog):
         layout.addWidget(self.progress)
         buttons = W.QDialogButtonBox.StandardButton
         self.buttons = W.QDialogButtonBox(buttons.Save | buttons.Cancel)
+        self.buttons.button(buttons.Save).setDefault(True)
         self.buttons.accepted.connect(self._start)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
-        self.resize(860, min(550, 205 + 32 * len(rows)))
+        self.resize(860, min(530, 265 + 32 * len(rows)))
         layout.activate()
         table.resizeRowsToContents()
+
+    @Slot()
+    def _choose_destination(self) -> None:
+        path, _ = W.QFileDialog.getSaveFileName(
+            self, "Name a new project folder", str(self.worker.path)
+        )
+        if path:
+            self.worker.path = Path(path)
+            self.destination.setText(f"Project folder · {path}")
 
     @Slot()
     def _start(self) -> None:
         self.writing = True
         self.buttons.setEnabled(False)
+        self.change.setEnabled(False)
         self.message.setText("Checking files and saving the project…")
         self.progress.show()
         self.worker.start()

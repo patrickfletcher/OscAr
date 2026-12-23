@@ -4,6 +4,9 @@ In the practice recording, one region of interest (ROI) produces a pulse every
 two minutes. A second ROI drifts without a repeating pulse. Use the inspector
 to find one peak, then check its time against the exported Excel-readable table.
 
+For a folder of Excel files, [start a project from the workbooks](import.md#start-a-project-from-excel-workbooks).
+Explore the traces first. Then [add conditions and recording metadata](import.md#when-to-enter-metadata) before comparing groups.
+
 ## Find the peak on the trace
 
 1. Open the inspector. If you have the local package file, follow the

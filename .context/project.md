@@ -59,12 +59,13 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   [Compare saved level, variation and timing](../docs/peaks.md#check-a-saved-feature)
   in a sortable table or in window order.
   Follow a count to its feature rows and their traces.
-  [Open a folder of Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks),
+  [Create a project from Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks),
+  [reopen the import report](../docs/import.md#read-the-import-report),
   [order readouts](../docs/import.md#choose-readouts), inspect fitted baselines
   in the overlay and [edit recording metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
-  [Check possible subregions and assign parents](../docs/import.md#check-roi-parents).
+  [Check proposed ROI parents across recordings](../docs/import.md#check-roi-parents).
 
 [Getting started](../docs/getting-started.md)
 
@@ -90,8 +91,8 @@ from the prototype's working code
 
 ## Current Work
 
-**Next task**: Check [ROI parents](../docs/import.md#check-roi-parents) on
-recordings with known subregions. Verify both levels after saving, then
+**Next task**: Compare [proposed parents](../docs/import.md#check-roi-parents)
+with known ROI families. Check the unassigned rows too. Verify both levels after saving, then
 match the exported inventory to the feature rows. Use the
 [inspection workflow](roadmap.md#project-views) to judge how much help
 the researcher needs before expanding the feature views.

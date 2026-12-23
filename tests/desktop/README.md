@@ -198,8 +198,9 @@ uv run python -c "from pathlib import Path; from tests.workbooks import write_ro
 uv run oscarkit-inspect
 ```
 
-Choose **File → Open acquisition folders…** and select `.scratch/outline-pairs`.
-Keep the outlines in A. Choose **Workbook only** in B. In A, select the
+Choose **File → New project from acquisition folders…** and select `.scratch/outline-pairs`.
+Keep the outlines in A. Choose **Workbook only** in B. Choose **Create project**.
+Check that **Features** and **Diagnostics** are available. In A, select the
 diamond. Click in the cutout of the L and check that R2 stays selected.
 Click its left arm and check that R1 has a 12 s cycle. In B the columns
 are reversed. Attach the outlines for B and check the same cycle on R1.

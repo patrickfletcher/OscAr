@@ -12,17 +12,25 @@ measures the initial windows and selects the first one. **Baseline** starts at *
 settings were supplied. Scripts and the desktop use the same reader.
 [Import guide](../../docs/import.md)
 
-**Open folder…** treats each selected Excel file as a recording.
-**Open acquisition folders…** starts a new draft from the selected folder
+**New project…** treats each selected Excel file as a recording.
+**New project from acquisition folders…** uses the selected folder
 and its immediate subfolders. One confirmed workbook per folder lets the
 recording ID come from the folder even if filenames repeat. Ask the
 researcher to choose between different files. Show byte-identical ROI
 files once. Accept **Workbook only** for any recording. Build the draft
 only after all choices and [outline checks](architecture.md#bringing-in-roi-geometry)
-succeed. Report import issues by folder before replacing the session. A
-clock reset can discard early rows, even if the remaining samples look
-complete. `Draft.start` accepts additional recordings without creating undo
-history.
+succeed. Review [uncertain rows](../../docs/import.md#keep-the-protocol-marks-you-made-during-acquisition)
+once across the selection. The folder trial found repeated mark confirmations
+tedious. Keep the sample choice because a blank row can be a missed measurement.
+Scope each override to its workbook and source row.
+
+**Create project** combines input review and the first save so researchers
+can see saved results as soon as the traces open. Suggest a new sibling of
+the input folder. Show a short [import summary](../../docs/import.md#read-the-import-report)
+with clock resets first because a reset can discard earlier samples.
+Keep the full issue list available after reopening. Replace the session
+only after the new project is saved. Keep single-file inspection and
+incremental additions available without requiring a project up front.
 
 **Readout selection belongs at import.** Show every source channel,
 including one found only in a later recording. Choose the measured subset
@@ -57,7 +65,10 @@ and trim, label or exclude windows after inspecting the protocol.
 
 Each interval starts included with an ID and an empty condition. A mark
 can describe an observation within an exposure, so keep the original mark
-and avoid interpreting its text as a condition. For a known protocol a
+and avoid interpreting its text as a condition. [Label windows beside
+the trace](../../docs/import.md#when-to-enter-metadata) after checking
+the actual protocol. This keeps the path to inspecting samples short.
+For a known protocol a
 script can supply the curated windows when starting or adding a recording.
 Keep these decisions intact on reopening and re-import. A replacement
 clock must support all saved bounds. If it ends too early, trim first.

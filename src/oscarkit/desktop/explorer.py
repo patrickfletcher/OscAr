@@ -19,7 +19,7 @@ def _section(
     splitter: W.QSplitter,
     items: W.QListWidget | W.QTreeWidget,
     name: str,
-    button: W.QPushButton | None = None,
+    *buttons: W.QPushButton,
 ) -> W.QLabel:
     def keep_selection() -> None:
         # Ctrl-click can toggle off the highlight without changing the target.
@@ -38,7 +38,7 @@ def _section(
     font.setBold(True)
     title.setFont(font)
     layout.addWidget(title)
-    if button is not None:
+    for button in buttons:
         layout.addWidget(button)
     items.setAccessibleName(name)
     items.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -100,7 +100,13 @@ class Explorer(W.QWidget):
         self.recording_title = _section(self.splitter, self.recordings, "Recordings")
         self.window_title = _section(self.splitter, self.windows, "Windows")
         self.parent_button = W.QPushButton()
-        self.roi_title = _section(self.splitter, self.rois, "ROIs", self.parent_button)
+        self.assign_button = W.QPushButton("Assign subregions…")
+        self.assign_button.setToolTip(
+            "Review possible parent links across all recordings"
+        )
+        self.roi_title = _section(
+            self.splitter, self.rois, "ROIs", self.assign_button, self.parent_button
+        )
         self.roi_map = RoiMap()
         self.splitter.addWidget(self.roi_map)
         self.roi_map.picked.connect(self._pick_roi)

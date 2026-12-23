@@ -81,13 +81,14 @@ inspector that use the same calculation.
   one window. The menu lists each decision and the summary names the
   scope of every exclusion.
 
-- [Open folder…](docs/import.md#start-a-project-from-excel-workbooks) starts
-  a project with one recording per selected Excel workbook. Choose the
+- [New project…](docs/import.md#start-a-project-from-excel-workbooks) saves
+  one recording per selected Excel workbook. Check uncertain rows together.
+  Reopen **File → Import report…** for worksheet details. Choose the
   [readouts and their order](docs/import.md#choose-readouts) once across the files.
   The recording list pairs distinct IDs with filenames.
   Two readouts enable **Overlay**.
 
-- [Open acquisition folders…](docs/import.md#open-metafluor-recording-folders)
+- [New project from acquisition folders…](docs/import.md#open-metafluor-recording-folders)
   starts a project from Excel workbooks and optional MetaFluor `.RGN` files.
   Check workbook warnings by recording before opening a project.
   The ROI map can show recorded outlines. Attach or remove them per recording.
@@ -100,7 +101,9 @@ inspector that use the same calculation.
   Click a shape to select it. Overlapping shapes offer a choice of ROIs.
   `resolve_roi_bounds` returns the matched pixel boxes as `RoiBounds`.
 
-- [ROI parent…](docs/import.md#check-roi-parents) lets you assign, change or clear a parent for all windows.
+- [Assign subregions…](docs/import.md#check-roi-parents) suggests parent links across recordings.
+  Review uncertain matches and apply the selected links together.
+  **ROI parent…** lets you assign, change or clear a parent for all windows.
   The map highlights the selected ROI in gold. A size warning in the explorer,
   **Features** and **Diagnostics** helps you check for unassigned subregions.
 

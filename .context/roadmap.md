@@ -105,12 +105,13 @@ design choice when it changes what the next step should do.
 
 ### Project views
 
-The first folder trial found window adjustment and the ROI map usable.
 Before extending comparisons, [check the ROI levels](project.md#current-work).
-Do people notice the size reminder and find the recordings behind it?
-Compare manual links with known families. If assigning many children is
-slow, test [automatic suggestions](design/desktop.md#optional-roi-map)
-against those decisions. Stop short of inferring a biological unit from size.
+Try **New project** with repeated marks and a missed sample. Can the
+researcher find a clock reset after reopening? Compare [suggested links](design/desktop.md#optional-roi-map)
+with known families on both workbook estimates and recorded outlines.
+Count wrong suggestions, missed children and cases left for review separately.
+Check whether the researcher notices ambiguous links still in top-level results.
+Use errors to decide whether the rule or the review needs to change.
 
 Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)
 to check whether a researcher can identify the rows for a specific switch
@@ -123,12 +124,11 @@ earn a place before handoff.
 Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separate)
 for project persistence and export distinct from layout review.
 
-Review the [trace controls](design/desktop.md#trace-controls) for clutter
-after the complete workflow works. Ask someone to put a chosen signal on
-the left, edit the other readout's baseline, hide the fits and identify
-what will be saved. Try two nearly coincident fits. If the dashed lines
-obscure the samples, try showing one fit at a time. Revisit
-[when to enter conditions](design/decisions.md#lab-session) with the lab.
+The folder trials found window adjustment, readout order, overlay fits
+and the gold ROI highlight usable. Defer additional styling while testing
+the workflow. Review [trace controls](design/desktop.md#trace-controls)
+for clutter after the complete workflow works. Check whether users find
+**Condition** and notice missing labels and recording metadata on **Cohort**.
 Check whether users notice exclusions
 with the optional layers off, find their reasons and distinguish visible
 markers from complete cycles. Try moving marker totals to hover text on

@@ -36,6 +36,7 @@ from .dialogs import add_window, edit_parent, reconcile_source
 from .display import DisplayMenu, restore_display, save_display
 from .explorer import Explorer
 from .folders import add_recording, open_folders
+from .import_report import show_report
 from .inclusion import InclusionMenu, edit_inclusion, exclusion_text
 from .jobs import BackgroundCompute, BackgroundExport
 from .metadata import MetadataDialog, TermEdit
@@ -51,12 +52,13 @@ from .preferences import RecordingView
 from .readouts import start_project
 from .results_view import ResultsBrowser
 from .sample_exclusions import SampleExclusionsDialog
-from .save import SaveButton, SaveDialog
+from .save import SaveButton, SaveDialog, new_project
 from .settings import SettingsDialog
 from .settings_menu import SettingsMenu
 from .sources import MappingOptions, read_path
 from .spectrum import SpectrumPanel
 from .style import PlotStyle
+from .subregion_dialog import assign_subregions
 
 
 class _PlotStack(W.QWidget):
@@ -108,6 +110,9 @@ class Inspector(W.QMainWindow):
             "Recording metadata…", self._edit_metadata
         )
         self.parent_action = edit_menu.addAction("ROI parent…", self._edit_parent)
+        self.subregions_action = edit_menu.addAction(
+            "Assign subregions…", self._assign_subregions
+        )
         self.add_window_action = edit_menu.addAction("Add window…", self._add_window)
         self.condition_action = edit_menu.addAction(
             "Window condition", self._focus_condition
@@ -146,6 +151,7 @@ class Inspector(W.QMainWindow):
         self.explorer = Explorer()
         self.controls.addWidget(self.explorer)
         self.explorer.parent_button.clicked.connect(self.parent_action.trigger)
+        self.explorer.assign_button.clicked.connect(self.subregions_action.trigger)
         canvas = W.QWidget()
         self.tabs = W.QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -189,8 +195,8 @@ class Inspector(W.QMainWindow):
         self.plot_area.setWidget(stack)
         charts.addWidget(self.plot_area, 1)
         self.summary = W.QLabel(
-            "Open one recording or choose Open folder for one recording per Excel "
-            "workbook. Open project resumes a saved project."
+            "Open one recording to inspect its traces. Choose New project for a "
+            "folder of Excel workbooks, or Open project to resume saved work."
         )
         self.summary.setWordWrap(True)
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
@@ -204,7 +210,8 @@ class Inspector(W.QMainWindow):
         toolbar.setMovable(False)
         self.open_action = toolbar.addAction("Open recording…", self.choose_recording)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
-        self.folder_action = toolbar.addAction("Open folder…", self.choose_folder)
+        self.folder_action = toolbar.addAction("New project…", self.choose_folder)
+        self.folder_action.setShortcut(QKeySequence.StandardKey.New)
         self.folder_action.setToolTip(
             "Start a project with one recording per Excel workbook"
         )
@@ -214,7 +221,8 @@ class Inspector(W.QMainWindow):
         file_menu.addAction(self.open_action)
         file_menu.addAction(self.folder_action)
         self.folders_action = file_menu.addAction(
-            "Open acquisition folders…", lambda: self.choose_folder(acquisition=True)
+            "New project from acquisition folders…",
+            lambda: self.choose_folder(acquisition=True),
         )
         self.folders_action.setStatusTip(
             "One recording per folder, with optional ROI outlines"
@@ -228,6 +236,7 @@ class Inspector(W.QMainWindow):
         )
         file_menu.addAction(open_example)
         file_menu.addAction(open_project)
+        self.report_action = file_menu.addAction("Import report…", self._show_report)
         file_menu.addSeparator()
         self.add_recording_action = file_menu.addAction(
             "Add recording…", self.choose_add_recording
@@ -451,7 +460,7 @@ class Inspector(W.QMainWindow):
         title = (
             "Acquisition folder or parent folder"
             if acquisition
-            else "Folder of Excel workbooks"
+            else "New project · Choose a folder of Excel workbooks"
         )
         if location := W.QFileDialog.getExistingDirectory(self, title):
             self.open_folder(Path(location), acquisition=acquisition)
@@ -463,12 +472,20 @@ class Inspector(W.QMainWindow):
         except (OSError, ValueError) as exc:
             W.QMessageBox.warning(self, "Could not open folder", str(exc))
             return
-        if draft is not None and self._finish_editing():
-            self._open(draft, None)
-            self.statusBar().showMessage(
-                f"Recordings opened: {len(draft.recordings)}. "
-                "Use Save project to keep them."
-            )
+        if draft is None or not self._finish_editing():
+            return
+        try:
+            project = new_project(self, draft, path.resolve())
+        except (OSError, ValueError) as exc:
+            W.QMessageBox.warning(self, "Could not create project", str(exc))
+            return
+        if project is not None:
+            self._open(project.draft, project)
+            self.statusBar().showMessage(f"Created project · {project.path}")
+
+    def _show_report(self) -> None:
+        if self.draft is not None:
+            show_report(self, self.draft)
 
     def choose_outlines(self) -> None:
         """Attach an explicitly chosen ROI file to the active recording."""
@@ -957,6 +974,7 @@ class Inspector(W.QMainWindow):
         )
         self.settings_action.setEnabled(commands.edit_project)
         self.add_recording_action.setEnabled(commands.edit_project)
+        self.report_action.setEnabled(draft is not None)
         self.metadata_action.setEnabled(commands.edit_project)
         self.cohort.edit_metadata.setEnabled(commands.edit_project)
         self.reimport_action.setEnabled(commands.edit_selection)
@@ -968,6 +986,10 @@ class Inspector(W.QMainWindow):
             and len(draft.current.rois) > 1
         )
         self.explorer.parent_button.setEnabled(self.parent_action.isEnabled())
+        multiple = draft is not None and any(len(e.rois) > 1 for e in draft.recordings)
+        self.subregions_action.setEnabled(commands.edit_project and multiple)
+        self.explorer.assign_button.setVisible(multiple)
+        self.explorer.assign_button.setEnabled(self.subregions_action.isEnabled())
         self.outlines_action.setEnabled(
             commands.edit_selection and bool(self.explorer.roi_map.boxes)
         )
@@ -1006,6 +1028,17 @@ class Inspector(W.QMainWindow):
             self.setWindowTitle(
                 f"{prefix}{name}{' *' if draft.dirty else ''} — {target} — OscarKit"
             )
+
+    def _assign_subregions(self) -> None:
+        model = self.model
+        if model and self._finish_window():
+            updates = assign_subregions(self, model.draft)
+            if updates:
+                model.apply(lambda draft: draft.set_roi_parents(updates))
+                count = sum(len(links) for links in updates.values())
+                self.statusBar().showMessage(
+                    f"Assigned {count} subregions. Check the map or undo before saving."
+                )
 
     def _edit_parent(self) -> None:
         model = self.model
@@ -1113,7 +1146,7 @@ class Inspector(W.QMainWindow):
             message = str(exc)
             if not (path / "project.toml").is_file():
                 message += (
-                    "\n\nFor a folder of Excel workbooks, choose File → Open folder… "
+                    "\n\nFor a folder of Excel workbooks, choose File → New project… "
                     "to start a new project."
                 )
             W.QMessageBox.warning(self, "Could not open project", message)

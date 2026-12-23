@@ -65,6 +65,72 @@ def wait_until(done: Callable[[], bool]) -> None:
     assert done()
 
 
+def test_assign_subregions_checks_all_recordings_in_one_edit(
+    viewer: Inspector, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A has two small ROIs inside R1 and no shape for R8. In B both
+    # identical larger boxes cover the small circle completely.
+    from PySide6 import QtWidgets as W
+    from tests.workbooks import write_book
+
+    from oscarkit import read_workbook
+
+    a, b = tmp_path / "A.xlsx", tmp_path / "B.xls"
+    create_roi_workbook(a)
+    rows: list[list[object]] = [
+        ["Region 1: [Location: (0, 0), Size: (100, 100)]"],
+        ["Region 2: [Location: (0, 0), Size: (100, 100)]"],
+        ["Region 3: [Location: (40, 40), Size: (20, 20)]"],
+        ["Time (s)", "R1 R1", "R2 R1", "R3 R1"],
+        [0, 1, 2, 3],
+        [1, 3, 2, 1],
+        [2, 1, 2, 3],
+    ]
+    write_book(b, {"Signals": rows})
+    draft = Draft.start(
+        read_workbook(a, recording_id="A").recording,
+        additional_recordings=(read_workbook(b, recording_id="B").recording,),
+    )
+    path = Project.create(tmp_path / "saved", draft).path
+    assert viewer.open_project(path)
+    model = viewer.model
+    assert model is not None
+    model.select(roi_id="R5")
+    cancel = True
+
+    def check(dialog: W.QDialog) -> int:
+        assert dialog.windowTitle() == "Assign subregions"
+        missing = dialog.findChild(W.QPlainTextEdit)
+        assert missing is not None
+        assert "A · R8" in missing.toPlainText()
+        choices = {b.accessibleName(): b for b in dialog.findChildren(W.QComboBox)}
+        for key in ("R4", "R5"):
+            assert choices[f"Parent of {key} in A"].currentData() == "R1"
+        ambiguous = choices["Parent of R3 in B"]
+        assert ambiguous.currentData() is None
+        if cancel:
+            return int(W.QDialog.DialogCode.Rejected)
+        ambiguous.setCurrentIndex(ambiguous.findData("R2"))
+        choices["Parent of R4 in A"].setCurrentIndex(0)
+        return int(W.QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(W.QDialog, "exec", check)
+    viewer.explorer.assign_button.click()
+    assert not model.draft.dirty
+    cancel = False
+    viewer.subregions_action.trigger()
+    assert model.parent_id == "R1"
+    assert model.draft.current.rois[3].parent_id is None
+    assert model.draft.select_recording("B").current.rois[2].parent_id == "R2"
+    model.undo()
+    assert not model.draft.dirty
+    model.redo()
+    model.save()
+    reopened = Project.open(path).draft
+    assert reopened.current.rois[4].parent_id == "R1"
+    assert reopened.select_recording("B").current.rois[2].parent_id == "R2"
+
+
 def test_review_roi_parents_and_reopen_the_two_levels(
     viewer: Inspector, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

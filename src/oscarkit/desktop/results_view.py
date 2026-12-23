@@ -229,7 +229,7 @@ class ResultsBrowser(QObject):
             n = len(self._size_checks)
             self.roi_warning.setText(
                 f"Top-level ROI sizes vary in {n} recording{'s' if n != 1 else ''}. "
-                "Check for subregions in Traces → ROI parent…"
+                "Check Edit → Assign subregions…"
             )
             self.roi_warning.setToolTip("\n".join(self._size_checks))
             self.roi_warning.show()

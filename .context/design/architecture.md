@@ -590,7 +590,7 @@ A plug-in registry waits until a second package needs to add methods.
 | Plan binding and named exports that verify a confirmed set of observations | A downstream analysis depends on a confirmed export population |
 | A long-format feature table with catalog versions | A downstream script needs one |
 | An edit protocol with descriptions | An edit-history view |
-| ROI roles and batch suggestions for parent links | A project needs roles, or checking [individual parents](desktop.md#optional-roi-map) repeatedly costs time and checked families are available for comparison |
+| Explicit ROI roles | A project needs distinctions that [parent links](desktop.md#optional-roi-map) cannot express |
 | Ratios computed from two channels | A project needs a ratio the instrument did not export |
 | Review records and concerns | Real use shows that notes and reasons are not enough |
 | Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |

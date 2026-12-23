@@ -2,7 +2,7 @@
 
 import ntpath
 import re
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
 from zipfile import BadZipFile
@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt
 from oscarkit import DataError
 from oscarkit.io import (
     AmbiguousRowsError,
+    CandidateRow,
     ColumnMapping,
     ImportResult,
     LayoutOptions,
@@ -112,16 +113,34 @@ def _column_dialog(
     return None
 
 
-def _roles_dialog(
-    parent: W.QWidget, error: AmbiguousRowsError, original: MappingOptions, path: Path
-) -> MappingOptions | None:
+@dataclass(frozen=True, slots=True)
+class PendingRows:
+    """Resume a workbook with its own sheet, mapping and source row numbers."""
+
+    path: Path
+    sheet: str | None
+    interval: float | None
+    mapping: MappingOptions
+    candidates: tuple[CandidateRow, ...]
+
+
+def resolve_rows(
+    parent: W.QWidget, pending: list[PendingRows]
+) -> dict[Path, MappingOptions] | None:
+    """Choose one default for the listed rows with workbook-specific exceptions."""
     dialog = W.QDialog(parent)
     dialog.setWindowTitle("Resolve source rows")
     layout = W.QVBoxLayout(dialog)
     source = W.QLabel()
     source.setTextFormat(Qt.TextFormat.PlainText)
     source.setWordWrap(True)
-    source.setText(f"{path.parent.name} / {path.name}")
+    path = pending[0].path
+    batch = len(pending) > 1
+    source.setText(
+        f"{len(pending)} workbooks with uncertain rows"
+        if batch
+        else f"{path.parent.name} / {path.name}"
+    )
     layout.addWidget(source)
     explanation = W.QLabel(
         "Check these rows against your worksheet. A protocol mark adds a "
@@ -138,50 +157,72 @@ def _roles_dialog(
     form = W.QFormLayout()
     form.addRow("Default for listed rows", default)
     layout.addLayout(form)
-    table = W.QTableWidget(len(error.candidates), 4)
-    table.setHorizontalHeaderLabels(
-        ["Source row", "Source time (s)", "Source cells", "Use row as"]
-    )
+    columns = ["Source row", "Source time (s)", "Source cells", "Use row as"]
+    if batch:
+        columns.insert(0, "Workbook")
+    entries = [(book, row) for book in pending for row in book.candidates]
+    table = W.QTableWidget(len(entries), len(columns))
+    table.setHorizontalHeaderLabels(columns)
     table.verticalHeader().hide()
     table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
-    overrides = []
-    for i, candidate in enumerate(error.candidates):
+    overrides: dict[Path, list[W.QComboBox]] = {book.path: [] for book in pending}
+    for i, (book, candidate) in enumerate(entries):
         cells = ", ".join(
             str(v) for v in candidate.cells if v is not None and str(v).strip()
         )
-        for col, value in enumerate(
-            (str(candidate.row), f"{candidate.time_s:g}", cells)
-        ):
-            table.setItem(i, col, W.QTableWidgetItem(value))
+        values = [str(candidate.row), f"{candidate.time_s:g}", cells]
+        if batch:
+            values.insert(0, f"{book.path.parent.name} / {book.path.name}")
+        for col, value in enumerate(values):
+            item = W.QTableWidgetItem(value)
+            item.setToolTip(value)
+            table.setItem(i, col, item)
         choice = W.QComboBox()
         choice.setAccessibleName(f"Use source row {candidate.row} as")
         choice.addItems([f"Default ({roles[0]})", *roles])
-        table.setCellWidget(i, 3, choice)
-        overrides.append(choice)
+        table.setCellWidget(i, len(columns) - 1, choice)
+        overrides[book.path].append(choice)
 
     def show_default(text: str) -> None:
-        for combo in overrides:
-            combo.setItemText(0, f"Default ({text})")
+        for choices in overrides.values():
+            for combo in choices:
+                combo.setItemText(0, f"Default ({text})")
 
     default.currentTextChanged.connect(show_default)
     table.resizeColumnsToContents()
     # Leave room for the drop-down arrow with the native Windows style.
-    table.setColumnWidth(3, table.columnWidth(3) + 24)
-    table.horizontalHeader().setSectionResizeMode(2, W.QHeaderView.ResizeMode.Stretch)
+    last = len(columns) - 1
+    table.setColumnWidth(last, table.columnWidth(last) + 24)
+    if batch:
+        table.setColumnWidth(0, 230)
+    table.horizontalHeader().setSectionResizeMode(
+        last - 1, W.QHeaderView.ResizeMode.Stretch
+    )
     table.resizeRowsToContents()
     layout.addWidget(table)
     layout.addWidget(dialog_buttons(dialog))
-    dialog.resize(650, 360)
-    if dialog.exec() != W.QDialog.DialogCode.Accepted:
-        return None
-    role: Literal["mark", "sample"] = (
-        "mark" if default.currentIndex() == 0 else "sample"
-    )
+    dialog.resize(810 if batch else 650, 470 if batch else 360)
+    try:
+        if dialog.exec() != W.QDialog.DialogCode.Accepted:
+            return None
+        return {
+            book.path: _choices(book, overrides[book.path], default.currentIndex())
+            for book in pending
+        }
+    finally:
+        dialog.deleteLater()
+
+
+def _choices(
+    book: PendingRows, overrides: list[W.QComboBox], default: int
+) -> MappingOptions:
+    original = book.mapping
+    role: Literal["mark", "sample"] = "mark" if default == 0 else "sample"
     rows = dict(original.row_roles)
-    for candidate, combo in zip(error.candidates, overrides, strict=True):
+    for candidate, combo in zip(book.candidates, overrides, strict=True):
         if combo.currentIndex():
             rows[candidate.row] = "mark" if combo.currentIndex() == 1 else "sample"
-    patterns = {candidate.pattern for candidate in error.candidates}
+    patterns = {candidate.pattern for candidate in book.candidates}
     return replace(
         original,
         time_only=role if "time_only" in patterns else original.time_only,
@@ -198,6 +239,8 @@ def read_path(
     mapping: MappingOptions | None,
     sheet: str | None,
     interval: float | None = None,
+    *,
+    deferred: dict[Path, PendingRows] | None = None,
 ) -> ImportResult | None:
     """Resolve missing import choices and retry with the supplied information."""
     location = f"{path.parent.name} / {path.name}"
@@ -245,9 +288,16 @@ def read_path(
             if mapping is None:
                 return None
         except AmbiguousRowsError as exc:
-            mapping = _roles_dialog(parent, exc, mapping or LayoutOptions(), path)
-            if mapping is None:
+            pending = PendingRows(
+                path, sheet, interval, mapping or LayoutOptions(), exc.candidates
+            )
+            if deferred is not None:
+                deferred[path] = pending
                 return None
+            resolved = resolve_rows(parent, [pending])
+            if resolved is None:
+                return None
+            mapping = resolved[path]
         except DataError as exc:
             if interval is not None:
                 W.QMessageBox.warning(

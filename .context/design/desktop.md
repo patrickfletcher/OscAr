@@ -505,17 +505,25 @@ to prompt review, never to assign or exclude an ROI. The editor marks every
 enclosing box and keeps the saved choice. It omits the selected ROI and
 its descendants to avoid cycles. Use `Draft.set_roi` for a single undoable link.
 
-**Possible automatic suggestions.** The prototype approximates workbook
-boxes with ellipses. It chooses the larger ellipse covering the greatest
-fraction of the smaller one, subject to 75% child coverage (0.5 percentage
-point tolerance) and 1% parent overlap. A tie can depend on ID order.
-That rule can miss a very small child or misrepresent a freehand outline.
-Before offering batch suggestions, compare the two overlap fractions from
-estimated ellipses and [recorded outlines](architecture.md#bringing-in-roi-geometry)
-against manually checked families. Include competing parents, partial overlap,
-unrelated sizes, equal boxes and missing geometry. Count missed children,
-wrong links and ambiguous cases separately. Leave ambiguous cases for the
-researcher and require confirmation before saving any suggestion.
+**Assign subregions.** Individual edits proved tedious in a folder trial.
+Offer [one review across recordings](../../docs/import.md#check-roi-parents),
+even when no size reminder appears. The working rule is provisional.
+Use Shapely in the desktop for the prototype's ellipse approximation
+(32 segments per quadrant) and polygon intersections. Prefer [recorded
+outlines](architecture.md#bringing-in-roi-geometry). The centre of a
+manufactured L falls inside its ellipse and outside its recorded shape.
+
+Compare unassigned ROIs within one recording. Keep existing families
+intact. Consider strictly larger shapes covering at least half the smaller
+one so partial and competing overlaps can go to review. The prototype
+chooses the greatest child coverage, breaking ties by order. Here, suggest
+only an unambiguous parent with the prototype's 75% child coverage
+(0.5 percentage point tolerance) and 1% minimum parent overlap.
+Above 50% parent overlap the two sizes may be too similar. Leave such
+pairs, possible nested families and other uncertain choices unselected.
+List missing and invalid shapes separately. Apply the reviewed links
+through `Draft.set_roi_parents`. [Geometry checks](../../tests/desktop/test_roi_review.py)
+exercise the rule. Biological relationships still need independent checks.
 
 Like the prototype, fit the ROI positions at equal pixel scales, with
 y increasing downward. Use the extent of the matched boxes for a compact
