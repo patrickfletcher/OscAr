@@ -61,10 +61,9 @@ definition. Property tests check four of the
 on generated signals. The manufactured references check both detectors.
 The [desktop benchmark](../tests/desktop/benchmark.md) checks the time to
 open projects, measure, draw and export.
-Comparisons with the prototype matched workbook import, window membership,
-baselines, spectra, detector smoothing, landmark summaries, harmonic agreement
-and saved project decisions. [Full-project reproduction](design/reproduction.md#done-when)
-remains open.
+The [full-project comparison](design/reproduction.md#done-when) passed
+on a converted copy. It checked the saved project and its export against
+the prototype with the prototype's own settings.
 
 The prototype keeps its findings. The [contributor guide](../CONTRIBUTING.md#checks)
 distinguishes automatic checks from the manual compatibility run.
@@ -77,9 +76,9 @@ explain why different ROIs contribute to the two switches? The offscreen
 check confirms the rows and captions. How easily a reader can interpret
 them remains open.
 
-**Recommended next task.** If that distinction is clear, run the
-[full-project reproduction check](design/reproduction.md#done-when).
-It can expose compatibility problems before the documentation pass.
+**Recommended next task.** Use the [documentation pass](roadmap.md#after-the-desktop)
+to check the route from an installed package to a trace and its exported
+measurements. Keep the private comparison separate from the public example.
 The [installation choice](design/decisions.md#installation) comes before
 the [lab session](roadmap.md#after-the-desktop).
 

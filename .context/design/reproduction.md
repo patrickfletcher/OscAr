@@ -48,16 +48,16 @@ against the definition in the [method contract](methods.md). If the prototype
 is wrong, OscarKit keeps the correct value as an intended difference with that
 case, and the study is told, because its results may change.
 
-Each slice of the [roadmap](../roadmap.md) follows three steps:
+A numerical port on the [roadmap](../roadmap.md) follows three steps:
 
 1. Port the code, with tests in the [layer that fits](../../CONTRIBUTING.md#tests).
    Update the [method contract](methods.md) and the [coverage](#coverage)
    rows in the same commit.
 2. Run the full test suite. OscarKit's known-answer and reference tests must
    keep their values, unless a change is an intended difference.
-3. If the slice changes the library, run the comparison harness in the
-   prototype against an installed wheel, and the capture script in check mode. Bring back the per-column summary, or
-   a manufactured counterexample that reproduces a difference.
+3. For a quantity shared with the prototype, run the comparison harness
+   against an installed wheel and the capture script in check mode.
+   Bring back the pass or a manufactured counterexample.
 
 Exact fields must match exactly: statuses, counts, sample indices, segment
 and cycle membership, landmarks and flags. Floating-point fields use the
@@ -250,5 +250,10 @@ mapping in the prototype. The conversion must pass these checks.
    build with its own settings. The harness reports every covered column as
    matched.
 
-The first condition holds. The second is the
-[reproduction check](../roadmap.md#after-the-desktop), after the desktop.
+Both conditions hold. On 2026-12-23 the prototype reopened a converted
+project with a pinned OscarKit build. The original sample membership,
+curation and every covered comparison passed under the
+[comparison rules](methods.md#comparison-normalization-and-tolerances).
+The prototype keeps the conversion and the per-column record.
+This checks compatibility with its saved settings. The deferred groups
+and adopter fields in [coverage](#coverage) remain outside that comparison.

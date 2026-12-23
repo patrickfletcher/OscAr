@@ -5,11 +5,10 @@ Read when: choosing the next task, starting or finishing a slice, or writing a p
 Update when: a slice, a step of one or a work-stream item lands (delete it, and update the statuses in the architecture and the coverage table), or the scope, order or way of working changes.
 
 The calculation, saved formats and [core inspector workflow](design/desktop.md#working-now)
-are in place. Every [coverage](design/reproduction.md#coverage) row is Done,
-Deferred or Adopter. Check that a reader can interpret the
-[comparison across repeated conditions](#project-views). Then use the
-[full-project comparison](#after-the-desktop) to find compatibility
-problems before handoff.
+are in place. The [full-project comparison](design/reproduction.md#done-when)
+passed. Check that a reader can interpret the
+[comparison across repeated conditions](#project-views) during the
+[documentation pass](#after-the-desktop).
 
 ## Working rules
 
@@ -60,14 +59,15 @@ slices for their look and feel.
    describe every changed public name, setting, column and documented
    behavior. A desktop slice may leave the walkthrough for the documentation
    pass.
-7. The harness, run on the step's commit, shows no unexplained difference in
-   the columns the step touches. The implementing session runs it from the
-   prototype, under that repository's `AGENTS.md`, as its transition plan
-   describes. It updates the harness's adapter there, and commits the adapter
-   and the result record on the prototype's `main`. Only the pass, and the
-   columns the harness now covers, come back here. Fix an unexplained
-   difference before the next step. A step that changes no library code
-   touches no column and needs no run.
+7. Use the harness for [numerical ports](design/reproduction.md#checking-a-numerical-port)
+   of shared quantities and for explicit compatibility checks. The
+   [completed comparison](design/reproduction.md#leaving-the-cross-checks)
+   ends routine runs for other changes. Run the harness on the step's
+   commit from the prototype, following its `AGENTS.md` and transition plan.
+   Update the adapter there as needed. Commit the adapter changes
+   and the result record on the prototype's `main`. Bring back only a pass
+   or a manufactured counterexample. Resolve unexplained differences
+   before the next step.
 8. The finished step, slice or work-stream item is deleted from this
    roadmap. The first remaining item of each stream is then the next task.
 
@@ -76,9 +76,9 @@ slices for their look and feel.
 > Implement the *name* slice in `.context/roadmap.md`, step by step. Read
 > `AGENTS.md`, `CONTRIBUTING.md`, `.context/project.md`, the slice and the
 > design sections it names, and the port map in `.local/reference.md`. Work
-> on `main`. Meet the definition of done for each step, including the harness
-> run from the prototype when the step changes the library, before starting
-> the next. Then stop, and report what changed, the tests added, every
+> on `main`. Meet the definition of done for each step, including any
+> comparison required by item 7, before starting the next. Then stop,
+> and report what changed, the tests added, every
 > difference from the prototype, and any question left open.
 
 ### Work streams
@@ -105,9 +105,8 @@ open in **Window order**, ask which ROIs supply mean peak crossing intervals
 at each switch in A → B → A. Can the reader explain why **Available in both**
 includes more ROIs than either switch? What changes when counting donors?
 
-If the [answer](design/feature-scope.md#which-observations-support-a-contrast)
-is clear, proceed to the [reproduction check](#after-the-desktop). Try an
-occurrence selector only if locating the exact windows is difficult.
+Check the [answer](design/feature-scope.md#which-observations-support-a-contrast)
+against the guide. Try an occurrence selector only if locating the exact windows is difficult.
 If several windows could represent one exposure, consult the recording
 notes before assigning windows to exposures.
 
@@ -131,7 +130,6 @@ tied to observed difficulty.
 
 | Step | Deliverable | Done when |
 | --- | --- | --- |
-| Reproduction check | The prototype converts a copy of its project, and the harness compares the full feature table | Its [conditions](design/reproduction.md#done-when) hold |
 | Documentation pass | Guides and the glossary for the rebuilt desktop and the final names, with every synonym. A measurement reference with idealized diagrams of a peak cycle and a plateau cycle, drawn by OscarKit from manufactured waveforms so each label matches the code. The diagrams show where each near-duplicate plateau pair differs: `cycle_up_to_up` against `up_to_up`, and state width against `up_to_down_s`. A settings reference and the column dictionary generated from the catalogs. | The starter walkthrough works from an installed wheel |
 | Collaborator handoff and lab session | The user chooses when to hand the study to its collaborator, once the desktop works at the prototype's level. Ask the [lab questions](design/decisions.md#lab-session) in the first session. | The findings have changed or confirmed labels, packaging and priorities |
 | Further feature inspection | Scope additional column choices, feature plots and model results ([later questions](design/decisions.md#questions-with-a-later-trigger)) | The user has chosen what joins the desktop, and whether before 1.0 |

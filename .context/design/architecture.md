@@ -606,7 +606,6 @@ A plug-in registry waits until a second package needs to add methods.
 | Ratios computed from two channels | A project needs a ratio the instrument did not export |
 | Review records and concerns | Real use shows that notes and reasons are not enough |
 | Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |
-| A converter for the prototype's project | The reproduction check. It is written in the prototype. |
 | Parallel batch and a disk cache | A measured batch is too slow |
 | Loading each recording's samples on first use instead of when a project opens | Opening a project misses its budget in the desktop benchmark |
 | A plug-in registry and entry points | A second package adds methods |
