@@ -7,10 +7,9 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt, QThread, Slot
 from PySide6.QtGui import QAction
 
-from oscarkit import Draft, PendingChange, Project, resolve_roi_bounds
+from oscarkit import Draft, PendingChange, Project
 
 from .import_report import import_summary, show_report
-from .roi_review import size_warning
 
 
 class SaveButton(W.QPushButton):
@@ -161,15 +160,12 @@ class SaveDialog(W.QDialog):
                 "The project keeps read-only input copies. Saving makes Features "
                 "and Diagnostics available. Find details under File → Import report."
             )
-            warnings = sum(
-                bool(size_warning(entry.rois, resolve_roi_bounds(entry.recording)))
-                for entry in draft.recordings
-            )
+            warnings = sum(len(entry.pending_roi_parents) for entry in draft.recordings)
             if warnings:
                 message += (
-                    f"\nROI sizes vary in {warnings} "
-                    f"recording{'s' if warnings != 1 else ''}. "
-                    "Check Edit → Assign subregions… before comparing ROIs."
+                    f"\n{warnings} small ROI{'s' if warnings != 1 else ''} "
+                    "omitted from features pending parent review. "
+                    "Check Edit → Assign subregions…"
                 )
             if draft.base_revision is not None:
                 message += " Earlier versions stay in the original project."

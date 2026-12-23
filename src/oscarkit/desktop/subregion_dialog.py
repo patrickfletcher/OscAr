@@ -16,14 +16,14 @@ def assign_subregions(parent: W.QWidget, draft: Draft) -> dict[str, dict[str, st
     review = sum(bool(row.review) for row in rows)
     summary = W.QLabel(
         f"{len(rows) - review} suggested   ·   {review} need review   ·   "
-        f"{len(draft.recordings)} recordings checked"
+        f"{sum(e.include for e in draft.recordings)} recordings checked"
     )
     layout.addWidget(summary)
     hint = W.QLabel(
         "Check each proposal. Ellipses estimate workbook shapes. The percentages "
-        "show how much of each ROI overlaps. Choose a parent or "
-        "keep the ROI at the top level. Existing links stay in place. "
-        "Use ROI parent… on Traces to correct a link."
+        "show how much of each ROI overlaps. Pending ROIs stay out of features. "
+        "Choose a parent only if you can verify it. Use ROI parent… on Traces "
+        "to exclude an ambiguous ROI or correct a link."
         if rows
         else "No likely links found among unassigned ROIs. Check the map and your "
         "acquisition notes. Use ROI parent… on Traces for individual links."
@@ -52,16 +52,19 @@ def assign_subregions(parent: W.QWidget, draft: Draft) -> dict[str, dict[str, st
             (row.recording, row.child, row.geometry, row.review or "Suggested")
         ):
             item = W.QTableWidgetItem(text)
-            item.setToolTip(text)
+            item.setToolTip(f"{text}\n{row.pending}" if row.pending else text)
             table.setItem(i, j, item)
         choice = W.QComboBox()
         choice.setAccessibleName(f"Parent of {row.child} in {row.recording}")
-        choice.addItem("Keep top-level")
+        choice.addItem("Pending · no features" if row.pending else "Keep top-level")
         choice.setToolTip(
             "\n".join(
-                f"{c.parent} covers {c.coverage:.1%} of {row.child}. "
-                f"{row.child} covers {c.share:.1%} of {c.parent}."
-                for c in row.candidates
+                ([row.pending] if row.pending else [])
+                + [
+                    f"{c.parent} covers {c.coverage:.1%} of {row.child}. "
+                    f"{row.child} covers {c.share:.1%} of {c.parent}."
+                    for c in row.candidates
+                ]
             )
         )
         for candidate in row.candidates:
@@ -70,6 +73,8 @@ def assign_subregions(parent: W.QWidget, draft: Draft) -> dict[str, dict[str, st
                 f"{candidate.coverage:.1%} / {candidate.share:.1%}",
                 candidate.parent,
             )
+        for key in row.manual:
+            choice.addItem(f"{key} · manual", key)
         if not row.review:
             choice.setCurrentIndex(1)
         table.setCellWidget(i, 4, choice)

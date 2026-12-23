@@ -182,6 +182,8 @@ inspector that use the same calculation.
 ### Changed
 
 - Hold [small ROIs awaiting parent review](docs/import.md#check-roi-parents) out of project feature tables.
+  Choose **Review ROI** from **Features** or **Diagnostics** to inspect the trace.
+  Assign a parent or exclude the ROI for an ambiguous parent.
   `Draft.planned()` skips them. `inventory.csv` and `manifest.json` retain
   the observations with a `parent_review` reason. Match tables by observation key.
 

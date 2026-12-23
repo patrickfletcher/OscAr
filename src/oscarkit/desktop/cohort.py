@@ -48,6 +48,7 @@ class RecordingRow:
     windows: tuple[Window, ...]
     top_level: int
     children: int
+    pending: tuple[str, ...]
     metadata: tuple[str | None, ...]
     unit: str | None
     group: Group
@@ -141,6 +142,7 @@ def summarize(
             windows=entry.windows,
             top_level=top,
             children=len(entry.rois) - top,
+            pending=tuple(entry.pending_roi_parents),
             metadata=values,
             unit=values[unit] if unit is not None else None,
             group=group,

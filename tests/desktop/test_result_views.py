@@ -108,10 +108,20 @@ def test_assign_subregions_checks_all_recordings_in_one_edit(
             assert choices[f"Parent of {key} in A"].currentData() == "R1"
         ambiguous = choices["Parent of R3 in B"]
         assert ambiguous.currentData() is None
+        assert "Pending" in ambiguous.currentText()
+        # R6 and R7 are small and outside the larger boxes. Their size
+        # calls for review even though there is no candidate by overlap.
+        for key in ("R6", "R7"):
+            isolated = choices[f"Parent of {key} in A"]
+            assert isolated.currentText() == "Pending · no features"
+            assert isolated.currentData() is None
+            assert "manual" in isolated.itemText(isolated.findData("R3"))
         if cancel:
             return int(W.QDialog.DialogCode.Rejected)
         ambiguous.setCurrentIndex(ambiguous.findData("R2"))
         choices["Parent of R4 in A"].setCurrentIndex(0)
+        manual = choices["Parent of R7 in A"]
+        manual.setCurrentIndex(manual.findData("R3"))
         return int(W.QDialog.DialogCode.Accepted)
 
     monkeypatch.setattr(W.QDialog, "exec", check)
@@ -119,8 +129,10 @@ def test_assign_subregions_checks_all_recordings_in_one_edit(
     assert not model.draft.dirty
     cancel = False
     viewer.subregions_action.trigger()
+    assert "2 ROIs still pending" in viewer.statusBar().currentMessage()
     assert model.parent_id == "R1"
     assert model.draft.current.rois[3].parent_id is None
+    assert set(model.draft.current.pending_roi_parents) == {"R4", "R6"}
     assert model.draft.select_recording("B").current.rois[2].parent_id == "R2"
     model.undo()
     assert not model.draft.dirty
@@ -128,6 +140,7 @@ def test_assign_subregions_checks_all_recordings_in_one_edit(
     model.save()
     reopened = Project.open(path).draft
     assert reopened.current.rois[4].parent_id == "R1"
+    assert reopened.current.rois[6].parent_id == "R3"
     assert reopened.select_recording("B").current.rois[2].parent_id == "R2"
 
 
@@ -146,7 +159,10 @@ def test_review_roi_parents_and_reopen_the_two_levels(
     model.select(roi_id="R4")
     original = model.roi
     assert original.parent_id is None
-    assert "Sizes vary" in view.explorer.parent_button.text()
+    assert "Review ROI parent" in view.explorer.parent_button.text()
+    assert not model.available_readouts()
+    with pytest.raises(ValueError, match="Review the ROI parent"):
+        model.export_request()
     assert view.plot_style.selected_roi not in view.plot_style.readouts
     target: str | None = "R1"
 
@@ -162,6 +178,7 @@ def test_review_roi_parents_and_reopen_the_two_levels(
     monkeypatch.setattr(W.QDialog, "exec", choose)
     view.explorer.parent_button.click()
     assert model.roi == replace(original, parent_id="R1")
+    assert model.available_readouts()
     items = view.explorer.roi_items
     assert items["R4"].parent() is items["R1"]
     target = "R2"
@@ -182,7 +199,9 @@ def test_review_roi_parents_and_reopen_the_two_levels(
     # its area. R8 lacks a box, so the geometry cannot flag it.
     view.tabs.setCurrentWidget(view.results.features_page)
     assert view.results.roi_warning.isVisible()
-    assert "families" in view.results.roi_warning.toolTip()
+    assert view.results.review_target.isVisible()
+    assert view.results.review_target.count() == 3
+    assert "families" in view.results.review_target.currentText()
     assert not view.parent_action.isEnabled()
     wait_until(lambda: not view.results.worker.busy)
     table = view.results.features.model
@@ -190,7 +209,75 @@ def test_review_roi_parents_and_reopen_the_two_levels(
     view.results.level.setCurrentIndex(1)
     wait_until(lambda: not view.results.worker.busy)
     assert [(r.key.roi_id, r.parent) for r in table.rows] == [("R4", "R1")]
-    assert view.results.roi_warning.isHidden()
+    assert view.results.roi_warning.isVisible()
+    view.results.review_target.setCurrentIndex(2)
+    view.results.review_roi.click()
+    assert view.model.selection.roi_id == "R7"
+
+
+def test_review_an_isolated_roi_from_saved_results(
+    viewer: Inspector, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6 import QtWidgets as W
+
+    from oscarkit import read_workbook
+    from oscarkit.desktop.subregions import suggestions
+
+    # Only B has an unlinked small ROI. R6 lies outside each larger box.
+    path = tmp_path / "positions.xlsx"
+    create_roi_workbook(path)
+    rec = read_workbook(path, recording_id="A").recording
+    draft = Draft.start(rec, additional_recordings=(replace(rec, recording_id="B"),))
+    links = {"R4": "R1", "R5": "R1", "R7": "R3"}
+    draft = draft.set_roi_parents({"A": {**links, "R6": "R2"}, "B": links})
+    saved = Project.create(tmp_path / "parents", draft)
+    assert viewer.open_project(saved.path)
+    model = viewer.model
+    assert model is not None
+    model.select(recording_id="A")
+    results = viewer.results
+    viewer.tabs.setCurrentWidget(viewer.cohort)
+    assert "Pending parent review" in viewer.cohort.note.text()
+    top_level = viewer.cohort.recordings.item(1, 4)
+    assert top_level is not None
+    assert "R6" in top_level.toolTip()
+    for page in (results.features_page, results.diagnostics_page):
+        viewer.tabs.setCurrentWidget(page)
+        wait_until(lambda: not results.worker.busy)
+        assert results.review_roi.isVisible()
+        assert results.review_target.isHidden()
+        assert "R6 in B" in results.roi_warning.text()
+    results.review_roi.click()
+    assert viewer.tabs.currentIndex() == 0
+    assert (model.selection.recording_id, model.selection.roi_id) == ("B", "R6")
+    assert "check parent" in viewer.explorer.roi_items["R6"].text(0)
+    assert "px²" in viewer.explorer.parent_button.toolTip()
+    assert saved.path.name in model.export_request().label
+
+    def exclude(dialog: W.QDialog) -> int:
+        choices = dialog.findChild(W.QComboBox)
+        assert choices is not None
+        assert choices.currentText() == "Pending · no features"
+        choices.setCurrentText("Exclude ROI · ambiguous parent")
+        return int(W.QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(W.QDialog, "exec", exclude)
+    viewer.explorer.parent_button.click()
+    assert not model.roi.include
+    assert model.roi.reason == "Ambiguous ROI parent."
+    assert not model.draft.current.pending_roi_parents
+    assert not any(r.child == "R6" for r in suggestions(model.draft)[0])
+    model.undo()
+    assert "R6" in model.draft.current.pending_roi_parents
+    model.redo()
+    model.save()
+    viewer.tabs.setCurrentWidget(results.features_page)
+    wait_until(lambda: not results.worker.busy)
+    assert results.roi_warning.isHidden()
+    assert results.review_roi.isHidden()
+    state = Project.open(saved.path).draft.select_recording("B").current
+    assert not state.pending_roi_parents
+    assert not next(r for r in state.rois if r.roi_id == "R6").include
 
 
 def test_feature_change_keeps_the_observation_and_recounts(

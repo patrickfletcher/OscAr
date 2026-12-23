@@ -398,6 +398,8 @@ class InspectorModel:
 
     def available_readouts(self) -> dict[str, str]:
         """Map selectable labels to readouts that have a single result to export."""
+        if self.selection.roi_id in self.draft.current.pending_roi_parents:
+            return {}
         return {
             self.readout_names[r.key]: r.key
             for r in self.draft.readouts
@@ -420,6 +422,8 @@ class InspectorModel:
             )
         if self.preview is not None:
             raise ValueError("Apply or revert the settings preview before exporting.")
+        if self.selection.roi_id in self.draft.current.pending_roi_parents:
+            raise ValueError("Review the ROI parent before exporting this measurement.")
         if readout is None:
             if len(self.draft.readouts) != 1:
                 raise ValueError("Choose a readout to export.")

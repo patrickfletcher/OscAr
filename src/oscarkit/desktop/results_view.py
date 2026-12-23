@@ -1,9 +1,9 @@
 """Coordinate the two read-only tabs and their common saved-result selection."""
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import QObject, QSignalBlocker, Qt
+from PySide6.QtCore import QObject, QSignalBlocker, Qt, Signal
 
-from oscarkit import Draft, column_catalog, resolve_roi_bounds
+from oscarkit import Draft, column_catalog
 
 from .diagnostics_view import DiagnosticsView
 from .feature_table import LABELS
@@ -11,7 +11,6 @@ from .feature_view import FeatureView
 from .preferences import readout_names
 from .results_jobs import SavedResults
 from .results_model import Detector, Feature, Rows, SampleFeature, Scope
-from .roi_review import size_warning
 
 _FEATURES: tuple[tuple[Feature, str, str], ...] = (
     (
@@ -31,6 +30,8 @@ _FEATURES: tuple[tuple[Feature, str, str], ...] = (
 
 class ResultsBrowser(QObject):
     """Use one set of filters and one background request for both questions."""
+
+    review_requested = Signal(str, str)
 
     def __init__(self, tabs: W.QTabWidget) -> None:
         super().__init__(tabs)
@@ -93,8 +94,26 @@ class ResultsBrowser(QObject):
         self.roi_warning = W.QLabel()
         self.roi_warning.setTextFormat(Qt.TextFormat.PlainText)
         self.roi_warning.setWordWrap(True)
+        font = self.roi_warning.font()
+        font.setBold(True)
+        self.roi_warning.setFont(font)
         self.roi_warning.hide()
-        header.addWidget(self.roi_warning)
+        review = W.QHBoxLayout()
+        review.addWidget(self.roi_warning, 1)
+        self.review_target = W.QComboBox()
+        self.review_target.setAccessibleName("Pending ROI parent decisions")
+        self.review_target.setSizeAdjustPolicy(
+            W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.review_target.setMinimumContentsLength(18)
+        self.review_target.hide()
+        review.addWidget(self.review_target, 1)
+        self.review_roi = W.QPushButton("Review ROI")
+        self.review_roi.setToolTip("Show the pending ROI on Traces")
+        self.review_roi.clicked.connect(self._review_roi)
+        self.review_roi.hide()
+        review.addWidget(self.review_roi)
+        header.addLayout(review)
         self.message = W.QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setWordWrap(True)
@@ -104,7 +123,7 @@ class ResultsBrowser(QObject):
         self._preview = False
         self._shown: tuple[Scope, Feature, str | None] | None = None
         self._definitions: dict[Feature, str] = {}
-        self._size_checks: tuple[str, ...] | None = None
+        self._pending: tuple[tuple[str, str, str], ...] | None = None
 
     @property
     def active(self) -> bool:
@@ -134,8 +153,10 @@ class ResultsBrowser(QObject):
     def _clear_revision(self, revision: str | None = None) -> None:
         self.worker.reset(revision)
         self._shown = None
-        self._size_checks = None
+        self._pending = None
         self.roi_warning.hide()
+        self.review_target.hide()
+        self.review_roi.hide()
         self._definitions.clear()
         self.diagnostics.clear()
         self.features.clear()
@@ -194,11 +215,44 @@ class ResultsBrowser(QObject):
                 f"Results could not be loaded. {text} Reopen the tab to retry."
             )
 
+    def _review_roi(self) -> None:
+        if self._pending and self.review_target.currentIndex() >= 0:
+            name, key, _ = self._pending[self.review_target.currentIndex()]
+            self.review_requested.emit(name, key)
+
+    def _show_review(self, draft: Draft) -> None:
+        # Include recordings the researcher has not visited in Traces.
+        if self._pending is None:
+            self._pending = tuple(
+                (entry.recording.recording_id, key, reason)
+                for entry in draft.recordings
+                for key, reason in entry.pending_roi_parents.items()
+            )
+            self.review_target.clear()
+            for i, (name, key, reason) in enumerate(self._pending):
+                self.review_target.addItem(f"{key} · {name}")
+                self.review_target.setItemData(i, reason, Qt.ItemDataRole.ToolTipRole)
+        if self._pending:
+            name, key, reason = self._pending[0]
+            n = len(self._pending)
+            subject = f"{key} in {name}" if n == 1 else f"{n} ROIs"
+            self.roi_warning.setText(
+                f"{subject} omitted from features and counts pending parent review."
+            )
+            self.roi_warning.setToolTip(
+                reason if n == 1 else "Choose an ROI to review from the list."
+            )
+            self.roi_warning.show()
+            self.review_target.setVisible(n > 1)
+            self.review_roi.show()
+
     def _display(self) -> None:
         draft = self._draft
         if draft is None or not self.active:
             return
-        self.roi_warning.setVisible(False)
+        self.roi_warning.hide()
+        self.review_target.hide()
+        self.review_roi.hide()
         if draft.dirty:
             self._notice(
                 "Unsaved changes · Save the project or undo the edits to see results."
@@ -213,26 +267,7 @@ class ResultsBrowser(QObject):
         scope = Scope(
             readout=self.readout.currentData(), children=self.level.currentIndex() == 1
         )
-        # Review all recordings once per saved revision, including recordings
-        # the researcher has not yet visited in Traces.
-        if self._size_checks is None:
-            self._size_checks = tuple(
-                f"{entry.recording.recording_id} · {warning}"
-                for entry in draft.recordings
-                if (
-                    warning := size_warning(
-                        entry.rois, resolve_roi_bounds(entry.recording)
-                    )
-                )
-            )
-        if self._size_checks and not scope.children:
-            n = len(self._size_checks)
-            self.roi_warning.setText(
-                f"Top-level ROI sizes vary in {n} recording{'s' if n != 1 else ''}. "
-                "Check Edit → Assign subregions…"
-            )
-            self.roi_warning.setToolTip("\n".join(self._size_checks))
-            self.roi_warning.show()
+        self._show_review(draft)
         feature = _FEATURES[self.feature.currentIndex()][0]
         rows = self.worker.request(draft, scope)
         if rows is None:

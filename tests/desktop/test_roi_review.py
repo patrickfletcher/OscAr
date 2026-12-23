@@ -1,11 +1,13 @@
 """Check geometry cues independently of saved ROI decisions."""
 
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from oscarkit import Roi, RoiBounds
-from oscarkit.desktop.roi_review import encloses, possible_parents, size_warning
+from oscarkit._curation import pending_parents
+from oscarkit.desktop.roi_review import encloses, possible_parents
 
 
 def test_box_size_is_a_cue_only_among_unassigned_rois() -> None:
@@ -23,10 +25,10 @@ def test_box_size_is_a_cue_only_among_unassigned_rois() -> None:
     assert encloses(outer, inner)
     assert not encloses(outer, outside)
     assert not encloses(outer, replace(outer, roi_id="B"))
-    assert "B (100 px²)" in size_warning((a, b), (outer, outside))
-    assert not size_warning((a, b), (outer, replace(inner, width_px=11)))
-    assert not size_warning((a, b), (outer,))
-    assert not size_warning((a, replace(b, parent_id="A")), (outer, inner))
+    assert "100 px²" in pending_parents((a, b), (outer, outside))["B"]
+    assert not pending_parents((a, b), (outer, replace(inner, width_px=11)))
+    assert not pending_parents((a, b), (outer,))
+    assert not pending_parents((a, replace(b, parent_id="A")), (outer, inner))
 
 
 def test_parent_choice_excludes_the_whole_branch_in_any_source_order() -> None:
@@ -78,6 +80,36 @@ def test_subregions_need_one_clear_parent_and_a_usable_shape() -> None:
     )
     tiny = replace(inner, width_px=4, height_px=4, x_px=45, y_px=45)
     assert _recording("run", (a, b), (parent, tiny))[0][0].review
+
+
+def test_unresolved_outer_roi_cannot_become_a_parent_by_default(tmp_path: Path) -> None:
+    pytest.importorskip("shapely")
+    from tests.workbooks import write_book
+
+    from oscarkit import Draft, read_workbook
+    from oscarkit.desktop.subregions import suggestions
+
+    # R2 covers R3 completely, but R2 has only 16% of R1's box area.
+    # Selecting R2 for R3 would silently let R2 into top-level results.
+    path = tmp_path / "nested.xlsx"
+    write_book(
+        path,
+        {
+            "Signals": [
+                ["Region 1: [Location: (0, 0), Size: (100, 100)]"],
+                ["Region 2: [Location: (200, 200), Size: (40, 40)]"],
+                ["Region 3: [Location: (210, 210), Size: (20, 20)]"],
+                ["Time (s)", "R1 R1", "R2 R1", "R3 R1"],
+                [0, 1, 2, 3],
+                [1, 2, 3, 4],
+            ]
+        },
+    )
+    draft = Draft.start(read_workbook(path, recording_id="A").recording)
+    rows, _ = suggestions(draft)
+    assert {row.child for row in rows} == {"R2", "R3"}
+    assert all(row.pending and row.review and not row.candidates for row in rows)
+    assert all("R2" not in row.manual for row in rows)
 
 
 def test_outline_overrides_estimated_ellipse_and_exposes_partial_overlap() -> None:

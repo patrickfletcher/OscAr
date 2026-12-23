@@ -160,6 +160,7 @@ class Inspector(W.QMainWindow):
         self.tabs.addTab(self.cohort, "Cohort")
         self.results = ResultsBrowser(self.tabs)
         self.results.features.inspect.connect(self._inspect_result)
+        self.results.review_requested.connect(self._review_roi)
         self.project_settings = W.QPushButton(self.settings_action.text())
         self.project_settings.setToolTip(self.settings_action.toolTip())
         self.project_settings.clicked.connect(self.settings_action.trigger)
@@ -267,6 +268,18 @@ class Inspector(W.QMainWindow):
     def _select_recording(self, name: str) -> None:
         if self.model is not None:
             self.model.select(recording_id=name)
+
+    def _review_roi(self, recording: str, roi: str) -> None:
+        if (
+            self.model is None
+            or self.model.draft.dirty
+            or self.model.preview is not None
+        ):
+            return
+        self.model.select(recording_id=recording, roi_id=roi)
+        self.tabs.setCurrentIndex(0)
+        self.panel_action.setChecked(True)
+        self.explorer.parent_button.setFocus()
 
     def _inspect_result(self, key: ObservationKey) -> None:
         if (
@@ -1036,9 +1049,18 @@ class Inspector(W.QMainWindow):
             if updates:
                 model.apply(lambda draft: draft.set_roi_parents(updates))
                 count = sum(len(links) for links in updates.values())
-                self.statusBar().showMessage(
-                    f"Assigned {count} subregions. Check the map or undo before saving."
+                pending = sum(
+                    len(entry.pending_roi_parents) for entry in model.draft.recordings
                 )
+                message = f"Assigned {count} subregion{'s' if count != 1 else ''}. "
+                if pending:
+                    message += (
+                        f"{pending} ROI{'s' if pending != 1 else ''} still pending. "
+                        "Save to review in Features."
+                    )
+                else:
+                    message += "Check the map or undo before saving."
+                self.statusBar().showMessage(message)
 
     def _edit_parent(self) -> None:
         model = self.model

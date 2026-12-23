@@ -184,8 +184,12 @@ Check the file name under **Recordings** and one full-length window.
 Click R2 in the map. The highlight moves up and to the right. Click
 inside R4 and choose R4 from the overlapping ROIs. Check the selection
 in the tree. Press Esc on the next overlap to cancel. R4 and R5
-lie inside R1 but remain separate top-level entries. R8 has a trace and
-no box. R9 has a box and no trace, so it has no entry. Save the project
+lie inside R1. **Assign subregions…** offers R1 for both. R6 and R7
+lie outside the larger boxes. Both start at **Pending · no features**.
+Apply the suggested links and save. In **Features**, choose **Review ROI**.
+The tree should select R6. Choose **Review ROI parent…** and exclude it
+for an ambiguous parent. Undo and check that **check parent** returns.
+R8 has a trace and no box. R9 has a box and no trace, so it has no entry. Save the project
 and reopen it without the workbook. Check the same positions. Switch to
 a recording without geometry and check that the lists fill the pane.
 

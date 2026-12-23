@@ -110,7 +110,9 @@ Try **New project** with repeated marks and a missed sample. Can the
 researcher find a clock reset after reopening? Compare [suggested links](design/desktop.md#optional-roi-map)
 with known families on both workbook estimates and recorded outlines.
 Count wrong suggestions, missed children and cases left for review separately.
-Check whether the researcher notices ambiguous links still in top-level results.
+Check whether the researcher can resolve [pending ROIs](../docs/import.md#check-roi-parents)
+from the saved results. Look for small independent ROIs held back by size
+and missed subregions still in top-level results.
 Use errors to decide whether the rule or the review needs to change.
 
 Use the [saved feature exercise](../tests/desktop/README.md#compare-saved-features)

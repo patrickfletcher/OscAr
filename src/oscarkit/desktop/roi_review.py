@@ -4,26 +4,6 @@ from oscarkit import Roi, RoiBounds
 
 from .model import roi_tree_order
 
-# Twice the width and height at the same aspect ratio. This calls attention
-# to scale differences, including between boxes that do not overlap.
-_AREA_RATIO = 4
-
-
-def size_warning(rois: tuple[Roi, ...], boxes: tuple[RoiBounds, ...]) -> str:
-    """Describe the extremes still grouped together as top-level ROIs."""
-    top = {r.roi_id for r in rois if r.parent_id is None}
-    sizes = [(b.width_px * b.height_px, b.roi_id) for b in boxes if b.roi_id in top]
-    if len(sizes) < 2:
-        return ""
-    small, first = min(sizes)
-    large, last = max(sizes)
-    if large < _AREA_RATIO * small:
-        return ""
-    return (
-        f"Top-level boxes range from {first} ({small} px²) to {last} ({large} px²). "
-        "Check for subregions before comparing top-level ROIs."
-    )
-
 
 def possible_parents(rois: tuple[Roi, ...], selected: str) -> list[Roi]:
     """Omit the selected ROI and its entire branch to prevent cycles."""

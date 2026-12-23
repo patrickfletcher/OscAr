@@ -90,7 +90,10 @@ def _recording(row: RecordingRow, fields: tuple[str, ...]) -> list[W.QTableWidge
         _cell(sequence, details),
         _cell(len(row.windows)),
         _cell(row.marks),
-        _cell(row.top_level),
+        _cell(
+            row.top_level,
+            f"Pending parent review · {', '.join(row.pending)}" if row.pending else "",
+        ),
         _cell(row.children),
         *(
             _cell(value)
@@ -590,6 +593,9 @@ class CohortView(W.QWidget):
             f"  ·  Top-level ROIs  {top}  ·  Child ROIs  {children}"
         )
         note = "Counts include excluded recordings and windows."
+        pending = sum(len(row.pending) for row in cohort.rows)
+        if pending:
+            note += f"    Pending parent review among top-level ROIs  {pending}"
         missing = sum(row.metadata.count(None) for row in cohort.rows)
         if missing:
             note += f"    Missing metadata values  {missing}"

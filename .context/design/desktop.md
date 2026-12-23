@@ -497,12 +497,13 @@ and child rows in summaries, and carry the parent link into comparisons
 before deciding how to pool measurements.
 
 **Checking subregions.** A folder of workbooks can mix larger ROIs and
-subregions in the same top-level list. Show the [size reminder and parent editor](../../docs/import.md#check-roi-parents)
-beside the tree. Repeat the reminder over saved top-level results, including
-recordings the researcher has not visited. A fourfold box area difference
+subregions in the same top-level list. Flag each [pending ROI](../../docs/import.md#check-roi-parents)
+in the tree. From either results tab, open a pending ROI in Traces,
+including recordings the researcher has not visited. A fourfold box area difference
 corresponds to twice each dimension for similar shapes. The library
 [withholds flagged rows](architecture.md#projects-and-curation) from feature
-tables without assigning a parent or recording an exclusion. The editor marks every
+tables without assigning a parent or recording an exclusion. Offer an explicit
+exclusion with the reason **Ambiguous ROI parent**. The editor marks every
 enclosing box and keeps the saved choice. It omits the selected ROI and
 its descendants to avoid cycles. Use `Draft.set_roi` for a single undoable link.
 
@@ -522,6 +523,8 @@ only an unambiguous parent with the prototype's 75% child coverage
 (0.5 percentage point tolerance) and 1% minimum parent overlap.
 Above 50% parent overlap the two sizes may be too similar. Leave such
 pairs, possible nested families and other uncertain choices unselected.
+Show small ROIs below the overlap cutoff first, with no proposed parent.
+Size can still signal a missed subregion when the workbook ellipse fits poorly.
 List missing and invalid shapes separately. Apply the reviewed links
 through `Draft.set_roi_parents`. [Geometry checks](../../tests/desktop/test_roi_review.py)
 exercise the rule. Biological relationships still need independent checks.

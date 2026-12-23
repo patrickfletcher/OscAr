@@ -9,7 +9,6 @@ from PySide6.QtCore import QSignalBlocker, QSize, Qt
 from .model import InspectorModel, roi_tree_order
 from .preferences import time_text
 from .roi_map import RoiMap
-from .roi_review import size_warning
 from .style import PlotStyle
 
 _ID = Qt.ItemDataRole.UserRole
@@ -214,15 +213,18 @@ class Explorer(W.QWidget):
                 self.roi_items[roi.roi_id].setData(0, _ID, roi.roi_id)
         top = self.rois.topLevelItemCount()
         children = len(rois) - top
-        warning = size_warning(rois, self.roi_map.boxes)
+        pending = draft.current.pending_roi_parents
+        warning = pending.get(s.roi_id)
         self.parent_button.setVisible(len(rois) > 1)
-        self.parent_button.setText(
-            "Sizes vary · ROI parent…" if warning else "ROI parent…"
-        )
+        self.parent_button.setText("Review ROI parent…" if warning else "ROI parent…")
         tip = f"Choose or clear the parent of {s.roi_id} for all windows."
-        self.parent_button.setToolTip(f"{warning}\n{tip}" if warning else tip)
+        self.parent_button.setToolTip(
+            f"{warning}. Assign a parent or exclude {s.roi_id}." if warning else tip
+        )
         count = str(top)
-        if children:
+        if pending:
+            count = f"{len(rois)} · {len(pending)} pending"
+        elif children:
             noun = "child" if children == 1 else "children"
             count += f" top level · {children} {noun}"
         self.roi_title.setText(f"ROIs   {count}")
@@ -234,6 +236,8 @@ class Explorer(W.QWidget):
         for roi in rois:
             item = self.roi_items[roi.roi_id]
             label = roi.roi_id
+            if roi.roi_id in pending:
+                label += " · check parent"
             if roi.label and roi.label != roi.roi_id:
                 label += f" · {roi.label}"
             decision = local.get(roi.roi_id)
@@ -242,6 +246,8 @@ class Explorer(W.QWidget):
             elif decision and not decision.include:
                 label += f" · excluded in {s.window_id}"
             details = [label, roi.reason, roi.notes]
+            if reason := pending.get(roi.roi_id):
+                details.append(f"{reason}. No features until you assign a parent.")
             if decision:
                 details.extend(
                     f"{s.window_id} · {value}"

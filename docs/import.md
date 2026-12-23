@@ -272,42 +272,49 @@ OscarKit leaves out shapes without a measured signal.
 Check small regions of interest (ROIs) before comparing **Top-level ROIs**.
 Use your acquisition notes or the original image to check which regions belong together.
 
-OscarKit holds some unassigned ROIs out of feature tables, even if no larger shape overlaps them.
-You can still inspect their traces. Check every recording, including those without a size warning.
+OscarKit holds small unassigned ROIs out of feature tables and diagnostic counts while you check their parents.
+You can still inspect their traces. Check every recording, including those without a warning.
 
-The size check uses workbook box areas in square pixels within one recording.
-It applies to included ROIs that have neither a parent nor children. Either rule prompts review.
+**Find an ROI missing from the table**
 
-- The box covers at most one quarter of the largest top-level box area.
-- The box is no larger than a linked child's box and smaller than every matched top-level parent's box.
+1. In **Features** or **Diagnostics**, look for the parent review message above the results.
+   If several ROIs need review, select one from the list.
+2. Choose **Review ROI**. OscarKit opens **Traces** at the pending ROI.
+   Look for **check parent** in the tree. Hover over the ROI to see the reason.
+3. Choose **Review ROI parent…**. Check the recording and the map against your notes.
+   Select a parent if you can verify the link.
+   If the parent is ambiguous, select **Exclude ROI · ambiguous parent**.
+   Choose **OK**. The decision applies to every window and readout in this recording.
+4. Save the project. Check the linked ROI under **Child ROIs** or the exclusion reason in the export.
+   **Edit → Undo** reverses the decision.
 
-These provisional rules can flag a small independent ROI. Missing boxes or similar sizes can hide a real subregion.
-An ROI without a parent or a pending check appears among the top-level results.
-
-**Sizes vary** appears when the largest matched top-level box covers at least four times the area of the smallest.
-Hover over **ROI parent…** to see the two box areas in square pixels.
-This reminder can also appear for unrelated ROIs.
-Missing boxes or similar sizes can hide a real difference.
+You can leave **Pending · no features** selected until you have more information.
+The ROI stays out of feature tables. You cannot export that measurement from a single open file.
+**Cohort** still counts this ROI among the top-level ROIs because it has no parent.
 
 **Check many subregions together**
 
 1. Choose **Edit → Assign subregions…**. You can do this even without a size warning.
-   OscarKit checks all recordings in the project. Existing links stay in place.
-2. Check the rows at the top first. Several possible parents or uncertain overlap leave **Keep top-level** selected.
+   OscarKit checks included recordings in the project. Existing links stay in place.
+2. Check the rows at the top first. **No clear overlap** means OscarKit cannot suggest a parent by overlap.
+   Choices marked **manual** have no overlap recommendation.
+   For **Check outer ROI first**, resolve the larger ROI before choosing it as a parent.
    Choose a parent only when you can identify it. Check missing or unusable shapes separately.
 3. Check the suggested links. The first percentage shows how much of the child overlaps the parent.
    The second shows how much of the parent overlaps the child.
    An ellipse estimates the shape from the workbook. An outline uses the recorded vertices.
-4. Select **Keep top-level** for any suggestion you want to skip. Apply the links and check the map.
+4. To skip a suggestion, select **Pending · no features** or **Keep top-level**, whichever appears.
+   Apply the links and check the map. New links can flag other small ROIs for review.
    **Edit → Undo** reverses the whole batch. Save the changes after checking both levels.
 
-OscarKit only lists larger shapes that cover at least half the smaller shape.
-It can miss real subregions. Use the individual editor for any remaining links.
+OscarKit shows overlap percentages for larger shapes that cover at least half the smaller shape.
+Several possible parents or uncertain overlap leave the choice open.
+Use the individual editor to choose a parent outside the list.
 
 **Assign or correct one parent**
 
 1. Select a subregion in the tree or on the map.
-2. Choose **ROI parent…** above the tree or under **Edit**.
+2. Choose **Edit → ROI parent…**.
    Check the recording and selected ROI at the top.
    **Enclosing box** means the larger workbook box surrounds the selected box.
    The actual outlines can differ.
@@ -317,11 +324,21 @@ It can miss real subregions. Use the individual editor for any remaining links.
    **Edit → Undo** reverses one change.
 4. Save the project. In **Features** or **Diagnostics**, switch between **Top-level ROIs** and **Child ROIs**.
    The choice appears once a saved ROI has a parent.
-   Hover over the size warning to identify recordings to check.
+
+**How OscarKit flags small ROIs**
+
+The size check uses box areas in square pixels within one recording.
+It applies to included ROIs that have neither a parent nor children. Either rule prompts review, even without overlap.
+
+- The box covers at most one quarter of the largest top-level box area.
+- The box is no larger than a linked child's box and smaller than every matched top-level parent's box.
+
+These provisional rules can flag a small independent ROI. Missing boxes or similar sizes can hide a real subregion.
+OscarKit checks the current boxes and links each time you open a project.
 
 The project export includes both levels. Read `parent_id` in `inventory.csv`.
 A blank means no assigned parent. Check `parent_review` for a pending decision.
-These inventory rows have `included=false` and no matching feature row.
+Rows with a pending decision have `included=false` and no matching feature row.
 An explicit exclusion keeps a feature row with its reason and blank measurements.
 Match the tables on `recording_id`, `window_id`, `roi_id` and `readout_key` together.
 

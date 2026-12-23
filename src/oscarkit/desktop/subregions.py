@@ -1,6 +1,6 @@
 """Offer parent links from measured outlines or estimated workbook ellipses."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isclose
 
 from shapely import Point, Polygon, STRtree  # type: ignore[import-untyped]
@@ -35,6 +35,8 @@ class Suggestion:
     candidates: tuple[Candidate, ...]
     review: str
     geometry: str
+    pending: str = ""
+    manual: tuple[str, ...] = ()
 
 
 def _shape(box: RoiBounds) -> Polygon:
@@ -65,7 +67,7 @@ def _review(candidates: tuple[Candidate, ...], children: set[str]) -> str:
 def _recording(
     name: str, rois: tuple[Roi, ...], boxes: tuple[RoiBounds, ...]
 ) -> tuple[list[Suggestion], tuple[str, ...]]:
-    top = {r.roi_id for r in rois if r.parent_id is None}
+    top = {r.roi_id for r in rois if r.parent_id is None and r.include}
     parents = {r.parent_id for r in rois if r.parent_id is not None}
     shapes = {}
     for box in boxes:
@@ -117,11 +119,53 @@ def suggestions(draft: Draft) -> tuple[list[Suggestion], list[str]]:
     rows: list[Suggestion] = []
     warnings: list[str] = []
     for entry in draft.recordings:
+        if not entry.include:
+            continue
         name = entry.recording.recording_id
-        found, missing = _recording(
-            name, entry.rois, resolve_roi_bounds(entry.recording)
+        boxes = resolve_roi_bounds(entry.recording)
+        found, missing = _recording(name, entry.rois, boxes)
+        pending = entry.pending_roi_parents
+        for row in found:
+            # Linking a child to an unresolved ROI would make that ROI a
+            # top-level parent. Resolve the outer ROI before using it here.
+            eligible = tuple(c for c in row.candidates if c.parent not in pending)
+            review = row.review
+            if len(eligible) < len(row.candidates):
+                review = "Check outer ROI first"
+            rows.append(
+                replace(
+                    row,
+                    candidates=eligible,
+                    review=review,
+                    pending=pending.get(row.child, ""),
+                )
+            )
+        # A poor approximation can leave a small ROI below the overlap cutoff.
+        # Offer other top-level ROIs for manual review, without suggesting a link.
+        children = {r.child for r in found}
+        manual = tuple(
+            r.roi_id
+            for r in entry.rois
+            if r.include
+            and r.parent_id is None
+            and r.roi_id not in pending
+            and r.roi_id not in children
         )
-        rows.extend(found)
+        for key, reason in pending.items():
+            if key not in children:
+                rows.append(
+                    Suggestion(
+                        name,
+                        key,
+                        (),
+                        "No clear overlap",
+                        "Outline" if entry.recording.roi_outlines else "Ellipse",
+                        pending=reason,
+                        manual=manual,
+                    )
+                )
         if missing:
             warnings.append(f"{name} · {', '.join(missing)}")
-    return sorted(rows, key=lambda row: not row.review), warnings
+    return sorted(
+        rows, key=lambda row: (not row.review, bool(row.candidates))
+    ), warnings

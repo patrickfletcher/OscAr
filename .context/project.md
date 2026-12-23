@@ -92,8 +92,9 @@ from the prototype's working code
 ## Current Work
 
 **Next task**: Compare [proposed parents](../docs/import.md#check-roi-parents)
-with known ROI families. Check the unassigned rows too. Verify both levels after saving, then
-match the exported inventory to the feature rows. Use the
+with known ROI families. Check pending decisions and unflagged rows.
+Verify both levels after saving. Match the exported inventory to the feature
+rows by key, accounting for any withheld ROIs. Use the
 [inspection workflow](roadmap.md#project-views) to judge how much help
 the researcher needs before expanding the feature views.
 
@@ -121,7 +122,7 @@ measured when it is not.
 - A restructuring can change a value that no test covers.
 - Features can look plausible from windows too short to support them.
 - An unavailable value can be replaced by a zero.
-- Unassigned subregions can enter a top-level comparison. Box sizes alone cannot identify them.
+- [Parent review](../docs/import.md#check-roi-parents) can miss a subregion or hold back a small independent ROI. Check the original shapes where available.
 
 **Smallest useful check**: Run `uv run pytest tests/reference`.
 The [record comparison](../tests/reference/test_detector_records.py) checks

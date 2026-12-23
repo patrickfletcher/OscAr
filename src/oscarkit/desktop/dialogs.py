@@ -37,6 +37,8 @@ def edit_parent(
     layout = W.QVBoxLayout(dialog)
     bounds = {b.roi_id: b for b in boxes}
     selected = bounds.get(roi.roi_id)
+    unresolved = draft.current.pending_roi_parents
+    pending = unresolved.get(roi.roi_id)
 
     def describe(item: Roi) -> str:
         label = item.roi_id
@@ -54,23 +56,33 @@ def edit_parent(
     title.setWordWrap(True)
     layout.addWidget(title)
     help_text = W.QLabel(
-        "Choose a parent only if this ROI is a subregion. Check the recording "
+        f"{pending}. This ROI stays out of features until you assign a parent. "
+        "If you cannot verify the parent, exclude the ROI for all windows."
+        if pending
+        else "Choose a parent only if this ROI is a subregion. Check the recording "
         "or your notes. An enclosing box alone cannot establish a parent."
     )
     help_text.setWordWrap(True)
     layout.addWidget(help_text)
     choices = W.QComboBox()
     choices.setAccessibleName("Parent ROI")
-    choices.addItem("No parent · top level")
+    choices.addItem("Pending · no features" if pending else "No parent · top level")
+    if pending:
+        choices.addItem("Exclude ROI · ambiguous parent")
     for other in possible_parents(draft.current.rois, roi.roi_id):
-        choices.addItem(describe(other), other.roi_id)
+        if other.roi_id not in unresolved:
+            choices.addItem(describe(other), other.roi_id)
     if roi.parent_id:
         choices.setCurrentIndex(choices.findData(roi.parent_id))
     layout.addWidget(choices)
     layout.addWidget(dialog_buttons(dialog))
     dialog.resize(420, dialog.sizeHint().height())
     try:
-        if dialog.exec() and choices.currentData() != roi.parent_id:
+        if not dialog.exec():
+            return None
+        if pending and choices.currentIndex() == 1:
+            return replace(roi, include=False, reason="Ambiguous ROI parent.")
+        if choices.currentData() != roi.parent_id:
             return replace(roi, parent_id=choices.currentData())
         return None
     finally:
