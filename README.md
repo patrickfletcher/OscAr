@@ -13,6 +13,8 @@ request.
   ratio-only `.xlsx`, or a CSV. [Open a recording](docs/import.md)
 - **Working with several recordings?** Check conditions and biological
   units together. [Check a cohort](docs/import.md#check-a-cohort)
+- **Comparing repeated conditions?** Find which ROIs have values at each
+  switch. [Compare windows in the inspector and Python](docs/compare-windows.md)
 - **Interpreting a result?** Find out how a peak is confirmed, what each
   reported interval measures and why a cell can be blank. [Understand the peak measurements](docs/peaks.md)
 - **Comparing pulse amplitudes?** Choose original signal units or a fraction

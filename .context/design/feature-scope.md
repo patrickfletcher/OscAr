@@ -243,9 +243,10 @@ two A windows. R3 can contribute despite the exclusion in B.
    shared windows and whether condition can be separated from order.
    Specify weighting, model and contrasts in the downstream analysis.
 
-**Two checks for the reader.** The practice export recovers the two
-switches above. It has one window per exposure. Multiple windows in one
-exposure need an explicit mapping before comparison.
+**Two checks for the reader.** The [worked example](../../docs/compare-windows.md)
+recovers the two switches above from the inventory, feature table and
+manifest. It uses one window per exposure. Multiple windows in one exposure
+need an explicit mapping before comparison.
 
 For a second manufactured case, give two recordings the same three
 window IDs and four ROI IDs, with one readout. Use square boxes for
@@ -256,9 +257,10 @@ Reopening and exporting gave the expected 24 inventory rows and 21 feature
 rows. Nine feature rows belong to children. The 12 top-level rows include
 the explicit exclusion.
 
-The local trials for comparing switches and recovering selected columns
-both rejected that export because they required equal key sets.
-An inner join would silently drop the unmatched rows.
+Earlier scripts rejected that export because they required equal key sets.
+An inner join would silently drop the unmatched rows. The
+[example and its tests](../../tests/integration/test_compare_windows.py)
+check the full inventory against the manifest before selecting either level.
 The three pending keys carry `parent_review` in the inventory and manifest.
 They have no feature rows. [Explicit exclusions](../../tests/integration/test_project_export.py)
 retain rows with reasons and blank measurements. A missing feature row

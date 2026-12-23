@@ -70,12 +70,11 @@ Installation on a colleague's computer and lab trials on macOS and Linux remain 
 
 ## Current Work
 
-**Recommended next task.** Which ROIs have measurements on both sides of
-a specific switch? Follow [one comparison](roadmap.md#project-views) from the saved
-features to a small Python example using only the export. Earlier examples
-assumed matching inventory and feature rows. A [manufactured project with
-pending ROIs](design/feature-scope.md#what-a-downstream-script-needs)
-shows why that assumption fails.
+**Recommended next task.** Try the [worked comparison](../docs/compare-windows.md)
+in the [inspector](roadmap.md#project-views). The example recovers the ROIs
+with measurements on both sides of each switch from a saved export.
+It checks [pending ROIs](design/feature-scope.md#what-a-downstream-script-needs)
+before matching the feature rows.
 
 **Decision to make.** Can a researcher identify the same contributors and
 explain each omission in both places? Use the first disagreement to choose

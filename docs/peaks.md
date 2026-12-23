@@ -510,6 +510,7 @@ For timing, **Meet minimum in both** shows only rows that meet the interval mini
 In an A → B → A protocol, either A window can supply a value.
 To check the first switch, look for the first A and B on the same recording and ROI.
 One donor can contribute different ROIs to each condition.
+Follow the [worked comparison](compare-windows.md) to check both switches in the inspector and recover the changes from the export.
 
 ## Read the tables
 

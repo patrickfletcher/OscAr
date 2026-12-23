@@ -11,6 +11,10 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Compare two windows](docs/compare-windows.md) within each ROI.
+  The Python example uses a project export to show which ROIs supply each
+  change in raw mean, corrected window spread and mean peak crossing interval.
+
 - Keep import issues and worksheet addresses in `recording.toml` with each
   imported recording. Read them through `Recording.import_issues`.
   Apply [ROI parent assignments](docs/import.md#assign-roi-parents-from-python)

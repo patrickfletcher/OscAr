@@ -100,25 +100,16 @@ Keep display choices, measurement settings and curation separate.
 
 ### Project views
 
-**Recommended next slice.** Reconstruct one comparison from the
-[saved feature exercise](../tests/desktop/README.md#compare-saved-features).
-Ask which ROIs supply values on both sides of the first switch in A → B → A. Repeat at the
-second switch. A change in the pool of contributors can look like a reversal.
+**Try the [worked comparison](../docs/compare-windows.md) in the inspector.**
+Ask which ROIs supply values at each switch in A → B → A. A change in the
+pool of contributors can look like a reversal.
 
-1. **Make a worked Python example.** Read a fresh export and specify
-   the two window IDs for each recording. Start with
-   raw mean, corrected window spread and mean peak crossing interval.
-   Return the two source keys, values, units, reasons and difference where
-   available. Check against the [expected contributors](design/feature-scope.md#which-observations-support-a-contrast)
-   and the [two-recording case](design/feature-scope.md#what-a-downstream-script-needs).
-   A reader should be able to run the example without Qt or the original traces.
-2. **Try the same question in the inspector.** Start in **Features**, follow
-   **Window order** and use **Diagnostics** to inspect the IDs behind
-   **Available in both**. Explain one missing interval from its trace.
-   Switch from ROI to donor counts. Return to the same comparison.
-   [Check export separately](../tests/desktop/README.md#keep-the-review-passes-separate)
-   after reopening the project. Filter the view and verify the full export.
-   Match keys, reasons and values for the same windows at the saved revision.
+Start in **Features**, follow **Window order** and use **Diagnostics** to
+inspect the IDs behind **Available in both**. Explain one missing interval
+from its trace. Switch from ROI to donor counts. Return to the same comparison.
+[Check export separately](../tests/desktop/README.md#keep-the-review-passes-separate)
+after reopening the project. Filter the view and verify the full export.
+Match keys, reasons and values for the same windows at the saved revision.
 
 **Stop when** both routes identify the same ROIs for each switch and the
 researcher can explain why **Available in both** can include more IDs.
