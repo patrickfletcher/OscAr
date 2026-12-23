@@ -185,6 +185,10 @@ inspector that use the same calculation.
 
 ### Changed
 
+- After you open a [count across conditions](docs/peaks.md#check-which-ids-contribute),
+  **Features** shows the number of matching ROIs or biological unit IDs beside
+  the row count. **Any repeat** reminds you which windows can contribute.
+
 - Hold [small ROIs awaiting parent review](docs/import.md#check-roi-parents) out of project feature tables.
   Choose **Review ROI** from **Features** or **Diagnostics** to inspect the trace.
   Assign a parent or exclude the ROI for an ambiguous parent.

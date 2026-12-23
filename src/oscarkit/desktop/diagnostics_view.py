@@ -205,7 +205,11 @@ class DiagnosticsView(W.QWidget):
 
     def _inspect_pair(self, minimum: bool) -> None:
         title = "Meet minimum in both" if minimum else "Available in both"
+        count = self._paired[minimum]
+        unit = f"{self._field} ID" if self._field else "ROI"
+        matched = f"{count.value} {unit}{'s' if count.value != 1 else ''}"
         self.inspect.emit(
-            f"{self.first.currentText()} and {self.second.currentText()} · {title}",
-            self._paired[minimum].rows,
+            f"{self.first.currentText()} and {self.second.currentText()} · {title}"
+            f" · any repeat · {matched}",
+            count.rows,
         )

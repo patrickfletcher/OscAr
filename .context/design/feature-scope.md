@@ -29,9 +29,10 @@ Use the inputs a question needs to decide where it belongs.
 
 The [inspector trial](desktop.md#choosing-features-and-diagnostics) favored
 related values with details on demand. **Traces** remains the entry for one
-recording. **Cohort** shows its place in the design. The open question is
-whether a researcher can carry a [specific comparison](#which-observations-support-a-contrast)
-from **Features** to the exported observations without losing its meaning.
+recording. **Cohort** shows its place in the design. The inspector and
+[worked example](../../docs/compare-windows.md) agree on the observations
+behind each switch. The remaining question is whether a reader can
+distinguish those observations from the [count across conditions](#which-observations-support-a-contrast).
 
 **Where to stop adding views.** Once those tasks and the remaining
 [desktop checks](../roadmap.md#project-views) work, proceed to the
@@ -223,6 +224,13 @@ R1's mean crossing interval increases from 10 s to 20 s at the first switch.
 R2's decreases from 20 s to 10 s at the second. Calling that a reversal
 within one ROI would combine two different ROIs. A₂ minus A₁ compares the
 two A windows. R3 can contribute despite the exclusion in B.
+
+**Design implication.** Opening a count used to leave only the row total
+beside the condition names and measure. Keep the ID count and repeat rule
+visible there. [Offscreen checks](../../tests/desktop/README.md#compare-saved-features)
+matched the keys, values and reasons for the three example features after
+reopening and exporting with a filter. This supports keeping the full export
+while testing whether the caption is clear to a reader.
 
 ### What a downstream script needs
 

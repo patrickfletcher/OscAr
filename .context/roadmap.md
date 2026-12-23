@@ -6,10 +6,10 @@ Update when: a slice, a step of one or a work-stream item lands (delete it, and 
 
 The calculation, saved formats and [core inspector workflow](design/desktop.md#working-now)
 are in place. Every [coverage](design/reproduction.md#coverage) row is Done,
-Deferred or Adopter. The immediate question is whether someone can recover
-a comparison from a saved project. Keep that trial small so the
-[full-project comparison](#after-the-desktop) can expose remaining
-compatibility problems before handoff.
+Deferred or Adopter. Check that a reader can interpret the
+[comparison across repeated conditions](#project-views). Then use the
+[full-project comparison](#after-the-desktop) to find compatibility
+problems before handoff.
 
 ## Working rules
 
@@ -100,29 +100,16 @@ Keep display choices, measurement settings and curation separate.
 
 ### Project views
 
-**Try the [worked comparison](../docs/compare-windows.md) in the inspector.**
-Ask which ROIs supply values at each switch in A → B → A. A change in the
-pool of contributors can look like a reversal.
+**Check interpretation.** With the [practice project](../docs/compare-windows.md)
+open in **Window order**, ask which ROIs supply mean peak crossing intervals
+at each switch in A → B → A. Can the reader explain why **Available in both**
+includes more ROIs than either switch? What changes when counting donors?
 
-Start in **Features**, follow **Window order** and use **Diagnostics** to
-inspect the IDs behind **Available in both**. Explain one missing interval
-from its trace. Switch from ROI to donor counts. Return to the same comparison.
-[Check export separately](../tests/desktop/README.md#keep-the-review-passes-separate)
-after reopening the project. Filter the view and verify the full export.
-Match keys, reasons and values for the same windows at the saved revision.
-
-**Stop when** both routes identify the same ROIs for each switch and the
-researcher can explain why **Available in both** can include more IDs.
-If a row is lost, duplicated or attributed to the wrong
-window, correct that first. If only the meaning of a count is unclear,
-try clearer wording with the same example. Try an occurrence selector only
-if finding the exact windows remains difficult. If several windows could
-represent one exposure, record the unresolved mapping and consult the
-recording notes. Avoid guessing from label order.
-
-Then proceed to the [reproduction check](#after-the-desktop). The example
-can also inform [selected outputs](design/feature-scope.md#what-should-a-selection-change)
-without committing to a new file format, feature set or statistical model.
+If the [answer](design/feature-scope.md#which-observations-support-a-contrast)
+is clear, proceed to the [reproduction check](#after-the-desktop). Try an
+occurrence selector only if locating the exact windows is difficult.
+If several windows could represent one exposure, consult the recording
+notes before assigning windows to exposures.
 
 ### Follow-up questions
 

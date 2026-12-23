@@ -47,8 +47,10 @@ usable. The accuracy of suggested links still needs independently known families
   [Saving](design/architecture.md#projects-and-curation) keeps input copies,
   readout settings, window conditions, parent links, exclusions and reasons.
 - **Features** shows saved level, variation and timing in [Values and Window order](../docs/peaks.md#check-a-saved-feature).
-  **Diagnostics** links counts to observations and traces. A condition can recur.
-  A count across conditions alone cannot identify the ROIs measured at a particular switch.
+  **Diagnostics** links counts to observations and traces. In the
+  [worked comparison](../docs/compare-windows.md), the inspector and the
+  exported tables identify the same ROIs at each switch. A count across
+  conditions accepts any repeat and can include more ROIs.
 - The [library and full export](design/architecture.md#exports) cover more
   measurements than the inspector displays. Pending ROIs stay in the inventory
   with a reason. They supply no feature rows until parent review is resolved.
@@ -70,16 +72,14 @@ Installation on a colleague's computer and lab trials on macOS and Linux remain 
 
 ## Current Work
 
-**Recommended next task.** Try the [worked comparison](../docs/compare-windows.md)
-in the [inspector](roadmap.md#project-views). The example recovers the ROIs
-with measurements on both sides of each switch from a saved export.
-It checks [pending ROIs](design/feature-scope.md#what-a-downstream-script-needs)
-before matching the feature rows.
+**Remaining desktop question.** Can someone using [Window order](roadmap.md#project-views)
+explain why different ROIs contribute to the two switches? The offscreen
+check confirms the rows and captions. How easily a reader can interpret
+them remains open.
 
-**Decision to make.** Can a researcher identify the same contributors and
-explain each omission in both places? Use the first disagreement to choose
-between clarifying the guide, improving the inspector or changing the output.
-If the rows agree and the task is clear, move to [full-project reproduction](design/reproduction.md#done-when).
+**Recommended next task.** If that distinction is clear, run the
+[full-project reproduction check](design/reproduction.md#done-when).
+It can expose compatibility problems before the documentation pass.
 The [installation choice](design/decisions.md#installation) comes before
 the [lab session](roadmap.md#after-the-desktop).
 

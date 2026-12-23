@@ -441,6 +441,47 @@ def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     assert not model.draft.dirty
 
 
+def test_both_conditions_can_use_different_repeats_and_rois(
+    viewer: Inspector, tmp_path: Path
+) -> None:
+    project = create_feature_project(tmp_path / "practice")
+    assert viewer.open_project(project.path)
+    browser = viewer.results
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    wait_until(lambda: not browser.worker.busy)
+    features = browser.features
+    features.views.setCurrentIndex(1)
+
+    # R1 has an interval at W1 and W2. R2 has one at W2 and W3.
+    # Both qualify for A and B, but neither contributes at both switches.
+    browser.counts.click()
+    browser.diagnostics.both.click()
+    matched = {("W1", "R1"), ("W2", "R1"), ("W2", "R2"), ("W3", "R2")}
+
+    def keys() -> set[tuple[str, str]]:
+        return {(r.key.window_id, r.key.roi_id) for r in features.model.rows}
+
+    assert keys() == matched
+    assert "Available in both · any repeat · 2 ROIs · 4 rows" in features.caption.text()
+    assert features.grid.index(0, 2).data() == "Outside count"
+    assert features.grid.index(1, 0).data() == "Outside count"
+
+    # All four ROIs share a donor. R3 and R4 supply only A intervals.
+    viewer.tabs.setCurrentWidget(viewer.cohort)
+    field = viewer.cohort.unit_field
+    field.setCurrentIndex(field.findData("donor"))
+    viewer.tabs.setCurrentWidget(browser.diagnostics_page)
+    browser.diagnostics.both.click()
+    assert keys() == matched | {("W1", "R3"), ("W3", "R3"), ("W1", "R4"), ("W3", "R4")}
+    assert (
+        "Available in both · any repeat · 1 donor ID · 8 rows"
+        in features.caption.text()
+    )
+    features.all_rows.click()
+    assert features.model.rowCount() == 12
+    assert "Available in both" not in features.caption.text()
+
+
 def test_sort_plot_and_inspect_the_same_observation(
     viewer: Inspector, tmp_path: Path
 ) -> None:

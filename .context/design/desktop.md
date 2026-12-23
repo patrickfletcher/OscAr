@@ -431,6 +431,9 @@ The visible columns, focused feature and selected observation have separate role
   recording at a time. Each ROI keeps its own row on the same feature scale.
   Omitted windows retain their positions so lines never cross a missing value.
 - Keep the source count in the caption while inspecting another feature.
+  For two conditions, show the matched ID count, the unit and **any repeat**.
+  The [worked comparison](../../docs/compare-windows.md) shows how rows from
+  one donor can span different ROIs at each switch.
   Clear it on **All rows**, a change of readout, ROI level or biological
   unit field, or a new revision. Resolve the same observation by key across
   sorting, a visit to **Traces** and a change of view.

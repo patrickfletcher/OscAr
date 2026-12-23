@@ -24,10 +24,10 @@ uv run oscarkit-inspect .scratch/compare-practice
 3. Select the dash at R4 in W2. Choose **Show trace**.
    The detector found one complete cycle. It needs two adjacent cycles to measure a crossing interval.
 4. Return to **Features**. Choose **Show counts**. In **Diagnostics**, pair A with B.
-   Choose **Available in both**. You get two ROI IDs and four rows.
+   Choose **Available in both**. Check the caption in **Features** for **any repeat · 2 ROIs · 4 rows**.
    Either A window counts. No single ROI supplies an interval at all three windows.
 5. In **Cohort**, set **Biological unit** to **donor**.
-   In **Diagnostics**, choose **Available in both** again. One donor supplies eight rows.
+   In **Diagnostics**, choose **Available in both** again. The caption now shows **1 donor ID · 8 rows**.
    R3 and R4 contribute intervals in A alone. Other ROIs from the same donor supply intervals in B.
 6. Choose **File → Export project…** with the count still selected.
    The new export contains all 12 observations, including the exclusion at R3 in W2.

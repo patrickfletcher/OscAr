@@ -505,9 +505,10 @@ The value remains in the table and export. The minimum alone cannot establish an
 To count donors instead, choose the donor field under [**Biological unit** in **Cohort**](import.md#compare-groups).
 Missing IDs stay in observation counts. Choose two labelled conditions to see how many IDs contribute to both.
 Select **Available in both** to inspect the contributing rows.
+The caption in **Features** shows how many ROIs or biological unit IDs supplied those rows.
 For timing, **Meet minimum in both** shows only rows that meet the interval minimum.
 
-In an A → B → A protocol, either A window can supply a value.
+**Any repeat** means either A window can supply a value in an A → B → A protocol.
 To check the first switch, look for the first A and B on the same recording and ROI.
 One donor can contribute different ROIs to each condition.
 Follow the [worked comparison](compare-windows.md) to check both switches in the inspector and recover the changes from the export.
