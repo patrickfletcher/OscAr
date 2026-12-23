@@ -21,8 +21,8 @@ trace alongside the spectrum before assigning a period.
    preview a different target range or band.
 
 With **Overlay** on, both spectra share the frequency axis.
-Read the solid line and circle on the left scale. Read the dash-dot line
-and diamond on the right scale. The density units and scales can differ.
+Match each solid line to its axis by color. Read the circle on the left scale.
+Read the diamond on the right scale. The density units and scales can differ.
 Compare peak frequencies directly. Check each scale before comparing heights.
 
 Choose **View → Time unit → min** to read frequency in cycles per minute.

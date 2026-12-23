@@ -31,7 +31,7 @@ class SpectrumPanel:
         self.caption.setWordWrap(True)
         color = style.readouts[index] if self._overlay else style.foreground
         self.plot.setLabel(self._side, "Density", color=color)
-        self.curve = pg.PlotDataItem(pen=style.raw(index, overlay=self._overlay))
+        self.curve = pg.PlotDataItem(pen=style.raw(index))
         self.view.addItem(self.curve)
         self.curve.setZValue(5)
         self.marker = pg.PlotDataItem(

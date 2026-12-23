@@ -10,7 +10,7 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
 
 from oscarkit.model import ReadoutSpec, Recording
-from oscarkit.results import ObservationResult
+from oscarkit.results import ObservationResult, Status
 
 from .guides import TraceGuides
 from .model import InspectorModel
@@ -460,7 +460,8 @@ class ReadoutPlots(W.QWidget):
             *joined(
                 display_trace(r.observation.time_s, fit, self.gap_s)
                 for r in results
-                if (fit := r.baseline.fitted) is not None
+                if r.samples.baseline_status == Status.OK
+                and (fit := r.baseline.fitted) is not None
             )
         )
         self.corrected_line.setData(

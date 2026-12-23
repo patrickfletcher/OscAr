@@ -1,6 +1,7 @@
 """Navigate a project without changing measurements or curation decisions."""
 
 from collections.abc import Sequence
+from pathlib import Path
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QSignalBlocker, QSize, Qt
@@ -133,11 +134,21 @@ class Explorer(W.QWidget):
         opening = model is not self._model
         self._model = model
         recordings = []
-        for entry in draft.recordings:
+        for index, entry in enumerate(draft.recordings, 1):
             name = entry.recording.recording_id
-            label = name if entry.include else f"{name} · excluded"
+            filename = entry.recording.source.filename
+            # A folder import usually uses the filename stem as the ID.
+            # Number its rows without creating a second recording identity.
+            label = name
+            if filename and Path(filename).stem != name:
+                label += f" · {filename}"
+            elif len(draft.recordings) > 1:
+                label = f"{index}. {filename or name}"
+            if not entry.include:
+                label += " · excluded"
             details = [
-                label,
+                f"Recording ID · {name}",
+                f"Source · {filename}" if filename else "",
                 *(f"{k} · {v}" for k, v in entry.metadata),
                 entry.reason,
                 entry.notes,

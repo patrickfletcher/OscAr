@@ -56,7 +56,12 @@ A missing value, a gap or an [unbridged exclusion](#check-an-interruption) ends 
 By default the detector uses the longest segment by
 duration. If two tie, it uses the earlier one. The inspector starts with
 **Baseline** set to **None** when you open a file without settings.
-Under **Settings**, choose the **Baseline** menu named for the readout you want to change.
+
+Open **Baseline** above the traces. Find the readout you want to change.
+The menu marks the active choice. **Edit baseline…** opens that readout in **Measurement settings**.
+Use **Apply to draft** to keep the previewed fit.
+You can also find the same choices under **Settings**.
+
 **Subtract constant** subtracts the mean of the usable samples in each
 observation. The shortcut changes the draft across all recordings for that
 readout. Use **Edit → Undo** to reverse it. The menu keeps the last custom
@@ -97,7 +102,13 @@ cover the selected window. For a top-level ROI, the upper plot shows other
 top-level ROIs.
 
 Choose **Overlay** to compare timing on two independent scales.
-Read the solid line on the left axis and the dash-dot line on the right.
+Both traces are solid. Match each trace to the color of its axis.
+The heading identifies the left and right readouts.
+Dashed lines on the raw plot show the fitted baselines in the matching colors.
+Choose **View → Fitted baseline** to hide or restore the fits.
+This changes only the display. A readout with **None** has no fitted line.
+If you requested a fit and see no line, check the window summary for unavailable measurements.
+If lines coincide, turn off **Overlay** to inspect each readout separately.
 After baseline correction, each vertical axis centers on zero when fitted.
 **Lock overlay scales** holds the scales as you change ROIs.
 Both fit commands reset the scales even when locked.

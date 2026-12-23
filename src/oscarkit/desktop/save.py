@@ -5,8 +5,44 @@ from typing import override
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt, QThread, Slot
+from PySide6.QtGui import QAction
 
 from oscarkit import Draft, PendingChange, Project
+
+
+class SaveButton(W.QPushButton):
+    """Keep the state of the whole draft visible on every tab."""
+
+    def __init__(self, action: QAction) -> None:
+        super().__init__()
+        self.setToolTip("Review changes and save the project")
+        # A mouse click must let Save validate pending text before focus changes.
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.clicked.connect(action.trigger)
+        action.enabledChanged.connect(self.setEnabled)
+
+    def display(self, draft: Draft | None, *, pending: bool, preview: bool) -> None:
+        """Distinguish a new import, applied changes and a clean saved project."""
+        self.setVisible(draft is not None)
+        if draft is None:
+            return
+        changed = pending or draft.dirty
+        if changed:
+            label = "Save changes"
+        elif preview:
+            label = "Settings preview"
+        else:
+            label = "Saved" if draft.base_revision else "Save project…"
+        if self.text() != label:
+            self.setText(label)
+            self.setStyleSheet(
+                "QPushButton:enabled { background-color: palette(highlight); "
+                "color: palette(highlighted-text); font-weight: bold; "
+                "border: 1px solid palette(highlight); border-radius: 3px; "
+                "padding: 3px 9px; }"
+                if changed
+                else ""
+            )
 
 
 class _Write(QThread):

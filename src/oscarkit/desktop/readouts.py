@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt
 
 from oscarkit import Draft, Recording
 from oscarkit.model import FromChannel, ReadoutSpec
@@ -58,7 +58,7 @@ def _channels(recordings: list[Recording]) -> list[_Channel]:
 def start_project(
     parent: W.QWidget, recordings: list[Recording], project_id: str | None = None
 ) -> Draft | None:
-    """Offer the channels shared by the selected files, in source order."""
+    """Start in source order and keep the researcher's chosen readout order."""
     channels = _channels(recordings)
     selected = tuple(c.readout for c in channels if c.readout)
     if not selected:
@@ -88,7 +88,7 @@ def _choose(
     dialog.setWindowTitle("Choose readouts")
     layout = W.QVBoxLayout(dialog)
     hint = W.QLabel(
-        "Choose which channels to measure in every recording. "
+        "Check the channels to measure in every recording. Select a row to move it. "
         "The project keeps the other channels in the source data."
     )
     hint.setWordWrap(True)
@@ -97,6 +97,8 @@ def _choose(
     table.setHorizontalHeaderLabels(["Source channel", "Unit", "Recordings"])
     table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.Stretch)
     table.verticalHeader().hide()
+    table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
+    table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
     table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
     items: list[tuple[W.QTableWidgetItem, ReadoutSpec]] = []
     for row, channel in enumerate(channels):
@@ -113,6 +115,14 @@ def _choose(
         coverage.setToolTip(channel.reason)
         table.setItem(row, 2, coverage)
     layout.addWidget(table)
+    controls = W.QHBoxLayout()
+    layout.addLayout(controls)
+    up = W.QPushButton("Move up")
+    down = W.QPushButton("Move down")
+    for button in (up, down):
+        button.setAutoDefault(False)
+        controls.addWidget(button)
+    controls.addStretch()
     if len(items) < len(channels):
         reasons = W.QLabel(
             "Channels need compatible units and a column in every recording. "
@@ -121,26 +131,54 @@ def _choose(
         reasons.setWordWrap(True)
         layout.addWidget(reasons)
     summary = W.QLabel()
+    summary.setTextFormat(Qt.TextFormat.PlainText)
+    summary.setWordWrap(True)
     layout.addWidget(summary)
     buttons = dialog_buttons(dialog)
     layout.addWidget(buttons)
 
     def selected() -> tuple[ReadoutSpec, ...]:
         return tuple(
-            spec for item, spec in items if item.checkState() == Qt.CheckState.Checked
+            spec
+            for item, spec in sorted(items, key=lambda pair: pair[0].row())
+            if item.checkState() == Qt.CheckState.Checked
         )
 
+    def move(delta: int) -> None:
+        # Keep each checkbox, coverage explanation and channel identity together.
+        row = table.currentRow()
+        with QSignalBlocker(table):
+            for column in range(table.columnCount()):
+                source = table.takeItem(row, column)
+                other = table.takeItem(row + delta, column)
+                table.setItem(row, column, other)
+                table.setItem(row + delta, column, source)
+            table.setCurrentCell(row + delta, 0)
+        update()
+
     def update() -> None:
-        n = len(selected())
+        row = table.currentRow()
+        allowed = any(item.row() == row for item, _ in items)
+        up.setEnabled(allowed and row > 0)
+        down.setEnabled(allowed and row < len(channels) - 1)
+        choices = selected()
+        n = len(choices)
         buttons.button(W.QDialogButtonBox.StandardButton.Ok).setEnabled(n > 0)
         if not n:
             summary.setText("Choose at least one readout.")
         elif n == 2:
-            summary.setText("2 selected · Overlay available")
+            summary.setText(
+                f"Overlay · Left (blue)  {choices[0].label}     "
+                f"Right (red)  {choices[1].label}"
+            )
         else:
             summary.setText(f"{n} selected · Choose two readouts to use Overlay.")
 
+    up.clicked.connect(lambda: move(-1))
+    down.clicked.connect(lambda: move(1))
+    table.setCurrentItem(items[0][0])
+    table.currentCellChanged.connect(update)
     table.itemChanged.connect(update)
     update()
-    dialog.resize(480, min(520, 190 + 35 * len(channels)))
+    dialog.resize(520, min(540, 235 + 35 * len(channels)))
     return selected() if dialog.exec() == W.QDialog.DialogCode.Accepted else ()

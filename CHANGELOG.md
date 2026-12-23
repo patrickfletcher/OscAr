@@ -65,6 +65,7 @@ inspector that use the same calculation.
 
 - [Save project](docs/getting-started.md#save-a-cohort-and-protect-the-original-files)
   shows pending changes across recordings and writes them in the background.
+  **Save changes** highlights unsaved edits on every tab.
   Projects keep read-only copies of imported files in `raw/` and check
   their digests in `.oscarkit/revision.json`. Re-import keeps earlier
   saved copies. Exports omit raw files. Python exposes
@@ -77,7 +78,9 @@ inspector that use the same calculation.
 
 - [Open folder…](docs/import.md#start-a-project-from-excel-workbooks) starts
   a project with one recording per selected Excel workbook. Choose the
-  measured readouts once across the files. Two readouts enable **Overlay**.
+  [readouts and their order](docs/import.md#choose-readouts) once across the files.
+  The recording list pairs distinct IDs with filenames.
+  Two readouts enable **Overlay**.
 
 - [Open acquisition folders…](docs/import.md#open-metafluor-recording-folders)
   starts a project from Excel workbooks and optional MetaFluor `.RGN` files.
@@ -104,6 +107,10 @@ inspector that use the same calculation.
 - **Measurement settings…** previews the baseline, detector input and both
   detectors for each readout. Sampling, support, spectrum and agreement
   settings apply across readouts. [Change measurement settings](docs/peaks.md#change-measurement-settings)
+
+- **Baseline** above the traces opens per-readout shortcuts and the fit editor.
+  **Overlay** shows both signals as solid lines. Dashed lines on the raw plot
+  show each fitted baseline in its readout color.
 
 - Select a window on a raw trace. Drag either edge, type its time or step
   by one recorded sample. [Edit a window](docs/peaks.md#edit-a-window)

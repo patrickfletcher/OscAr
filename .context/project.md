@@ -60,7 +60,8 @@ evidence is deferred. [Reproduction target](design/reproduction.md)
   in a sortable table or in window order.
   Follow a count to its feature rows and their traces.
   [Open a folder of Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks),
-  choose readouts and [edit recording metadata](../docs/import.md#enter-recording-metadata).
+  [order readouts](../docs/import.md#choose-readouts), inspect fitted baselines
+  in the overlay and [edit recording metadata](../docs/import.md#enter-recording-metadata).
   Select ROIs on a [map](design/desktop.md#optional-roi-map)
   of workbook estimates or matched MetaFluor `.RGN` outlines.
   [Check possible subregions and assign parents](../docs/import.md#check-roi-parents).

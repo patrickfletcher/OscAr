@@ -48,16 +48,13 @@ class PlotStyle:
             window="#8bd1e2",
         )
 
-    def raw(self, index: int, *, overlay: bool = False) -> QPen:
-        """Distinguish overlaid readouts by pattern. Separate traces stay solid."""
-        pattern = (
-            Qt.PenStyle.DashDotLine if overlay and index == 1 else Qt.PenStyle.SolidLine
-        )
-        return pen(self.readouts[index % len(self.readouts)], 2.1, pattern)
+    def raw(self, index: int) -> QPen:
+        """Keep both readouts solid so dashes can identify fitted baselines."""
+        return pen(self.readouts[index % len(self.readouts)], 2.1)
 
-    def corrected(self, index: int, *, behind: bool, overlay: bool = False) -> QPen:
+    def corrected(self, index: int, *, behind: bool) -> QPen:
         """Leave the unsmoothed samples visible behind the detector input."""
-        line = self.raw(index, overlay=overlay)
+        line = self.raw(index)
         if behind:
             color = line.color()
             color.setAlpha(118)
@@ -69,7 +66,7 @@ class PlotStyle:
         """Distinguish the detector trace by weight even when colors coincide."""
         if not overlay:
             return pen(self.detector, 1.5)
-        line = self.raw(index, overlay=True)
+        line = self.raw(index)
         line.setWidthF(1.5)
         return line
 

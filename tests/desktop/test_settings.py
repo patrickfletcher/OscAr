@@ -161,6 +161,8 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         assert "Preview" in view.summary.text()
         assert not model.draft.dirty
         assert not view.save_action.isEnabled()
+        assert view.save_button.text() == "Settings preview"
+        assert not view.save_button.isEnabled()
         assert not view.bounds.isEnabled()
         submenu = view.baselines["ratio"].parent()
         assert isinstance(submenu, W.QMenu)

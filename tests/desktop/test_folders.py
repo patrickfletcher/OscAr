@@ -67,6 +67,17 @@ def test_select_workbooks_and_measure_only_the_two_chosen_channels(
                 first_item.setCheckState(Qt.CheckState.Unchecked)
             else:
                 assert first_item.flags() == Qt.ItemFlag.NoItemFlags
+                # The ratio is last in A, first in B. Choose it for the left
+                # axis and move across the unavailable row in both directions.
+                moves = {b.text(): b for b in dialog.findChildren(W.QPushButton)}
+                table.setCurrentCell(2, 0)
+                moves["Move up"].click()
+                moves["Move up"].click()
+                assert not moves["Move up"].isEnabled()
+                moves["Move down"].click()
+                assert table.item(0, 0) is first_item
+                assert first_item.flags() == Qt.ItemFlag.NoItemFlags
+                assert table.currentRow() == 1
             if cancel:
                 return int(W.QDialog.DialogCode.Rejected)
         return int(W.QDialog.DialogCode.Accepted)
@@ -87,11 +98,16 @@ def test_select_workbooks_and_measure_only_the_two_chosen_channels(
         assert model is not None
         assert model is not previous
         assert view.overlay is not None
+        assert tuple(view.plots) == ("R1", "W2 Avg")
+        assert view.save_button.text() == "Save project…"
         assert len(view.explorer.roi_map.boxes) == 1
+        assert view.explorer.recordings.item(0).text() == "1. A.xls"
         assert [r.recording.recording_id for r in model.draft.recordings] == ["A", "B"]
         model.save(tmp_path / "saved")
         saved = Project.open(tmp_path / "saved").draft
-        assert [s.key for s in saved.readouts] == ["W2 Avg", "R1"]
+        assert [s.key for s in saved.readouts] == ["R1", "W2 Avg"]
+        assert view.open_project(tmp_path / "saved")
+        assert tuple(view.plots) == ("R1", "W2 Avg")
         assert saved.recording.channel_values("W1 Avg", "R1")[0] == 3
         assert len(list(saved.planned())) == 4
         assert (
@@ -175,6 +191,8 @@ def test_open_folders_and_pick_a_concave_outline(
         assert model is not None
         assert model is not previous
         assert [d.recording.recording_id for d in model.draft.recordings] == ["A", "B"]
+        assert view.explorer.recordings.item(0).text() == f"A · {first.name}"
+        assert view.explorer.recordings.item(1).text() == f"B · {second.name}"
         assert not model.draft.can_undo
         assert not model.draft.dirty
         panel = view.explorer.roi_map

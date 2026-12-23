@@ -51,7 +51,7 @@ from .preferences import RecordingView
 from .readouts import start_project
 from .results_view import ResultsBrowser
 from .sample_exclusions import SampleExclusionsDialog
-from .save import SaveDialog
+from .save import SaveButton, SaveDialog
 from .settings import SettingsDialog
 from .settings_menu import SettingsMenu
 from .sources import MappingOptions, read_path
@@ -118,10 +118,13 @@ class Inspector(W.QMainWindow):
         edit_menu.addMenu(self.inclusion_menu)
         self.view_menu = DisplayMenu(self)
         self.menuBar().addMenu(self.view_menu)
-        self.settings_menu = SettingsMenu(self, self.view_menu.show_points)
+        self.settings_menu = SettingsMenu(
+            self, self.view_menu.show_points, self.view_menu.options["baseline"]
+        )
         self.menuBar().addMenu(self.settings_menu)
         self.settings_action = self.settings_menu.measurements
-        self.settings_action.triggered.connect(self._settings)
+        self.settings_action.triggered.connect(lambda: self._settings())
+        self.settings_menu.edit_baseline.connect(self._settings)
         self.settings_menu.editing_changed.connect(self._update_controls)
         self.baselines = self.settings_menu.baselines
         self.view_menu.changed.connect(self._display_changed)
@@ -233,6 +236,8 @@ class Inspector(W.QMainWindow):
             "Save project", lambda: self.save_project()
         )
         self.save_action.setShortcut(QKeySequence.StandardKey.Save)
+        self.save_button = SaveButton(self.save_action)
+        self.statusBar().addPermanentWidget(self.save_button)
         self.save_as_action = file_menu.addAction(
             "Save as project…", lambda: self.save_project(save_as=True)
         )
@@ -318,6 +323,12 @@ class Inspector(W.QMainWindow):
             return button
 
         self.overlay_button = toggle("overlay")
+        baseline = self.settings_menu.baseline_menu.menuAction()
+        baseline.setToolTip("Set the baseline for each readout across all recordings")
+        bar.addAction(baseline)
+        button = bar.widgetForAction(baseline)
+        assert isinstance(button, W.QToolButton)
+        button.setPopupMode(W.QToolButton.ToolButtonPopupMode.InstantPopup)
         bar.addAction(self.view_menu.options["separate"])
         bar.addAction(self.view_menu.options["spectrum"])
         bar.addSeparator()
@@ -927,6 +938,11 @@ class Inspector(W.QMainWindow):
         for action in self._open_actions:
             action.setEnabled(commands.open_session)
         self.save_action.setEnabled(commands.save)
+        self.save_button.display(
+            draft,
+            pending=pending,
+            preview=model is not None and model.preview is not None,
+        )
         self.save_as_action.setEnabled(commands.save_as)
         self.undo_action.setEnabled(commands.undo)
         self.redo_action.setEnabled(commands.redo)
@@ -1069,9 +1085,9 @@ class Inspector(W.QMainWindow):
         """Identify the open editor while project actions are suspended."""
         return self.settings_menu.dialog
 
-    def _settings(self) -> None:
+    def _settings(self, readout: str | None = None) -> None:
         if self.model is not None and self._finish_window():
-            self.settings_menu.edit(self.model)
+            self.settings_menu.edit(self.model, readout)
 
     def _undo(self) -> None:
         if self.model:

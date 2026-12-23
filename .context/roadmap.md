@@ -124,7 +124,12 @@ Keep the [review passes](../tests/desktop/README.md#keep-the-review-passes-separ
 for project persistence and export distinct from layout review.
 
 Review the [trace controls](design/desktop.md#trace-controls) for clutter
-after the complete workflow works. Check whether users notice exclusions
+after the complete workflow works. Ask someone to put a chosen signal on
+the left, edit the other readout's baseline, hide the fits and identify
+what will be saved. Try two nearly coincident fits. If the dashed lines
+obscure the samples, try showing one fit at a time. Revisit
+[when to enter conditions](design/decisions.md#lab-session) with the lab.
+Check whether users notice exclusions
 with the optional layers off, find their reasons and distinguish visible
 markers from complete cycles. Try moving marker totals to hover text on
 long protocols. Keep frequent actions on the view and fine choices in menus.

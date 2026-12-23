@@ -32,6 +32,15 @@ use it as a folder name. The project keeps the original source filename.
 The list covers only the selected folder. OscarKit skips Excel lock files whose names start with `~$`.
 Cancelling a choice leaves the previous session open.
 
+Under **Recordings**, hover over a row to check the recording ID and source filename.
+When the ID matches the filename stem, the list numbers the files in project order.
+Use the recording ID to match exports. The row number can change between projects.
+When the ID differs from the stem, it appears before the filename.
+
+The button at the bottom right shows **Save project…** for a new import.
+After an edit, choose the highlighted **Save changes** to review changes across all recordings.
+Choose **Save** to confirm. The button reads **Saved** when the draft matches the saved project.
+
 ### Choose readouts
 
 **Choose readouts** opens when the source files offer several channels.
@@ -40,11 +49,18 @@ It also works for a single workbook. With one channel, the inspector opens it di
 1. Check the source channels you want to measure across the recordings.
    The **Recordings** count shows how many files contain each channel.
    Hover over a disabled channel's count to see which files lack it or whether units disagree.
-2. For two traces on one plot, select exactly two channels. Choose **OK**, then **Overlay** above the traces.
-   Check the readout name and units on each axis. An unknown unit means the source did not specify one.
+2. Select a row. Choose **Move up** or **Move down** to set the plot order.
+   Only checked rows count toward this order.
+3. For two traces on one plot, select exactly two channels.
+   Check the left and right readout names below the table.
+   The first checked readout uses the blue left axis. The second uses the red right axis.
+4. Choose **OK**, then **Overlay** above the traces.
+   Match each trace to its axis by color. Check the units.
+   An unknown unit means the source did not specify one.
 
 The project keeps all source channels. Only selected readouts appear in the measurements and feature export.
-Reopening a saved project restores that selection. To choose different channels, start a new project from the workbooks.
+Reopening a saved project restores the selection and order.
+To choose different channels or change their order, start a new project from the workbooks.
 
 ## Open MetaFluor recording folders
 

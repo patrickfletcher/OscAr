@@ -35,6 +35,8 @@ def test_review_cancel_failure_retry_and_close(
     )
     try:
         assert view.open_project(manufactured_project.path)
+        assert not view.save_button.isEnabled()
+        assert view.save_button.text() == "Saved"
         model = view.model
         assert model is not None
         model.select(recording_id="east", window_id="w2", roi_id="R3")
@@ -42,6 +44,8 @@ def test_review_cancel_failure_retry_and_close(
         model.select(recording_id="north")
         model.apply(lambda d: d.set_recording(include=True, notes="Check"))
         pending = model.draft
+        assert view.save_button.text() == "Save changes"
+        assert view.save_button.isEnabled()
         rows: list[tuple[str, ...]] = []
 
         def cancel() -> None:
@@ -97,8 +101,13 @@ def test_review_cancel_failure_retry_and_close(
         assert warnings.pop() == "Cannot write"
         assert model.draft is pending
         assert view.save_action.isEnabled()
+        view.tabs.setCurrentWidget(view.cohort)
+        assert view.save_button.isVisible()
         confirm_save()
-        assert view.save_project()
+        view.save_button.click()
+        assert view.save_button.text() == "Saved"
+        assert not view.save_button.isEnabled()
+        view.tabs.setCurrentIndex(0)
         assert not model.draft.pending_changes()
         reopened = Project.open(manufactured_project.path)
         assert reopened.draft.current.notes == "Check"

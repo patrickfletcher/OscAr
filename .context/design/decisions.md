@@ -90,4 +90,5 @@ name can still change cheaply before 1.0.
 | Can they explain a measured raw zero beside an unavailable corrected spread, then find the ROIs behind a count? | Which values belong together and which evidence stays visible |
 | Do notes and reasons let them recall what they did and why? | Whether inspection tracking returns |
 | Can they change a setting and judge its effect quickly enough? | The settings editor, and the priority of sensitivity evidence |
+| With filenames and protocol notes to hand, when do they know each window's condition? Try a repeated protocol and one exception. | Keep **Condition** beside the trace for now. Try optional labels on import if people repeatedly enter the same sequence. Require a way to check each recording against its marks and correct exceptions. |
 | Do they think in minutes or seconds? | The display default |

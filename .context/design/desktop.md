@@ -275,16 +275,19 @@ computer starts from its saved decisions and fits the trace to the screen.
 
 ### Plot style
 
-One style object holds named line roles: raw, baseline, corrected, detector
-input, context ROI, parent ROI, excluded, bridge, window and focus. It also
-holds marker styles for each event layer, with hollow markers for censored
-points, detector colors, and readout and condition colors from the project.
-A fallback color map covers categories without an entry. Qt views and any
-static panels read the same style. Every color has a second cue, such as a
-line pattern or marker shape. Scientific choices never live in the style.
+One [plot style](../../src/oscarkit/desktop/style.py) assigns colors by
+readout position and plot role. Use the saved readout order in both layouts.
+Scientific choices never live in the style.
 
-Use solid foreground lines on separate readout plots. Reserve a second
-line pattern for the overlay. Enlarge the sample dots only when they
+In the [overlay](../../src/oscarkit/desktop/overlay.py), keep both signals
+solid. Reserve dashes on the raw plot for the fitted baselines so the second
+readout cannot be mistaken for a fit. Copy the visible fits from the separate
+plots with their gaps, scale each on its own axis and name both sides above
+the plot. Colors alone can be hard to follow when traces coincide. Keep
+separate panels available and test dense overlays before using this style
+for a [figure](#color-and-figure-panels).
+
+Enlarge the sample dots only when they
 separate on screen. Keep a small time margin in the full view so neither
 edge cuts through a censored marker.
 
@@ -295,6 +298,9 @@ prototype's recording list, chronological window list and ROI tree.
 It occupies the left side from the menu down. Resize each list independently.
 Changing recordings restores that recording's last selection. Changing
 windows keeps the ROI. A single recording needs no metadata or project setup.
+Show the recording ID beside a distinct filename. For IDs derived from
+filenames, [number the list](../../docs/import.md#start-a-project-from-excel-workbooks)
+to help people find their place without inventing another ID.
 
 The inspector shows every readout and its summary together. Choose a
 readout at the action that needs it, such as a settings tab, a baseline
@@ -330,9 +336,9 @@ distinguish a local exclusion from one that spans a recording.
   target in a modal editor so navigation cannot redirect a pending edit.
   Keep notes separate from reasons. Show the other exclusions that
   still apply to the selection and identify each scope in the summary.
-- **Settings** groups the project measurement dialog and baseline shortcut
-  separately from event point visibility. Give the often used dialogs a
-  toolbar action too. Keep saving and export under **File**.
+- Keep **Save project** and export under **File**. The [save button](../../src/oscarkit/desktop/save.py)
+  also shows unsaved edits on every tab. Use the same command and review
+  dialog for pending text and applied edits.
 
 ### Trace controls
 
@@ -342,7 +348,7 @@ tabs. Keep it in the **Settings** menu in both layouts.
 [Adding a recording](../../docs/import.md#add-a-recording) reveals the tabs.
 
 Group **Fit all** with **Fit window** so both commands name the same action.
-Follow with overlay and panel choices, then **Show points** and **Point types…**.
+Follow with **Overlay**, **Baseline** and panel choices, then **Show points** and **Point types…**.
 Keep the display row above the window edits. A visibility choice can change
 the marker count above a trace. The summary below still counts complete cycles.
 
@@ -652,8 +658,12 @@ readout, because readouts can have different units. To test the design,
 change one shared value and compare both detector inputs with the exported
 settings.
 
-**Baseline choices.** The shortcut keeps one applied custom fit for each
-readout in the open session.
+**Baseline choices.** The first folder trial exposed two problems. It was
+easy to miss the shortcuts under **Settings** and hard to tell how to
+create another fit. Show the same actions on the trace toolbar grouped by
+readout. **Edit baseline…** opens the chosen readout in the settings editor,
+preserving one preview and one Apply action. Group visibility separately.
+The shortcut keeps one applied custom fit for each readout in the open session.
 Keep the saved split rule when returning to **None**.
 A canceled preview cannot replace these settings. Show
 the full active processing for each readout. Give

@@ -4,8 +4,8 @@ from dataclasses import replace
 from functools import partial
 
 from PySide6 import QtWidgets as W
-from PySide6.QtCore import Signal
-from PySide6.QtGui import QAction, QActionGroup
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QAction, QActionGroup, QPalette
 
 from oscarkit.settings import BaselineSettings, PolynomialFit
 
@@ -45,8 +45,11 @@ class SettingsMenu(W.QMenu):
     """Bind one set of shortcuts and one nonmodal dialog to the open session."""
 
     editing_changed = Signal()
+    edit_baseline = Signal(str)
 
-    def __init__(self, parent: W.QWidget, show_points: QAction) -> None:
+    def __init__(
+        self, parent: W.QWidget, show_points: QAction, show_fit: QAction
+    ) -> None:
         super().__init__("Settings", parent)
         self.dialog: SettingsDialog | None = None
         self.addSection("Project measurements")
@@ -54,11 +57,42 @@ class SettingsMenu(W.QMenu):
         self.measurements.setIconText("Settings…")
         self.measurements.setToolTip("Preview measurement settings for the project")
         self.baselines: dict[str, QActionGroup] = {}
+        self.baseline_menu = W.QMenu("Baseline", self)
+        self._show_fit = show_fit
+        self.measurements.enabledChanged.connect(self.baseline_menu.setEnabled)
         self._display_section = self.addSection("Display only")
         self.addAction(show_points)
 
+    def _heading(self, text: str) -> None:
+        # Some native menu styles omit the label on addSection. The target
+        # must be visible before a shortcut changes the whole project.
+        heading = W.QWidgetAction(self.baseline_menu)
+        heading.setText(text)
+        label = W.QLabel()
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setText(text)
+        label.setContentsMargins(8, 6, 8, 2)
+        font = label.font()
+        font.setBold(True)
+        label.setFont(font)
+        # Skip headings during keyboard navigation, but keep their contrast.
+        palette = label.palette()
+        palette.setBrush(
+            QPalette.ColorGroup.Disabled, label.foregroundRole(), palette.windowText()
+        )
+        label.setPalette(palette)
+        heading.setDefaultWidget(label)
+        heading.setEnabled(False)
+        self.baseline_menu.addAction(heading)
+
     def reset(self, model: InspectorModel) -> None:
         """Build one group of baseline shortcuts per readout in the new session."""
+        # QMenu.clear can invalidate PySide's wrapper for the shared View
+        # action. Only the section headers belong to this menu.
+        for action in self.baseline_menu.actions():
+            self.baseline_menu.removeAction(action)
+            if isinstance(action, W.QWidgetAction):
+                action.deleteLater()
         for group in self.baselines.values():
             menu = group.parent()
             assert isinstance(menu, W.QMenu)
@@ -75,9 +109,18 @@ class SettingsMenu(W.QMenu):
                 action = menu.addAction(name)
                 action.setCheckable(True)
                 group.addAction(action)
+            edit = menu.addAction("Edit baseline…")
+            edit.triggered.connect(
+                lambda checked=False, key=spec.key: self.edit_baseline.emit(key)
+            )
+            # The toolbar and Settings share the check marks and edit targets.
+            self._heading(f"{model.readout_names[spec.key]} · all recordings")
+            self.baseline_menu.addActions(menu.actions())
             group.triggered.connect(partial(_apply_baseline, model, spec.key))
             self.measurements.enabledChanged.connect(menu.setEnabled)
             menu.setEnabled(self.measurements.isEnabled())
+        self._heading("Display only")
+        self.baseline_menu.addAction(self._show_fit)
 
     def display(self, model: InspectorModel) -> None:
         """Show the preview without changing the remembered baseline choices."""
@@ -88,12 +131,12 @@ class SettingsMenu(W.QMenu):
                 model.analysis.settings_for(key).baseline,
             )
 
-    def edit(self, model: InspectorModel) -> None:
+    def edit(self, model: InspectorModel, readout: str | None = None) -> None:
         """Preview changes across selections and apply at most one draft edit."""
         parent = self.parentWidget()
         assert parent is not None
         dialog = SettingsDialog(
-            parent, model.draft, model.draft.readouts[0].key, model.time_unit
+            parent, model.draft, readout or model.draft.readouts[0].key, model.time_unit
         )
         self.dialog = dialog
         self.editing_changed.emit()

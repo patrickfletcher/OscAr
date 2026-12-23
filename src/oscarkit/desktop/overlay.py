@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6 import QtWidgets as W
+from PySide6.QtCore import Qt
 
 from .guides import TraceGuides
 from .model import InspectorModel
@@ -11,7 +12,7 @@ from .plateau_strip import PlateauStrip
 from .plots import Bounds, EventMarkers, ReadoutPlots, fit_curves_y, panel, time_axes
 from .segment_strip import ExcludedMarkers, SegmentStrip
 from .spectrum import SpectrumPanel
-from .style import PlotStyle
+from .style import PlotStyle, pen
 
 
 class _DualAxis:
@@ -23,7 +24,7 @@ class _DualAxis:
         right = pg.ViewBox(enableMenu=False)
         self.plot.scene().addItem(right)
         self.plot.getAxis("right").linkToView(right)
-        # Put the dash-dot curve above the solid line when traces coincide.
+        # Keep the right axis above the shared window shading.
         right.setZValue(1)
         right.setMouseEnabled(x=False, y=False)
         right.setXLink(left)
@@ -59,14 +60,22 @@ class _TraceAxes(_DualAxis):
         super().__init__(style)
         self.role = role
         self.curves = []
+        self.baselines = []
         self.inputs = []
         self.markers: list[EventMarkers] = []
         self._scaled: set[int] = set()
         self._centered = [False, False]
         for i, view in enumerate(self.views):
-            curve = pg.PlotDataItem(connect="finite", pen=style.raw(i, overlay=True))
+            curve = pg.PlotDataItem(connect="finite", pen=style.raw(i))
             view.addItem(curve)
             self.curves.append(curve)
+            if role == "raw":
+                fit = pg.PlotDataItem(
+                    connect="finite",
+                    pen=pen(style.readouts[i], 1.6, Qt.PenStyle.DashLine),
+                )
+                view.addItem(fit)
+                self.baselines.append(fit)
             if role == "corrected":
                 filtered = pg.PlotDataItem(
                     connect="finite", pen=style.detector_pen(i, overlay=True)
@@ -82,14 +91,13 @@ class _TraceAxes(_DualAxis):
         for i, source in enumerate(sources):
             if self.role == "raw":
                 plot, layer = source.raw, source.raw_line
+                _copy_curve(source.baseline, self.baselines[i], smooth)
             elif self.role == "corrected":
                 plot, layer = source.corrected, source.corrected_line
                 filtered = self.inputs[i]
                 _copy_curve(source.detector_line, filtered, smooth)
                 self.curves[i].setPen(
-                    self.style.corrected(
-                        i, behind=filtered.xData is not None, overlay=True
-                    )
+                    self.style.corrected(i, behind=filtered.xData is not None)
                 )
             else:
                 plot, layer = source.detector, source.input_line
@@ -106,6 +114,8 @@ class _TraceAxes(_DualAxis):
         for i, view in enumerate(self.views):
             if refit or i not in self._scaled:
                 items = [self.curves[i]]
+                if self.baselines:
+                    items.append(self.baselines[i])
                 if self.inputs:
                     items.append(self.inputs[i])
                 if self.markers:
@@ -126,6 +136,7 @@ class ReadoutOverlay(W.QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
         self.caption = W.QLabel()
+        self.caption.setTextFormat(Qt.TextFormat.PlainText)
         self.caption.setWordWrap(True)
         layout.addWidget(self.caption)
         self.raw = _TraceAxes(style, "raw")
@@ -196,13 +207,17 @@ class ReadoutOverlay(W.QWidget):
         """Clear pending results, preserving both vertical scales when locked."""
         first, second = sources
         self.show_annotations(sources, layers)
-        self.caption.setText(
-            f"Left axis · {first.name} (solid)      Right axis · "
-            f"{second.name} (dash-dot)     |     Independent scales"
-        )
         for axis in self._traces:
             if not axis.plot.isHidden():
                 axis.draw(sources, smooth="smooth" in layers)
+        caption = (
+            f"Left · {first.name}    Right · {second.name}    |    Independent scales"
+        )
+        if any(b.xData is not None for b in self.raw.baselines):
+            caption += "     |     Dashed lines · fitted baselines"
+        elif any(s.baseline.xData is not None for s in sources):
+            caption += "     |     Fitted baselines hidden"
+        self.caption.setText(caption)
 
     def fit_y(self, bounds: Bounds | None, *, refit: bool) -> None:
         """Fit each readout independently, centering baseline corrections on zero."""

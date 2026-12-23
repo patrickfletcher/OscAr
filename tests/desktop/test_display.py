@@ -478,6 +478,91 @@ def test_view_toolbar_and_hidden_explorer_keep_the_same_edit_target(
     assert not model.draft.dirty
 
 
+def test_overlay_shares_the_applied_baselines_and_shortcuts(
+    child_view: "Inspector",
+) -> None:
+    # Both fitted baselines already appear on the individual raw plots.
+    # Toggling them in the overlay must change only the display.
+    from PySide6.QtCore import Qt
+
+    view = child_view
+    overlay = view.overlay
+    assert overlay is not None
+    draft = view.draft
+    view.overlay_button.click()
+    fits = overlay.raw.baselines
+    for i, source in enumerate(view.plots.values()):
+        for axes in (overlay.raw, overlay.corrected, overlay.detector):
+            line = axes.curves[i].opts["pen"]
+            assert line.style() == Qt.PenStyle.SolidLine
+            assert line.color().name() == view.plot_style.readouts[i]
+        assert fits[i].getViewBox() is overlay.raw.views[i]
+        assert fits[i].opts["pen"].style() == Qt.PenStyle.DashLine
+        assert fits[i].opts["pen"].color().name() == view.plot_style.readouts[i]
+        assert fits[i].xData is not None
+        np.testing.assert_allclose(fits[i].getData(), source.baseline.getData())
+    menu = view.settings_menu.baseline_menu
+    assert menu.menuAction() in view.view_bar.actions()
+    # Native Windows menus discard the text on section separators.
+    labels = [a.text() for a in menu.actions() if not a.isSeparator()]
+    assert labels[0] == "ratio · all recordings"
+    assert "intensity · all recordings" in labels
+    assert "Display only" in labels
+    visible = view.view_menu.options["baseline"]
+    assert visible in menu.actions()
+    visible.trigger()
+    assert all(fit.xData is None for fit in fits)
+    assert "hidden" in overlay.caption.text()
+    visible.trigger()
+    assert all(fit.xData is not None for fit in fits)
+    edit = [a for a in menu.actions() if a.text() == "Edit baseline…"]
+    edit[1].trigger()
+    dialog = view.settings_dialog
+    assert dialog is not None
+    assert dialog.tabs.currentIndex() == 1
+    assert not menu.isEnabled()
+    dialog.reject()
+    assert view.draft is draft
+    assert menu.isEnabled()
+    off = view.baselines["intensity"].actions()[0]
+    assert off in menu.actions()
+    off.trigger()
+    assert fits[0].xData is not None
+    assert fits[1].xData is None
+    view.undo_action.trigger()
+    assert fits[1].xData is not None
+
+
+def test_overlay_distinguishes_failed_fits_from_zero(child_view: "Inspector") -> None:
+    # One observation cannot fit a straight line. The other readout can
+    # fit the zero line, even though it cannot divide by that baseline.
+    from oscarkit.settings import ReadoutSettings
+
+    recording = Recording.from_arrays(
+        [0, 1, 2, 3],
+        {"sparse": {"R1": [np.nan, 1, np.nan, np.nan]}, "flat": {"R1": [0, 0, 0, 0]}},
+        recording_id="fits",
+    )
+    setting = ReadoutSettings(
+        baseline=BaselineSettings(fit=PolynomialFit(degree=1), correction="fractional")
+    )
+    view = child_view
+    view._open(Draft.start(recording, settings=setting), None)
+    view.overlay_button.click()
+    overlay = view.overlay
+    assert overlay is not None
+    sparse, flat = overlay.raw.baselines
+    assert sparse.xData is None
+    np.testing.assert_array_equal(flat.yData, np.zeros(4))
+    view.baselines["flat"].actions()[0].trigger()
+    try:
+        assert "fitted baselines" not in overlay.caption.text()
+        view.view_menu.options["baseline"].trigger()
+        assert "hidden" not in overlay.caption.text()
+    finally:
+        view.undo_action.trigger()
+
+
 def test_baseline_shortcut_returns_to_each_readouts_fit(
     child_view: "Inspector",
 ) -> None:

@@ -27,6 +27,10 @@ history.
 **Readout selection belongs at import.** Show every source channel,
 including one found only in a later recording. Choose the measured subset
 once across files with compatible units. Keep the full source columns.
+Save the checked rows in the order the researcher chooses. File order can
+put the primary signal on the wrong axis. Start with ordering because it
+also sets the default colors. Revisit independent colors if the lab needs
+consistent channel colors across projects with different readout sets.
 The [import guide](../../docs/import.md#choose-readouts) describes the choices.
 Changing this set later would also affect settings, sample exclusions and
 observation keys. Try reopening the files first. If people need to revise
