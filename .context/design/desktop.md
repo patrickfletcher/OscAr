@@ -125,7 +125,9 @@ to menus, buttons and shortcuts. Test new combinations [without Qt](../../tests/
 Keep three distinctions when adding a command.
 
 - A result row can refer to a different ROI from the explorer selection.
-  Project metadata remains editable from a results tab. Selection edits wait.
+  Project metadata remains editable from a results tab. Selection edits
+  and explorer shortcuts wait. Open the [settings editor](../../docs/peaks.md#change-measurement-settings)
+  on the displayed readout unless a baseline shortcut specifies one.
 - A [settings preview](#settings-preview) can coexist with a saved revision.
   A single file needs an applied measurement for export.
 - A running export has captured its inputs. Editing can continue, but
@@ -431,12 +433,15 @@ The visible columns, focused feature and selected observation have separate role
   recording at a time. Each ROI keeps its own row on the same feature scale.
   Omitted windows retain their positions so lines never cross a missing value.
 - Keep the source count in the caption while inspecting another feature.
-  For two conditions, show the matched ID count, the unit and **any repeat**.
+  For **Distinct IDs**, show the ID count and unit beside the row count.
+  For two conditions, also show **any repeat**.
   The [worked comparison](../../docs/compare-windows.md) shows how rows from
   one donor can span different ROIs at each switch.
   Clear it on **All rows**, a change of readout, ROI level or biological
   unit field, or a new revision. Resolve the same observation by key across
-  sorting, a visit to **Traces** and a change of view.
+  sorting, a visit to **Traces** and a change of view. When switching
+  readouts or saving edits, [restore the location](../../docs/peaks.md#check-a-saved-feature)
+  from the new rows. Forget it when opening another session.
 - Keep the planned count split into excluded, failed, unavailable and
   available for the selected feature. A returned zero is available. A
   support flag qualifies a value. A spectrum status alone cannot rule
@@ -711,11 +716,18 @@ that range.
 
 ## Maintenance decisions
 
-Use observed difficulty during the [comparison](../roadmap.md#project-views)
-or [lab session](decisions.md#lab-session) to decide which changes would help.
+**Keep the four tabs.** In the project trial it was easy to follow a value
+to a trace. Each tab answers a different [question](#project-views).
+A required sequence would interrupt a return to the recording. A single
+table would have to explain both draft decisions and saved results.
+Prefer a short explanation where the scope changes. The
+[first-use exercise](../roadmap.md#project-views) tests whether one is needed.
 
 | Deferred change | What we know | When to act |
 | --- | --- | --- |
+| Clarify export scope | A filtered table can show fewer rows than the [project export](architecture.md#exports). The folder picker only asks for a destination. | If the reader predicts a filtered export, name the saved project and full scope at the existing command or folder picker. Check both single-result and project exports before adding another dialog. |
+| Show earlier values while editing | Hiding saved values during [preview](#settings-preview) and edits prevents comparing a changed trace to an old number. It also interrupts comparison. | If repeated saves slow inspection, try a clearly labelled comparison for one trace on the same samples. Keeping a second results table would require separate navigation and revision labels. |
+| Add more feature choices | [Table labels](../../src/oscarkit/desktop/feature_table.py) and the [selector](../../src/oscarkit/desktop/results_view.py) list the same features in different orders. | Before extending the set, map each choice to its export field and labels once. Keep both display orders and use the catalog for definitions. Test units, missing values and counts against the export. |
 | Split the main window further | Command rules can be tested independently. The inspector still coordinates tabs, plots and dialogs. | If another view needs the same dialog, give one component responsibility for opening it, applying edits and cleaning up. The [Settings menu](#settings-preview) is an example. |
 | Read workbooks in the background | [Folder import](../../src/oscarkit/desktop/folders.py) checks for cancellation between workbooks. One slow read can delay Cancel. | If a single file causes a noticeable pause, time that read separately. Move reading to a worker if it accounts for the pause. Keep choices and warnings on the GUI thread. |
 | Change readouts after curation | Import keeps unused source columns. Changing the measured set affects saved decisions. | If reopening files would cost substantial curation time, first specify which [settings and exclusions](workflow.md#opening-a-recording) can carry over to the new selection. |

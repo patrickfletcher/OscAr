@@ -440,6 +440,80 @@ def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     assert features.table.currentIndex().row() == 1
     assert not model.draft.dirty
 
+    # Only R2 contributes to both conditions. The other readout starts
+    # with all four rows, but should still point to R2 in Wash.
+    features.views.setCurrentIndex(1)
+    prior = features.current()
+    assert prior is not None
+    # Return before the other readout's queued result can arrive. Even
+    # this brief switch leaves the old count behind.
+    browser.readout.setCurrentIndex(browser.readout.findData("intensity"))
+    browser.readout.setCurrentIndex(browser.readout.findData("ratio"))
+    assert features.model.rowCount() == 4
+    assert features.current() == prior
+    browser.counts.click()
+    diagnostics.both.click()
+    assert features.model.rowCount() == 2
+    browser.readout.setCurrentIndex(browser.readout.findData("intensity"))
+    wait_until(lambda: not browser.worker.busy)
+    assert features.model.rowCount() == 4
+    assert not features.all_rows.isEnabled()
+    assert features.plot.currentIndex() == features.grid.index(1, 1)
+    selected = features.current()
+    assert selected is not None
+    assert selected.key == replace(prior.key, readout="intensity")
+
+
+def test_table_keys_leave_the_hidden_explorer_in_place(
+    viewer: Inspector, manufactured_project: Project
+) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    assert viewer.open_project(manufactured_project.path)
+    assert viewer.model is not None
+    # The first recording has a second ROI and window. Neither should
+    # be selected by a shortcut sent to a results table.
+    initial = viewer.model.selection
+    browser = viewer.results
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    wait_until(lambda: not browser.worker.busy)
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    QTest.keyClick(browser.features.table, Qt.Key.Key_Down, ctrl)
+    viewer.tabs.setCurrentWidget(browser.diagnostics_page)
+    QTest.keyClick(browser.diagnostics.table, Qt.Key.Key_Right, ctrl)
+    viewer.tabs.setCurrentIndex(0)
+    assert viewer.model.selection == initial
+
+
+def test_settings_open_on_the_readout_being_inspected(
+    viewer: Inspector, manufactured_project: Project
+) -> None:
+    # Ratio is first in the project. Both results tabs share the intensity
+    # selection, but an explicit baseline shortcut names its own readout.
+    assert viewer.open_project(manufactured_project.path)
+    browser = viewer.results
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    browser.readout.setCurrentIndex(browser.readout.findData("intensity"))
+    wait_until(lambda: not browser.worker.busy)
+
+    def check_page(name: str) -> None:
+        dialog = viewer.settings_dialog
+        assert dialog is not None
+        try:
+            assert dialog.tabs.tabText(dialog.tabs.currentIndex()) == name
+        finally:
+            dialog.reject()
+
+    viewer.project_settings.click()
+    check_page("intensity")
+    viewer.tabs.setCurrentWidget(browser.diagnostics_page)
+    viewer.settings_action.trigger()
+    check_page("intensity")
+    viewer.settings_menu.edit_baseline.emit("ratio")
+    check_page("ratio")
+    assert browser.readout.currentData() == "intensity"
+
 
 def test_both_conditions_can_use_different_repeats_and_rois(
     viewer: Inspector, tmp_path: Path
@@ -454,6 +528,11 @@ def test_both_conditions_can_use_different_repeats_and_rois(
 
     # R1 has an interval at W1 and W2. R2 has one at W2 and W3.
     # Both qualify for A and B, but neither contributes at both switches.
+    browser.counts.click()
+    # R3 and R4 each contribute twice to A. Keep IDs separate from rows.
+    table = browser.diagnostics.table
+    table.cellClicked.emit(0, table.columnCount() - 1)
+    assert "A · Distinct IDs · 4 ROIs · 6 rows" in features.caption.text()
     browser.counts.click()
     browser.diagnostics.both.click()
     matched = {("W1", "R1"), ("W2", "R1"), ("W2", "R2"), ("W3", "R2")}
@@ -471,6 +550,9 @@ def test_both_conditions_can_use_different_repeats_and_rois(
     field = viewer.cohort.unit_field
     field.setCurrentIndex(field.findData("donor"))
     viewer.tabs.setCurrentWidget(browser.diagnostics_page)
+    table.cellClicked.emit(0, table.columnCount() - 1)
+    assert "A · Distinct IDs · 1 donor ID · 6 rows" in features.caption.text()
+    browser.counts.click()
     browser.diagnostics.both.click()
     assert keys() == matched | {("W1", "R3"), ("W3", "R3"), ("W1", "R4"), ("W3", "R4")}
     assert (
@@ -590,22 +672,35 @@ def test_preview_undo_save_and_reopen(viewer: Inspector, tmp_path: Path) -> None
     model.preview_settings(None)
     assert browser.features.isVisible()
     assert browser.message.text() == previous
-    model.apply(lambda d: d.exclude("W1", "R1", "Focus"))
+    # Edit the last observation. Only its location should survive a save.
+    features = browser.features
+    features.table.selectRow(3)
+    prior = features.current()
+    assert prior is not None
+    assert not prior.scopes
+    assert (prior.key.window_id, prior.key.roi_id) == ("W2", "R2")
+    model.apply(lambda d: d.exclude("W2", "R2", "Focus"))
     assert not browser.features.isVisible()
     assert "Unsaved" in browser.message.text()
     model.undo()
     assert browser.features.isVisible()
-    prior = browser.features.model.rows[0]
-    assert not prior.scopes
+    assert features.current() == prior
     model.redo()
     model.save()
     wait_until(lambda: not browser.worker.busy)
     assert browser.message.text() != previous
-    assert browser.features.model.rows[0].scopes == (("window_roi", "Focus"),)
+    selected = features.current()
+    assert selected is not None
+    assert selected.key == prior.key
+    assert selected.scopes == (("window_roi", "Focus"),)
+    assert "Excluded" in features.detail.toPlainText()
     assert viewer.open_project(project.path)
     assert not browser.features.model.rows
     assert not browser.diagnostics.rows
     assert not browser.worker.busy
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    wait_until(lambda: not browser.worker.busy)
+    assert features.current() == features.model.rows[0]
 
 
 def test_switch_scope_during_measurement(

@@ -120,7 +120,7 @@ installer depends on what stops a colleague from installing the wheel.
 | Window | One interval of a recording, with its condition, inclusive bounds and notes | Edit the bounds once on the recording timeline. All ROIs share them. Show the commanded exposure and the trimmed interval together. |
 | ROI and family | A recording contains several ROIs. A child ROI can have a named parent. The same ROI occurs in several windows. | Use the same ROI tree for every window. Show a child's parent and, optionally, its siblings. Count top-level and child ROIs separately. |
 | Observation | A recording, window, ROI and readout identify one measurement. Inclusion of an ROI in a window covers every readout. | Show each readout's trace, events, segments and reasons for unavailable values. Keep sample exclusions visible for the readout they affect. |
-| Export | A table of observations from the saved project, with the inclusion and reasons of every planned observation | Filter and compare in the cohort view. Carry each observation's identity back to its trace. Show the export population even when the view is filtered. |
+| Export | The [saved project tables](architecture.md#exports), including the inventory of pending ROIs | Follow a count to **Features** and a row to **Traces**. A display filter leaves the project export complete. |
 
 The commanded exposure is the interval in which the protocol applied the
 window's condition. Windows and ROIs are two ways to select data within a

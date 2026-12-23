@@ -39,6 +39,8 @@ The [inspector](design/desktop.md#working-now) now covers the path from a
 to saved results. The folder trial found readout order, overlay fits, window
 adjustment, the active ROI highlight and [parent review](../docs/import.md#check-roi-parents)
 usable. The accuracy of suggested links still needs independently known families.
+The first user trial on a curated project found navigation between results
+and traces responsive. First use by a colleague remains open.
 
 - **Traces** opens MetaFluor `.xls`, edited `.xlsx` and CSV. Inspect baseline fits,
   [interruptions](../docs/peaks.md#check-an-interruption), peak and plateau
@@ -71,16 +73,16 @@ Installation on a colleague's computer and lab trials on macOS and Linux remain 
 
 ## Current Work
 
-**Remaining desktop question.** Can someone using [Window order](roadmap.md#project-views)
-explain why different ROIs contribute to the two switches? The offscreen
-check confirms the rows and captions. How easily a reader can interpret
-them remains open.
+**Recommended next task.** Prepare the [first-use exercise](roadmap.md#project-views)
+alongside the [guides](roadmap.md#after-the-desktop). Can a reader identify
+the ROI at each switch and predict which rows the export will contain?
+The inspector and the script agree. Reader interpretation remains open.
 
-**Recommended next task.** Use the [documentation pass](roadmap.md#after-the-desktop)
-to check the route from an installed package to a trace and its exported
-measurements. Keep the private comparison separate from the public example.
-The [installation choice](design/decisions.md#installation) comes before
-the [lab session](roadmap.md#after-the-desktop).
+Keep the [four tabs](design/desktop.md#project-views) for this trial.
+Use any mistakes to choose between a clearer explanation, a local change
+to a control and a new way to compare observations. The
+[installation choice](design/decisions.md#installation) comes before the
+[lab session](roadmap.md#after-the-desktop).
 
 ## Scientific Work, Evidence, and Outputs
 

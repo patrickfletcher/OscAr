@@ -253,6 +253,13 @@ class ResultsBrowser(QObject):
         self.roi_warning.hide()
         self.review_target.hide()
         self.review_roi.hide()
+        scope = Scope(
+            readout=self.readout.currentData(), children=self.level.currentIndex() == 1
+        )
+        # Invalidate the count even if the user switches back before the
+        # other readout finishes loading. A feature change keeps the rows.
+        if self._shown and (self._shown[0] != scope or self._shown[2] != self._field):
+            self._shown = None
         if draft.dirty:
             self._notice(
                 "Unsaved changes · Save the project or undo the edits to see results."
@@ -264,9 +271,6 @@ class ResultsBrowser(QObject):
                 "to see results."
             )
             return
-        scope = Scope(
-            readout=self.readout.currentData(), children=self.level.currentIndex() == 1
-        )
         self._show_review(draft)
         feature = _FEATURES[self.feature.currentIndex()][0]
         rows = self.worker.request(draft, scope)
@@ -279,10 +283,10 @@ class ResultsBrowser(QObject):
         choice = (scope, feature, self._field)
         settings = draft.settings_for(scope.readout)
         if choice != self._shown:
-            previous = self._shown
+            same_rows = self._shown is not None
             self._shown = choice
             self.diagnostics.display(rows, feature, self._field)
-            if previous and previous[0] == scope and previous[2] == self._field:
+            if same_rows:
                 self.features.focus(feature)
             else:
                 columns = column_catalog(

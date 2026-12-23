@@ -153,7 +153,13 @@ class DiagnosticsView(W.QWidget):
             assert heading is not None
             label = condition_label(self.groups[i].label)
             text = heading.text().replace("\n", " ")
+            if j == self.table.columnCount() - 1:  # Distinct IDs
+                text += f" · {self._id_count(cell)}"
             self.inspect.emit(f"{label} · {text}", cell.rows)
+
+    def _id_count(self, count: Count) -> str:
+        unit = f"{self._field} ID" if self._field else "ROI"
+        return f"{count.value} {unit}{'s' if count.value != 1 else ''}"
 
     def _pairs(self) -> None:
         first, second = self.first.currentData(), self.second.currentData()
@@ -206,10 +212,8 @@ class DiagnosticsView(W.QWidget):
     def _inspect_pair(self, minimum: bool) -> None:
         title = "Meet minimum in both" if minimum else "Available in both"
         count = self._paired[minimum]
-        unit = f"{self._field} ID" if self._field else "ROI"
-        matched = f"{count.value} {unit}{'s' if count.value != 1 else ''}"
         self.inspect.emit(
             f"{self.first.currentText()} and {self.second.currentText()} · {title}"
-            f" · any repeat · {matched}",
+            f" · any repeat · {self._id_count(count)}",
             count.rows,
         )

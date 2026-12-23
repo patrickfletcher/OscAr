@@ -6,9 +6,8 @@ Update when: a slice, a step of one or a work-stream item lands (delete it, and 
 
 The calculation, saved formats and [core inspector workflow](design/desktop.md#working-now)
 are in place. The [full-project comparison](design/reproduction.md#done-when)
-passed. Check that a reader can interpret the
-[comparison across repeated conditions](#project-views) during the
-[documentation pass](#after-the-desktop).
+passed. Start the [documentation pass](#after-the-desktop) with a
+[first-use exercise](#project-views) before expanding the inspector.
 
 ## Working rules
 
@@ -100,15 +99,24 @@ Keep display choices, measurement settings and curation separate.
 
 ### Project views
 
-**Check interpretation.** With the [practice project](../docs/compare-windows.md)
-open in **Window order**, ask which ROIs supply mean peak crossing intervals
-at each switch in A → B → A. Can the reader explain why **Available in both**
-includes more ROIs than either switch? What changes when counting donors?
+**Prepare the exercise.** Give a reader the wheel, matching guides, a
+fresh [practice project](../docs/compare-windows.md) and the comparison
+script from the same checkout. The wheel includes **Open example…**.
+Creating the repeated-condition project currently needs the test helpers.
+Check the supplied folder on its own, outside the checkout. Stop when a
+reader can start with the example and open the project without developer tools.
 
-Check the [answer](design/feature-scope.md#which-observations-support-a-contrast)
-against the guide. Try an occurrence selector only if locating the exact windows is difficult.
-If several windows could represent one exposure, consult the recording
-notes before assigning windows to exposures.
+**Observe first use.** Give the tasks before showing the worked answers.
+Record where the reader hesitates or gives a different prediction.
+
+| Task | Check | What could change |
+| --- | --- | --- |
+| Follow a value to its source | Find the [practice peak](../docs/getting-started.md) in the export. In the saved project, explain a raw zero beside an unavailable spread. | If the reason is hard to find, improve the selected row's details before adding a diagnostic view. |
+| Compare A → B → A | Identify the ROIs supplying mean peak crossing intervals at each switch. Explain why **Available in both** can include more ROIs. Count donors and distinguish IDs from rows. | Check the [answer](design/feature-scope.md#which-observations-support-a-contrast). Try an occurrence selector only if finding the windows is difficult. Verify the exposure order against recording notes before generalizing. |
+| Predict the export | With the donor count open, predict which observations will appear. Compare the files with **Features** and the [inventory](design/architecture.md#exports). | Try a [scope cue](design/desktop.md#maintenance-decisions) if the prediction is wrong. A request to deliver a subset is a [separate choice](design/feature-scope.md#what-should-a-selection-change). |
+
+If a task fails, change the smallest part that explains the failure and
+repeat that task. Continue the reference guides while awaiting a reader.
 
 ### Follow-up questions
 
@@ -132,7 +140,7 @@ tied to observed difficulty.
 | --- | --- | --- |
 | Documentation pass | Guides and the glossary for the rebuilt desktop and the final names, with every synonym. A measurement reference with idealized diagrams of a peak cycle and a plateau cycle, drawn by OscarKit from manufactured waveforms so each label matches the code. The diagrams show where each near-duplicate plateau pair differs: `cycle_up_to_up` against `up_to_up`, and state width against `up_to_down_s`. A settings reference and the column dictionary generated from the catalogs. | The starter walkthrough works from an installed wheel |
 | Collaborator handoff and lab session | The user chooses when to hand the study to its collaborator, once the desktop works at the prototype's level. Ask the [lab questions](design/decisions.md#lab-session) in the first session. | The findings have changed or confirmed labels, packaging and priorities |
-| Further feature inspection | Scope additional column choices, feature plots and model results ([later questions](design/decisions.md#questions-with-a-later-trigger)) | The user has chosen what joins the desktop, and whether before 1.0 |
+| Further feature inspection | If pulse size is the priority, try [one additional value](design/feature-scope.md#how-to-group-features) beside timing. Use the one-cycle example to show an amplitude with no crossing interval. | Check independent counts, units, the trace and export. Choose further [plots or model results](design/decisions.md#questions-with-a-later-trigger) for a named question. The user decides what joins the desktop before 1.0. |
 | Release 1.0 | The changelog, settled citation and credit, and installed distributions tested on the supported platforms | The release is tagged |
 
 The user can push the [development code](project.md#sharing-and-reuse)

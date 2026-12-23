@@ -81,6 +81,8 @@ and marks it as censored.
 
 Choose the ROI in the tree. The [ROI map](import.md#locate-an-roi) follows
 your selection when the recording has matching boxes.
+Use these shortcuts in **Traces** and **Cohort**.
+In **Features** and **Diagnostics**, the arrow keys stay with the table.
 
 | To move between | Use these keys |
 | --- | --- |
@@ -286,6 +288,10 @@ and their reasons. Their measurements are blank.
 
 ### Change measurement settings
 
+To preview a change on a particular feature row, choose **Show trace** first.
+Opening the editor from **Features** or **Diagnostics** selects the displayed readout.
+It leaves the trace selection in place.
+
 1. Choose **Settings → Measurement settings…**. Select the tab for the
    readout you want to change. Its baseline and detector settings apply
    across recordings. **Shared** includes the spectrum settings for every readout.
@@ -440,6 +446,11 @@ Cancel the preview, undo the edits or save the changes to see results again.
 5. Select a point or a missing value. Choose **Show trace** to open that window and ROI.
    Return to **Features** to resume at the same observation.
 
+To compare readouts, change **Readout** and check the units in the column headings.
+Switching readouts or saving edits clears the count filter.
+OscarKit keeps the same recording, window and ROI selected if they still appear together.
+Otherwise, it selects the first row.
+
 **Show value bars** draws a bar behind each number, from zero to that value.
 Compare lengths within one column. For example, a 20 s interval has twice the bar length of a 10 s interval.
 Each column keeps its own scale when you filter rows.
@@ -503,6 +514,8 @@ The value remains in the table and export. The minimum alone cannot establish an
 
 **Distinct IDs** counts each ROI with an available value once per recording and condition.
 To count donors instead, choose the donor field under [**Biological unit** in **Cohort**](import.md#compare-groups).
+Select a **Distinct IDs** count to see both the ID count and the number of contributing rows in **Features**.
+One ID can supply several rows.
 Missing IDs stay in observation counts. Choose two labelled conditions to see how many IDs contribute to both.
 Select **Available in both** to inspect the contributing rows.
 The caption in **Features** shows how many ROIs or biological unit IDs supplied those rows.

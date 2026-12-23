@@ -296,6 +296,14 @@ inspector that use the same calculation.
 
 ### Fixed
 
+- [Features](docs/peaks.md#check-a-saved-feature) keeps the selected recording,
+  window and ROI when you switch readouts or save edits, if the row still exists.
+  **Measurement settings…** opens on the readout shown in **Features** or **Diagnostics**.
+  Navigation keys in either table leave the hidden trace selection in place.
+
+- Opening **Distinct IDs** shows both the ID count and the number of rows.
+  Switching readouts clears the count filter even if you switch back while results load.
+
 - Keep the raw trace visible when fractional correction fails for a whole
   window. Skip the empty corrected curve to prevent a plotting warning.
 

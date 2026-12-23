@@ -1,5 +1,6 @@
 """Follow one saved observation between a compact table, a plot and its trace."""
 
+from dataclasses import replace
 from functools import partial
 from typing import override
 
@@ -7,6 +8,7 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import QModelIndex, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QAction, QMouseEvent
 
+from oscarkit.model import ObservationKey
 from oscarkit.results import Status
 
 from .availability import sample_details
@@ -112,6 +114,7 @@ class FeatureView(W.QWidget):
         self._planned: Rows = ()
         self._series: dict[str, tuple[Rows, ...]] = {}
         self._feature: Feature = Detector.PEAK
+        self._last_key: ObservationKey | None = None
         layout = W.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         actions = W.QHBoxLayout()
@@ -230,7 +233,7 @@ class FeatureView(W.QWidget):
         self._switch()
 
     def clear(self) -> None:
-        """Release all references to the previous revision."""
+        """Release the previous results, keeping only the key to find after a save."""
         self._planned = ()
         self._series.clear()
         self.model.display((), None, {})
@@ -243,6 +246,7 @@ class FeatureView(W.QWidget):
 
     def reset(self) -> None:
         """Use the full table on the next project."""
+        self._last_key = None
         self.views.setCurrentIndex(0)
         self.bars.setChecked(True)
         self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
@@ -257,7 +261,6 @@ class FeatureView(W.QWidget):
         definitions: dict[Feature, str],
     ) -> None:
         """Start a new scope with all observations and one shared set of units."""
-        previous = self.current()
         self._planned = rows
         self._feature = feature
         self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
@@ -283,18 +286,17 @@ class FeatureView(W.QWidget):
                     fm.horizontalAdvance(name) + 28, 100 if j in (0, 2, 4) else 66
                 )
                 self.table.setColumnWidth(j, min(150, width))
-        self._populate("", previous)
+        self._populate("")
 
     def filter_rows(self, title: str, rows: Rows) -> None:
         """Show the exact rows behind a count, keeping the source of that count."""
-        previous = self.current()
         self.model.show_rows(rows)
-        self._populate(title, previous)
+        self._populate(title)
 
     def _restore(self) -> None:
         self.filter_rows("", self._planned)
 
-    def _populate(self, title: str, previous: ResultRow | None) -> None:
+    def _populate(self, title: str) -> None:
         rows = self.model.rows
         self._series = window_order(self._planned, rows)
         with QSignalBlocker(self.recording):
@@ -314,7 +316,12 @@ class FeatureView(W.QWidget):
         else:
             self.all_rows.show()
         self.caption.setText(f"{title} · {count}")
-        row = next((r for r in rows if previous and r.key == previous.key), rows[0])
+        # A readout switch changes the observation at the same location.
+        # Only a row in the new selection can supply values or open a trace.
+        target = self._last_key
+        if target is not None:
+            target = replace(target, readout=rows[0].key.readout)
+        row = next((r for r in rows if r.key == target), rows[0])
         self._select(row)
         self._draw()
 
@@ -429,6 +436,7 @@ class FeatureView(W.QWidget):
             self.inspect.emit(row.key)
 
     def _describe(self, row: ResultRow) -> None:
+        self._last_key = row.key
         self.show_trace.setEnabled(True)
         self.detail.setPlainText(_details(row, self._feature, self.model.field))
         self.detail.setToolTip(f"Settings ID · {row.settings_id}")

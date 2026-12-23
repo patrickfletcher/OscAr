@@ -807,6 +807,7 @@ class Inspector(W.QMainWindow):
             and isinstance(watched, W.QWidget)
             and watched.window() is self
             and self.model is not None
+            and not self.results.active
         ):
             if isinstance(
                 self.focusWidget(),
@@ -1142,6 +1143,8 @@ class Inspector(W.QMainWindow):
 
     def _settings(self, readout: str | None = None) -> None:
         if self.model is not None and self._finish_window():
+            if readout is None and self.results.active:
+                readout = self.results.readout.currentData()
             self.settings_menu.edit(self.model, readout)
 
     def _undo(self) -> None:
