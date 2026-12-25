@@ -31,7 +31,7 @@ sampling interval when a file's time steps have no single most common value.
 The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
 and compares condition counts by recording field or protocol in the current draft.
 [Features and Diagnostics](#project-views) link a sortable table and
-plots in window order to the contributing observations and traces.
+plots in window order or by condition to the contributing observations and traces.
 [Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
 recording IDs down the side. The overview keeps its trace navigation.
 The [ROI map](#optional-roi-map) follows the selection when the workbook
@@ -422,7 +422,7 @@ The [export](architecture.md#exports) reads the saved project independently.
 ### Choosing features and diagnostics
 
 **Working trial.** [Compare saved features](../../tests/desktop/README.md#compare-saved-features)
-in [Values and Window order](../../docs/peaks.md#check-a-saved-feature).
+in [Values, Window order and By condition](../../docs/peaks.md#check-a-saved-feature).
 The visible columns, focused feature and selected observation have separate roles.
 
 - Sort the original numbers in **Values**. Keep the availability count and
@@ -432,6 +432,12 @@ The visible columns, focused feature and selected observation have separate role
   [Window order](../../src/oscarkit/desktop/window_order.py) draws one
   recording at a time. Each ROI keeps its own row on the same feature scale.
   Omitted windows retain their positions so lines never cross a missing value.
+- [By condition](../../src/oscarkit/desktop/condition_plot.py) groups the
+  visible rows by exact label. It shares the value scale across conditions.
+  Offset dots vertically to separate close values. Keep overlaps selectable.
+  Highlight the recording and ROI together because ROI names recur.
+  Count IDs with the rule from **Diagnostics** on the rows shown.
+  Display omissions beside each strip so an empty plot still leads to a trace.
 - Keep the source count in the caption while inspecting another feature.
   For **Distinct IDs**, show the ID count and unit beside the row count.
   For two conditions, also show **any repeat**.
@@ -447,19 +453,15 @@ The visible columns, focused feature and selected observation have separate role
   support flag qualifies a value. A spectrum status alone cannot rule
   out a crossing interval.
 
-The [results model](../../src/oscarkit/desktop/results_model.py) counts
-outcomes by feature. It keeps the returned sample summary, raw and corrected
-units and segment count. The [saved row checks](../../tests/desktop/test_results.py)
-compare measured zeros, unavailable values and interruptions with hand
-calculations and the saved export.
-
-| Selection | Export columns to check |
-| --- | --- |
-| Level | `raw_mean`, `raw_unit`, `raw_status` and `n_observed` |
-| Variation | `spread_p95_p5`, `unit`, `corrected_status`, `support_n_usable` and `support_n_segments`. Keep `signal_range` in the details. |
-
+The [feature list](../../src/oscarkit/desktop/feature_sets.py) names
+each export field and its labels once. Bundles choose visible columns.
+The [results model](../../src/oscarkit/desktop/results_model.py) retains
+scalar evidence for each [question](feature-scope.md#how-to-group-features).
 Use the public `column_catalog` for definitions and the returned units for labels.
-Switching between cached values needs no new calculation.
+The [saved row checks](../../tests/desktop/test_results.py) compare each
+choice with the export. Changing columns or plots needs no new measurement.
+The reference interval remains available when the spectral comparison fails.
+Only the two window crossing intervals carry the minimum run flag.
 
 **Diagnostics across recordings.** The [results model](../../src/oscarkit/desktop/results_model.py)
 can summarize the cached rows before any feature filter. Call `diagnostics(rows)`
@@ -727,7 +729,6 @@ Prefer a short explanation where the scope changes. The
 | --- | --- | --- |
 | Clarify export scope | A filtered table can show fewer rows than the [project export](architecture.md#exports). The folder picker only asks for a destination. | If the reader predicts a filtered export, name the saved project and full scope at the existing command or folder picker. Check both single-result and project exports before adding another dialog. |
 | Show earlier values while editing | Hiding saved values during [preview](#settings-preview) and edits prevents comparing a changed trace to an old number. It also interrupts comparison. | If repeated saves slow inspection, try a clearly labelled comparison for one trace on the same samples. Keeping a second results table would require separate navigation and revision labels. |
-| Add more feature choices | [Table labels](../../src/oscarkit/desktop/feature_table.py) and the [selector](../../src/oscarkit/desktop/results_view.py) list the same features in different orders. | Before extending the set, map each choice to its export field and labels once. Keep both display orders and use the catalog for definitions. Test units, missing values and counts against the export. |
 | Split the main window further | Command rules can be tested independently. The inspector still coordinates tabs, plots and dialogs. | If another view needs the same dialog, give one component responsibility for opening it, applying edits and cleaning up. The [Settings menu](#settings-preview) is an example. |
 | Read workbooks in the background | [Folder import](../../src/oscarkit/desktop/folders.py) checks for cancellation between workbooks. One slow read can delay Cancel. | If a single file causes a noticeable pause, time that read separately. Move reading to a worker if it accounts for the pause. Keep choices and warnings on the GUI thread. |
 | Change readouts after curation | Import keeps unused source columns. Changing the measured set affects saved decisions. | If reopening files would cost substantial curation time, first specify which [settings and exclusions](workflow.md#opening-a-recording) can carry over to the new selection. |

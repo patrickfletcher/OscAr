@@ -258,9 +258,9 @@ Use that distinction to organize the [project views](desktop.md#project-views).
 | --- | --- | --- |
 | Which groups did I record? | **Cohort**, recordings | IDs and recording metadata, for example donor, batch and treatment group. Record one fact per field at the level where it varies. |
 | Which conditions did they experience? | **Cohort**, counts | Compare conditions by recording field or protocol. Keep missing groups and excluded exposures visible. Inspect the recording and window IDs behind a count. |
-| What did I measure? | **Features** | Inspect values and units. Try [related columns and plots](feature-scope.md#which-design-to-try) with separate availability counts. |
+| What did I measure? | **Features** | Inspect [related columns](../../docs/peaks.md#choose-a-bundle) with units and separate availability counts. |
 | Which data can support this comparison? | **Diagnostics** | For one feature, readout and ROI level, compare planned observations with availability and support. Count distinct and paired ROIs or biological units. Follow a count to its rows. |
-| How do groups differ? | Feature summaries, proposed | Show individual values. State whether each observation or each biological unit gets equal weight. Keep a route back to the rows. |
+| How do observations vary across conditions? | [**By condition**](../../docs/peaks.md#compare-observations-by-condition) | Plot each ROI and window. Highlight repeats from the same ROI. Count contributing IDs separately. Keep each missing observation selectable. |
 | Why is a value suspect or missing? | **Traces** and the affected feature row | Show gaps, exclusions, processing, support and calculation failures where the decision can change. |
 
 An experimental parameter that stays constant across a recording can be

@@ -48,7 +48,9 @@ and traces responsive. First use by a colleague remains open.
 - **Cohort** shows the draft's [protocol order and recording metadata](../docs/import.md#check-a-cohort).
   [Saving](design/architecture.md#projects-and-curation) keeps input copies,
   readout settings, window conditions, parent links, exclusions and reasons.
-- **Features** shows saved level, variation and timing in [Values and Window order](../docs/peaks.md#check-a-saved-feature).
+- **Features** groups saved [steady-state measurements](../docs/peaks.md#choose-a-bundle)
+  by question. Follow one ROI in **Window order** or compare individual observations
+  [by condition](../docs/peaks.md#compare-observations-by-condition).
   **Diagnostics** links counts to observations and traces. In the
   [worked comparison](../docs/compare-windows.md), the inspector and the
   exported tables identify the same ROIs at each switch. A count across
@@ -73,14 +75,14 @@ Installation on a colleague's computer and lab trials on macOS and Linux remain 
 
 ## Current Work
 
-**Recommended next task.** Prepare the [first-use exercise](roadmap.md#project-views)
-alongside the [guides](roadmap.md#after-the-desktop). Can a reader identify
-the ROI at each switch and predict which rows the export will contain?
-The inspector and the script agree. Reader interpretation remains open.
+**Recommended next task.** Try the [steady-state comparisons](roadmap.md#project-views)
+on a saved project. Can a reader distinguish more time high from slower cycles,
+spot an isolated pulse, and tell a harmonic from a crossing interval?
+Check which observations and biological units contribute before choosing
+a [contrast for a model](design/workflow.md#cohort-results-and-models).
 
-Keep the [four tabs](design/desktop.md#project-views) for this trial.
-Use any mistakes to choose between a clearer explanation, a local change
-to a control and a new way to compare observations. The
+Keep the [first-use exercise](roadmap.md#project-views) and
+[guides](roadmap.md#after-the-desktop) alongside that trial. The
 [installation choice](design/decisions.md#installation) comes before the
 [lab session](roadmap.md#after-the-desktop).
 

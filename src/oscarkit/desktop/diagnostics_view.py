@@ -4,11 +4,10 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 
 from .cohort import condition_label
+from .feature_sets import CROSSINGS, Feature
 from .results_model import (
     Condition,
     Count,
-    Detector,
-    Feature,
     Outcome,
     Rows,
     by_condition,
@@ -79,7 +78,7 @@ class DiagnosticsView(W.QWidget):
         self.groups: tuple[Condition, ...] = ()
         self.rows: Rows = ()
         self._field: str | None = None
-        self._feature: Feature = Detector.PEAK
+        self._feature = Feature.PEAK_INTERVAL
         self._paired: dict[bool, Count] = {}
 
     def clear(self) -> None:
@@ -93,7 +92,7 @@ class DiagnosticsView(W.QWidget):
         """Use counts for decisions and the returned support flag for qualification."""
         self.rows, self._field, self._feature = rows, field, feature
         self.groups = by_condition(rows, feature, field)
-        timing = isinstance(feature, Detector)
+        timing = feature in CROSSINGS
         self.qualified.setVisible(timing)
         headers = [
             "Condition",
@@ -190,7 +189,7 @@ class DiagnosticsView(W.QWidget):
             (False, self.both, "Available in both"),
             (True, self.qualified, "Meet minimum in both"),
         ):
-            if minimum and not isinstance(self._feature, Detector):
+            if minimum and self._feature not in CROSSINGS:
                 continue
             count = (
                 Count(0, ())

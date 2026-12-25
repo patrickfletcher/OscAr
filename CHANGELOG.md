@@ -20,10 +20,12 @@ inspector that use the same calculation.
   Apply [ROI parent assignments](docs/import.md#assign-roi-parents-from-python)
   across recordings in one edit with `Draft.set_roi_parents`.
 
-- Compare [raw mean, corrected spread and mean crossing intervals](docs/peaks.md#check-a-saved-feature)
-  in saved projects. Choose and sort columns in **Values** or follow each
-  ROI in **Window order**. Follow a **Diagnostics** count to its contributing
-  observations and traces. Inspect other features on those same rows.
+- Choose [feature bundles](docs/peaks.md#choose-a-bundle) for level and
+  variation, cycles and plateaus, or spectrum and timing. Adjust the
+  columns in **Values**. Follow an ROI in **Window order** or compare
+  individual observations **By condition**. Select a dot or a missing
+  observation to inspect its trace. **Diagnostics** counts availability
+  separately for each feature.
 
 - Choose **File → Include Excel feature workbook** to add
   [`features.xlsx`](docs/peaks.md#read-the-tables) to an export.

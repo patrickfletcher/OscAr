@@ -6,78 +6,16 @@ from typing import override
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QModelIndex, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QAction, QMouseEvent
+from PySide6.QtGui import QAction, QMouseEvent, QResizeEvent
 
 from oscarkit.model import ObservationKey
-from oscarkit.results import Status
 
-from .availability import sample_details
-from .feature_table import (
-    LABELS,
-    FeatureTable,
-    ValueBars,
-    ValueSort,
-    explanation,
-)
-from .results_model import (
-    Detector,
-    Feature,
-    ResultRow,
-    Rows,
-    SampleFeature,
-    window_order,
-)
+from .condition_plot import ConditionPlot
+from .feature_details import details
+from .feature_sets import BUNDLES, Feature, Heading
+from .feature_table import FeatureTable, ValueBars, ValueSort
+from .results_model import ResultRow, Rows, window_order
 from .window_order import WindowGrid, WindowPoints
-
-
-def _status(value: Status) -> str:
-    if value == Status.NOT_REQUESTED:
-        return "Not requested"
-    return "OK" if value == Status.OK else value.description
-
-
-def _details(row: ResultRow, feature: Feature, field: str | None) -> str:
-    key = row.key
-    target = f"{key.recording_id} · {key.window_id} · ROI {key.roi_id}"
-    if row.parent is not None:
-        target += f" · Parent {row.parent}"
-    if field:
-        target += f" · {field} {row.unit(field) or '—'}"
-    text = f"{target} · {key.readout} · {LABELS[feature]} · {explanation(row, feature)}"
-    m = row.measurement
-    if m is None:
-        return text
-    selected = f"{m.selected} of {m.usable} usable samples selected"
-    if isinstance(feature, SampleFeature):
-        text += "\n" + sample_details(m.samples, m.raw_unit, m.unit)
-        segments = "segment" if m.segments == 1 else "segments"
-        text += (
-            f"\n{m.samples.n_observed} observed · {m.segments} {segments} · "
-            f"{selected} for timing    "
-            f"Baseline fit · {_status(m.samples.baseline_status)}"
-        )
-        if m.baseline != m.samples.corrected_status:
-            text += f"    Processing · {_status(m.baseline)}"
-    else:
-        interval = row.interval(feature)
-        assert interval is not None
-        duration = (
-            f"{m.observed_s:.6g} s observed"
-            if m.observed_s is not None
-            else "Observed duration unavailable"
-        )
-        cycles, intervals, longest = (
-            "—" if n is None else str(n)
-            for n in (interval.cycles, interval.intervals, interval.longest)
-        )
-        text += (
-            f"\nComplete cycles · {cycles}    Intervals · {intervals}"
-            f"    Longest run · {longest}"
-            f"\n{selected} · {m.excluded} excluded · {duration}"
-            f"\nBaseline · {_status(m.baseline)}"
-            f"    Reference spectrum · {_status(m.spectrum)}"
-        )
-    return text
 
 
 class _Header(W.QHeaderView):
@@ -103,7 +41,7 @@ class _Header(W.QHeaderView):
 
 
 class FeatureView(W.QWidget):
-    """Share one observation key and one focused feature between both views."""
+    """Share one observation key and one focused feature across views."""
 
     inspect = Signal(object)
     focus_feature = Signal(object)
@@ -113,7 +51,7 @@ class FeatureView(W.QWidget):
         super().__init__()
         self._planned: Rows = ()
         self._series: dict[str, tuple[Rows, ...]] = {}
-        self._feature: Feature = Detector.PEAK
+        self._feature = Feature.PEAK_INTERVAL
         self._last_key: ObservationKey | None = None
         layout = W.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -122,30 +60,55 @@ class FeatureView(W.QWidget):
         self.views.setExpanding(False)
         self.views.addTab("Values")
         self.views.addTab("Window order")
+        self.views.addTab("By condition")
         self.views.setAccessibleName("Feature view")
         actions.addWidget(self.views)
         self.caption = W.QLabel()
         self.caption.setTextFormat(Qt.TextFormat.PlainText)
         self.caption.setWordWrap(True)
         actions.addWidget(self.caption, 1)
+        self.value_options = W.QWidget()
+        columns = W.QHBoxLayout(self.value_options)
+        columns.setContentsMargins(0, 0, 0, 0)
+        columns.addWidget(W.QLabel("Bundle"))
+        self.bundle = W.QComboBox()
+        self.bundle.setAccessibleName("Feature bundle")
+        self.bundle.setPlaceholderText("Custom")
+        for name, bundle in BUNDLES.items():
+            self.bundle.addItem(name)
+            self.bundle.setItemData(
+                self.bundle.count() - 1,
+                "\n".join(f.title for f in bundle.members),
+                Qt.ItemDataRole.ToolTipRole,
+            )
+        self.bundle.setToolTip(
+            "Choose starting columns. Use Columns to adjust them. "
+            "This leaves measurements, row filters and the full export unchanged."
+        )
+        self.bundle.setCurrentIndex(0)
+        self.bundle.currentTextChanged.connect(self._choose_bundle)
+        columns.addWidget(self.bundle)
         self.bars = W.QCheckBox("Show value bars")
         self.bars.setChecked(True)
         self.bars.setToolTip(
             "Compare values within one column. Each bar runs from zero to the "
             "cell's value. Each column keeps its own scale when you filter rows."
         )
-        actions.addWidget(self.bars)
         self.columns = W.QPushButton("Columns")
         menu = W.QMenu(self.columns)
         self.columns.setMenu(menu)
         self.choices: dict[Feature, QAction] = {}
-        for feature, label in LABELS.items():
-            action = menu.addAction(label)
+        for feature in Feature:
+            action = menu.addAction(feature.title)
             action.setCheckable(True)
-            action.setChecked(True)
+            action.setChecked(feature in BUNDLES["Overview"].members)
             action.toggled.connect(partial(self._toggle, feature))
             self.choices[feature] = action
-        actions.addWidget(self.columns)
+        columns.addWidget(self.columns)
+        self.hint = W.QLabel(BUNDLES["Overview"].hint)
+        self.hint.setWordWrap(True)
+        columns.addWidget(self.hint, 1)
+        columns.addWidget(self.bars)
         self.all_rows = W.QPushButton("All rows")
         self.all_rows.clicked.connect(self._restore)
         actions.addWidget(self.all_rows)
@@ -153,7 +116,11 @@ class FeatureView(W.QWidget):
         self.show_trace.clicked.connect(self._inspect)
         actions.addWidget(self.show_trace)
         layout.addLayout(actions)
+        layout.addWidget(self.value_options)
         self.table = W.QTableView()
+        self.table.setHorizontalScrollMode(
+            W.QAbstractItemView.ScrollMode.ScrollPerPixel
+        )
         self.table.setAccessibleName("Feature values")
         self.model = FeatureTable(self.table)
         self.sort = ValueSort(self.table)
@@ -216,6 +183,9 @@ class FeatureView(W.QWidget):
         self.plot.selectionModel().currentChanged.connect(self._point)
         self.plot.selectionModel().selectionChanged.connect(self._keep_selection)
         layout.addWidget(self.plot, 1)
+        self.conditions = ConditionPlot()
+        self.conditions.chosen.connect(self._select)
+        layout.addWidget(self.conditions, 1)
         for table in (self.table, self.plot):
             table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
             table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -237,6 +207,7 @@ class FeatureView(W.QWidget):
         self._planned = ()
         self._series.clear()
         self.model.display((), None, {})
+        self.conditions.clear()
         self.grid.display((), set(), self._feature, None)
         self.recording.clear()
         self.caption.clear()
@@ -250,21 +221,22 @@ class FeatureView(W.QWidget):
         self.views.setCurrentIndex(0)
         self.bars.setChecked(True)
         self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
-        for action in self.choices.values():
-            action.setChecked(True)
+        self._feature = Feature.PEAK_INTERVAL
+        self._choose_bundle("Overview")
 
     def display(
         self,
         rows: Rows,
         feature: Feature,
         field: str | None,
-        definitions: dict[Feature, str],
+        definitions: dict[Feature, Heading],
     ) -> None:
         """Start a new scope with all observations and one shared set of units."""
         self._planned = rows
         self._feature = feature
         self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.model.display(rows, field, definitions)
+        self.conditions.clear()
         self.grid.display((), set(), feature, None)
         self.choices[feature].setChecked(True)
         single = all(r.key.recording_id == rows[0].key.recording_id for r in rows)
@@ -279,7 +251,7 @@ class FeatureView(W.QWidget):
             f = self.model.feature_at(j)
             if f is not None:
                 self.table.setColumnHidden(j, not self.choices[f].isChecked())
-                header.setSectionResizeMode(j, W.QHeaderView.ResizeMode.Stretch)
+                header.setSectionResizeMode(j, W.QHeaderView.ResizeMode.Interactive)
             elif not self.table.isColumnHidden(j):
                 header.setSectionResizeMode(j, W.QHeaderView.ResizeMode.Interactive)
                 width = max(
@@ -287,6 +259,34 @@ class FeatureView(W.QWidget):
                 )
                 self.table.setColumnWidth(j, min(150, width))
         self._populate("")
+        self._fit_columns()
+
+    def _fit_columns(self) -> None:
+        # Keep units and availability legible when users combine sets.
+        if not self._planned:
+            return
+        header = self.table.horizontalHeader()
+        fm = header.fontMetrics()
+        room = self.table.viewport().width()
+        widths = {}
+        for j in range(len(self.model.headers)):
+            if self.table.isColumnHidden(j):
+                continue
+            if self.model.feature_at(j) is None:
+                room -= self.table.columnWidth(j)
+            else:
+                title = str(self.model.headerData(j, Qt.Orientation.Horizontal))
+                widths[j] = (
+                    max(fm.horizontalAdvance(t) for t in title.splitlines()) + 32
+                )
+        extra = max(0, room - sum(widths.values())) // max(1, len(widths))
+        for j, width in widths.items():
+            self.table.setColumnWidth(j, width + extra)
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit_columns()
 
     def filter_rows(self, title: str, rows: Rows) -> None:
         """Show the exact rows behind a count, keeping the source of that count."""
@@ -326,19 +326,46 @@ class FeatureView(W.QWidget):
         self._draw()
 
     def _toggle(self, feature: Feature, checked: bool) -> None:
+        self._sync_columns()
+        if self._planned and not checked and feature == self._feature:
+            self.focus_feature.emit(
+                next(f for f, a in self.choices.items() if a.isChecked())
+            )
+
+    def _choose_bundle(self, name: str) -> None:
+        if name not in BUNDLES:
+            return
+        members = BUNDLES[name].members
+        for f, action in self.choices.items():
+            with QSignalBlocker(action):
+                action.setChecked(f in members)
+        self._sync_columns()
+        if self._planned and self._feature not in members:
+            self.focus_feature.emit(members[0])
+        self.table.scrollTo(self.table.currentIndex())
+
+    def _sync_columns(self) -> None:
         active = [f for f, a in self.choices.items() if a.isChecked()]
+        with QSignalBlocker(self.bundle):
+            name = next(
+                (k for k, v in BUNDLES.items() if set(v.members) == set(active)), ""
+            )
+            self.bundle.setCurrentIndex(self.bundle.findText(name))
+            self.hint.setText(
+                BUNDLES[name].hint
+                if name
+                else "Each column has its own available count."
+            )
         for f, choice in self.choices.items():
             choice.setEnabled(len(active) > 1 or f not in active)
-        if not self._planned:
-            return
-        column = self.model.column(feature)
-        if not checked and self.sort.sortColumn() == column:
-            self.table.horizontalHeader().setSortIndicator(
-                -1, Qt.SortOrder.AscendingOrder
-            )
-        if not checked and feature == self._feature:
-            self.focus_feature.emit(active[0])
-        self.table.setColumnHidden(column, not checked)
+            if self._planned:
+                column = self.model.column(f)
+                if f not in active and self.sort.sortColumn() == column:
+                    self.table.horizontalHeader().setSortIndicator(
+                        -1, Qt.SortOrder.AscendingOrder
+                    )
+                self.table.setColumnHidden(column, f not in active)
+        self._fit_columns()
 
     def focus(self, feature: Feature) -> None:
         """Inspect another quantity without losing the selected count or row."""
@@ -357,28 +384,35 @@ class FeatureView(W.QWidget):
         self.table.viewport().update()
 
     def _switch(self) -> None:
-        plotting = self.views.currentIndex() == 1
-        self.plot.setVisible(plotting)
-        self.plot_options.setVisible(plotting)
-        self.table.setVisible(not plotting)
-        self.columns.setVisible(not plotting)
-        self.bars.setVisible(not plotting)
-        if plotting:
+        page = self.views.currentIndex()
+        self.plot.setVisible(page == 1)
+        self.plot_options.setVisible(page == 1)
+        self.table.setVisible(page == 0)
+        self.value_options.setVisible(page == 0)
+        self.conditions.setVisible(page == 2)
+        if page:
             self._draw()
         else:
+            self._fit_columns()
             self.table.scrollTo(self.table.currentIndex())
 
     def _draw(self) -> None:
         row = self.current()
-        if self.views.currentIndex() != 1 or row is None:
+        if row is None or self.views.currentIndex() == 0:
+            return
+        feature = self._feature
+        limits = self.model.plot_limits(feature)
+        heading = self.model.headers[self.model.column(feature)]
+        if self.views.currentIndex() == 2:
+            self.conditions.display(
+                self.model.rows, feature, self.model.field, heading, limits
+            )
+            self.conditions.select(row)
             return
         name = row.key.recording_id
         with QSignalBlocker(self.recording):
             self.recording.setCurrentText(name)
         self.recording.setToolTip(name)
-        feature = self._feature
-        limits = self.model.limits[feature]
-        heading = self.model.headers[self.model.column(feature)]
         bounds = "No values"
         if limits is not None:
             low, high = limits
@@ -406,6 +440,8 @@ class FeatureView(W.QWidget):
         )
         self.table.setCurrentIndex(self.sort.mapFromSource(index))
         self._describe(row)
+        if self.views.currentIndex() == 2 and self.conditions.rows is self.model.rows:
+            self.conditions.select(row)
 
     def _cell(self, index: QModelIndex) -> None:
         if not index.isValid():
@@ -438,5 +474,12 @@ class FeatureView(W.QWidget):
     def _describe(self, row: ResultRow) -> None:
         self._last_key = row.key
         self.show_trace.setEnabled(True)
-        self.detail.setPlainText(_details(row, self._feature, self.model.field))
+        self.detail.setPlainText(
+            details(
+                row,
+                self._feature,
+                self.model.definitions[self._feature],
+                self.model.field,
+            )
+        )
         self.detail.setToolTip(f"Settings ID · {row.settings_id}")

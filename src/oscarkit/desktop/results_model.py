@@ -8,27 +8,20 @@ from types import MappingProxyType
 
 from oscarkit import Draft, settings_identity
 from oscarkit.model import ObservationKey
-from oscarkit.results import DetectorResult, ObservationResult, SampleSummary, Status
+from oscarkit.results import (
+    Agreement,
+    DetectorResult,
+    IntervalStatistics,
+    ObservationResult,
+    SampleSummary,
+    SpectralPeak,
+    StateSummary,
+    Status,
+)
 
 from .availability import interval_reason
 from .cohort import known_value
-
-
-class Detector(StrEnum):
-    """The two sources of mean crossing interval."""
-
-    PEAK = "Peak"
-    PLATEAU = "Plateau"
-
-
-class SampleFeature(StrEnum):
-    """Window measurements that do not depend on a detector."""
-
-    RAW_MEAN = "raw_mean"
-    SPREAD = "spread_p95_p5"
-
-
-type Feature = Detector | SampleFeature
+from .feature_sets import CROSSINGS, Feature
 
 
 class Outcome(StrEnum):
@@ -58,6 +51,8 @@ class Interval:
     longest: int | None
     enough: bool | None
     reason: str
+    analyzed_s: float | None
+    rejected: int | None
 
 
 def _interval(result: ObservationResult, detector: DetectorResult) -> Interval:
@@ -70,6 +65,71 @@ def _interval(result: ObservationResult, detector: DetectorResult) -> Interval:
         longest=timing.longest_run,
         enough=timing.enough_adjacent_intervals,
         reason=interval_reason(result, detector) if mean is None else "",
+        analyzed_s=detector.analyzed_duration_s,
+        rejected=detector.summary.n_rejected_cycles,
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Reference:
+    """Retain the basis for a harmonic comparison without caching spectral arrays."""
+
+    power: float | None
+    peak: SpectralPeak
+    peak_agreement: Agreement
+    plateau_agreement: Agreement
+    duration_s: float | None
+    native_duration_s: float | None
+    coverage: float | None
+    resolution_hz: float | None
+    native: int
+    grid: int
+    inserted: int | None
+    adjusted: int | None
+    step_s: float
+    detrend: str
+    guide_status: Status
+    cutoff_hz: float | None
+    filter_status: Status
+    tolerance: float
+
+    def agreement(self, feature: Feature) -> Agreement:
+        """Use the timing of the reference segment even under all_segments."""
+        if feature is Feature.REFERENCE_PEAK:
+            return self.peak_agreement
+        if feature is Feature.REFERENCE_PLATEAU:
+            return self.plateau_agreement
+        raise ValueError("Choose a reference interval.")
+
+
+def _reference(result: ObservationResult) -> Reference:
+    spec = result.spectrum
+    segment = (
+        result.prepared.segments[spec.segment] if spec.segment is not None else None
+    )
+    return Reference(
+        power=spec.total_power,
+        peak=spec.adaptive,
+        peak_agreement=result.peak_agreement,
+        plateau_agreement=result.plateau_agreement,
+        duration_s=spec.support_duration_s,
+        native_duration_s=spec.native_duration_s,
+        coverage=spec.window_coverage,
+        resolution_hz=spec.resolution_hz,
+        native=spec.n_native,
+        grid=spec.n_grid,
+        inserted=spec.n_inserted,
+        adjusted=spec.n_timestamp_adjusted,
+        step_s=spec.sampling_interval_s,
+        detrend=spec.detrend,
+        guide_status=segment.guide_status if segment else Status.NOT_REQUESTED,
+        cutoff_hz=segment.cutoff_hz if segment else None,
+        filter_status=(
+            segment.filter_grid.status
+            if segment and segment.filter_grid
+            else Status.NOT_REQUESTED
+        ),
+        tolerance=result.settings.agreement.half_cells,
     )
 
 
@@ -79,6 +139,13 @@ class Measurement:
 
     peak: Interval
     plateau: Interval
+    amplitude: float | None
+    cycle_status: Status
+    trough: IntervalStatistics
+    states: StateSummary
+    fraction: float | None
+    span_status: Status
+    reference: Reference
     samples: SampleSummary
     raw_unit: str
     unit: str
@@ -92,6 +159,49 @@ class Measurement:
     unfitted: int
     zero_denominator: int
     spectrum: Status
+
+    def reading(self, feature: Feature) -> tuple[float | None, str]:
+        """Pair each returned scalar with its own reason when missing."""
+        s = self.samples
+        match feature:
+            case Feature.RAW_MEAN:
+                value, status = s.raw_mean, s.raw_status
+            case Feature.RAW_MEDIAN:
+                value, status = s.raw_median, s.raw_status
+            case Feature.SPREAD:
+                value, status = s.spread_p95_p5, s.corrected_status
+            case Feature.RANGE:
+                value, status = s.signal_range, s.corrected_status
+            case Feature.PEAK_INTERVAL:
+                return self.peak.mean_s, self.peak.reason
+            case Feature.PLATEAU_INTERVAL:
+                return self.plateau.mean_s, self.plateau.reason
+            case Feature.AMPLITUDE:
+                value, status = self.amplitude, self.cycle_status
+            case Feature.TROUGH:
+                value, status = self.trough.mean_s, self.trough.status
+            case Feature.OCCUPANCY:
+                value = self.states.high_state_occupancy
+                status = self.states.occupancy_status
+            case Feature.FRACTION:
+                value, status = self.fraction, self.span_status
+            case Feature.POWER:
+                value, status = self.reference.power, self.spectrum
+            case Feature.PERIOD:
+                peak = self.reference.peak
+                value, status = peak.spectral_period_s, peak.status
+            case Feature.REFERENCE_PEAK | Feature.REFERENCE_PLATEAU:
+                agreement = self.reference.agreement(feature)
+                value = agreement.reference_crossing_to_crossing_mean_s
+                status = agreement.status
+        if value is not None:
+            return value, ""
+        if status == Status.UPSTREAM_UNAVAILABLE and self.baseline not in (
+            Status.OK,
+            Status.NOT_REQUESTED,
+        ):
+            status = self.baseline
+        return None, status.description
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -107,13 +217,13 @@ class ResultRow:
     scopes: tuple[tuple[str, str], ...] = ()
     failure: str = ""
 
-    def interval(self, detector: Detector) -> Interval | None:
+    def interval(self, feature: Feature) -> Interval | None:
         """Return the selected detector's values when measurement ran."""
-        if self.measurement is None:
+        if self.measurement is None or feature not in CROSSINGS:
             return None
         return (
             self.measurement.peak
-            if detector == Detector.PEAK
+            if feature is Feature.PEAK_INTERVAL
             else self.measurement.plateau
         )
 
@@ -121,14 +231,7 @@ class ResultRow:
         """Use the same full-precision value for counting, sorting and plotting."""
         if self.measurement is None:
             return None
-        if isinstance(feature, Detector):
-            interval = self.interval(feature)
-            assert interval is not None
-            return interval.mean_s
-        samples = self.measurement.samples
-        if feature is SampleFeature.RAW_MEAN:
-            return samples.raw_mean
-        return samples.spread_p95_p5
+        return self.measurement.reading(feature)[0]
 
     def outcome(self, feature: Feature) -> Outcome:
         """Distinguish a missing value from a failed or excluded observation."""
@@ -139,9 +242,9 @@ class ResultRow:
         # A failed correction can leave a raw mean, including a measured zero.
         return Outcome.UNAVAILABLE if self.value(feature) is None else Outcome.AVAILABLE
 
-    def meets_minimum(self, detector: Detector) -> bool:
+    def meets_minimum(self, feature: Feature) -> bool:
         """Use the returned flag without imposing a second threshold."""
-        interval = self.interval(detector)
+        interval = self.interval(feature)
         return bool(interval and interval.mean_s is not None and interval.enough)
 
     def unit(self, field: str | None) -> str | tuple[str, str] | None:
@@ -194,6 +297,13 @@ def observations(draft: Draft, scope: Scope) -> Iterator[ResultRow]:
                 measurement = Measurement(
                     peak=_interval(result, result.peak),
                     plateau=_interval(result, result.plateau),
+                    amplitude=result.peak.amplitude_mean,
+                    cycle_status=result.peak.cycle_status,
+                    trough=result.peak.summary.trough_to_trough,
+                    states=result.plateau.summary.states,
+                    fraction=result.plateau.up_to_down_fraction_mean,
+                    span_status=result.plateau.span_status,
+                    reference=_reference(result),
                     samples=result.samples,
                     raw_unit=result.observation.unit,
                     unit=result.baseline.unit,
@@ -257,6 +367,10 @@ class Condition:
     label: str | None
     counts: tuple[Count, ...]
     missing_ids: int
+
+    def outcome(self, outcome: Outcome) -> Count:
+        """Look up a part of the planned count by name, independent of support."""
+        return self.counts[1 + tuple(Outcome).index(outcome)]
 
 
 def _count(rows: Rows) -> Count:
@@ -367,7 +481,7 @@ def by_condition(
             _count(tuple(items)),
             *(_count(tuple(parts[outcome])) for outcome in Outcome),
         ]
-        if isinstance(feature, Detector):
+        if feature in CROSSINGS:
             counts.append(
                 _count(tuple(row for row in available if row.meets_minimum(feature)))
             )
@@ -395,7 +509,7 @@ def paired(
         and row.outcome(feature) == Outcome.AVAILABLE
     )
     if minimum:
-        if not isinstance(feature, Detector):
+        if feature not in CROSSINGS:
             raise ValueError("Only crossing intervals have a minimum run length.")
         usable = tuple(row for row in usable if row.meets_minimum(feature))
     left = {r.unit(field) for r in usable if r.condition == first}

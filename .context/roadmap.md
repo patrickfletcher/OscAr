@@ -6,8 +6,8 @@ Update when: a slice, a step of one or a work-stream item lands (delete it, and 
 
 The calculation, saved formats and [core inspector workflow](design/desktop.md#working-now)
 are in place. The [full-project comparison](design/reproduction.md#done-when)
-passed. Start the [documentation pass](#after-the-desktop) with a
-[first-use exercise](#project-views) before expanding the inspector.
+passed. Try the [steady-state bundles](#project-views) and continue the
+[documentation pass](#after-the-desktop) alongside first use.
 
 ## Working rules
 
@@ -99,6 +99,21 @@ Keep display choices, measurement settings and curation separate.
 
 ### Project views
 
+**Try a steady-state comparison.** Choose one readout and ROI level.
+Use the [practice cases](../tests/desktop/README.md#compare-saved-features)
+and a saved project. Compare an amplitude with its range, explain
+occupancy beside a crossing interval and check a spectral peak against
+both reference intervals. Can a reader follow the same ROI from a
+point or an unavailable value to its trace and back across conditions?
+Stop with one comparison worth presenting and its contributing observations.
+
+**Choose the next analysis.** If repeat exposures are the difficulty,
+try one explicit pair of windows. For two quantities on each observation,
+try a [relationship plot](design/feature-scope.md#which-observations-would-a-figure-show)
+that keeps one-sided measurements visible. Before a mixed-effects view,
+recover a [single contrast](design/workflow.md#cohort-results-and-models)
+from the export with its units, contributing keys, omitted rows and reasons.
+
 **Prepare the exercise.** Give a reader the wheel, matching guides, a
 fresh [practice project](../docs/compare-windows.md) and the comparison
 script from the same checkout. The wheel includes **Open example…**.
@@ -140,7 +155,6 @@ tied to observed difficulty.
 | --- | --- | --- |
 | Documentation pass | Guides and the glossary for the rebuilt desktop and the final names, with every synonym. A measurement reference with idealized diagrams of a peak cycle and a plateau cycle, drawn by OscarKit from manufactured waveforms so each label matches the code. The diagrams show where each near-duplicate plateau pair differs: `cycle_up_to_up` against `up_to_up`, and state width against `up_to_down_s`. A settings reference and the column dictionary generated from the catalogs. | The starter walkthrough works from an installed wheel |
 | Collaborator handoff and lab session | The user chooses when to hand the study to its collaborator, once the desktop works at the prototype's level. Ask the [lab questions](design/decisions.md#lab-session) in the first session. | The findings have changed or confirmed labels, packaging and priorities |
-| Further feature inspection | If pulse size is the priority, try [one additional value](design/feature-scope.md#how-to-group-features) beside timing. Use the one-cycle example to show an amplitude with no crossing interval. | Check independent counts, units, the trace and export. Choose further [plots or model results](design/decisions.md#questions-with-a-later-trigger) for a named question. The user decides what joins the desktop before 1.0. |
 | Release 1.0 | The changelog, settled citation and credit, and installed distributions tested on the supported platforms | The release is tagged |
 
 The user can push the [development code](project.md#sharing-and-reuse)

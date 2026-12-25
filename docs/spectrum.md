@@ -5,6 +5,9 @@ strongest spectral component at 8 seconds. Sharp or double-peaked pulses
 put power at multiples of the repetition frequency. Check the original
 trace alongside the spectrum before assigning a period.
 
+For a saved project, open **Features → Values**. Under **Bundle**, choose **Spectrum and timing**.
+[Compare the peak with both detectors](peaks.md#compare-the-spectrum-with-the-detectors) and choose **Show trace** to inspect one observation.
+
 ## Check the selected window
 
 1. Select a window and an ROI in the explorer. Choose **Spectrum** on the toolbar

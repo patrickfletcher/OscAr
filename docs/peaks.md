@@ -436,7 +436,7 @@ Cancel the preview, undo the edits or save the changes to see results again.
 
 1. Open **Features**. Choose a **Readout**.
    If your project has child ROIs, choose which level to inspect.
-2. In **Values**, use **Columns** to choose the features to show.
+2. In **Values**, choose a [**Bundle**](#choose-a-bundle). Adjust it with **Columns**.
    Each row represents one recording, window and ROI for the selected readout.
    Select a column name to sort. Missing values stay at the bottom.
 3. Select a value. **Inspect** names the feature explained below the table.
@@ -457,6 +457,39 @@ Each column keeps its own scale when you filter rows.
 In **Window order**, all ROIs use the same scale for the selected feature.
 The horizontal spacing represents window order. The time between windows can vary.
 Lines break at missing values, exclusions and windows outside the selected count.
+
+### Choose a bundle
+
+Start with windows you trimmed to represent sustained activity.
+A bundle changes the columns you see. Each feature keeps its own available count.
+**Overview** opens with raw mean, spread and both mean crossing intervals.
+
+| Question | Bundle | What to compare |
+| --- | --- | --- |
+| Did the level shift or did the pulses grow? | **Level and variation** | Compare [raw mean and median](#compare-level-and-variation) with corrected spread, signal range and mean peak amplitude. |
+| Did cycles slow down or spend more time high? | **Cycles and plateaus** | Compare [both crossing intervals](#check-crossing-intervals-across-recordings), trough-to-trough time, peak amplitude and [high-state occupancy](#compare-time-in-the-high-state). |
+| Does the strongest spectral component follow the detected cycles? | **Spectrum and timing** | Compare [total power and spectral period](#compare-the-spectrum-with-the-detectors) with both detectors on the reference segment. |
+
+Choose **Columns** to combine features. Choosing a hidden feature in **Inspect** adds it to the table.
+**Custom** means the columns differ from the starting sets.
+Choosing another bundle replaces those columns. It keeps the current rows, settings and [full export](#read-the-tables).
+
+### Compare observations by condition
+
+1. Choose **By condition** and a feature in **Inspect**.
+   Each dot represents one ROI in one window. Read its value horizontally.
+   Vertical spacing separates nearby dots. All conditions use the same scale.
+2. Select a dot. Choose an observation if several dots overlap.
+   The solid gold dot marks your selection. Gold rings follow the same ROI in that recording.
+   Use **Observation** to select any row with the keyboard.
+3. Check the available count for the rows shown. The count below it gives distinct ROIs with a value.
+   If you chose a [biological unit](#check-which-ids-contribute), it counts distinct known IDs instead.
+4. Under **Without a value**, choose a count and an observation to read its reason.
+   Choose **Show trace** to inspect the samples. Choose **All rows** to clear a count filter.
+
+Repeated visits to one condition share a row. For example, A → B → A can give two dots in A for one ROI.
+These dots can share a donor. Use **Window order** to check [which visit supplied a value](compare-windows.md).
+**Show counts** always opens the full readout and ROI level in **Diagnostics**.
 
 ### Follow a count
 
@@ -482,25 +515,30 @@ Filtering these views leaves the [project export](#read-the-tables) complete.
 
 ### Compare level and variation
 
-In **Values**, show **Raw mean** and **Spread** side by side.
+In **Values**, choose **Level and variation**.
 Check the units in each heading. The unit `1` denotes a dimensionless value, such as fractional change.
 
 | Value | Samples used |
 | --- | --- |
-| **Raw mean** | Observed samples are finite raw samples outside exclusions. Each sample has equal weight. |
+| **Raw mean** and **Raw median** | Both use finite raw samples outside exclusions. Each sample has equal weight. |
 | **Spread** | Usable samples include corrected values across all segments before segment selection or detector smoothing. Spread is the 95th percentile minus the 5th percentile. |
+| **Signal range** | Maximum minus minimum (P100 − P0) of those same corrected samples. One unusual sample can change the range. |
+| **Peak amplitude** | Each complete peak cycle contributes its maximum minus the mean of its bounding troughs. The column gives the mean over those cycles. |
 
 For example, a raw trace of zeros has a mean of zero.
 A fitted baseline of zero prevents fractional correction. The spread is then unavailable.
 Select each value to check its support.
 
-A brief pulse can leave both percentiles equal. If spread is zero, check **Signal range** below the table.
+A brief pulse can leave both percentiles equal. If spread is zero, check **Signal range**.
 A positive range means the corrected signal varied. Open the trace to see when.
 
 ### Check crossing intervals across recordings
 
 Select **Peak interval** or **Plateau interval** in **Values**.
 Both columns give mean crossing intervals in seconds when the detector measured at least one interval.
+The peak detector times crossings on successive cycles. **Peak interval** does not measure time between maxima.
+**Trough to trough** averages the times between the two bounding minima of each complete peak cycle.
+One complete cycle can supply this duration and amplitude. A crossing interval needs two adjacent cycles.
 The details show complete cycles, intervals, longest run, sample counts, observed duration, baseline status and reference spectrum status.
 A successful spectrum calculation alone says nothing about the number of crossing intervals.
 
@@ -509,6 +547,43 @@ In **Diagnostics**, **Meet minimum** counts available means whose longest run re
 For example, one interval of 120 s gives a mean of 120 s.
 It falls below the default minimum of two consecutive intervals.
 The value remains in the table and export. The minimum alone cannot establish an oscillation.
+
+### Compare time in the high state
+
+Select **High-state occupancy**. The plateau detector divides time high by known high plus low time.
+A value of 0.6 means the signal spent 60% of known time high.
+Check the known and unknown durations. The bounds assign all unknown time first to low and then to high.
+Without known time, occupancy is unavailable.
+
+To give each complete plateau cycle equal weight, add **Plateau · mean up-to-down fraction** under **Columns**.
+**Cycle fraction** averages the fraction between the two crossings in each cycle.
+Occupancy can include time from incomplete cycles at a window edge. Inspect the [plateau states](#inspect-plateau-states) when the two values differ.
+
+### Compare the spectrum with the detectors
+
+**Total power** integrates the reference spectrum in squared corrected units.
+Check the grid duration, window coverage and detrending below the table.
+The Hann taper gives samples near the ends less weight. A flat trace can have zero power and no spectral peak.
+
+**Spectral period** gives the reciprocal of the adaptive peak frequency in seconds.
+**Edge** flags a peak near a search limit. Check the actual search limits and resolution.
+Even a single pulse can give a spectral peak. Open [**Spectrum**](spectrum.md#check-the-selected-window) on the trace before interpreting it.
+
+**Ref. peak interval** and **Ref. plateau interval** use crossings on the same reference segment as the spectrum.
+For example, a 20 s crossing interval and a 10 s spectral period give a match at twice the crossing frequency.
+Grid resolution uses the time span of the regular grid. The [resolution cells](glossary.md#spectrum) for agreement use the native span.
+These spans can differ when the final sample falls between grid points.
+
+| Mark after the interval | Meaning |
+| --- | --- |
+| **H1**, **H2**, … | The closest tested harmonic falls within the tolerance. H1 is the crossing frequency. H2 is twice that frequency. |
+| **No match** | The comparison ran. Every tested harmonic fell outside the tolerance. |
+| Interval alone | The detector supplied timing. The spectral comparison was unavailable. |
+
+Counts, sorting and plots use the interval in seconds. A missing match leaves the interval available.
+Hover over **Inspect** to find the interval column. The export records matches in
+`peak_agreement_matched_harmonic` and `plateau_agreement_matched_harmonic`.
+Check each detector's `agreement_status` and `agreement_agrees` columns to interpret a blank match.
 
 ### Check which IDs contribute
 

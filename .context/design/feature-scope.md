@@ -58,22 +58,23 @@ Fractional change can fail at every sample while the raw mean is zero.
 | How much time was high? | High-state occupancy | Known and unknown time, bounds and plateau thresholds. Censored states can supply known time. Complete state widths and cycle fractions answer different questions. |
 | At what timescales did variation occur? | [Reference spectrum](#what-to-check-before-comparing-spectra) | Separate total power, fixed bands and the adaptive peak. Each needs different checks. |
 
-These are candidates for display. The [method contract](methods.md#availability-and-statuses)
+The [method contract](methods.md#availability-and-statuses)
 defines what can be measured. A window chosen to represent sustained activity
 can still contain drift, a transient or a break.
 
-**Try editable starting sets.** Offer a question, preview each feature's
-source and available count, then let the researcher add or remove values.
-Allow overlap. A crossing interval helps answer both a timing question
-and a detector comparison. Adding a column should leave existing values
-and their denominators intact.
+**Steady-state trial.** The [editable bundles](../../docs/peaks.md#choose-a-bundle)
+keep these distinctions visible without changing the measurement settings.
 
-| Starting set | Show together | What the combination reveals |
+| Choice | Reason | Limit to check |
 | --- | --- | --- |
-| Level and variation | Raw mean, corrected window spread and signal range | A sustained shift can change the raw mean. A brief excursion can change the range while leaving the spread at zero. |
-| Pulse size and timing | Mean peak amplitude and mean peak crossing interval. Offer high-state occupancy alongside them. | One complete cycle can supply amplitude alone. Occupancy adds a different question about time in known states. |
-| Compare detectors | Peak and plateau mean crossing intervals | Select either value to inspect its own crossing direction, intervals and run length. |
-| Window and reference | Window and reference spreads, then reference root-mean-square variation | A gap can put most of the variation outside the reference segment. Try total power alongside these only with the [spectrum checks](#what-to-check-before-comparing-spectra). |
+| Put mean peak amplitude in two bundles | It connects variation in the whole window to accepted cycles. | A single excursion can supply a large amplitude without any evidence of repetition. |
+| Start with high-state occupancy | The question concerns time high during the observation. Known time includes censored states. | For a typical complete cycle, add the mean up-to-down fraction. Check unknown time and the threshold settings. |
+| Compare troughs and crossings | One complete cycle gives a trough-to-trough time. Corresponding crossings in adjacent cycles need more support. | The peak detector's crossing interval uses slopes. Bounding troughs may be flat. A mean interval between maxima would need its own definition and checks. |
+| Attach harmonic matches to reference intervals | Timing pooled across segments can disagree with timing on the segment used for the spectrum. A failed comparison still leaves the interval. | Check the actual search limits, coverage and edge flag. Agreement with spectrum-guided detection uses shared evidence. |
+
+Leave reference spread, root-mean-square variation and fixed bands in the
+export until the task needs them. A gap can put most variation outside
+the reference segment. Check that case before choosing a band summary.
 
 In a manufactured sequence of 240 samples at 1 s intervals, switch between
 1 and 3 arbitrary units (a.u.) every cycle of 20 s. Use five high samples
@@ -91,10 +92,10 @@ difference. Following one ROI across windows makes it visible.
 | **One Features view with optional plots** | Sort a few value columns. Compare the same observations visually. Follow a point or a cell to its trace. | A plot can hide rows. Show the counts and retain the table as a way to find every observation. |
 
 The [desktop trial](desktop.md#choosing-features-and-diagnostics) separates
-**which features are visible** from **which value to explain**. It offers
-a compact table and one feature in window order. Try the latter for
-repeated exposures. If it takes too much switching to compare changes in
-two features, try one ROI with a plot for each feature.
+**which features are visible** from **which value to explain**.
+Use [By condition](../../docs/peaks.md#compare-observations-by-condition)
+to compare individual observations and **Window order** to recover exposure
+order. A plot per feature for one ROI could help if switching loses that order.
 
 ### Which observations would a figure show?
 
@@ -125,13 +126,11 @@ The **largest** mean amplitude belongs to R4 in B. Its one complete cycle
 supplies no interval. Two other measured observations supply neither value
 and one is excluded. A scatter plot alone loses the largest pulse.
 
-**Test before adding controls.** Can someone find that pulse from its
-zero spread and positive signal range, explain the missing interval
-and return to the same comparison? Can they tell
-which ROI supplies [each switch](#which-observations-support-a-contrast)?
-Try an amplitude column if locating brief excursions requires opening
-many rows. Add a relationship plot when it answers a question those
-views make hard.
+**Test before adding controls.** Find that pulse by amplitude. Select
+the crossing interval on the same observation and explain the missing dot.
+Can the reader tell which ROI supplies [each switch](#which-observations-support-a-contrast)?
+Try a relationship plot if the question requires comparing two features
+within observations across the cohort.
 
 ### What should a selection change?
 
@@ -180,7 +179,8 @@ a separate **mode** when a question changes what people must mark or save.
 ## What to check before comparing spectra
 
 Can a researcher tell which spectra can be compared? Try these questions on
-**Traces** before adding a project table. Start with the unsmoothed corrected
+**Traces** alongside [Spectrum and timing](../../docs/peaks.md#compare-the-spectrum-with-the-detectors).
+Start with the unsmoothed corrected
 signal on the reference segment. Check the sampling interval, duration,
 coverage, native and grid counts, adjusted times, inserted points and detrending.
 

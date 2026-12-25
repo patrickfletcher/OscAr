@@ -10,6 +10,7 @@ from threading import Event, get_ident
 from time import monotonic
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pytest
 from tests.desktop.traces import (
     create_feature_project,
@@ -17,14 +18,14 @@ from tests.desktop.traces import (
     create_segment_project,
 )
 
-from oscarkit import Draft, Project
+from oscarkit import Draft, Project, Recording
+from oscarkit.desktop.feature_sets import Feature
 from oscarkit.desktop.results_model import (
-    Detector,
     ResultRow,
-    SampleFeature,
     Scope,
     observations,
 )
+from oscarkit.settings import AgreementSettings, DetectorInputSettings, ReadoutSettings
 
 if TYPE_CHECKING:
     from oscarkit.desktop import Inspector
@@ -302,13 +303,16 @@ def test_feature_change_keeps_the_observation_and_recounts(
     assert viewer.tabs.currentWidget() is browser.features_page
     model = features.model
     assert model.rowCount() == 1
-    assert model.headers[4:8] == (
+    displayed = [
+        i for i in range(4, model.columnCount()) if not features.table.isColumnHidden(i)
+    ]
+    assert tuple(model.headers[i] for i in displayed) == (
         "Raw mean (counts)",
         "Spread (1)",
         "Peak interval (s)",
         "Plateau interval (s)",
     )
-    assert [model.index(0, j).data() for j in range(4, 8)] == ["0", "—", "—", "—"]
+    assert [model.index(0, j).data() for j in displayed] == ["0", "—", "—", "—"]
     assert "240 observed" in features.detail.toPlainText()
     assert "0 of 0 usable samples" in features.detail.toPlainText()
     assert "divisor is zero" in features.detail.toPlainText()
@@ -346,7 +350,7 @@ def test_feature_change_keeps_the_observation_and_recounts(
     )
     features.table.selectRow(index)
     choice.setCurrentIndex(choice.findData("spread_p95_p5"))
-    assert model.index(index, 5).data() == "0"
+    assert model.index(index, model.column(Feature.SPREAD)).data() == "0"
     assert "Spread · Available" in features.detail.toPlainText()
     assert "Signal range (1) · 1.34454" in features.detail.toPlainText()
     choice.setCurrentIndex(choice.findData("peak_crossing_to_crossing_mean_s"))
@@ -402,7 +406,7 @@ def test_count_to_trace_and_back(viewer: Inspector, tmp_path: Path) -> None:
     assert viewer.tabs.currentWidget() is browser.features_page
     assert features.model.rowCount() == 1
     assert (
-        features.model.index(0, features.model.column(Detector.PLATEAU)).data()
+        features.model.index(0, features.model.column(Feature.PLATEAU_INTERVAL)).data()
         == "120 *"
     )
     assert "Intervals · 1" in features.detail.toPlainText()
@@ -577,12 +581,24 @@ def test_sort_plot_and_inspect_the_same_observation(
     wait_until(lambda: not browser.worker.busy)
     f = browser.features
     header = f.table.horizontalHeader()
-    level = f.model.column(SampleFeature.RAW_MEAN)
+    level = f.model.column(Feature.RAW_MEAN)
+    # R3 in B is excluded. The zero divisor removes corrected values,
+    # the flat trace has power but no peak, and the pulse has one cycle.
     assert f.model.counts == {
-        SampleFeature.RAW_MEAN: 11,
-        SampleFeature.SPREAD: 10,
-        Detector.PEAK: 8,
-        Detector.PLATEAU: 8,
+        Feature.RAW_MEAN: 11,
+        Feature.RAW_MEDIAN: 11,
+        Feature.SPREAD: 10,
+        Feature.RANGE: 10,
+        Feature.PEAK_INTERVAL: 8,
+        Feature.PLATEAU_INTERVAL: 8,
+        Feature.AMPLITUDE: 9,
+        Feature.TROUGH: 9,
+        Feature.OCCUPANCY: 9,
+        Feature.FRACTION: 9,
+        Feature.POWER: 10,
+        Feature.PERIOD: 9,
+        Feature.REFERENCE_PEAK: 8,
+        Feature.REFERENCE_PLATEAU: 8,
     }
     # The zero mean and the interrupted window are the two extremes.
     # Sorting must put the excluded observation last in either direction.
@@ -601,8 +617,8 @@ def test_sort_plot_and_inspect_the_same_observation(
         assert f.sort.sortOrder() == direction
         assert f.sort.index(0, level).data() == first
         assert f.sort.index(11, level).data() == "Excluded"
-    f.choices[Detector.PLATEAU].trigger()
-    assert f.table.isColumnHidden(f.model.column(Detector.PLATEAU))
+    f.choices[Feature.PLATEAU_INTERVAL].trigger()
+    assert f.table.isColumnHidden(f.model.column(Feature.PLATEAU_INTERVAL))
     f.views.setCurrentIndex(1)
     grid = f.grid
     assert (grid.rowCount(), grid.columnCount()) == (4, 3)
@@ -629,7 +645,7 @@ def test_sort_plot_and_inspect_the_same_observation(
     assert f.sort.sortColumn() == level
     assert f.current() == f.model.rows[7]
     # The availability line opens the whole spread denominator.
-    spread = f.model.column(SampleFeature.SPREAD)
+    spread = f.model.column(Feature.SPREAD)
     x = header.sectionViewportPosition(spread) + header.sectionSize(spread) // 2
     QTest.mouseClick(
         header.viewport(),
@@ -652,6 +668,170 @@ def test_sort_plot_and_inspect_the_same_observation(
     f.all_rows.click()
     assert grid.height_fraction(0, 1) is not None
     assert not browser.worker.busy
+
+
+def test_bundles_and_condition_points_keep_the_observation(
+    viewer: Inspector, tmp_path: Path
+) -> None:
+    from PySide6 import QtWidgets as W
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    assert viewer.open_project(create_feature_project(tmp_path / "bundles").path)
+    browser = viewer.results
+    f = browser.features
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    wait_until(lambda: not browser.worker.busy)
+    original = f.model.rows
+    # The two bounding minima make the B pulse largest in amplitude despite
+    # its zero spread. No other pulse in this window can supply an interval.
+    pulse = original[7]
+    assert (pulse.key.window_id, pulse.key.roi_id) == ("W2", "R4")
+    f.bundle.setCurrentText("Level and variation")
+    assert {k for k, a in f.choices.items() if a.isChecked()} == {
+        Feature.RAW_MEAN,
+        Feature.RAW_MEDIAN,
+        Feature.SPREAD,
+        Feature.RANGE,
+        Feature.AMPLITUDE,
+    }
+    amplitude = f.model.column(Feature.AMPLITUDE)
+    f.table.sortByColumn(amplitude, Qt.SortOrder.DescendingOrder)
+    f.table.setCurrentIndex(f.sort.index(0, amplitude))
+    assert f.current() is pulse
+    f.views.setCurrentIndex(2)
+    W.QApplication.processEvents()
+    plot = f.conditions
+    first = plot.table.item(0, 0)
+    assert first is not None
+    assert "6/8 available" in first.text()
+    assert "ROIs · 4" in first.text()
+    a, b = plot.strips
+    # Both A visits stay separate. Equal amplitudes in B share an x
+    # coordinate, but the two observations remain selectable.
+    assert len(a.points) == 6
+    left, middle, right = b.points
+    assert left[0].x() == pytest.approx(middle[0].x())
+    assert left[0].y() != middle[0].y()
+    assert right[0].x() > middle[0].x()
+    assert right[1] is pulse
+    for point, row in b.points:
+        QTest.mouseClick(
+            b,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            point.toPoint(),
+        )
+        assert f.current() is row
+    browser.feature.setCurrentIndex(
+        browser.feature.findData(Feature.PEAK_INTERVAL.column)
+    )
+    assert f.current() is pulse
+    assert "need two adjacent cycles" in f.detail.toPlainText()
+    second = plot.table.item(1, 0)
+    assert second is not None
+    assert "2/4 available" in second.text()
+    buttons = plot.table.cellWidget(1, 2).findChildren(W.QPushButton)
+    assert [button.text() for button in buttons] == ["Unavailable · 1", "Excluded · 1"]
+    # The excluded ROI has no coordinate. Select it explicitly and return
+    # to the missing interval through the other menu.
+    buttons[1].menu().actions()[0].trigger()
+    assert f.current() is original[6]
+    assert "Movement" in f.detail.toPlainText()
+    buttons[0].menu().actions()[0].trigger()
+    f.show_trace.click()
+    assert viewer.result
+    assert viewer.result.observation.key == pulse.key
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    f.views.setCurrentIndex(0)
+    assert f.current() is pulse
+    assert f.bundle.currentIndex() == -1  # Inspect added a custom column.
+    f.bundle.setCurrentText("Spectrum and timing")
+    assert f.sort.sortColumn() == -1
+    assert f.current() is pulse
+    assert "Near edge" in f.detail.toPlainText()
+    assert "H1" in f.model.index(0, f.model.column(Feature.REFERENCE_PEAK)).data()
+    assert "Edge" in f.model.index(7, f.model.column(Feature.PERIOD)).data()
+    assert browser.diagnostics.table.columnCount() == 7
+    # A bundle change within a count keeps exactly the source rows.
+    browser.counts.click()
+    browser.diagnostics.table.cellClicked.emit(0, 5)
+    selected = f.model.rows
+    f.bundle.setCurrentText("Cycles and plateaus")
+    assert f.model.rows is selected
+    assert len(selected) == 6
+    assert "Spectral period" in f.caption.text()
+    assert "Occupancy bounds" in f.detail.toPlainText()
+    f.choices[Feature.FRACTION].trigger()
+    assert f.bundle.currentIndex() == -1
+    f.views.setCurrentIndex(2)
+    assert plot.rows is selected
+    f.all_rows.click()
+    assert plot.rows is original
+    assert viewer.width() == 960
+    assert not browser.worker.busy
+    assert viewer.model
+    assert not viewer.model.draft.dirty
+
+
+def test_spectral_labels_distinguish_match_no_match_and_no_test(
+    viewer: Inspector, tmp_path: Path
+) -> None:
+    # The spectrum guide's example has a 16 s pattern with a stronger
+    # 8 s component. Filtering the detectors between these frequencies
+    # leaves the spectral period at 8 s and the crossing interval near 16 s.
+    from oscarkit.desktop.feature_table import value_text
+
+    t = np.arange(256) * 0.5
+    y = 2 * np.sin(2 * np.pi * t / 16) + 3 * np.cos(2 * np.pi * t / 8)
+    recording = Recording.from_arrays(
+        t,
+        {"ratio": {"R1": y}},
+        recording_id="double",
+        units={"ratio": "ratio"},
+        sampling_interval_s=0.5,
+    )
+    browser = viewer.results
+    f = browser.features
+
+    def read(name: str, signal: Recording, settings: ReadoutSettings) -> ResultRow:
+        project = Project.create(tmp_path / name, Draft.start(signal, settings))
+        assert viewer.open_project(project.path)
+        viewer.tabs.setCurrentWidget(browser.features_page)
+        wait_until(lambda: not browser.worker.busy)
+        f.bundle.setCurrentText("Spectrum and timing")
+        row = f.current()
+        assert row
+        return row
+
+    settings = ReadoutSettings(
+        detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.08)
+    )
+    matched = read("both", recording, settings)
+    assert matched.value(Feature.PERIOD) == 8
+    assert matched.value(Feature.POWER) == pytest.approx((2**2 + 3**2) / 2)
+    assert f.model.headers[f.model.column(Feature.POWER)] == "Total power (ratio²)"
+    assert "Fixed cutoff" in f.detail.toPlainText()
+    assert "127.5 s native span" in f.detail.toPlainText()
+    unmatched = read(
+        "one", recording, replace(settings, agreement=AgreementSettings(harmonics=(1,)))
+    )
+    for interval in (Feature.REFERENCE_PEAK, Feature.REFERENCE_PLATEAU):
+        assert value_text(matched, interval).endswith("H2")
+        assert value_text(unmatched, interval).endswith("No match")
+        assert matched.value(interval) == unmatched.value(interval)
+
+    # Nine points give 2 s crossing intervals and no spectrum to guide a filter.
+    short = Recording.from_arrays(
+        list(range(9)), {"ratio": {"R1": [2, 3] * 4 + [2]}}, recording_id="short"
+    )
+    row = read(
+        "short",
+        short,
+        ReadoutSettings(detector_input=DetectorInputSettings(spectrum_guided=True)),
+    )
+    assert value_text(row, Feature.REFERENCE_PEAK) == "2"
+    assert "No smoothing applied" in f.detail.toPlainText()
 
 
 def test_preview_undo_save_and_reopen(viewer: Inspector, tmp_path: Path) -> None:

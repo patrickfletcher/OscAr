@@ -13,6 +13,8 @@ request.
   ratio-only `.xlsx`, or a CSV. [Open a recording](docs/import.md)
 - **Working with several recordings?** Check conditions and biological
   units together. [Check a cohort](docs/import.md#check-a-cohort)
+- **Comparing steady-state windows?** Choose related measurements and follow
+  individual values [by condition](docs/peaks.md#compare-observations-by-condition).
 - **Comparing repeated conditions?** Find which ROIs have values at each
   switch. [Compare windows in the inspector and Python](docs/compare-windows.md)
 - **Interpreting a result?** Find out how a peak is confirmed, what each

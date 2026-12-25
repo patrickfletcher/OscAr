@@ -14,21 +14,16 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QPainter
 
 from .cohort import condition_label
+from .feature_sets import REFERENCE_INTERVALS, Feature, Heading
 from .inclusion import exclusion_text
-from .results_model import Detector, Feature, Outcome, ResultRow, Rows, SampleFeature
+from .results_model import Outcome, ResultRow, Rows
 
 type Index = QModelIndex | QPersistentModelIndex
 DISPLAY = Qt.ItemDataRole.DisplayRole
 _SORT = Qt.ItemDataRole.UserRole
 _ROOT = QModelIndex()
 
-LABELS: dict[Feature, str] = {
-    SampleFeature.RAW_MEAN: "Raw mean",
-    SampleFeature.SPREAD: "Spread",
-    Detector.PEAK: "Peak interval",
-    Detector.PLATEAU: "Plateau interval",
-}
-FEATURES = tuple(LABELS)
+FEATURES = tuple(Feature)
 
 
 def explanation(row: ResultRow, feature: Feature) -> str:
@@ -37,21 +32,11 @@ def explanation(row: ResultRow, feature: Feature) -> str:
         return exclusion_text(row.scopes)
     if row.measurement is None:
         return f"{Outcome.FAILED} · {row.failure}"
-    if isinstance(feature, SampleFeature):
-        samples = row.measurement.samples
-        status = (
-            samples.raw_status
-            if feature is SampleFeature.RAW_MEAN
-            else samples.corrected_status
-        )
-        if row.value(feature) is None:
-            return f"{Outcome.UNAVAILABLE} · {status.description}"
-        return Outcome.AVAILABLE
+    value, reason = row.measurement.reading(feature)
+    if value is None:
+        return f"{Outcome.UNAVAILABLE} · {reason}"
     interval = row.interval(feature)
-    assert interval is not None
-    if interval.mean_s is None:
-        return f"{Outcome.UNAVAILABLE} · {interval.reason}"
-    if interval.enough is None:
+    if interval is None or interval.enough is None:
         return Outcome.AVAILABLE
     return "Meets minimum" if interval.enough else "Below minimum"
 
@@ -62,7 +47,19 @@ def value_text(row: ResultRow, feature: Feature) -> str:
     if value is None:
         outcome = row.outcome(feature)
         return "—" if outcome == Outcome.UNAVAILABLE else outcome.value
-    interval = row.interval(feature) if isinstance(feature, Detector) else None
+    if row.measurement and feature in REFERENCE_INTERVALS:
+        agreement = row.measurement.reference.agreement(feature)
+        if agreement.matched_harmonic is not None:
+            return f"{value:.6g} · H{agreement.matched_harmonic}"
+        if agreement.agrees is False:
+            return f"{value:.6g} · No match"
+    if (
+        row.measurement
+        and feature is Feature.PERIOD
+        and row.measurement.reference.peak.near_edge
+    ):
+        return f"{value:.6g} · Edge"
+    interval = row.interval(feature)
     mark = " *" if interval and interval.enough is False else ""
     return f"{value:.6g}{mark}"
 
@@ -75,14 +72,14 @@ class FeatureTable(QAbstractTableModel):
         self.rows: Rows = ()
         self.field: str | None = None
         self.headers: tuple[str, ...] = ()
-        self.definitions: dict[Feature, str] = {}
+        self.definitions: dict[Feature, Heading] = {}
         self.counts: dict[Feature, int] = {}
         self.limits: dict[Feature, tuple[float, float] | None] = {}
         self.planned = 0
         self._windows: dict[tuple[str, str], int] = {}
 
     def display(
-        self, rows: Rows, field: str | None, definitions: dict[Feature, str]
+        self, rows: Rows, field: str | None, definitions: dict[Feature, Heading]
     ) -> None:
         """Resolve units and window positions before applying any row filter."""
         self.beginResetModel()
@@ -100,23 +97,13 @@ class FeatureTable(QAbstractTableModel):
             self._windows.setdefault(
                 (key.recording_id, key.window_id), len(self._windows)
             )
-        m = next((r.measurement for r in rows if r.measurement), None)
-        units: dict[Feature, str] = {
-            SampleFeature.RAW_MEAN: m.raw_unit if m else "",
-            SampleFeature.SPREAD: m.unit if m else "",
-            Detector.PEAK: "s",
-            Detector.PLATEAU: "s",
-        }
         self.headers = (
             "Recording",
             "Window",
             "Condition",
             "ROI",
             *((f"ID · {field}",) if field else ()),
-            *(
-                label + (f" ({units[f]})" if units[f] else "")
-                for f, label in LABELS.items()
-            ),
+            *(definitions[f].name if definitions else f.label for f in FEATURES),
         )
         self.endResetModel()
 
@@ -125,6 +112,16 @@ class FeatureTable(QAbstractTableModel):
         self.beginResetModel()
         self.rows = rows
         self.endResetModel()
+
+    def plot_limits(self, feature: Feature) -> tuple[float, float] | None:
+        """Avoid magnifying roundoff into a full-scale change in either plot."""
+        limits = self.limits[feature]
+        if limits is not None:
+            low, high = limits
+            if low != high and f"{low:.6g}" == f"{high:.6g}":
+                margin = abs(low) * 1e-3
+                return low - margin, high + margin
+        return limits
 
     def column(self, feature: Feature) -> int:
         """Locate a value column even with a biological unit selected."""
@@ -160,7 +157,7 @@ class FeatureTable(QAbstractTableModel):
         if role == Qt.ItemDataRole.ToolTipRole:
             if feature is not None:
                 return (
-                    f"{self.definitions[feature]}\n"
+                    f"{self.definitions[feature].tooltip}\n"
                     "Select the name to sort or the count to open Diagnostics. "
                     "Counts use all planned observations."
                 )

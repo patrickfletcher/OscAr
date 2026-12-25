@@ -27,6 +27,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Protocol | In [Cohort](import.md#check-a-cohort), the sequence of window conditions in time order. It includes repeats, unlabelled windows and excluded windows. | |
 | Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. | |
 | Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation. | |
+| Bundle | A [starting set of columns](peaks.md#choose-a-bundle) in **Values**. The columns share a question. Each has its own availability count. | |
 | Cohort | The recordings you inspect together. The [Cohort tab](import.md#check-a-cohort) shows their windows, conditions and ROI counts. | |
 | Recording metadata | A set of named fields for each recording, such as donor ID, treatment group and batch. Each field has its own [column](import.md#enter-recording-metadata). | |
 | Biological unit | A biological source of interest, such as one donor or one culture. Its ID can link several recordings. | |
@@ -123,6 +124,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Coefficient of variation (CV) | The SD of a measure divided by its mean. | Regularity |
 | Enough adjacent intervals | A support flag that is true when the longest run of adjacent intervals reaches the minimum, two by default. It counts intervals and does not test for an oscillation: white noise can set it. Its column ends in `timing_enough_adjacent_intervals`. | Period support; supported cadence |
 | Raw mean | The arithmetic mean of the finite raw samples outside exclusions in a window, in the readout's units. | |
+| Raw median | The median of those same raw samples, in the readout's units. | |
 | Spread | The difference between two percentiles of the corrected signal. The inspector shows the 95th minus the 5th percentile across the window (`spread_p95_p5`). It includes noise. | Size |
 | Signal range | The corrected signal's maximum minus its minimum. | |
 | Root-mean-square (RMS) variation | The root mean square of the corrected signal about its mean, on the reference segment. | |
@@ -134,6 +136,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Term | Meaning | Other names |
 | --- | --- | --- |
 | Power spectrum | The power spectral density (PSD) of the reference segment's corrected signal, before any detector smoothing. OscarKit computes a periodogram with a Hann taper, in squared signal units per hertz. | |
+| Total power | Power integrated over the entire reference spectrum, in squared corrected units. The taper gives more weight to the middle of the segment. | |
 | Taper | A weighting applied to the samples before the spectrum is computed. | Window, in signal-processing texts |
 | Detrending | Removal of the mean or a least-squares line from the reference segment before its spectrum is computed. It is separate from the baseline. | |
 | Frequency resolution | The reciprocal of the spectrum's support duration, in hertz. Zero padding draws the curve more finely but adds no resolution. | |
@@ -145,7 +148,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Adaptive peak | The spectral peak in the search range. The search range is the target range, narrowed so that the segment holds the minimum number of cycles and each cycle holds at least five samples. | Dominant frequency |
 | Relative primary power | Power in the primary band divided by power from the primary band's lower edge to the target range's upper edge. | |
 | Harmonic | A whole-number multiple of a frequency. Sharp or double pulses put power at harmonics of their repetition frequency. | |
-| Event–spectrum agreement | Whether a harmonic of a detector's crossing frequency lies within half a resolution cell of the adaptive peak. It describes the two results and never removes a value. | |
+| Event–spectrum agreement | Whether a tested harmonic of the reference crossing frequency falls within the configured tolerance of the adaptive peak. The default tolerance is half a resolution cell. [H1 and H2](peaks.md#compare-the-spectrum-with-the-detectors) indicate matches at the crossing frequency and twice that frequency. | |
 
 ## Availability
 

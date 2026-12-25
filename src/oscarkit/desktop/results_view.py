@@ -4,28 +4,67 @@ from PySide6 import QtWidgets as W
 from PySide6.QtCore import QObject, QSignalBlocker, Qt, Signal
 
 from oscarkit import Draft, column_catalog
+from oscarkit.settings import ReadoutSettings
 
 from .diagnostics_view import DiagnosticsView
-from .feature_table import LABELS
+from .feature_sets import (
+    CROSSINGS,
+    INSPECT,
+    RAW,
+    REFERENCE_INTERVALS,
+    SAMPLES,
+    SPECTRUM,
+    Feature,
+    Heading,
+)
 from .feature_view import FeatureView
 from .preferences import readout_names
 from .results_jobs import SavedResults
-from .results_model import Detector, Feature, Rows, SampleFeature, Scope
+from .results_model import Rows, Scope
 
-_FEATURES: tuple[tuple[Feature, str, str], ...] = (
-    (
-        Detector.PEAK,
-        "Peak · mean crossing interval",
-        "peak_crossing_to_crossing_mean_s",
-    ),
-    (
-        Detector.PLATEAU,
-        "Plateau · mean crossing interval",
-        "plateau_crossing_to_crossing_mean_s",
-    ),
-    (SampleFeature.RAW_MEAN, "Raw mean", SampleFeature.RAW_MEAN.value),
-    (SampleFeature.SPREAD, "Corrected spread · P95 - P5", SampleFeature.SPREAD.value),
-)
+
+def _headings(settings: ReadoutSettings, rows: Rows) -> dict[Feature, Heading]:
+    catalog = column_catalog((settings,), (), project=True, spectra=False)
+    fields = {c.name: c for c in catalog["features"]}
+    m = next((r.measurement for r in rows if r.measurement), None)
+    units = {
+        "raw_unit": m.raw_unit if m else "",
+        "unit": m.unit if m else "",
+        "unit^2": ("1" if m.unit == "1" else f"{m.unit}²") if m else "",
+    }
+    result = {}
+    for feature in Feature:
+        column = fields[feature.column]
+        unit = units.get(column.unit, column.unit)
+        tip = f"{feature.title}\n{column.name}\n{column.definition}"
+        if feature in REFERENCE_INTERVALS:
+            tip += (
+                "\nH1 matches the crossing frequency, H2 twice that frequency. "
+                "Counts and plots use the interval in seconds."
+            )
+        result[feature] = Heading(feature, unit, tip)
+    return result
+
+
+def _support(feature: Feature, minimum: int) -> str:
+    if feature in CROSSINGS:
+        intervals = "interval" if minimum == 1 else "intervals"
+        return f"Minimum {minimum} consecutive {intervals}"
+    if feature in RAW:
+        return "All observed samples in the window"
+    if feature in SAMPLES:
+        return "All usable samples before segment selection"
+    if feature in REFERENCE_INTERVALS:
+        return (
+            "Reference crossing intervals · includes intervals without a harmonic match"
+        )
+    if feature in SPECTRUM:
+        return "Reference segment before detector smoothing"
+    if feature is Feature.OCCUPANCY:
+        return "Time high divided by known high and low time"
+    if feature is Feature.FRACTION:
+        return "Mean up-to-down fraction of complete plateau cycles"
+    return "Complete peak cycles"
 
 
 class ResultsBrowser(QObject):
@@ -68,8 +107,8 @@ class ResultsBrowser(QObject):
         self.readout = W.QComboBox()
         self.feature = W.QComboBox()
         self.feature_label = W.QLabel("Feature")
-        for _, title, column in _FEATURES:
-            self.feature.addItem(title, column)
+        for feature in INSPECT:
+            self.feature.addItem(feature.title, feature.column)
         self.level = W.QComboBox()
         self.level.addItems(["Top-level ROIs", "Child ROIs"])
         for label, box in (
@@ -122,7 +161,7 @@ class ResultsBrowser(QObject):
         self._field: str | None = None
         self._preview = False
         self._shown: tuple[Scope, Feature, str | None] | None = None
-        self._definitions: dict[Feature, str] = {}
+        self._definitions: dict[Feature, Heading] = {}
         self._pending: tuple[tuple[str, str, str], ...] | None = None
 
     @property
@@ -272,7 +311,7 @@ class ResultsBrowser(QObject):
             )
             return
         self._show_review(draft)
-        feature = _FEATURES[self.feature.currentIndex()][0]
+        feature = INSPECT[self.feature.currentIndex()]
         rows = self.worker.request(draft, scope)
         if rows is None:
             self._notice("Measuring saved observations…")
@@ -289,17 +328,11 @@ class ResultsBrowser(QObject):
             if same_rows:
                 self.features.focus(feature)
             else:
-                columns = column_catalog(
-                    (settings,), draft.metadata_fields, project=True, spectra=False
-                )
-                definitions = {c.name: c.definition for c in columns["features"]}
-                self._definitions = {
-                    f: f"{name}\n{definitions[name]}" for f, _, name in _FEATURES
-                }
+                self._definitions = _headings(settings, rows)
                 self.features.display(rows, feature, self._field, self._definitions)
-        self.feature.setToolTip(self._definitions[feature])
+        self.feature.setToolTip(self._definitions[feature].tooltip)
         self.counts.setEnabled(True)
-        self.counts.setToolTip(f"Check availability and support for {LABELS[feature]}")
+        self.counts.setToolTip(f"Check availability and support for {feature.label}")
         message = (
             f"Saved revision {str(draft.base_revision)[:10]} · "
             f"{len(rows)} planned observation{'s' if len(rows) != 1 else ''}"
@@ -307,14 +340,8 @@ class ResultsBrowser(QObject):
         if self.tabs.currentWidget() is self.features_page:
             minimum = settings.support.minimum_intervals
             message += f" · — Unavailable · * Below minimum run of {minimum}"
-        elif isinstance(feature, Detector):
-            minimum = settings.support.minimum_intervals
-            intervals = "interval" if minimum == 1 else "intervals"
-            message += f" · Minimum {minimum} consecutive {intervals}"
-        elif feature is SampleFeature.RAW_MEAN:
-            message += " · All observed samples in the window"
         else:
-            message += " · All usable samples before segment selection"
+            message += " · " + _support(feature, settings.support.minimum_intervals)
         self.message.setText(message)
         self.message.setToolTip(f"Settings ID · {rows[0].settings_id}")
         self.header.setSizePolicy(
@@ -325,13 +352,11 @@ class ResultsBrowser(QObject):
 
     def _filter(self, title: str, rows: Rows) -> None:
         if self._shown is not None:
-            self.features.filter_rows(f"{LABELS[self._shown[1]]} · {title}", rows)
+            self.features.filter_rows(f"{self._shown[1].label} · {title}", rows)
             self.tabs.setCurrentWidget(self.features_page)
 
     def _focus(self, feature: Feature) -> None:
-        self.feature.setCurrentIndex(
-            next(i for i, (f, _, _) in enumerate(_FEATURES) if f == feature)
-        )
+        self.feature.setCurrentIndex(INSPECT.index(feature))
 
     def _counts(self, feature: Feature) -> None:
         self._focus(feature)

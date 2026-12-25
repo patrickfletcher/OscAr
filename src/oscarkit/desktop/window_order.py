@@ -9,8 +9,9 @@ from PySide6.QtGui import QColor, QPainter
 from oscarkit.model import ObservationKey
 
 from .cohort import condition_label
+from .feature_sets import Feature
 from .feature_table import DISPLAY, Index, explanation, value_text
-from .results_model import Detector, Feature, ResultRow, Rows
+from .results_model import ResultRow, Rows
 from .style import PlotStyle, pen
 
 _ROOT = QModelIndex()
@@ -23,7 +24,7 @@ class WindowGrid(QAbstractTableModel):
         super().__init__(parent)
         self.series: tuple[Rows, ...] = ()
         self.visible: set[ObservationKey] = set()
-        self.feature: Feature = Detector.PEAK
+        self.feature = Feature.PEAK_INTERVAL
         self.limits: tuple[float, float] | None = None
 
     def display(

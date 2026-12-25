@@ -8,10 +8,9 @@ import pytest
 from tests.desktop.traces import create_feature_project, create_segment_project
 
 from oscarkit import Draft, ExcludedTimeSpan, Project, Recording, Status
+from oscarkit.desktop.feature_sets import CROSSINGS, Feature
 from oscarkit.desktop.results_model import (
-    Detector,
     Outcome,
-    SampleFeature,
     Scope,
     by_condition,
     by_recording,
@@ -62,7 +61,10 @@ def test_short_windows_across_recordings_keep_timing_without_a_spectrum(
         assert row.measurement
         assert row.measurement.samples.spread_p95_p5 == 1
         assert row.measurement.peak.mean_s == pytest.approx(2)
-        assert row.outcome(Detector.PEAK) == Outcome.AVAILABLE
+        assert row.outcome(Feature.PEAK_INTERVAL) == Outcome.AVAILABLE
+        assert row.value(Feature.REFERENCE_PEAK) == pytest.approx(2)
+        assert row.value(Feature.POWER) is row.value(Feature.PERIOD) is None
+        assert row.measurement.reference.peak_agreement.agrees is None
     # A mask over the entire window still gives a measurement record.
     assert summary.excluded_samples.rows == (masked,)
     assert summary.support[Status.ALL_EXCLUDED].rows == (masked,)
@@ -104,7 +106,7 @@ def test_partial_baseline_loss_counts_observations_not_samples(tmp_path: Path) -
     assert summary.unfitted_samples.rows == summary.zero_denominators.rows == rows
     assert summary.zero_denominators.value == 1
     assert summary.multiple_segments.value == 0
-    assert row.outcome(SampleFeature.SPREAD) == Outcome.AVAILABLE
+    assert row.outcome(Feature.SPREAD) == Outcome.AVAILABLE
 
 
 def test_fit_failure_without_correction_leaves_the_signal(tmp_path: Path) -> None:
@@ -130,7 +132,7 @@ def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
     saved = Project.open(project.path)
     rows = tuple(observations(saved.draft, Scope(readout="intensity", children=False)))
     indexed = {(r.key.window_id, r.key.roi_id): r for r in rows}
-    level, spread = SampleFeature.RAW_MEAN, SampleFeature.SPREAD
+    level, spread = Feature.RAW_MEAN, Feature.SPREAD
     # The zero fit cannot divide the measured zeros. The other flat trace
     # has a nonzero divisor and a measured spread of zero.
     zero = indexed["W1", "R2"]
@@ -144,6 +146,9 @@ def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
     assert flat.measurement
     assert flat.measurement.samples.spread_p95_p5 == 0
     assert flat.outcome(spread) == Outcome.AVAILABLE
+    assert flat.value(Feature.POWER) == 0
+    assert flat.value(Feature.PERIOD) is None
+    assert flat.value(Feature.OCCUPANCY) is None
     # Seven excursions among 240 samples leave both percentiles at the
     # same level. The troughs enclose one cycle and the range is 5 - 1.
     pulse = indexed["W2", "R4"].measurement
@@ -152,6 +157,13 @@ def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
     assert pulse.peak.mean_s is None
     assert pulse.samples.spread_p95_p5 == 0
     assert pulse.samples.signal_range == pytest.approx(4 / (714 / 240))
+    brief = indexed["W2", "R4"]
+    assert brief.value(Feature.RANGE) == brief.value(Feature.AMPLITUDE)
+    assert brief.value(Feature.TROUGH) == 4  # minima at offsets 118 and 122
+    assert brief.value(Feature.PEAK_INTERVAL) is None
+    assert brief.value(Feature.REFERENCE_PEAK) is None
+    assert brief.value(Feature.PERIOD) is not None
+    assert pulse.reference.peak.near_edge
     # The first segment has 60 twos and 60 fours. The second
     # has 119 tens. Both enter the spread even under longest_segment.
     split = indexed["W1", "R4"].measurement
@@ -167,7 +179,7 @@ def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
     assert tuple(c.value for c in a.counts) == (8, 0, 0, 1, 7, 4)
     assert a.counts[3].rows == (zero,)
     assert tuple(c.value for c in b.counts) == (4, 1, 0, 0, 3, 3)
-    for feature, n in ((level, 9), (spread, 8), (Detector.PEAK, 4)):
+    for feature, n in ((level, 9), (spread, 8), (Feature.PEAK_INTERVAL, 4)):
         paired_rows = paired(rows, feature, None, "A", "B", minimum=False)
         assert len(paired_rows.rows) == n
         assert (zero in paired_rows.rows) == (feature == level)
@@ -201,6 +213,12 @@ def test_window_rows_match_the_fractional_export(tmp_path: Path) -> None:
     with (run / "features.csv").open(newline="", encoding="utf8") as file:
         for f in csv.DictReader(file):
             row = indexed.pop((f["window_id"], f["roi_id"]))
+            for feature in Feature:
+                raw = f[feature.column]
+                assert row.value(feature) == (float(raw) if raw else None)
+                if row.measurement is not None:
+                    _, reason = row.measurement.reading(feature)
+                    assert bool(reason) == (not raw)
             if (m := row.measurement) is None:
                 assert f["status"] == "excluded"
                 assert f["raw_mean"] == f["spread_p95_p5"] == ""
@@ -242,7 +260,7 @@ def test_available_mean_below_the_minimum(tmp_path: Path) -> None:
     assert skip.scopes == (("window_roi", "Moved"),)
     assert wash.measurement
     assert wash.measurement.plateau.mean_s == pytest.approx(120)
-    plateau = Detector.PLATEAU
+    plateau = Feature.PLATEAU_INTERVAL
     assert [
         tuple(c.value for c in g.counts) for g in by_condition(rows, plateau, None)
     ] == [
@@ -253,7 +271,10 @@ def test_available_mean_below_the_minimum(tmp_path: Path) -> None:
     assert both.value == 1
     assert both.rows == (rest, wash)
     assert paired(rows, plateau, None, "Rest", "Wash", minimum=True).value == 0
-    assert paired(rows, Detector.PEAK, None, "Rest", "Wash", minimum=False).value == 0
+    assert (
+        paired(rows, Feature.PEAK_INTERVAL, None, "Rest", "Wash", minimum=False).value
+        == 0
+    )
 
 
 def test_distinct_and_paired_ids(manufactured_project: Project) -> None:
@@ -266,7 +287,7 @@ def test_distinct_and_paired_ids(manufactured_project: Project) -> None:
     assert {r.parent for r in children} == {"R1", "R2"}
     assert not {r.key for r in children}.intersection(r.key for r in rows)
     # Only east has A and D together. Both top-level ROIs contribute.
-    peak = Detector.PEAK
+    peak = Feature.PEAK_INTERVAL
     both = paired(rows, peak, None, "A", "D", minimum=True)
     assert both.value == 2
     assert {r.key.recording_id for r in both.rows} == {"east"}
@@ -332,8 +353,7 @@ def test_saved_rows_match_inventory_and_feature_export(tmp_path: Path) -> None:
         assert measured.usable == int(feature["support_n_usable"])
         assert measured.excluded == int(feature["support_n_excluded"])
         assert measured.observed_s == float(feature["support_observed_duration_s"])
-        for detector in Detector:
-            prefix = detector.value.lower()
+        for detector, prefix in zip(CROSSINGS, ("peak", "plateau"), strict=True):
             item = row.interval(detector)
             assert item is not None
             expected = feature[f"{prefix}_crossing_to_crossing_mean_s"]
@@ -358,7 +378,7 @@ def test_failed_measurements_are_separate_from_unavailable_values(
     project.save(project.draft.exclude("W2", "R1", "Moved"))
     monkeypatch.setattr("oscarkit.session.analyze", fail)
     rows = tuple(observations(project.draft, _RATIO))
-    assert [r.outcome(Detector.PEAK) for r in rows] == [
+    assert [r.outcome(Feature.PEAK_INTERVAL) for r in rows] == [
         Outcome.FAILED,
         Outcome.FAILED,
         Outcome.EXCLUDED,
@@ -382,10 +402,10 @@ def test_missing_channel_can_still_have_an_exclusion(tmp_path: Path) -> None:
     project = Project.create(tmp_path / "project", Draft.start(recording))
     scope = Scope(readout="b", children=False)
     missing, measured = observations(project.draft, scope)
-    assert missing.outcome(Detector.PEAK) == Outcome.FAILED
+    assert missing.outcome(Feature.PEAK_INTERVAL) == Outcome.FAILED
     assert "Missing channel" in missing.failure
     assert measured.measurement is not None
     saved = project.save(project.draft.exclude("W1", "R1", "No channel"))
     excluded, _ = observations(saved, scope)
-    assert excluded.outcome(Detector.PEAK) == Outcome.EXCLUDED
+    assert excluded.outcome(Feature.PEAK_INTERVAL) == Outcome.EXCLUDED
     assert not excluded.failure

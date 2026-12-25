@@ -160,9 +160,13 @@ uv run oscarkit-inspect .scratch/inspect-features
    Return to **Features** and choose **All rows**. Check that W1/R2 is still selected.
    Select the spread in W1/R4.
    Both segments supply the spread. Timing uses 120 of the 239 usable samples.
-4. Compare W2/R4 with W3/R1. Both spreads are zero.
-   Only W2/R4 has a positive signal range. Visit its trace.
-   Select **Peak interval**. One cycle supplies no interval.
+4. Choose **Level and variation**. Compare W2/R4 with W3/R1. Both spreads are zero.
+   Only W2/R4 has a positive signal range. Select **Peak amplitude**, then **By condition**.
+   Select the rightmost dot. Check W2/R4, then visit its trace. Return to **Values**.
+   In **Cycles and plateaus**, check the 4 s between its troughs and its missing **Peak interval**.
+   Compare known time and complete cycles before interpreting the two fractions.
+   In **Spectrum and timing**, check the edge flag on W2/R4 and zero total power without a peak on W3/R1.
+   Return to **Overview** and inspect **Peak interval**. Sort again by raw mean.
 5. Choose **Window order**. R1 goes from 10 s to 20 s at the first switch.
    R2 goes from 20 s to 10 s at the second. Check that R3 has no line through the exclusion in B.
    Select R2 in W3. Visit its trace and return to **Values**. Verify the sorted row and the selected window.
