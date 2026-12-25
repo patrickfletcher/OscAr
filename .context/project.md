@@ -49,8 +49,9 @@ and traces responsive. First use by a colleague remains open.
   [Saving](design/architecture.md#projects-and-curation) keeps input copies,
   readout settings, window conditions, parent links, exclusions and reasons.
 - **Features** groups saved [steady-state measurements](../docs/peaks.md#choose-a-bundle)
-  by question. Follow one ROI in **Window order** or compare individual observations
-  [by condition](../docs/peaks.md#compare-observations-by-condition).
+  by question. Follow one ROI in **Window order**, compare observations
+  [by condition](../docs/peaks.md#compare-observations-by-condition) or
+  [plot two features](../docs/peaks.md#compare-two-features) per observation.
   **Diagnostics** links counts to observations and traces. In the
   [worked comparison](../docs/compare-windows.md), the inspector and the
   exported tables identify the same ROIs at each switch. A count across
@@ -75,9 +76,10 @@ Installation on a colleague's computer and lab trials on macOS and Linux remain 
 
 ## Current Work
 
-**Recommended next task.** Try the [steady-state comparisons](roadmap.md#project-views)
-on a saved project. Can a reader distinguish more time high from slower cycles,
-spot an isolated pulse, and tell a harmonic from a crossing interval?
+**Recommended next task.** Try [Relationship](roadmap.md#project-views)
+on a saved project. Check a harmonic, a mismatch and a one-sided measurement
+against the trace. Can a reader tell which warrant a change to the settings
+or curation and which reflect different aspects of the signal?
 Check which observations and biological units contribute before choosing
 a [contrast for a model](design/workflow.md#cohort-results-and-models).
 

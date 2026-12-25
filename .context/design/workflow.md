@@ -261,6 +261,7 @@ Use that distinction to organize the [project views](desktop.md#project-views).
 | What did I measure? | **Features** | Inspect [related columns](../../docs/peaks.md#choose-a-bundle) with units and separate availability counts. |
 | Which data can support this comparison? | **Diagnostics** | For one feature, readout and ROI level, compare planned observations with availability and support. Count distinct and paired ROIs or biological units. Follow a count to its rows. |
 | How do observations vary across conditions? | [**By condition**](../../docs/peaks.md#compare-observations-by-condition) | Plot each ROI and window. Highlight repeats from the same ROI. Count contributing IDs separately. Keep each missing observation selectable. |
+| Do two measures agree in each window? | [**Relationship**](../../docs/peaks.md#compare-two-features) | Compare two features on the same row. Check the samples and processing behind matches, mismatches and one-sided values. |
 | Why is a value suspect or missing? | **Traces** and the affected feature row | Show gaps, exclusions, processing, support and calculation failures where the decision can change. |
 
 An experimental parameter that stays constant across a recording can be

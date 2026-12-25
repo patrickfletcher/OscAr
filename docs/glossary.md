@@ -148,7 +148,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Adaptive peak | The spectral peak in the search range. The search range is the target range, narrowed so that the segment holds the minimum number of cycles and each cycle holds at least five samples. | Dominant frequency |
 | Relative primary power | Power in the primary band divided by power from the primary band's lower edge to the target range's upper edge. | |
 | Harmonic | A whole-number multiple of a frequency. Sharp or double pulses put power at harmonics of their repetition frequency. | |
-| Event–spectrum agreement | Whether a tested harmonic of the reference crossing frequency falls within the configured tolerance of the adaptive peak. The default tolerance is half a resolution cell. [H1 and H2](peaks.md#compare-the-spectrum-with-the-detectors) indicate matches at the crossing frequency and twice that frequency. | |
+| Event–spectrum agreement | Whether a tested harmonic of the reference crossing frequency falls within the configured tolerance of the adaptive peak. The default tolerance is half a resolution cell. [H1 and H2](peaks.md#compare-the-spectrum-with-the-detectors) indicate matches at the crossing frequency and twice that frequency. [Relationship](peaks.md#compare-two-features) shows these matches for a spectral period and a reference crossing interval. | |
 
 ## Availability
 

@@ -3,6 +3,8 @@
 from oscarkit.results import Agreement, Status
 
 from .availability import sample_details
+from .cohort import condition_label
+from .feature_pairs import Axes
 from .feature_sets import CROSSINGS, SAMPLES, SPECTRUM, Feature, Heading
 from .feature_table import explanation
 from .results_model import Measurement, Reference, ResultRow
@@ -32,7 +34,7 @@ def _smoothing(ref: Reference) -> str:
         return ""
     if ref.filter_status != Status.OK:
         return f" · Filter unavailable · {_status(ref.filter_status)}"
-    mode = "Spectrum-guided" if ref.guide_status == Status.OK else "Fixed"
+    mode = "Spectrum-guided" if ref.guided else "Fixed"
     return f" · {mode} cutoff {ref.cutoff_hz:.6g} Hz"
 
 
@@ -54,7 +56,7 @@ def _spectrum(ref: Reference) -> str:
         f"Adaptive peak · {_number(peak.spectral_period_s)} s{edge}"
         f" · Search {_number(peak.low_hz)} to {_number(peak.high_hz)} Hz"
         f" · {_status(peak.status)}\n"
-        f"Peak · {_match(ref.peak_agreement)}    "
+        f"Reference segment only · Peak · {_match(ref.peak_agreement)}    "
         f"Plateau · {_match(ref.plateau_agreement)}{_smoothing(ref)}\n"
         f"{comparison}\n"
         f"{ref.native} native · {ref.grid} grid samples · Step {ref.step_s:.6g} s"
@@ -80,7 +82,7 @@ def _support(m: Measurement, feature: Feature) -> str:
     if feature in CROSSINGS:
         interval = m.peak if feature is Feature.PEAK_INTERVAL else m.plateau
         return (
-            f"Complete cycles · {_number(interval.cycles)}"
+            f"{feature.label} · Complete cycles · {_number(interval.cycles)}"
             f"    Intervals · {_number(interval.intervals)}"
             f"    Longest run · {_number(interval.longest)}\n"
             f"{selected} · {m.excluded} excluded · {_number(m.observed_s)} s observed"
@@ -108,19 +110,50 @@ def _support(m: Measurement, feature: Feature) -> str:
     )
 
 
-def details(
-    row: ResultRow, feature: Feature, heading: Heading, field: str | None
-) -> str:
-    """Identify the exact value even when a plot hides the table."""
+def _identity(row: ResultRow, field: str | None) -> str:
     key = row.key
     target = f"{key.recording_id} · {key.window_id} · ROI {key.roi_id}"
     if row.parent is not None:
         target += f" · Parent {row.parent}"
     if field:
         target += f" · {field} {row.unit(field) or '—'}"
-    text = f"{target} · {key.readout} · {feature.label} · {explanation(row, feature)}"
-    if row.measurement is None:
-        return text
+    return f"{target} · {key.readout}"
+
+
+def _reading(row: ResultRow, heading: Heading) -> str:
+    feature = heading.feature
+    text = f"{feature.label} · {explanation(row, feature)}"
     if (value := row.value(feature)) is not None:
         text += f" · {value:.6g}" + (f" {heading.unit}" if heading.unit != "1" else "")
-    return text + "\n" + _support(row.measurement, feature)
+    return text
+
+
+def details(row: ResultRow, heading: Heading, field: str | None) -> str:
+    """Identify the exact value even when a plot hides the table."""
+    text = f"{_identity(row, field)} · {_reading(row, heading)}"
+    if row.measurement:
+        text += "\n" + _support(row.measurement, heading.feature)
+    return text
+
+
+def pair_details(
+    row: ResultRow, axes: Axes, definitions: dict[Feature, Heading], field: str | None
+) -> str:
+    """Explain both coordinates, including the reason for a missing one."""
+    target = f"{_identity(row, field)} · {condition_label(row.condition)}"
+    if row.measurement is None:
+        return f"{target}\n{explanation(row, axes.x)}"
+    ref = row.measurement.reference
+    lines = [target]
+    for axis, feature in (("X", axes.x), ("Y", axes.y)):
+        reading = _reading(row, definitions[feature])
+        if feature == Feature.PERIOD and ref.peak.near_edge:
+            reading += " · Near edge"
+        lines.append(f"{axis} · {reading}")
+    if axes.reference and ref.agreement(axes.reference).agrees is not None:
+        lines.append(
+            f"Event-spectrum agreement · {_match(ref.agreement(axes.reference))}"
+            f"{_smoothing(ref)}"
+        )
+    support = dict.fromkeys(_support(row.measurement, f) for f in (axes.x, axes.y))
+    return "\n".join((*lines, *support))

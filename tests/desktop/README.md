@@ -167,13 +167,17 @@ uv run oscarkit-inspect .scratch/inspect-features
    Compare known time and complete cycles before interpreting the two fractions.
    In **Spectrum and timing**, check the edge flag on W2/R4 and zero total power without a peak on W3/R1.
    Return to **Overview** and inspect **Peak interval**. Sort again by raw mean.
-5. Choose **Window order**. R1 goes from 10 s to 20 s at the first switch.
+5. Open [**Relationship**](../../docs/peaks.md#compare-two-features).
+   Check eight pairs from four ROIs. Find the spectral peak with no reference interval in **X only**.
+   Set X to **Peak amplitude** and Y to **Peak interval**. The same W2/R4 pulse now sits at the right of **X only**.
+   Open its trace. Return and choose an overlapping pair. Verify the selected key in **Values**.
+6. Choose **Window order**. R1 goes from 10 s to 20 s at the first switch.
    R2 goes from 20 s to 10 s at the second. Check that R3 has no line through the exclusion in B.
    Select R2 in W3. Visit its trace and return to **Values**. Verify the sorted row and the selected window.
-6. Follow the [worked comparison](../../docs/compare-windows.md) from **Available in both**
+7. Follow the [worked comparison](../../docs/compare-windows.md) from **Available in both**
    to the matching rows. Check that the caption keeps the ID count and repeat rule visible
    at 960 × 620 pixels. Explain the [different sets of rows](../../.context/design/feature-scope.md#which-observations-support-a-contrast).
-7. Reopen the saved project. Export with the donor count open.
+8. Reopen the saved project. Export with the donor count open.
    Run the example on that export. Match each side of each change to its original
    observation, units, value or reason, settings and saved revision.
 

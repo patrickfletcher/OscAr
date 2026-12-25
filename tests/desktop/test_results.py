@@ -8,6 +8,7 @@ import pytest
 from tests.desktop.traces import create_feature_project, create_segment_project
 
 from oscarkit import Draft, ExcludedTimeSpan, Project, Recording, Status
+from oscarkit.desktop.feature_pairs import Axes, Group
 from oscarkit.desktop.feature_sets import CROSSINGS, Feature
 from oscarkit.desktop.results_model import (
     Outcome,
@@ -69,6 +70,9 @@ def test_short_windows_across_recordings_keep_timing_without_a_spectrum(
     assert summary.excluded_samples.rows == (masked,)
     assert summary.support[Status.ALL_EXCLUDED].rows == (masked,)
     assert summary.spectrum[Status.ALL_EXCLUDED].rows == (masked,)
+    groups = Axes().partition(summary.planned.rows)
+    assert groups[Group.Y_ONLY] == (one, two, other)
+    assert groups[Group.NEITHER] == (masked,)
     # Both recordings use W1/R1. Check every contributing key in export order.
     run = saved.export(tmp_path / "export")
     with (run / "features.csv").open(newline="", encoding="utf8") as file:
@@ -164,6 +168,19 @@ def test_window_values_and_counts_have_separate_support(tmp_path: Path) -> None:
     assert brief.value(Feature.REFERENCE_PEAK) is None
     assert brief.value(Feature.PERIOD) is not None
     assert pulse.reference.peak.near_edge
+    # Pairing must keep all three windows separate. The single pulse has
+    # only a spectral period, while the two flat signals supply neither.
+    groups = Axes().partition(rows)
+    assert groups[Group.X_ONLY] == (brief,)
+    assert groups[Group.NEITHER] == (zero, flat)
+    assert groups[Group.EXCLUDED] == (indexed["W2", "R3"],)
+    assert len(groups[Group.FUNDAMENTAL]) == 8
+    assert sum(map(len, groups.values())) == len(rows)
+    # A zero counts. Two unitless columns need not share a scale.
+    axes = Axes(Feature.SPREAD, Feature.OCCUPANCY)
+    assert not axes.shared_scale
+    assert axes.group(flat) == Group.X_ONLY
+    assert axes.group(brief) == Group.BOTH
     # The first segment has 60 twos and 60 fours. The second
     # has 119 tens. Both enter the spread even under longest_segment.
     split = indexed["W1", "R4"].measurement
@@ -388,6 +405,9 @@ def test_failed_measurements_are_separate_from_unavailable_values(
     summary = diagnostics(rows)
     assert summary.failed.rows == (rows[0], rows[1], rows[3])
     assert summary.excluded.rows == (rows[2],)
+    groups = Axes().partition(rows)
+    assert groups[Group.FAILED] == summary.failed.rows
+    assert groups[Group.EXCLUDED] == summary.excluded.rows
     assert summary.measured.value == 0
     assert not summary.support
     assert not summary.spectrum

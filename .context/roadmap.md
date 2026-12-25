@@ -99,18 +99,18 @@ Keep display choices, measurement settings and curation separate.
 
 ### Project views
 
-**Try a steady-state comparison.** Choose one readout and ROI level.
-Use the [practice cases](../tests/desktop/README.md#compare-saved-features)
-and a saved project. Compare an amplitude with its range, explain
-occupancy beside a crossing interval and check a spectral peak against
-both reference intervals. Can a reader follow the same ROI from a
-point or an unavailable value to its trace and back across conditions?
-Stop with one comparison worth presenting and its contributing observations.
+**Try the relationship plot.** Choose one readout and ROI level in a saved
+project. Compare the spectral period with both reference intervals.
+Follow a match, a mismatch and a [one-sided observation](../tests/desktop/README.md#compare-saved-features)
+to their traces when available. Can the reader explain each case and
+identify which used spectrum-guided smoothing? Stop with one comparison
+worth presenting and its contributing observations. Record what the
+reader needed to check before deciding whether to edit the project.
 
 **Choose the next analysis.** If repeat exposures are the difficulty,
-try one explicit pair of windows. For two quantities on each observation,
-try a [relationship plot](design/feature-scope.md#which-observations-would-a-figure-show)
-that keeps one-sided measurements visible. Before a mixed-effects view,
+try one explicit pair of windows. If a consistent discrepancy is hard to
+judge visually, test one [difference plot](design/feature-scope.md#which-observations-would-a-figure-show).
+Before a mixed-effects view,
 recover a [single contrast](design/workflow.md#cohort-results-and-models)
 from the export with its units, contributing keys, omitted rows and reasons.
 

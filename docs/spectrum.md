@@ -6,7 +6,9 @@ put power at multiples of the repetition frequency. Check the original
 trace alongside the spectrum before assigning a period.
 
 For a saved project, open **Features → Values**. Under **Bundle**, choose **Spectrum and timing**.
-[Compare the peak with both detectors](peaks.md#compare-the-spectrum-with-the-detectors) and choose **Show trace** to inspect one observation.
+[Compare the peak with both detectors](peaks.md#compare-the-spectrum-with-the-detectors).
+Use [**Relationship**](peaks.md#compare-two-features) to find harmonics and mismatches across recordings.
+Choose **Show trace** to inspect one observation.
 
 ## Check the selected window
 

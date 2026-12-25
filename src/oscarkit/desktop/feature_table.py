@@ -41,13 +41,13 @@ def explanation(row: ResultRow, feature: Feature) -> str:
     return "Meets minimum" if interval.enough else "Below minimum"
 
 
-def value_text(row: ResultRow, feature: Feature) -> str:
+def value_text(row: ResultRow, feature: Feature, *, harmonic: bool = True) -> str:
     """Keep measured zeros distinct from all three ways a value can be absent."""
     value = row.value(feature)
     if value is None:
         outcome = row.outcome(feature)
         return "—" if outcome == Outcome.UNAVAILABLE else outcome.value
-    if row.measurement and feature in REFERENCE_INTERVALS:
+    if harmonic and row.measurement and feature in REFERENCE_INTERVALS:
         agreement = row.measurement.reference.agreement(feature)
         if agreement.matched_harmonic is not None:
             return f"{value:.6g} · H{agreement.matched_harmonic}"
@@ -113,15 +113,16 @@ class FeatureTable(QAbstractTableModel):
         self.rows = rows
         self.endResetModel()
 
-    def plot_limits(self, feature: Feature) -> tuple[float, float] | None:
-        """Avoid magnifying roundoff into a full-scale change in either plot."""
-        limits = self.limits[feature]
-        if limits is not None:
-            low, high = limits
-            if low != high and f"{low:.6g}" == f"{high:.6g}":
-                margin = abs(low) * 1e-3
-                return low - margin, high + margin
-        return limits
+    def plot_limits(self, *features: Feature) -> tuple[float, float] | None:
+        """Keep the full scale across filters without magnifying roundoff."""
+        limits = [v for f in features if (v := self.limits[f]) is not None]
+        if not limits:
+            return None
+        low, high = min(v[0] for v in limits), max(v[1] for v in limits)
+        if low != high and f"{low:.6g}" == f"{high:.6g}":
+            margin = abs(low) * 1e-3
+            return low - margin, high + margin
+        return low, high
 
     def column(self, feature: Feature) -> int:
         """Locate a value column even with a biological unit selected."""

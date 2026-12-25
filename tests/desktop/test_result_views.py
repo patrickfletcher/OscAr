@@ -19,6 +19,7 @@ from tests.desktop.traces import (
 )
 
 from oscarkit import Draft, Project, Recording
+from oscarkit.desktop.feature_pairs import Axes, Group
 from oscarkit.desktop.feature_sets import Feature
 from oscarkit.desktop.results_model import (
     ResultRow,
@@ -774,6 +775,125 @@ def test_bundles_and_condition_points_keep_the_observation(
     assert not viewer.model.draft.dirty
 
 
+def test_relationship_keeps_coincident_and_one_sided_observations(
+    viewer: Inspector, tmp_path: Path
+) -> None:
+    from PySide6 import QtWidgets as W
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    assert viewer.open_project(create_feature_project(tmp_path / "pairs").path)
+    browser = viewer.results
+    f = browser.features
+    viewer.tabs.setCurrentWidget(viewer.cohort)
+    field = viewer.cohort.unit_field
+    field.setCurrentIndex(field.findData("donor"))
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    wait_until(lambda: not browser.worker.busy)
+    rows = f.model.rows
+    zero, pulse = rows[1], rows[7]
+    f.table.sortByColumn(f.model.column(Feature.RAW_MEAN), Qt.SortOrder.DescendingOrder)
+    f.views.setCurrentIndex(3)
+    pair = f.relationship
+    plot = pair.plot
+    W.QApplication.processEvents()
+    assert pair.axes == Axes(Feature.PERIOD, Feature.REFERENCE_PEAK)
+    assert pair.controls.isVisible()
+    assert not browser.feature.isVisible()
+    # The two A visits and B share one donor. A single pulse in W2/R4
+    # has a spectral peak and no adjacent crossings.
+    assert "8/12" in pair.summary.text()
+    assert "donor IDs with both · 1" in pair.summary.text()
+    assert len(plot.points) == 9
+    assert plot.groups[Group.X_ONLY] == (pulse,)
+    assert plot.x_limits == plot.y_limits
+    assert plot.x_limits
+    assert plot.x_limits[0] == 0
+
+    def choose(index: int) -> None:
+        W.QApplication.processEvents()
+        popup = W.QApplication.activePopupWidget()
+        assert isinstance(popup, W.QMenu)
+        action = popup.actions()[index]
+        popup.close()
+        action.trigger()
+
+    # Two identical B sine waves share a position with A observations.
+    pos = next(pos for pos, row in plot.points if row is rows[5])
+    hits = plot._hits(pos)
+    assert rows[4] in hits
+    assert rows[5] in hits
+    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, pos=pos.toPoint())
+    choose(hits.index(rows[5]))
+    assert f.current() is rows[5]
+    pair.buttons[Group.EXCLUDED].click()
+    choose(0)
+    assert f.current() is rows[6]
+    assert "Movement" in f.detail.toPlainText()
+    pair.x_axis.setCurrentIndex(pair.x_axis.findData(Feature.AMPLITUDE.column))
+    pair.y_axis.setCurrentIndex(pair.y_axis.findData(Feature.PEAK_INTERVAL.column))
+    W.QApplication.processEvents()
+    # The single pulse has the greatest amplitude. It belongs below the
+    # plot at the far right. Swapping axes puts it at the top of Y only.
+    pos = next(pos for pos, row in plot.points if row is pulse)
+    assert all(
+        pos.x() > p.x() and pos.y() > p.y() for p, r in plot.points if r is not pulse
+    )
+    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, pos=pos.toPoint())
+    assert f.current() is pulse
+    assert "need two adjacent cycles" in f.detail.toPlainText()
+    assert "1.34454" in f.detail.toPlainText()
+    pair.x_axis.setCurrentIndex(pair.y_axis.currentIndex())
+    W.QApplication.processEvents()
+    assert pair.axes == Axes(Feature.PEAK_INTERVAL, Feature.AMPLITUDE)
+    assert plot.groups[Group.Y_ONLY] == (pulse,)
+    pos = next(pos for pos, row in plot.points if row is pulse)
+    assert all(
+        pos.x() > p.x() and pos.y() < p.y() for p, r in plot.points if r is not pulse
+    )
+    f.show_trace.click()
+    assert viewer.result
+    assert viewer.result.observation.key == pulse.key
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    assert f.current() is pulse
+    assert f.bundle.currentText() == "Overview"
+    # B has one missing crossing interval. Replot that row without losing
+    # the count or the full amplitude scale, then restore the original rows.
+    limits = plot.y_limits
+    next(
+        b for b in pair.controls.findChildren(W.QPushButton) if b.text() == "X counts"
+    ).click()
+    assert viewer.tabs.currentWidget() is browser.diagnostics_page
+    assert browser.feature.isVisible()
+    assert not pair.controls.isVisible()
+    browser.diagnostics.table.cellClicked.emit(1, 4)
+    assert pair.rows == (pulse,)
+    assert plot.y_limits == limits
+    assert not plot.both
+    assert "Peak interval · B · Unavailable" in f.caption.text()
+    f.all_rows.click()
+    assert pair.rows is rows
+    pair.picker.activated.emit(1)
+    assert f.current() is zero
+    assert "Y · Peak amplitude · Unavailable" in f.detail.toPlainText()
+    # Opening counts explicitly focuses Y, adding it to Values. The
+    # axes and observation survive the switch through Diagnostics.
+    next(
+        b for b in pair.controls.findChildren(W.QPushButton) if b.text() == "Y counts"
+    ).click()
+    assert browser.feature.currentData() == Feature.AMPLITUDE.column
+    viewer.tabs.setCurrentWidget(browser.features_page)
+    assert pair.axes == Axes(Feature.PEAK_INTERVAL, Feature.AMPLITUDE)
+    f.views.setCurrentIndex(0)
+    assert f.choices[Feature.AMPLITUDE].isChecked()
+    assert f.bundle.currentIndex() == -1
+    assert f.current() is zero
+    assert "X ·" not in f.detail.toPlainText()
+    assert viewer.width() == 960
+    assert viewer.model
+    assert not viewer.model.draft.dirty
+
+
 def test_spectral_labels_distinguish_match_no_match_and_no_test(
     viewer: Inspector, tmp_path: Path
 ) -> None:
@@ -813,6 +933,21 @@ def test_spectral_labels_distinguish_match_no_match_and_no_test(
     assert f.model.headers[f.model.column(Feature.POWER)] == "Total power (ratio²)"
     assert "Fixed cutoff" in f.detail.toPlainText()
     assert "127.5 s native span" in f.detail.toPlainText()
+    f.views.setCurrentIndex(3)
+    pair = f.relationship
+    assert pair.plot.groups[Group.HIGHER] == (matched,)
+    assert "H2" in f.detail.toPlainText()
+    pair.y_axis.setCurrentIndex(pair.y_axis.findData(Feature.PEAK_INTERVAL.column))
+    assert pair.plot.groups[Group.BOTH] == (matched,)
+    assert not pair.buttons[Group.HIGHER].isVisible()
+    assert "pool segments" in pair.note.text()
+    assert "Reference segment only · Peak · H2" in f.detail.toPlainText()
+    assert "H2" not in pair.picker.currentText()
+    pair.x_axis.setCurrentIndex(pair.x_axis.findData(Feature.REFERENCE_PLATEAU.column))
+    assert "H2" not in pair.picker.currentText()
+    pair.x_axis.setCurrentIndex(pair.x_axis.findData(Feature.PLATEAU_INTERVAL.column))
+    assert "Plateau interval · Complete cycles" in f.detail.toPlainText()
+    assert "Peak interval · Complete cycles" in f.detail.toPlainText()
     unmatched = read(
         "one", recording, replace(settings, agreement=AgreementSettings(harmonics=(1,)))
     )
@@ -820,6 +955,18 @@ def test_spectral_labels_distinguish_match_no_match_and_no_test(
         assert value_text(matched, interval).endswith("H2")
         assert value_text(unmatched, interval).endswith("No match")
         assert matched.value(interval) == unmatched.value(interval)
+    f.views.setCurrentIndex(3)
+    assert pair.axes == Axes()
+    assert pair.plot.groups[Group.UNMATCHED] == (unmatched,)
+    assert pair.plot.both == (unmatched,)
+    guided = read(
+        "guided",
+        recording,
+        ReadoutSettings(detector_input=DetectorInputSettings(spectrum_guided=True)),
+    )
+    f.views.setCurrentIndex(3)
+    assert pair.plot.both == (guided,)
+    assert "shares evidence" in pair.note.text()
 
     # Nine points give 2 s crossing intervals and no spectrum to guide a filter.
     short = Recording.from_arrays(
@@ -832,6 +979,9 @@ def test_spectral_labels_distinguish_match_no_match_and_no_test(
     )
     assert value_text(row, Feature.REFERENCE_PEAK) == "2"
     assert "No smoothing applied" in f.detail.toPlainText()
+    f.views.setCurrentIndex(3)
+    assert pair.plot.groups[Group.Y_ONLY] == (row,)
+    assert "shares evidence" not in pair.note.text()
 
 
 def test_preview_undo_save_and_reopen(viewer: Inspector, tmp_path: Path) -> None:

@@ -113,11 +113,17 @@ During exploration, link marks to their rows and traces. A figure for a
 talk or paper must also explain units, exclusions, contributors and pairing
 without hover text. Test one intended figure before generalizing axis choices.
 
-For a relationship between two features, use both values from the same
-observation. Show X only and Y only along their measured axes, outside the
-plot. Count neither, exclusions and failures separately. Make overlapping
-points open every contributing row. Sharing a row does not guarantee that
-the features used the same samples.
+[Relationship](../../docs/peaks.md#compare-two-features) compares two
+features of the same observation. Sharing a row does not guarantee that
+the features used the same samples. The first comparison uses a reference
+crossing interval because the window interval can pool several segments.
+
+| Choice | Reason |
+| --- | --- |
+| Start with a scatter plot | A point shows both original measurements. A single correlation can hide a twofold difference. A difference plot would help investigate a suspected bias in commensurate measurements. |
+| Use the same scale within a family of measurements | Equality is easy to locate. Start timing comparisons at zero so small deviations on a single rhythm do not span the plot. A shared unit string alone can put unrelated fractions on one scale. |
+| Mark the returned harmonic match separately from equality | The [test](methods.md#timing-and-agreement) uses frequency and the native span. Equal distances in seconds can represent different errors. A fixed band around the diagonal could misclassify observations. |
+| Show X only and Y only beside the measured axes | A complete-pair plot can hide the very observation that needs inspection. Keep neither, exclusions and failures selectable separately. |
 
 In the [practice project](../../tests/desktop/README.md#compare-saved-features),
 9 of 12 observations supply mean peak amplitude. Only 8 also supply a mean
@@ -126,11 +132,11 @@ The **largest** mean amplitude belongs to R4 in B. Its one complete cycle
 supplies no interval. Two other measured observations supply neither value
 and one is excluded. A scatter plot alone loses the largest pulse.
 
-**Test before adding controls.** Find that pulse by amplitude. Select
-the crossing interval on the same observation and explain the missing dot.
-Can the reader tell which ROI supplies [each switch](#which-observations-support-a-contrast)?
-Try a relationship plot if the question requires comparing two features
-within observations across the cohort.
+**Test before adding controls.** Find that pulse by amplitude. Explain
+its position when switching to spectral period and reference crossing
+interval. Check one disagreement on the trace. Distinguish an issue with
+the measurement settings from an artifact with a specific exclusion reason.
+Spectrum-guided smoothing makes agreement dependent evidence.
 
 ### What should a selection change?
 

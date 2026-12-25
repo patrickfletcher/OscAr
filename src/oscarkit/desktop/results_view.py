@@ -130,6 +130,9 @@ class ResultsBrowser(QObject):
         self.counts = W.QPushButton("Show counts")
         self.counts.clicked.connect(self._inspect_focus)
         options.addWidget(self.counts)
+        options.addWidget(self.features.relationship.controls, 4)
+        self._selectors()
+        self.features.views.currentChanged.connect(self._selectors)
         self.roi_warning = W.QLabel()
         self.roi_warning.setTextFormat(Qt.TextFormat.PlainText)
         self.roi_warning.setWordWrap(True)
@@ -228,16 +231,24 @@ class ResultsBrowser(QObject):
             if self.header.parentWidget() is not page:
                 self._pages[page].insertWidget(0, self.header)
                 self.header.show()
-            values = page is self.features_page
-            self.feature_label.setText("Inspect" if values else "Feature")
-            self.counts.setVisible(values)
+            self._selectors()
             self._display()
+
+    def _selectors(self) -> None:
+        values = self.tabs.currentWidget() is self.features_page
+        comparing = values and self.features.comparing
+        self.feature_label.setText("Inspect" if values else "Feature")
+        self.feature_label.setVisible(not comparing)
+        self.feature.setVisible(not comparing)
+        self.counts.setVisible(values and not comparing)
+        self.features.relationship.controls.setVisible(comparing)
 
     def _notice(self, text: str) -> None:
         self.message.setText(text)
         self.message.setToolTip("")
         self.feature.setToolTip("")
         self.counts.setEnabled(False)
+        self.features.relationship.controls.setEnabled(False)
         self.features.hide()
         self.diagnostics.hide()
         self.header.setSizePolicy(
@@ -332,6 +343,7 @@ class ResultsBrowser(QObject):
                 self.features.display(rows, feature, self._field, self._definitions)
         self.feature.setToolTip(self._definitions[feature].tooltip)
         self.counts.setEnabled(True)
+        self.features.relationship.controls.setEnabled(True)
         self.counts.setToolTip(f"Check availability and support for {feature.label}")
         message = (
             f"Saved revision {str(draft.base_revision)[:10]} · "

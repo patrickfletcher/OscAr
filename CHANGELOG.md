@@ -11,6 +11,11 @@ inspector that use the same calculation.
 
 ### Added
 
+- [Compare two features](docs/peaks.md#compare-two-features) in **Relationship**.
+  Check harmonic matches between the spectral period and a reference crossing
+  interval. Follow overlapping points and observations with missing values to
+  their traces.
+
 - [Compare two windows](docs/compare-windows.md) within each ROI.
   The Python example uses a project export to show which ROIs supply each
   change in raw mean, corrected window spread and mean peak crossing interval.

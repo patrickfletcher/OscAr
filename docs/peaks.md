@@ -491,6 +491,51 @@ Repeated visits to one condition share a row. For example, A → B → A can giv
 These dots can share a donor. Use **Window order** to check [which visit supplied a value](compare-windows.md).
 **Show counts** always opens the full readout and ROI level in **Diagnostics**.
 
+### Compare two features
+
+Do the detected cycles and the strongest spectral component have the same timescale?
+Open **Features** in a saved project. Choose one readout and ROI level.
+
+1. Select **Relationship**. Start with **Spectral period** on X and **Ref. peak interval** on Y.
+   Both measurements use the [reference segment](#compare-the-spectrum-with-the-detectors).
+   Switch Y to **Ref. plateau interval** to check the other detector.
+2. Read each point as one ROI in one window of one recording.
+   The dashed line marks equal values. Above it, the crossing interval is longer than the spectral period.
+3. Select a point or choose a count beside the plot. If points overlap, choose an observation from the list.
+   The large gold ring marks the selected row. Smaller rings follow the same ROI in that recording.
+   **Observation** also lets you select any row with the keyboard.
+4. Read both values and the evidence below the plot. Choose **Show trace**.
+   Check the detected crossings, interruptions and [spectral peak](spectrum.md#check-the-selected-window).
+   Return to **Features** to resume at the same row.
+
+| Mark for a reference interval against spectral period | What to check |
+| --- | --- |
+| Circle · **H1** | The crossing frequency matches the spectral peak within the configured tolerance. The point can sit slightly off the line. |
+| Diamond · **H2 or higher** | Check the harmonic in the details. A 16 s crossing interval with an 8 s spectral period gives H2. Look for two peaks per cycle. |
+| Square · **No match** | Check for missed or extra crossings. Check the length of the reference segment and the spectral search limits. |
+
+Both estimates use the same trace. Spectrum-guided smoothing also uses the spectrum to prepare the detector input.
+Agreement alone cannot validate the settings. Use a mismatch as a reason to inspect the trace.
+If you find an artifact, record why you excluded [samples](#exclude-or-restore-samples)
+or [an ROI in a window](#exclude-or-restore-measurements).
+
+**Both values** counts rows with two measurements among the rows shown.
+The next count gives distinct ROIs or [biological unit IDs](#check-which-ids-contribute) contributing those pairs.
+An ROI can supply several points. Rows with missing IDs still contribute their measurements.
+
+- **X only** and **Y only** show a single measurement in a shaded strip along its axis.
+  For example, one pulse can have a large **Peak amplitude** and no **Peak interval**.
+- **Neither**, **Excluded** and **Failed** have no point. Select a count to read a reason.
+  Only groups with observations appear.
+- **X counts** and **Y counts** open **Diagnostics** for that feature across the full readout and ROI level.
+  This selects the feature in **Inspect** and adds its column to **Values** if hidden.
+  Follow a count to compare those rows. **All rows** restores the full plot.
+
+Choose any two different features. Selecting the feature on the other axis swaps them.
+Changing axes leaves the table columns and [full export](#read-the-tables) alone.
+Two values from one row can use different samples. For example, **Peak interval** can combine several segments.
+Use **Ref. peak interval** for a harmonic comparison.
+
 ### Follow a count
 
 1. In **Values**, select the available count below a column name.

@@ -11,9 +11,10 @@ from PySide6.QtGui import QAction, QMouseEvent, QResizeEvent
 from oscarkit.model import ObservationKey
 
 from .condition_plot import ConditionPlot
-from .feature_details import details
+from .feature_details import details, pair_details
 from .feature_sets import BUNDLES, Feature, Heading
 from .feature_table import FeatureTable, ValueBars, ValueSort
+from .relationship import Relationship
 from .results_model import ResultRow, Rows, window_order
 from .window_order import WindowGrid, WindowPoints
 
@@ -61,6 +62,7 @@ class FeatureView(W.QWidget):
         self.views.addTab("Values")
         self.views.addTab("Window order")
         self.views.addTab("By condition")
+        self._pair_page = self.views.addTab("Relationship")
         self.views.setAccessibleName("Feature view")
         actions.addWidget(self.views)
         self.caption = W.QLabel()
@@ -186,6 +188,11 @@ class FeatureView(W.QWidget):
         self.conditions = ConditionPlot()
         self.conditions.chosen.connect(self._select)
         layout.addWidget(self.conditions, 1)
+        self.relationship = Relationship()
+        self.relationship.chosen.connect(self._select)
+        self.relationship.changed.connect(self._draw)
+        self.relationship.show_counts.connect(self.show_counts)
+        layout.addWidget(self.relationship, 1)
         for table in (self.table, self.plot):
             table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
             table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -208,6 +215,7 @@ class FeatureView(W.QWidget):
         self._series.clear()
         self.model.display((), None, {})
         self.conditions.clear()
+        self.relationship.clear()
         self.grid.display((), set(), self._feature, None)
         self.recording.clear()
         self.caption.clear()
@@ -219,6 +227,7 @@ class FeatureView(W.QWidget):
         """Use the full table on the next project."""
         self._last_key = None
         self.views.setCurrentIndex(0)
+        self.relationship.reset()
         self.bars.setChecked(True)
         self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self._feature = Feature.PEAK_INTERVAL
@@ -237,6 +246,7 @@ class FeatureView(W.QWidget):
         self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.model.display(rows, field, definitions)
         self.conditions.clear()
+        self.relationship.clear()
         self.grid.display((), set(), feature, None)
         self.choices[feature].setChecked(True)
         single = all(r.key.recording_id == rows[0].key.recording_id for r in rows)
@@ -383,6 +393,11 @@ class FeatureView(W.QWidget):
         self._bars.enabled = enabled
         self.table.viewport().update()
 
+    @property
+    def comparing(self) -> bool:
+        """Use axis choices in place of the single-feature selector."""
+        return self.views.currentIndex() == self._pair_page
+
     def _switch(self) -> None:
         page = self.views.currentIndex()
         self.plot.setVisible(page == 1)
@@ -390,6 +405,9 @@ class FeatureView(W.QWidget):
         self.table.setVisible(page == 0)
         self.value_options.setVisible(page == 0)
         self.conditions.setVisible(page == 2)
+        self.relationship.setVisible(self.comparing)
+        if not self.comparing and (row := self.current()):
+            self._describe(row)
         if page:
             self._draw()
         else:
@@ -399,6 +417,11 @@ class FeatureView(W.QWidget):
     def _draw(self) -> None:
         row = self.current()
         if row is None or self.views.currentIndex() == 0:
+            return
+        if self.comparing:
+            self.relationship.display(self.model)
+            self.relationship.select(row)
+            self._describe(row)
             return
         feature = self._feature
         limits = self.model.plot_limits(feature)
@@ -442,6 +465,8 @@ class FeatureView(W.QWidget):
         self._describe(row)
         if self.views.currentIndex() == 2 and self.conditions.rows is self.model.rows:
             self.conditions.select(row)
+        if self.comparing and self.relationship.rows is self.model.rows:
+            self.relationship.select(row)
 
     def _cell(self, index: QModelIndex) -> None:
         if not index.isValid():
@@ -474,12 +499,11 @@ class FeatureView(W.QWidget):
     def _describe(self, row: ResultRow) -> None:
         self._last_key = row.key
         self.show_trace.setEnabled(True)
-        self.detail.setPlainText(
-            details(
-                row,
-                self._feature,
-                self.model.definitions[self._feature],
-                self.model.field,
-            )
+        definitions, field = self.model.definitions, self.model.field
+        text = (
+            pair_details(row, self.relationship.axes, definitions, field)
+            if self.comparing
+            else details(row, definitions[self._feature], field)
         )
+        self.detail.setPlainText(text)
         self.detail.setToolTip(f"Settings ID · {row.settings_id}")

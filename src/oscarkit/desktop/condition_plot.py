@@ -1,40 +1,25 @@
 """Compare individual observations across conditions on a common value axis."""
 
-from collections.abc import Callable
-from functools import partial
 from typing import override
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent
+from PySide6.QtGui import QColor, QPainter, QPaintEvent
 
 from .cohort import condition_label
 from .feature_sets import Feature
-from .feature_table import value_text
+from .observation_plot import (
+    ObservationPicker,
+    ObservationPlot,
+    choices,
+    observation_label,
+)
 from .results_model import Outcome, ResultRow, Rows, by_condition
 from .style import PlotStyle, pen
 
 
-def _label(row: ResultRow, feature: Feature) -> str:
-    key = row.key
-    value = value_text(row, feature)
-    return f"{key.recording_id} · {key.window_id} · {key.roi_id} · {value}"
-
-
-def _choose(
-    parent: W.QWidget, rows: Rows, feature: Feature, select: Callable[[ResultRow], None]
-) -> W.QMenu:
-    menu = W.QMenu(parent)
-    for row in rows:
-        action = menu.addAction(_label(row, feature).replace("&", "&&"))
-        action.triggered.connect(partial(select, row))
-    return menu
-
-
-class _Strip(W.QWidget):
+class _Strip(ObservationPlot):
     """Spread dots vertically to separate equal values. Only x encodes a value."""
-
-    chosen = Signal(object)
 
     def __init__(
         self, rows: Rows, feature: Feature, limits: tuple[float, float] | None
@@ -43,10 +28,10 @@ class _Strip(W.QWidget):
         self.feature = feature
         self.limits = limits
         self.rows = tuple(sorted(rows, key=lambda r: r.value(feature) or 0.0))
-        self.current: ResultRow | None = None
-        self.points: list[tuple[QPointF, ResultRow]] = []
-        self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    @override
+    def label(self, row: ResultRow) -> str:
+        return observation_label(row, self.feature)
 
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
@@ -100,49 +85,7 @@ class _Strip(W.QWidget):
             point = QPointF(x, middle.y() + 11 * lane)
             self.points.append((point, row))
             painter.drawEllipse(point, 4, 4)
-        # Repeated ROI names in different recordings must never share a ring.
-        if self.current:
-            for point, row in self.points:
-                if row.unit(None) == self.current.unit(None):
-                    active = row.key == self.current.key
-                    painter.setPen(pen(style.selected_roi, 2.5))
-                    painter.setBrush(
-                        QColor(style.selected_roi if active else "transparent")
-                    )
-                    painter.drawEllipse(point, 6, 6)
-
-    def _hits(self, pos: QPointF) -> Rows:
-        return tuple(
-            row
-            for p, row in self.points
-            if (p.x() - pos.x()) ** 2 + (p.y() - pos.y()) ** 2 <= 7**2
-        )
-
-    @override
-    def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        hits = self._hits(event.position())
-        self.setCursor(
-            Qt.CursorShape.PointingHandCursor if hits else Qt.CursorShape.ArrowCursor
-        )
-        if hits:
-            tip = _label(hits[0], self.feature)
-            if len(hits) > 1:
-                tip = f"{len(hits)} observations · Select to choose one"
-            W.QToolTip.showText(event.globalPosition().toPoint(), tip, self)
-        else:
-            W.QToolTip.hideText()
-
-    @override
-    def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() != Qt.MouseButton.LeftButton:
-            return
-        hits = self._hits(event.position())
-        if len(hits) == 1:
-            self.chosen.emit(hits[0])
-        elif hits:
-            menu = _choose(self, hits, self.feature, self.chosen.emit)
-            menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-            menu.popup(event.globalPosition().toPoint())
+        self.highlight(painter, style)
 
 
 class ConditionPlot(W.QWidget):
@@ -177,12 +120,8 @@ class ConditionPlot(W.QWidget):
         layout.addWidget(self.table, 1)
         controls = W.QHBoxLayout()
         controls.addWidget(W.QLabel("Observation"))
-        self.picker = W.QComboBox()
-        self.picker.setAccessibleName("Observation by condition")
-        self.picker.setSizeAdjustPolicy(
-            W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
-        self.picker.activated.connect(self._pick)
+        self.picker = ObservationPicker("Observation by condition")
+        self.picker.chosen.connect(self.chosen)
         controls.addWidget(self.picker, 1)
         note = W.QLabel(
             "One dot per ROI and window · Gold rings follow the selected ROI"
@@ -209,10 +148,7 @@ class ConditionPlot(W.QWidget):
         """Group only visible observations, using the same IDs as Diagnostics."""
         self.clear()
         self.rows = rows
-        for row in rows:
-            self.picker.addItem(
-                f"{condition_label(row.condition)} · {_label(row, feature)}"
-            )
+        self.picker.display(rows, lambda row: observation_label(row, feature))
         groups = by_condition(rows, feature, field)
         self.table.setHorizontalHeaderLabels(
             ["Condition · shown", heading, "Without a value"]
@@ -247,7 +183,7 @@ class ConditionPlot(W.QWidget):
                     if count.value:
                         button = W.QPushButton(f"{status} · {count.value}")
                         button.setMenu(
-                            _choose(button, count.rows, feature, self.chosen.emit)
+                            choices(button, count.rows, strip.label, self.chosen.emit)
                         )
                         buttons.addWidget(button)
                 self.table.setCellWidget(i, 2, panel)
@@ -255,7 +191,6 @@ class ConditionPlot(W.QWidget):
     def select(self, row: ResultRow) -> None:
         """Follow the same row through the list, dots, table and trace."""
         self.picker.setCurrentIndex(self.rows.index(row))
-        self.picker.setToolTip(self.picker.currentText())
         for i, strip in enumerate(self.strips):
             strip.current = row
             strip.update()
@@ -267,6 +202,3 @@ class ConditionPlot(W.QWidget):
             item.setFont(font)
             if active:
                 self.table.scrollToItem(item)
-
-    def _pick(self, index: int) -> None:
-        self.chosen.emit(self.rows[index])

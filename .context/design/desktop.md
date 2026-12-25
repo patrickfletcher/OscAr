@@ -422,7 +422,7 @@ The [export](architecture.md#exports) reads the saved project independently.
 ### Choosing features and diagnostics
 
 **Working trial.** [Compare saved features](../../tests/desktop/README.md#compare-saved-features)
-in [Values, Window order and By condition](../../docs/peaks.md#check-a-saved-feature).
+in [Values, Window order, By condition and Relationship](../../docs/peaks.md#check-a-saved-feature).
 The visible columns, focused feature and selected observation have separate roles.
 
 - Sort the original numbers in **Values**. Keep the availability count and
@@ -438,6 +438,13 @@ The visible columns, focused feature and selected observation have separate role
   Highlight the recording and ROI together because ROI names recur.
   Count IDs with the rule from **Diagnostics** on the rows shown.
   Display omissions beside each strip so an empty plot still leads to a trace.
+- [Relationship](../../src/oscarkit/desktop/relationship.py) keeps its two
+  axes separate from the table columns and focus. The [pairing rules](../../src/oscarkit/desktop/feature_pairs.py)
+  take both coordinates from one cached row. Count IDs among rows with
+  both values. Keep [one-sided values](feature-scope.md#which-observations-would-a-figure-show)
+  selectable along their measured axes. Both cohort plots share
+  [selection, hover and overlap handling](../../src/oscarkit/desktop/observation_plot.py).
+  Axis counts open full-scope **Diagnostics** for the chosen feature.
 - Keep the source count in the caption while inspecting another feature.
   For **Distinct IDs**, show the ID count and unit beside the row count.
   For two conditions, also show **any repeat**.
@@ -491,9 +498,8 @@ when the table is filtered. A smaller table for a named task would be
 additional and explicit, with keys, metadata, units, settings identity,
 revision, exclusions, support and reasons.
 
-**Relationship view, proposed.** Try [two features from one observation](feature-scope.md#which-design-to-try)
-first. A later scatter plot across readouts would
-need to match recording, ROI and window, check overlapping support and
+**Across readouts, deferred.** That comparison would need to match
+recording, ROI and window across rows, check overlapping support and
 count missing pairs. Keep the [biological unit](workflow.md#cohort-results-and-models)
 visible when known.
 

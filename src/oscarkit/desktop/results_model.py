@@ -93,6 +93,15 @@ class Reference:
     filter_status: Status
     tolerance: float
 
+    @property
+    def guided(self) -> bool:
+        """Whether the spectrum actually guided smoothing on this segment."""
+        return (
+            self.guide_status == Status.OK
+            and self.cutoff_hz is not None
+            and self.filter_status == Status.OK
+        )
+
     def agreement(self, feature: Feature) -> Agreement:
         """Use the timing of the reference segment even under all_segments."""
         if feature is Feature.REFERENCE_PEAK:
@@ -463,6 +472,12 @@ def diagnostics(rows: Iterable[ResultRow]) -> Diagnostics:
     )
 
 
+def contributors(rows: Rows, field: str | None) -> Count:
+    """Count distinct known IDs and keep all their contributing observations."""
+    known = tuple(row for row in rows if row.unit(field) is not None)
+    return Count(len({r.unit(field) for r in known}), known)
+
+
 def by_condition(
     rows: Rows, feature: Feature, field: str | None
 ) -> tuple[Condition, ...]:
@@ -476,7 +491,7 @@ def by_condition(
         for item in items:
             parts[item.outcome(feature)].append(item)
         available = parts[Outcome.AVAILABLE]
-        known = tuple(row for row in available if row.unit(field) is not None)
+        ids = contributors(tuple(available), field)
         counts = [
             _count(tuple(items)),
             *(_count(tuple(parts[outcome])) for outcome in Outcome),
@@ -485,8 +500,8 @@ def by_condition(
             counts.append(
                 _count(tuple(row for row in available if row.meets_minimum(feature)))
             )
-        counts.append(Count(len({r.unit(field) for r in known}), known))
-        result.append(Condition(label, tuple(counts), len(available) - len(known)))
+        counts.append(ids)
+        result.append(Condition(label, tuple(counts), len(available) - len(ids.rows)))
     return tuple(result)
 
 
