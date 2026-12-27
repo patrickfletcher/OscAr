@@ -1,8 +1,8 @@
 # Reproduction target
 
-Purpose: state what version 1.0 must reproduce from the prototype, how a port is done and checked, what is captured and covered now, and how a prototype project is converted.
-Read when: choosing the next method, porting or checking one, or judging whether a redesign may change a value.
-Update when: a port mode, check or tool changes, a measurement group's status changes, a reference is captured, or the user accepts a deferral or an intended difference.
+Purpose: define the version 1.0 reproduction target, coverage and checks.
+Read when: porting or restructuring a method, comparing results or converting a prototype project.
+Update when: the target, port procedure, coverage, references or accepted differences change.
 
 ## The requirement
 
@@ -19,51 +19,44 @@ defaults against that reproduction.
   with a manufactured case that shows the reason.
 - OscarKit's defaults can differ from the prototype's settings. The settings
   must still express the prototype's choices exactly.
-- The prototype's settings values stay with the prototype. They are reference
-  inputs, not recommended presets.
+- The prototype's settings serve as reference inputs. Reproducing a value
+  alone cannot justify recommending a preset.
 
 ## Where the reference lives
 
-The prototype is a private research project. On the development workstation,
-the untracked `.local/reference.md` gives its location, maps each of its
-modules to a port mode and an OscarKit destination, and lists the comparison
-commands. Never copy its recordings, results, scripts or identities into this
-repository. [AGENTS.md](../../AGENTS.md) states the rule.
+The untracked `.local/reference.md` locates the prototype, maps modules
+to port modes and destinations, and lists the comparison commands.
+Follow the [private material rules](../../AGENTS.md#protected-inputs-and-private-material)
+when adapting code or settings. Keep the original project files and
+comparison scripts in the prototype.
 
 ## How a port is done
 
-Most of what 1.0 needs already works in the prototype. Port it by adapting
-the prototype's source, and redesign only where OscarKit's design differs.
+Keep verified OscarKit code. Adapt the prototype's source for the rest.
+Redesign only where OscarKit's design differs.
 
 | Mode | When | What it means |
 | --- | --- | --- |
 | Keep | OscarKit's code already matches the prototype on its private comparison set | Readers, window membership, the sampling interval, baselines, the Hann spectrum and band power, segments and bridges, the fixed detector filter, the project save engine |
-| Adapt | The prototype has working code that OscarKit needs | Copy the prototype's module into OscarKit's module. In the same reviewed commit, convert to seconds and hertz, `None` with a `Status`, keyword-only records and OscarKit's names. Remove the study's vocabulary, identities, paths, values and import-time configuration. Port only the tests that check correctness against an analytical or hand-derived answer. |
+| Adapt | The prototype has working code that OscarKit needs | Adapt the module in one reviewed commit. Use seconds and hertz, `None` with a `Status`, keyword-only records and OscarKit's terms. Remove study vocabulary, identities, paths, results and import-time configuration. Port only tests with analytical or hand-derived answers. |
 | Rewrite | OscarKit's design deliberately differs | Settings and project files, the glue that builds observations, the desktop frame and the settings editor |
 | Leave | The feature serves the study only | Review records and concerns, spatial surveys, noise references, cycle models, recovery estimation, freshness enforcement, cohort reports |
 
-The prototype is the reference, not an oracle, and it can contain errors. A
-difference is a finding. Reduce it to a manufactured case and settle it
-against the definition in the [method contract](methods.md). If the prototype
-is wrong, OscarKit keeps the correct value as an intended difference with that
-case, and the study is told, because its results may change.
+The prototype can contain errors. Reduce any discrepancy to a manufactured
+case and resolve it against the [method contract](methods.md). If the
+prototype is wrong, keep the correct value as an intended difference with
+that case. Flag the potential effect on the study for the user.
 
-A numerical port on the [roadmap](../roadmap.md) follows three steps:
+For each implementation step of a numerical port, follow the
+[roadmap's review and commit sequence](../roadmap.md#how-a-slice-is-run).
 
-1. Port the code, with tests in the [layer that fits](../../CONTRIBUTING.md#tests).
-   Update the [method contract](methods.md) and the [coverage](#coverage)
-   rows in the same commit.
-2. Run the full test suite. OscarKit's known-answer and reference tests must
-   keep their values, unless a change is an intended difference.
-3. For a quantity shared with the prototype, run the comparison harness
-   against an installed wheel and the capture script in check mode.
-   Bring back the pass or a manufactured counterexample.
-
-Exact fields must match exactly: statuses, counts, sample indices, segment
-and cycle membership, landmarks and flags. Floating-point fields use the
-[comparison tolerances](methods.md#comparison-normalization-and-tolerances).
-The roadmap's [working rules](../roadmap.md#working-rules) say when a slice
-updates the guides.
+1. Port the code with [known-answer tests](../../CONTRIBUTING.md#tests).
+   Include the method contract and [coverage](#coverage) updates in the same commit.
+2. Before committing, run the full suite. Preserve known answers and
+   captured values except for documented intended differences.
+3. For a shared quantity, run the comparison harness against an installed
+   wheel built from that commit. Use the [comparison rules](methods.md#comparison-normalization-and-tolerances)
+   for exact and floating-point fields. Run the capture script in check mode.
 
 ### The harness and the capture script
 
@@ -82,12 +75,13 @@ The window, workbook and inspector comparisons keep their own checks.
 
 ### Leaving the cross-checks
 
-The harness and the captured fixtures get the port started. OscarKit's own
-tests must prove the code in the end.
+The harness checks compatibility. OscarKit's own tests check each rule
+against its definition.
 
-1. A method's captured fixtures are deleted once two things hold: its
-   analytical tests cover each rule of that method in the method contract, and
-   the harness reports no unexplained difference for its columns.
+1. Retire a method's fixtures once analytical tests cover each rule and
+   the harness reports no unexplained differences for its columns.
+   Follow the [protected input rule](../../AGENTS.md#start-here)
+   for removal as well as replacement.
 2. After the [reproduction check](#done-when), the harness no longer runs with
    each slice. It stays in the prototype for the study's adoption.
 3. At most one end-to-end fixture of the starter project remains, generated by
@@ -99,7 +93,7 @@ tests must prove the code in the end.
 | Question | How to answer it |
 | --- | --- |
 | Does the code implement the definition? | State the input, units, eligible samples and the expected output or the reason it is unavailable. Calculate a small answer by hand, from an identity or with an independent reference. A known polynomial checks a fit. For a Hann power spectrum, the density bins times their frequency spacing must sum to the input's mean square weighted by the squared taper. Include an edge case where plausible implementations differ. [SciPy spectral analysis](https://docs.scipy.org/doc/scipy/tutorial/signal.html#spectral-analysis) |
-| Does the port preserve the intended behavior? | Run the harness. Reduce a discrepancy to a small case and resolve it against the definition before updating a reference. Record an intentional change as an [intended difference](methods.md#intended-differences-from-the-prototype) with its case, so an earlier result can still be explained. |
+| Does the port preserve the intended behavior? | Run the [harness](#the-harness-and-the-capture-script) for shared quantities. Resolve discrepancies against the definition before updating a reference. Record an [intended difference](methods.md#intended-differences-from-the-prototype) with a manufactured case so an earlier result can still be explained. |
 | Is the measurement accurate enough for its proposed use? | Set the acceptable error from the intended use when possible. For a pulse detector, measure missed and extra events and the timing error in seconds across relevant sampling intervals, drift and noise levels. Include a no-pulse control. Report the tested range and its limits. |
 
 Verification checks a calculation against its definition. Validation for a
@@ -179,8 +173,8 @@ checkout:
 | Optional recorded outlines match by source ROI and inclusive pixel extents. They add no observations. | [Independent cases](../../tests/contracts/test_roi_outlines.py) and [map selection](../../tests/desktop/test_folders.py). The prototype supplies only boxes. |
 | A failed recalculation clears its old markers. An export carries the settings and coordinates of the stored result. | [Inspector failure case](../../tests/integration/test_inspector_export.py) and the [script export](../../tests/integration/test_starter.py) |
 
-For the remaining ports, keep cycle amplitude, same-direction crossing
-intervals, time above a plateau threshold and spectral power distinct. Use the
+Keep cycle amplitude, same-direction crossing intervals, time above a
+plateau threshold and spectral power distinct. Use the
 reference segment's own timing for the event–spectrum comparison. A fitted or
 spectral peak can be a harmonic of a longer repeating pattern. No port needs a
 fitted rhythm classification or generic biological presets.

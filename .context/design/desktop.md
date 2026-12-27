@@ -4,13 +4,9 @@ Purpose: define what the desktop shows, how a researcher navigates and edits, an
 Read when: changing the inspector's views, controls, navigation, drawing or background computation.
 Update when: a desktop view, interaction or its use of the library changes.
 
-The desktop displays results returned by the library and edits the project
-through the same draft as a script. It never computes a measurement or
-interprets a setting itself. The
-[architecture](architecture.md#what-the-desktop-needs-from-the-library) lists
-what the library provides for it. The [roadmap](../roadmap.md#desktop) orders
-the slices, and the [researcher workflow](workflow.md) describes the tasks
-they serve.
+The inspector shows [measurements returned by the library](architecture.md#what-the-desktop-needs-from-the-library).
+Use the same draft and settings as a script. Keep measurement and interpretation
+of settings in the library.
 
 ## Goal
 
@@ -24,42 +20,29 @@ improves. A control in an earlier inspector needs a task that justifies it.
 
 ## Working now
 
-`oscarkit-inspect` opens an Excel file, CSV, folder of workbooks or saved project. It asks for the
-sampling interval when a file's time steps have no single most common value.
-[Folder import and readout selection](workflow.md#opening-a-recording) start a cohort.
-[Add recording](../../docs/import.md#add-a-recording) extends the draft.
-The [Cohort tab](../../docs/import.md#check-a-cohort) shows recordings
-and compares condition counts by recording field or protocol in the current draft.
-[Features and Diagnostics](#project-views) link a sortable table and
-plots in window order or by condition to the contributing observations and traces.
-[Edit metadata](../../docs/import.md#enter-recording-metadata) opens a grid with
-recording IDs down the side. The overview keeps its trace navigation.
-The [ROI map](#optional-roi-map) follows the selection when the workbook
-supplies matching boxes. The inspector shows the selected ROI across
-windows on linked raw and corrected plots
-for each readout. [Segments](../../docs/peaks.md#check-an-interruption)
-show which samples supply the detectors. The detector input can also have its own panel. The inspector adds
-windows and trims either edge by dragging, typing or stepping a sample.
-It edits inclusion and notes at all four scopes, undoes and
-redoes, saves and reopens, re-imports a changed source and exports the
-chosen result or the saved project. The [display controls](../../docs/peaks.md#follow-one-roi-across-windows)
-include a two-readout overlay, both detectors' event layers, optional
-[plateau states](../../docs/peaks.md#inspect-plateau-states), tooltips,
-keyboard navigation and local preferences. The optional
-[reference spectrum](../../docs/spectrum.md#check-the-selected-window)
-shows the selected window's search range, named bands and spectral peak.
-Its frequency axes share zoom independently of source time.
-[Measurement settings](../../docs/peaks.md#change-measurement-settings)
-previews shared settings and each readout's processing. **Apply to draft**
-creates one undoable edit. **Save project** lists changes from `Draft.pending_changes()`.
+`oscarkit-inspect` opens a [recording, folder of workbooks or saved project](workflow.md#opening-a-recording).
+A single file opens directly on **Traces**. [Add recording](../../docs/import.md#add-a-recording)
+extends the draft. The [project views](#project-views) separate the draft from saved results.
+
+- **Traces** follows the selected ROI across windows on linked raw and corrected
+  plots. Inspect the [ROI map](#optional-roi-map), [segments](../../docs/peaks.md#check-an-interruption),
+  detector input, events, [plateau states](../../docs/peaks.md#inspect-plateau-states)
+  and [reference spectrum](../../docs/spectrum.md#check-the-selected-window).
+  Frequency axes share zoom independently of source time.
+- **Cohort** shows [recording metadata and protocol order](../../docs/import.md#check-a-cohort)
+  in the draft. The [editor](workflow.md#entering-recording-metadata) keeps
+  metadata entry separate from trace navigation.
+- **Features** and **Diagnostics** connect [saved measurements and counts](#choosing-features-and-diagnostics)
+  to observations and traces. **Values**, **Window order**, **By condition**
+  and [Relationship](../../docs/peaks.md#compare-two-features) share one selection.
+
+**Save project** lists changes from `Draft.pending_changes()`.
 The modal review names the destination and shows each scope, field and
 both values. New projects list available input files. Cancel preserves
 the draft. On confirmation a worker verifies and writes the reviewed
 snapshot. The modal dialog keeps its target fixed while the event loop
 continues. Install the rebased draft on the GUI thread only on success.
-The [model](../../src/oscarkit/desktop/model.py)
-schedules trace measurements on one worker. The
-[desktop tests](../../tests/desktop/) check late results and navigation.
+The [desktop tests](../../tests/desktop/) check late results and navigation.
 The [inspector comparison](../../tests/integration/test_inspector_export.py)
 matches plotted events to the script export and checks failed recalculation.
 
@@ -84,32 +67,17 @@ ROI families.
 
 ### A view model without Qt
 
-The inspector model owns the draft, navigation and measurement requests.
-It delegates result retention to a Qt-free cache. The widgets render the
-model and forward input.
+[`InspectorModel`](../../src/oscarkit/desktop/model.py) owns the draft,
+selection, navigation, undo, settings preview and measurement requests.
+The widgets forward input and subscribe to changes. A single unsaved
+recording starts with `Draft.start` and no project.
 
-```python
-class InspectorModel:
-    """Qt-free state for one draft, saved as a project or not yet."""
-    def __init__(self, draft: Draft, project: Project | None, compute: ComputeService,
-                 preferences: DisplayPreferences) -> None: ...
-    selection: Selection                 # recording, window, ROI
-    def select(self, **changes: str) -> None: ...
-    def navigate(self, step: Navigation) -> None: ...      # next or previous window, ROI, recording
-    def apply(self, edit: Callable[[Draft], Draft]) -> None: ...  # one draft edit
-    def undo(self) -> None: ...
-    def redo(self) -> None: ...
-    def preview_settings(self, settings: ProjectSettings | None) -> None: ...
-    def wanted(self) -> tuple[RequestKey, ...]: ...
-    def accept(self, key: RequestKey, measurement: ProjectMeasurement) -> bool: ...
-    def subscribe(self, listener: Callable[[ModelEvent], None]) -> Callable[[], None]: ...
-```
-
-An unsaved recording is a draft from `Draft.start` with no project.
-`ComputeService` measures a request, and a synchronous version serves the
-tests. `Selection`, `Navigation`, `ModelEvent` and `DisplayPreferences` are
-desktop types. A `ProjectMeasurement` already tells excluded, failed and
-measured results apart.
+`ComputeService` submits measurements. A synchronous implementation
+supports [tests without Qt](../../tests/desktop/test_model.py).
+A `ProjectMeasurement` distinguishes excluded, failed and measured results.
+Look up a trace through `measurement(window, roi, readout)`. It returns
+only a current result and withholds it while the affected bounds move.
+The [trace cache](#background-computation-and-stale-results) manages reuse.
 
 ### Command availability
 
@@ -139,7 +107,7 @@ The desktop uses only the public API. These calls serve its main actions.
 
 | Action | Library call |
 | --- | --- |
-| Open the example | `create_example(folder)` writes `recording.xlsx`, `mapping.toml` and `settings.toml`. Read the workbook with `load_column_mapping` on the mapping, and start the draft with `load_settings` on the settings. |
+| Open the example | [`create_example(folder)`](../../src/oscarkit/_example.py) writes the workbook, matching CSV, mapping, settings and measurement script. Read the workbook with `load_column_mapping` on the mapping and start the draft with `load_settings` on the settings. |
 | Open a workbook or CSV | `read_workbook` or `read_csv`, with `LayoutOptions` or a `ColumnMapping`. If the interval cannot be inferred, the reader raises `DataError`. The desktop then asks for the interval and reads the file again with `sampling_interval_s`. |
 | Start, open or save | `Draft.start(recording, settings)` for an unsaved recording. `Project.open`, `Project.create(path, draft)`, and `project.save(draft)`, which returns the rebased draft. |
 | Add or re-import a recording | `draft.add_recording` with [shared channel names](workflow.md#opening-a-recording). Read a replacement source with `LayoutOptions(channel_keys=reimport_channel_keys(draft.recording))` and the declared interval, then call `draft.preview_reimport` and `draft.reimport_recording`. |
@@ -147,8 +115,8 @@ The desktop uses only the public API. These calls serve its main actions.
 | Measure | `draft.request_key(window_id, roi_id, readout)` names the result. A worker calls `draft.measure(window_id, roi_id, readout, capture_error=True)` on the same draft. |
 | Preview settings | `draft.set_settings(candidate)` gives a preview draft that is never saved. For each readout, `check_settings(candidate.for_readout(key), sampling_interval_s)` lists the frequency settings that the recording's sampling interval rules out. |
 | Settings files | `load_settings` and `save_settings` |
-| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_recording`, `edit_metadata`, `undo` and `redo`. Each returns a new draft. Sample exclusion rules are editable in Python with `set_sample_exclusions`. |
-| Export | `project.export(folder, include_spectra=…)`; `export_results` for an unsaved recording |
+| Edit curation | `set_window`, `exclude`, `set_window_roi`, `set_roi`, `set_roi_parents`, `set_recording`, `edit_metadata`, [`set_sample_exclusions`](#selecting-samples-to-exclude), `undo` and `redo` each return a new draft. |
+| Export | [`InspectorModel.export_request`](../../src/oscarkit/desktop/model.py) captures `Project.export` for a saved revision or `export_results` for a single measurement. Both accept `include_workbook`. |
 | Labels and help | `SETTING_FIELDS`, `column_catalog` and each `Status` description |
 
 ### Background computation and stale results
@@ -527,8 +495,8 @@ its descendants to avoid cycles. Use `Draft.set_roi` for a single undoable link.
 Offer [one review across recordings](../../docs/import.md#check-roi-parents),
 even when no size reminder appears. The working rule is provisional.
 Use Shapely in the desktop for the prototype's ellipse approximation
-(32 segments per quadrant) and polygon intersections. Prefer [recorded
-outlines](architecture.md#bringing-in-roi-geometry). The centre of a
+(32 segments per quadrant) and polygon intersections.
+Prefer [recorded outlines](architecture.md#bringing-in-roi-geometry). The centre of a
 manufactured L falls inside its ellipse and outside its recorded shape.
 
 Compare unassigned ROIs within one recording. Keep existing families
@@ -679,14 +647,14 @@ that uses that readout.
 | Individual detector | Peak reversal under the peak detector. Up and down thresholds under the plateau detector. The active values when someone inspects an event. | The minimum reversal and the span level with the peak detector. The span level sets the crossing level as a fraction of each cycle's amplitude. The threshold method with the plateau detector. |
 | Display | Scale lock, magnification, which points to draw, plot style | Local display preferences. They change how a trace looks, never a value. |
 
-**Shared controls.** The minimum range applies to a segment's percentile
-range, in the corrected signal's units. A segment at or below it is not
-analyzed. Crossing interpolation places a crossing between its two samples.
-The gap limit decides which samples can be used together. These controls
-apply even when the low-pass filter is off. Keep separate settings for each
-readout, because readouts can have different units. To test the design,
-change one shared value and compare both detector inputs with the exported
-settings.
+**Shared controls.** Both detectors use one readout's detector input,
+range percentiles, minimum range and crossing interpolation setting.
+Use the detector input's units for the minimum range. The
+[range rule](methods.md#detectors) allows a flat segment to supply plateau
+states with absolute thresholds and a zero minimum range.
+The [gap limit](architecture.md#settings) applies across readouts.
+These controls apply even with smoothing off. Change a shared value
+and compare both detector inputs with the exported settings.
 
 **Baseline choices.** The first folder trial exposed two problems. It was
 easy to miss the shortcuts under **Settings** and hard to tell how to

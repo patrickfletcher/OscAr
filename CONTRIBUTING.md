@@ -37,8 +37,9 @@ Linux with Python 3.13.
 
 ## Tests
 
-The tests prove the code. Keep the suite small, and organize it in these
-folders under `tests/`.
+Tests check that OscarKit implements each rule on the cases exercised.
+Validating a measurement for a scientific use needs evidence from the intended
+signals and conditions. Keep the suite small and organize it under `tests/`.
 
 | Folder | What it holds |
 | --- | --- |
@@ -46,7 +47,7 @@ folders under `tests/`.
 | `contracts/` | The data model, readers, settings, project files and the export schema |
 | `integration/` | `analyze` and exports end to end on manufactured recordings, and agreement between a script and the desktop |
 | `desktop/` | The desktop's view model without widgets, and a few offscreen widget tests |
-| `reference/` | Temporary: outputs captured from the earlier research implementation, removed method by method |
+| `reference/` | Measurements from an earlier implementation on manufactured signals. See the [criteria for retiring a comparison](.context/design/reproduction.md#leaving-the-cross-checks). |
 
 - State where each expected value comes from: an analytical result, an
   identity, a hand calculation or an independent implementation.
@@ -90,7 +91,8 @@ the system-level rules these serve.
 
 - Keep the package in `src/oscarkit/` and tests in the [layers](#tests) under `tests/`.
 - Name code, labels and text with the terms in the [glossary](docs/glossary.md).
-  Its last column lists other names that readers may meet; do not add them.
+  Use the first column for new work. Quote existing controls exactly in guides.
+  Reserve the last column for translating other names readers may encounter.
 - The numerical library never imports Qt. Desktop code needs the `gui` extra.
 - Pass settings explicitly. Nothing reads configuration at import time.
 - Keep units and observation identity with every result. Report an
@@ -105,10 +107,11 @@ the system-level rules these serve.
 - When a control or export field changes in a released version, follow the
   [practice recording](docs/getting-started.md) with the installed package.
   Check its button labels, picture and example spreadsheet row. Keep the
-  Python example runnable from the same recording. Before version 1.0, a
-  change to a public name, setting, export column or documented behavior
-  updates the affected guides in the same commit. The documentation pass
-  rewrites the walkthrough for the rebuilt desktop.
+  Python example runnable from the same recording.
+- Before version 1.0, update the affected guides and glossary entries in the
+  same commit as a public name, setting, export column or behavior change.
+  A desktop change may leave the starter walkthrough and picture for the
+  [documentation pass](.context/roadmap.md#after-the-desktop).
 - For a lab trial, build the wheel into an empty folder and pair it with the
   guide from the same commit. Local builds can share a version number.
 - Write commit messages as

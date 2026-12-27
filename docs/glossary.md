@@ -61,7 +61,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Smoothing | A low-pass filter on the detector input only. It is off by default. It can use a fixed cutoff in hertz or a spectrum-guided cutoff. The spectrum always uses the unsmoothed signal. | |
 | Spectrum-guided smoothing | Smoothing whose cutoff comes from the adaptive peak of each segment's own spectrum. It is an explicit option, never a default. | |
 | Range | The difference between two percentiles of a segment's detector input. By default they are its minimum and maximum. | |
-| Minimum range | The range a segment must exceed for detection, in the detector input's units. A segment at or below it gives zero events. The default is zero. | Minimum amplitude |
+| Minimum range | The [lower limit](peaks.md#choose-a-minimum-range) for a segment's range, in the detector input's units. Detection normally requires a range above this limit. The default is zero. With absolute thresholds, zero disables this check for the plateau detector. Even a flat segment can then have a [high or low state](peaks.md#inspect-plateau-states). | Minimum amplitude |
 | Reversal threshold | How far the signal must move back from a maximum or minimum to confirm it. It is the larger of the minimum reversal and the reversal fraction times the range. | |
 | Span level | The crossing level of a peak cycle: its trough level plus a fraction of its amplitude, one half by default. | Half-height level |
 | Up and down thresholds | The plateau detector's levels. Rising above the up threshold enters the high state. Falling below the down threshold enters the low state. | |
@@ -122,7 +122,7 @@ cycle. The `up_to_up` columns use pairs of adjacent cycles.
 | Interval | The time between the same crossing in two adjacent complete cycles of one segment. Intervals never join segments, excluded spans or rejected cycles. | |
 | Standard deviation (SD) | The sample standard deviation. | |
 | Coefficient of variation (CV) | The SD of a measure divided by its mean. | Regularity |
-| Enough adjacent intervals | A support flag that is true when the longest run of adjacent intervals reaches the minimum, two by default. It counts intervals and does not test for an oscillation: white noise can set it. Its column ends in `timing_enough_adjacent_intervals`. | Period support; supported cadence |
+| Enough adjacent intervals | A support flag. It is true when the longest run of adjacent intervals reaches the minimum, two intervals by default. White noise can meet this minimum. The flag alone cannot establish an oscillation. Its column ends in `timing_enough_adjacent_intervals`. | Period support; supported cadence |
 | Raw mean | The arithmetic mean of the finite raw samples outside exclusions in a window, in the readout's units. | |
 | Raw median | The median of those same raw samples, in the readout's units. | |
 | Spread | The difference between two percentiles of the corrected signal. The inspector shows the 95th minus the 5th percentile across the window (`spread_p95_p5`). It includes noise. | Size |

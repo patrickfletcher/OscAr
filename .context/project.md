@@ -1,127 +1,78 @@
 # Project Context
 
-Purpose: compact, current context for safe work by human and agent contributors.
-Read when: starting work, checking project intent or current reality, or deciding whether more documentation is justified.
-Update when: the purpose, a current answer, the focus, a protected input, what later work depends on, or sharing intent changes; rewrite the affected part in place.
+Purpose: show what OscarKit can do, what to try next and what to preserve.
+Read when: starting work or checking the current scope and evidence.
+Update when: the purpose, current answer, focus, protected inputs, dependencies for later work or sharing intent change.
 
 ## Purpose and Useful Outcome
 
-**What this project does**: OscarKit is the Python successor to the MATLAB
-OscAr toolbox. It measures recurring activity, such as calcium oscillations,
-in fluorescence imaging time series. A headless library computes every
-number. An optional desktop inspector on the same API lets a researcher open
-recordings, curate windows and exclusions, and see why each value is what it
-is.
+OscarKit measures oscillations in fluorescence imaging time series.
+A biologist can follow one region of interest (ROI) across exposures,
+record trims and exclusions with reasons, and inspect how processing
+affects each value. A colleague using Python should recover the same
+samples, units, settings and results from the saved project.
 
-**Who uses the result and what useful outcome they need**: The biologist who
-recorded the data needs three things. They need to follow one region of
-interest (ROI) across exposures, trim and exclude with recorded reasons, and
-see how processing changes a measurement. A colleague using Python should
-recover the same samples, units, settings and result. Lab members and other
-labs should get the same numbers from the same project and settings, from
-whichever acquisition program exported their files. A typical project holds
-about 20 recordings, gathered over months.
-
-**What this builds on**: The [frozen MATLAB toolbox](../matlab/README.md)
-supplies the detector lineage. A private Python research prototype supplies the
-numerical reference and most method knowledge. An archived MATLAB redesign
-supplies import, curation and export failure cases.
-[Using the earlier implementations](design/reproduction.md#using-the-earlier-implementations)
-
-**What version 1.0 must reproduce**: every core per-observation measurement
-and record of the prototype, under the prototype's own settings. Sensitivity
-evidence is deferred. [Reproduction target](design/reproduction.md)
-
-## Current Reality
-
-The [inspector](design/desktop.md#working-now) now covers the path from a
-[single recording](../docs/getting-started.md) or a [folder of Excel workbooks](../docs/import.md#start-a-project-from-excel-workbooks)
-to saved results. The folder trial found readout order, overlay fits, window
-adjustment, the active ROI highlight and [parent review](../docs/import.md#check-roi-parents)
-usable. The accuracy of suggested links still needs independently known families.
-The first user trial on a curated project found navigation between results
-and traces responsive. First use by a colleague remains open.
-
-- **Traces** opens MetaFluor `.xls`, edited `.xlsx` and CSV. Inspect baseline fits,
-  [interruptions](../docs/peaks.md#check-an-interruption), peak and plateau
-  detection and the reference spectrum on the [selected samples](design/methods.md#sampling-interval-windows-and-segments).
-- **Cohort** shows the draft's [protocol order and recording metadata](../docs/import.md#check-a-cohort).
-  [Saving](design/architecture.md#projects-and-curation) keeps input copies,
-  readout settings, window conditions, parent links, exclusions and reasons.
-- **Features** groups saved [steady-state measurements](../docs/peaks.md#choose-a-bundle)
-  by question. Follow one ROI in **Window order**, compare observations
-  [by condition](../docs/peaks.md#compare-observations-by-condition) or
-  [plot two features](../docs/peaks.md#compare-two-features) per observation.
-  **Diagnostics** links counts to observations and traces. In the
-  [worked comparison](../docs/compare-windows.md), the inspector and the
-  exported tables identify the same ROIs at each switch. A count across
-  conditions accepts any repeat and can include more ROIs.
-- The [library and full export](design/architecture.md#exports) cover more
-  measurements than the inspector displays. Pending ROIs stay in the inventory
-  with a reason. They supply no feature rows until parent review is resolved.
-
-**Checks and limits.** Known-answer tests check each method against its
-definition. Property tests check four of the
-[method contract's invariants](design/methods.md#invariants-for-property-tests)
-on generated signals. The manufactured references check both detectors.
-The [desktop benchmark](../tests/desktop/benchmark.md) checks the time to
-open projects, measure, draw and export.
-The [full-project comparison](design/reproduction.md#done-when) passed
-on a converted copy. It checked the saved project and its export against
-the prototype with the prototype's own settings.
-
-The prototype keeps its findings. The [contributor guide](../CONTRIBUTING.md#checks)
-distinguishes automatic checks from the manual compatibility run.
-Installation on a colleague's computer and lab trials on macOS and Linux remain open.
+The [MATLAB toolbox](../matlab/README.md) supplies the detector lineage.
+An [archived redesign](design/reproduction.md#using-the-earlier-implementations)
+supplies import, curation and export failure cases. The private Python
+prototype sets the [numerical target for 1.0](design/reproduction.md#the-requirement).
 
 ## Current Work
 
-**Recommended next task.** Try [Relationship](roadmap.md#project-views)
-on a saved project. Check a harmonic, a mismatch and a one-sided measurement
-against the trace. Can a reader tell which warrant a change to the settings
-or curation and which reflect different aspects of the signal?
-Check which observations and biological units contribute before choosing
-a [contrast for a model](design/workflow.md#cohort-results-and-models).
+**Try [Relationship](roadmap.md#project-views) on a saved project.**
+Can the reader tell when a discrepancy calls for an edit and when the
+measurements describe different aspects of the signal? Identify the
+observations and biological units behind one comparison before choosing
+a [model contrast](design/workflow.md#cohort-results-and-models).
 
-Keep the [first-use exercise](roadmap.md#project-views) and
-[guides](roadmap.md#after-the-desktop) alongside that trial. The
-[installation choice](design/decisions.md#installation) comes before the
-[lab session](roadmap.md#after-the-desktop).
+Prepare the [first-use exercise](roadmap.md#project-views) and
+[reference guides](roadmap.md#after-the-desktop) alongside that trial.
+
+## Current Reality
+
+The [inspector](design/desktop.md#working-now) and scripts use the same
+library for MetaFluor `.xls`, edited `.xlsx` and CSV recordings.
+
+- Start with [one recording](../docs/getting-started.md) or
+  [a folder of workbooks](../docs/import.md#start-a-project-from-excel-workbooks).
+  **Traces** shows the samples, baseline, interruptions, detectors and reference
+  spectrum. **Cohort** shows the draft's [protocol and metadata](../docs/import.md#check-a-cohort).
+- **Features** and **Diagnostics** link saved measurements and counts to traces.
+  The [full export](design/architecture.md#exports) includes more measurements.
+  ROIs awaiting parent review have inventory entries and no feature rows.
+- The folder trial found readout order, overlay fits, window adjustment,
+  ROI highlighting and [parent review](../docs/import.md#check-roi-parents) usable.
+  Checking suggested links still needs independently known ROI families.
+  Navigation between results and traces felt responsive in the first project trial.
+  The [benchmark](../tests/desktop/benchmark.md) measures desktop performance.
 
 ## Scientific Work, Evidence, and Outputs
 
-**Protected inputs**: frozen MATLAB code, the manufactured references, and the
-prototype's own material.
+**Protected inputs** include the frozen `matlab/` tree and `matlab-final` tag,
+the [peak reference](../tests/reference/peak_reference.json), the
+[nine detector captures](design/reproduction.md#captured-references)
+and the prototype's original recordings and settings.
 
-- The frozen MATLAB code in `matlab/`, and the tag `matlab-final`.
-- The [manufactured peak reference](../tests/reference/peak_reference.json), captured from the prototype.
-- The nine [manufactured detector captures](design/reproduction.md#captured-references) in `tests/reference/`.
-- The prototype's recordings and settings, which stay in the prototype.
+**Smallest useful check.** Run `uv run pytest tests/reference`.
+The [record comparison](../tests/reference/test_detector_records.py) should
+match thresholds, events, cycles, plateau states and supplementary extrema.
+[Property tests](design/methods.md#invariants-for-property-tests) check sample
+selection and detector behavior on generated signals.
 
-**What could make the result wrong even if the workflow completes or looks
-plausible**: a silent divergence from the reference, or a value that looks
-measured when it is not.
+**Evidence and limits.** The [saved-project comparison](design/reproduction.md#done-when)
+passed for the covered measurements under the prototype's settings.
+Implementation checks alone cannot validate a method for scientific use.
 
-- A port can diverge silently from the prototype, for example in window bounds, gap handling or the support policy.
-- A restructuring can change a value that no test covers.
-- Features can look plausible from windows too short to support them.
-- An unavailable value can be replaced by a zero.
-- A comparison can silently combine different ROIs or visits to the same condition.
+- Watch for silent changes to bounds, gaps, support or values outside test coverage.
+- One complete pulse can supply an amplitude without a crossing interval.
+  Keep unavailable values distinct from measured zeros.
+- [Pure noise can supply a spectral guide](design/decisions.md#questions-with-a-later-trigger).
+  Spectrum-guided smoothing stays optional.
+- A [count across conditions](../docs/compare-windows.md) accepts any repeat.
+  Comparing particular switches can select different ROIs.
 - A size check can miss a subregion or hold back a small independent ROI.
 
-**Smallest useful check**: Run `uv run pytest tests/reference`.
-The [record comparison](../tests/reference/test_detector_records.py) checks
-thresholds, events, cycles, plateau states and supplementary extrema.
-
-**Current findings and limits**: the methods work as defined, and none is
-validated for a scientific use.
-
-- One complete pulse has a measurable amplitude, but no interval between same-direction crossings.
-- Spectrum-guided smoothing can find a unique spectral maximum in pure noise, so it stays an explicit option ([evidence](design/decisions.md#questions-with-a-later-trigger)).
-
-**What later work depends on**: shared sample selection, the captured
-reference, results consumed as returned, and unchanged values across
-restructuring.
+**What later work depends on** is agreement from sample selection through export.
 
 - The reader, scripts and inspector select the same original samples.
 - The peak calculation reproduces the captured reference, including the final censored maximum.
@@ -133,14 +84,13 @@ restructuring.
 
 ## Unresolved Questions
 
-The [decision register](design/decisions.md) holds the open choices, their
-due points and the evidence each needs. The [roadmap](roadmap.md) orders the
-work. For a missing reference or a material discrepancy, ask the prototype's
-owner. The untracked `.local/reference.md` says where the prototype is.
+Choose [installation](design/decisions.md#installation) before the
+[lab session](design/decisions.md#lab-session). First use on a colleague's
+computer and lab trials on macOS and Linux remain open.
+Ask the user about a missing reference or material discrepancy.
 
 ## Sharing and Reuse
 
-OscarKit is an open-source library under the MIT license. The user handles
-the public push of the development code. The `Private :: Do Not Upload`
-classifier guards against accidental uploads to PyPI. Settle credit, citation
-and distribution before a package release.
+OscarKit uses the [MIT license](../LICENSE). The user handles public pushes.
+The `Private :: Do Not Upload` classifier guards against accidental PyPI uploads.
+Settle credit, citation and distribution before a package release.

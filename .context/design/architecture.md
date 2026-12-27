@@ -1,24 +1,19 @@
 # Architecture
 
-Purpose: describe the design OscarKit is built to: layers, data model, settings, computation, results, readers, projects, exports and what the desktop needs from the library.
-Read when: implementing or restructuring a package feature, or judging whether a change fits the design.
-Update when: a design decision is made or reversed, or a planned part lands and its status changes.
+Purpose: define library boundaries, data flow, public interfaces and file formats.
+Read when: implementing or restructuring a feature, or checking whether a change fits the design.
+Update when: an interface, design decision or implementation status changes.
 
-The headless library computes every number. Scripts, project exports and the
-desktop consume its returned results. Most remaining parts are adapted from
-the prototype ([how a port is done](reproduction.md#how-a-port-is-done)).
-Each part below is marked **Working**, **Next** with its
-[roadmap](../roadmap.md) slice, or **Deferred** with the need that would
-justify it. The [method contract](methods.md) holds the numerical rules, the
-[decision register](decisions.md) holds the open choices, and the
-[glossary](../../docs/glossary.md) holds the terms. This document uses those
-terms.
+The headless library computes each measurement. Scripts, exports and the
+inspector consume the returned results. The [method contract](methods.md)
+defines the calculations and the [reproduction target](reproduction.md#coverage)
+records coverage.
 
 ## Scope
 
 | Kind | Content |
 | --- | --- |
-| Users | The biologist who recorded the data, working in the desktop. A colleague who scripts the same measurement in Python. A lab that exports a set of recordings for analysis. A typical project holds about 20 recordings gathered over months. |
+| Users | The biologist who recorded the data, a colleague measuring the same samples in Python and a lab exporting a [project](#performance-budgets) for analysis. |
 | Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, with live settings preview, and a manufactured starter. It reproduces the prototype's core measurements ([reproduction target](reproduction.md)). |
 | After the desktop | Further feature inspection, comparisons across readouts and mixed-effects model results ([scoped later](decisions.md#questions-with-a-later-trigger)) |
 | Deferred | Sensitivity evidence: threshold sweeps, waveform recurrence and a discrete prolate spheroidal sequence (DPSS) spectrum. Detector preparation separate from detection keeps them cheap to add. |
@@ -40,7 +35,7 @@ terms.
 | Methods stay separate | Spectra and detectors are separate evidence. Their agreement is descriptive and never a gate. |
 | Initialize once | Protocol marks define initial windows on import. Reopening a saved project restores the decisions it contains. |
 | Errors for misuse, statuses for data | Invalid settings or a malformed file raise an exception. A value the data cannot support returns a status with a reason. |
-| One source for each name | Two catalogs in code define every setting and every export column with its label, unit and description. Export headers, the data dictionary, guide tables and desktop labels come from them. |
+| Names and definitions | The [settings catalog](../../src/oscarkit/_settings_fields.py) supplies the editor. The [column catalog](../../src/oscarkit/_columns.py) supplies headers and the data dictionary. The [inspector](desktop.md#choosing-features-and-diagnostics) maps shorter labels to export fields. Generate reference tables from the catalogs. |
 
 ## Layers and modules
 
@@ -60,12 +55,12 @@ its first caller exists.
 | `project`, `session` | Project folder (`_project_files`), curation records and the project state (`_curation`), the draft with undo, saves, re-import and project export | Working for multiple recordings with one recoverable save. The file codec and the draft share the project state without importing each other. |
 | `desktop/` | Qt-free view model, Qt widgets, background jobs, display preferences and plot style | Working. The [desktop design](desktop.md#working-now) describes the available controls. |
 
-Dependencies point down this table. The desktop uses only the public API.
-The core installs NumPy and SciPy. The `excel` extra adds the workbook readers.
-The `gui` extra adds PySide6 and pyqtgraph. Optional engines load at the
-point of use. Importing `oscarkit` reads no data and loads no Qt, plotting
-library or pandas. A [package test](../../tests/contracts/test_package.py) checks this
-boundary.
+The desktop uses only the library's public API. The numerical library
+works without the desktop. The [core dependencies](../../pyproject.toml)
+are NumPy and SciPy. The `excel` extra adds workbook support.
+The `gui` extra includes `excel`, PySide6, pyqtgraph and Shapely.
+Load optional engines at the point of use. A [package test](../../tests/contracts/test_package.py)
+checks that importing `oscarkit` loads no Qt, plotting library or pandas.
 
 ## Data model
 
@@ -160,11 +155,10 @@ Working. The file stores shared sections under `project` and one set of processi
 - **Seconds and hertz in files.** The desktop can display minutes and cycles
   per minute. Entry units and exact decimal parsing wait until people edit
   settings files by hand in minutes.
-- **No format version, and an identity.** A settings file holds its sections
-  and an optional `based_on`, with no format version. An unknown key is an
-  error that names it, so a file from an earlier development build fails
-  clearly. Users track their own versions with Git or the section notes. The
-  settings identity is `s1:` followed by the SHA-256 of canonical JSON for one
+- **Settings identity.** A settings file holds its sections and an optional
+  `based_on`. The reader reports unknown keys by name. Users can track
+  changes with Git or section notes. The settings identity is `s1:`
+  followed by the SHA-256 of canonical JSON for one
   readout's resolved settings. Canonical JSON sorts keys, tags variants,
   writes floats with `float.hex()` and leaves out notes. Exports record the
   identity for each readout, so a reader can group results by settings.
@@ -175,8 +169,8 @@ Working. The file stores shared sections under `project` and one set of processi
   floors, the longest segment and no bridges. They make no scientific choice
   for the researcher. Detector floors are literal values in the detector
   signal's units. Automatic noise-based thresholds and cohort-wide threshold
-  policies are deferred. The prototype's settings values stay with the
-  prototype. The settings must still express them exactly.
+  policies are deferred. See the [reproduction requirement](reproduction.md#the-requirement)
+  for the distinction between reference settings and presets.
 - **Presets** are named settings files shipped as package data and
   loaded by name, such as `demo` for the starter. A file may record
   `based_on` for provenance.
@@ -245,7 +239,7 @@ shape the core.
 | Draw without recomputing | Results carry the corrected samples, the baseline curve, the detector input, segment ranges and runs, excluded spans, resolved thresholds, events, cycles, plateau states and the spectrum with its bands and search range | Working. The inspector shows [selected runs and exclusions](../../docs/peaks.md#check-an-interruption) and [plateau states](../../docs/peaks.md#inspect-plateau-states) from the same returned results. |
 | Explain a blank where it appears | Every unavailable group has a `Status` with a description and a detail | Working |
 | Stay responsive | Pure functions on immutable inputs, safe in worker threads. The [budgets](#performance-budgets) below. | [Measured on Windows](../../tests/desktop/benchmark.md) |
-| Reuse and discard results correctly | `Draft.request_key` returns a `RequestKey`: the observation key, the window bounds, the settings identity, a source digest of the window's native offset, source rows, times and values, the sampling interval and a digest of the sample exclusions and inclusion. An excluded observation has a key even when its ROI lacks the readout's channel. The desktop matches the key and the observation's source information before reuse. A renamed file can have identical samples and a different export filename. The prototype uses a similar key with a generation counter, and clears its cache when settings change. | Working in the library and desktop model |
+| Reuse and discard results correctly | [`Draft.request_key`](../../src/oscarkit/session.py) combines the observation key, bounds, settings identity, sampling interval and two digests. They cover the source, native offset, rows, times, values, unit, exclusions and inclusion. An excluded observation has a key even if its ROI lacks the channel. Match source information too. Renaming a file changes export provenance even when the samples match. | Working in the library and desktop model |
 | Reuse trace results | Keep current requests available and reuse recent measurements by key. Recompute an older observation from its immutable inputs on demand. | [Bounded history](desktop.md#background-computation-and-stale-results) in the desktop model |
 | Inspect saved observations | The same planned observations and measurement API supply [Features and Diagnostics](desktop.md#project-views) and export. The table and plots share the scalar cache for the opened revision. | Working for [steady-state bundles](../../docs/peaks.md#choose-a-bundle) in Values, Window order, By condition and Relationship |
 | Locate recurring processing problems | [Shared diagnostics](desktop.md#choosing-features-and-diagnostics) group cached observations by status and recording. Feature availability stays independent. | Working in the desktop model. Broader display depends on a recurring support problem. |
@@ -312,8 +306,9 @@ column mapping. The [import guide](../../docs/import.md) describes their use.
 
 ### Source types and responsibilities
 
-Choose the import path by what the source contains. The same Excel or CSV
-format can hold several layouts. The same layout can occur in both formats.
+Name public readers by input type. Keep acquisition software names in
+private layout recognizers. The same Excel or CSV format can hold several
+layouts. The same layout can occur in both formats.
 
 | Source | What OscarKit needs | Where it belongs |
 | --- | --- | --- |
@@ -410,9 +405,8 @@ keeps visible columns, grouping and the choice of a biological unit
 separate from saved metadata. [Protocol](workflow.md#protocol-order-in-recording-metadata)
 is derived in both recording tables.
 
-**Working layout.** Project tables use seconds and OscarKit's names. They
-carry no format version, and a project from an earlier development build is
-disposable. An export copies the saved decisions and omits the raw files.
+**Working layout.** Project tables use seconds and OscarKit's names.
+An [export](#exports) copies the saved decisions and omits the raw files.
 
 ```text
 <project>/
@@ -540,13 +534,17 @@ including explicit exclusions. Both exclusions and pending decisions set
 | `project/` | Project export | A copy of `project.toml`, `settings.toml` and the curation tables at export time, and the samples when requested, so the export records the analysis it came from |
 | `manifest.json` | Export | Package version and source-control revision, settings, identities and notes per readout, each recording's source once, sample ranges and excluded spans per observation, row counts |
 
-Tables are UTF-8 CSV in seconds and hertz, with `repr` floats, empty cells
-for unavailable values and `true` or `false`. Text cells hold the saved text
-exactly, so a script, the manifest and the project copy agree. Frequency bins
-stream into the spectrum table. An export rejects a repeated observation key. A project export
-refuses unsaved edits and previews. A folder is written under a temporary
-name and renamed when complete. Folder names are never reused. Exports are
-the storage format for results; in-memory result objects are not.
+CSV tables use UTF-8, seconds and hertz, `repr` floats, empty cells for
+unavailable values and `true` or `false`. Preserve saved text exactly.
+Prefixing cells with an apostrophe would change what scripts read for IDs,
+negative numbers and labels such as `+/+`. The [optional workbook](../../docs/peaks.md#read-the-tables)
+uses literal text cells for labels and IDs.
+
+Stream frequency bins into the spectrum table. Reject repeated observation
+keys. A project export requires a saved revision. During a [settings preview](desktop.md#settings-preview),
+a clean project can export that revision. Preview values never enter the export.
+Write to a temporary folder and rename it on completion. Never reuse a folder
+name. Store results as exports instead of serializing in-memory records.
 
 ## Public API and conventions
 
@@ -561,7 +559,7 @@ the view model and workbook engines stay private until a script needs them.
 | Units in names | `start_s`, `cutoff_hz`, `n_cycles` |
 | numpydoc docstrings that state units, statuses and definitions; `py.typed`; strict mypy; no `Any` in public signatures | Working |
 | Exceptions derive from `OscarKitError`: `SettingsError`, `ReaderError`, `ProjectError` with `ProjectConflictError`, and `DataError`. Warnings derive from `OscarKitWarning`. | Working for settings, source readers, recording data and project files. |
-| Semantic versioning for the package. Files carry no format version until users need one; the package version and source-control revision in an export identify the code that wrote it. | Working for settings, projects and exports |
+| Version the package using semantic versioning. Record its version and source-control revision in exports. | Settings, project and export files carry no format version until [a consumer needs one](decisions.md#questions-with-a-later-trigger). Treat files from earlier development builds as disposable. OscarKit does not support older formats. |
 | From version 1.0, deprecated names keep working for two minor releases | Nothing is released, so a rename before 1.0 keeps no alias |
 
 A script should read as directly as the desktop works. The source selection and per-readout settings use the same public entry points. This script measures the starter from its folder.
@@ -612,8 +610,8 @@ A plug-in registry waits until a second package needs to add methods.
 
 ## Performance budgets
 
-A typical project holds about 20 recordings, each with up to a few dozen
-ROIs, one or two readouts and a few windows. The
+A typical project holds about 20 recordings gathered over months.
+Each has up to a few dozen ROIs, one or two readouts and a few windows. The
 [desktop benchmark](../../tests/desktop/benchmark.md) measures reading,
 computation and drawing separately on manufactured projects. It records the
 machine, versions, workload, median wall times and longest pause. Compare desktop
@@ -631,8 +629,8 @@ is to match or improve on its times.
 
 ## Similar tools
 
-A research assistant read the documentation and source of nine tools, and two
-published papers in full. The software was not run. The uv, pyBOAT
+The comparison covers the documentation and source of nine tools and two
+published papers read in full. The software was not run. The uv, pyBOAT
 installation and Mesmerize statements were rechecked directly on the linked
 pages. None of these sources sets a value that later work depends on.
 

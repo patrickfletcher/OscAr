@@ -254,10 +254,13 @@ Positive floors break scale invariance.
   the prototype's primary timing does. Under `longest_segment`, the pooled
   result, the only segment and the reference segment coincide. Timing for
   segments other than the reference is new in OscarKit.
-- `enough_adjacent_intervals` is true when the longest run of adjacent
-  intervals reaches `minimum_intervals`. It counts intervals and does not test
-  whether the signal oscillates: white noise can set it. A frequency flag says whether the reciprocal of the
-  mean interval lies inside the adaptive search range.
+- `n_intervals` counts all usable intervals. `longest_run` counts the
+  longest uninterrupted sequence of adjacent intervals. The support flag
+  `enough_adjacent_intervals` is true when that run reaches `minimum_intervals`.
+  [Three intervals in two segments](../../tests/numerics/test_compute.py)
+  can give a longest run of two. White noise can also meet the minimum.
+  A separate flag says whether the reciprocal of the mean interval lies
+  inside the adaptive search range.
 - **Agreement** is descriptive and never a gate. It compares the
   reference segment's own timing, with its own direction, with the reference
   spectrum's adaptive peak. For each harmonic `h`, the error in resolution

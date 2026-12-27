@@ -1,74 +1,54 @@
 # Roadmap to version 1.0
 
-Purpose: order the remaining work into slices, each with a deliverable, a check and a stopping point, and say how a slice is run and when it is done.
-Read when: choosing the next task, starting or finishing a slice, or writing a prompt for an implementation agent.
-Update when: a slice, a step of one or a work-stream item lands (delete it, and update the statuses in the architecture and the coverage table), or the scope, order or way of working changes.
+Purpose: order the remaining work and define when an implementation step is complete.
+Read when: choosing the next task or starting, reviewing or finishing a slice.
+Update when: a task lands or the scope, order or way of working changes. Remove completed tasks.
 
-The calculation, saved formats and [core inspector workflow](design/desktop.md#working-now)
-are in place. The [full-project comparison](design/reproduction.md#done-when)
-passed. Try the [steady-state bundles](#project-views) and continue the
-[documentation pass](#after-the-desktop) alongside first use.
+Run the [saved-project trial](#project-views) alongside the
+[documentation pass](#after-the-desktop). Choose
+[installation](design/decisions.md#installation) before the lab session.
 
 ## Working rules
 
-- **Port in [three steps](design/reproduction.md#how-a-port-is-done).** Keep one
-  commit per step. The next slice can start before the lab session or
-  installation decision.
-- **Adapt before rewriting.** Keep OscarKit's verified code. Adapt the
-  prototype's code for the rest. Redesign only where OscarKit's design
-  differs. `.local/reference.md` maps each prototype module.
-- **The prototype can be wrong.** A difference is a finding, settled against
-  the method contract ([reference, not oracle](design/reproduction.md#how-a-port-is-done)).
-- **Tests prove the code.** Keep the suite small and layered, and back each
-  numerical test by an analytical or hand-derived answer
-  ([test layers](../CONTRIBUTING.md#tests)). The prototype cross-checks are
-  [retired](design/reproduction.md#leaving-the-cross-checks) method by method.
-- **Names as code lands.** New and adapted code uses the
-  [glossary's terms](../docs/glossary.md) at once. Earlier names leave with
-  the code that used them. The inspector keeps its labels until the desktop
-  rebuild. The guides quote them, and the glossary lists them as other names.
-- **No format versions yet.** Settings, project and export files carry no
-  format version until users need one. The changelog lists each change to a
-  file. Files from earlier development builds are disposable, and OscarKit
-  reads none of their earlier forms.
-- **Guides follow public changes.** The guides describe the current inspector
-  and library. A slice that changes a public name, setting, export column or
-  documented behavior updates the affected guides and glossary entries in the
-  same commit. A desktop slice may leave the walkthrough and its picture for
-  the documentation pass, which rewrites the guides for the rebuilt desktop.
+- For a numerical port, follow the [port modes and checks](design/reproduction.md#how-a-port-is-done).
+  Back each numerical test with an analytical or hand-derived answer.
+  Resolve discrepancies against the [method contract](design/methods.md).
+- For new or adapted work, use the [glossary](../docs/glossary.md).
+  Keep guides in step with the inspector under the
+  [contributor conventions](../CONTRIBUTING.md#conventions).
+- For settings, project or export changes, follow the
+  [file compatibility policy](design/architecture.md#public-api-and-conventions).
+  Record each format change in the changelog.
 
 ## How a slice is run
 
-Run one slice at a time, on `main`; its steps run back to back in one
-session. Only one session edits a repository at a time. Commit each step once
-items 1–6 below hold and a review agent has checked its diff. Then run the
-harness on that commit if item 7 asks for it. The user reviews the desktop
-slices for their look and feel.
+Run one slice at a time on `main`, with one session editing a repository.
+Complete its steps back to back in that session. For each step, meet items
+1–6 below and have a review agent check the diff. Make one commit per step.
+Run any comparison required by item 7 on that commit before starting the
+next step. The user reviews the look and feel of desktop changes.
 
 ### Definition of done
 
 1. `uv run pytest`, `uv run mypy` and `uv run pre-commit run --all-files` pass.
 2. Reproduced values are unchanged, or each change is an intended difference
    with a manufactured case in the [method contract](design/methods.md#intended-differences-from-the-prototype).
-3. New tests sit in their layer and state the source of each expected value.
+3. New tests follow the [test layers](../CONTRIBUTING.md#tests) and identify
+   the source of each expected value.
 4. The method contract, the [coverage table](design/reproduction.md#coverage)
    and the architecture's statuses describe the code as committed.
 5. Tracked files pass the private-pattern check in `.local/reference.md`.
-6. The changelog records user-facing changes. The guides and the glossary
-   describe every changed public name, setting, column and documented
-   behavior. A desktop slice may leave the walkthrough for the documentation
-   pass.
-7. Use the harness for [numerical ports](design/reproduction.md#checking-a-numerical-port)
-   of shared quantities and for explicit compatibility checks. The
-   [completed comparison](design/reproduction.md#leaving-the-cross-checks)
-   ends routine runs for other changes. Run the harness on the step's
-   commit from the prototype, following its `AGENTS.md` and transition plan.
-   Update the adapter there as needed. Commit the adapter changes
-   and the result record on the prototype's `main`. Bring back only a pass
-   or a manufactured counterexample. Resolve unexplained differences
+6. The changelog, guides and glossary meet the
+   [public change conventions](../CONTRIBUTING.md#conventions).
+7. Run the harness from the prototype for numerical ports of shared
+   quantities and explicit compatibility checks. The [completed comparison](design/reproduction.md#done-when)
+   ends routine runs for other changes. Follow the prototype's `AGENTS.md`
+   and transition plan. Update its adapter as needed. Commit any adapter
+   changes and the result record on the prototype's `main`. Bring back only
+   a pass or a manufactured counterexample. Resolve unexplained differences
    before the next step.
-8. The finished step, slice or work-stream item is deleted from this
-   roadmap. The first remaining item of each stream is then the next task.
+8. Remove finished steps and items from this roadmap. The first remaining
+   item of each stream becomes its next task.
 
 ### Prompt for an implementation agent
 
@@ -82,14 +62,12 @@ slices for their look and feel.
 
 ### Work streams
 
-Each stream lists its remaining items in order. Whoever finishes an item
-deletes it. Work in the prototype is recorded in its transition plan, which
-`.local/reference.md` locates.
+The OscarKit slices below run in order. The prototype's transition plan
+tracks work there. `.local/reference.md` locates that plan.
 
-| Stream | Where | Remaining items, in order |
-| --- | --- | --- |
-| OscarKit slices | A session here, one slice at a time | The slices below, in order |
-| Reader survey (optional) | Any session; public sources only | List the export formats of other acquisition and analysis programs, and whether the generic column mapping reads each. Stop at that list. |
+**Optional reader survey.** In any session, use public sources to list
+other programs' export formats and whether the generic column mapping
+reads each. Stop at that list.
 
 ## Desktop
 
@@ -101,7 +79,7 @@ Keep display choices, measurement settings and curation separate.
 
 **Try the relationship plot.** Choose one readout and ROI level in a saved
 project. Compare the spectral period with both reference intervals.
-Follow a match, a mismatch and a [one-sided observation](../tests/desktop/README.md#compare-saved-features)
+Follow a harmonic match, a mismatch and a [one-sided observation](../tests/desktop/README.md#compare-saved-features)
 to their traces when available. Can the reader explain each case and
 identify which used spectrum-guided smoothing? Stop with one comparison
 worth presenting and its contributing observations. Record what the
@@ -153,7 +131,7 @@ tied to observed difficulty.
 
 | Step | Deliverable | Done when |
 | --- | --- | --- |
-| Documentation pass | Guides and the glossary for the rebuilt desktop and the final names, with every synonym. A measurement reference with idealized diagrams of a peak cycle and a plateau cycle, drawn by OscarKit from manufactured waveforms so each label matches the code. The diagrams show where each near-duplicate plateau pair differs: `cycle_up_to_up` against `up_to_up`, and state width against `up_to_down_s`. A settings reference and the column dictionary generated from the catalogs. | The starter walkthrough works from an installed wheel |
+| Documentation pass | Check the guides, walkthrough and picture against the inspector. List earlier names in the glossary. Draw a peak cycle and a plateau cycle with OscarKit using manufactured waveforms. In the measurement reference, distinguish `cycle_up_to_up` from `up_to_up` and state width from `up_to_down_s`. Generate the settings reference and column dictionary from the catalogs. | The starter walkthrough works from an installed wheel |
 | Collaborator handoff and lab session | The user chooses when to hand the study to its collaborator, once the desktop works at the prototype's level. Ask the [lab questions](design/decisions.md#lab-session) in the first session. | The findings have changed or confirmed labels, packaging and priorities |
 | Release 1.0 | The changelog, settled citation and credit, and installed distributions tested on the supported platforms | The release is tagged |
 
