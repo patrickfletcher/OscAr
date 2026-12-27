@@ -14,8 +14,6 @@ Run the [saved-project trial](#project-views) alongside the
   Back each numerical test with an analytical or hand-derived answer.
   Resolve discrepancies against the [method contract](design/methods.md).
 - For new or adapted work, use the [glossary](../docs/glossary.md).
-  Keep guides in step with the inspector under the
-  [contributor conventions](../CONTRIBUTING.md#conventions).
 - For settings, project or export changes, follow the
   [file compatibility policy](design/architecture.md#public-api-and-conventions).
   Record each format change in the changelog.
@@ -38,8 +36,9 @@ next step. The user reviews the look and feel of desktop changes.
 4. The method contract, the [coverage table](design/reproduction.md#coverage)
    and the architecture's statuses describe the code as committed.
 5. Tracked files pass the private-pattern check in `.local/reference.md`.
-6. The changelog, guides and glossary meet the
-   [public change conventions](../CONTRIBUTING.md#conventions).
+6. The changelog records user-facing changes. Follow the
+   [documentation conventions](../CONTRIBUTING.md#keeping-documentation-current)
+   for the affected topic, including its guides and glossary entries.
 7. Run the harness from the prototype for numerical ports of shared
    quantities and explicit compatibility checks. The [completed comparison](design/reproduction.md#done-when)
    ends routine runs for other changes. Follow the prototype's `AGENTS.md`

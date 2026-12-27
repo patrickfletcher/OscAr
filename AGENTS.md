@@ -102,13 +102,15 @@ is the example. These rules adapt ASD-STE100 Simplified Technical English:
 
 ## Where Facts Live
 
-Give each fact one home and link to it elsewhere. Keep operational rules
-here and their scientific reasons in `.context/`. The generated index is
-the only list of context documents.
-
-Keep durable decisions in `.context/`, public setup in `README.md`,
-guides and reference in `docs/`, and implementation checks beside the code.
+Give each fact one home. Keep operational instructions here and their
+scientific reasons in `.context/`. The generated index is the only list
+of context documents.
 Use the ignored `.scratch/` directory for temporary plans.
+
+Follow the [documentation conventions](CONTRIBUTING.md#keeping-documentation-current)
+as you work. Edit a single stale answer directly. Use `spctx-project-context`
+to reconcile repeated or contradictory guidance across documents.
+Limit cleanup to the topic at hand.
 
 ## When Guidance Conflicts
 

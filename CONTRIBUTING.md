@@ -101,23 +101,46 @@ the system-level rules these serve.
   [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html) docstrings.
 - Test with manufactured data. Never commit recordings, acquisition files or
   exports from experiments, or absolute paths from your computer.
-- Describe changes to the programming interface in the tracked project context.
-  Use `docs/` for public guides and reference. Use the ignored `.scratch/`
-  directory for temporary plans.
-- When a control or export field changes in a released version, follow the
-  [practice recording](docs/getting-started.md) with the installed package.
-  Check its button labels, picture and example spreadsheet row. Keep the
-  Python example runnable from the same recording.
-- Before version 1.0, update the affected guides and glossary entries in the
-  same commit as a public name, setting, export column or behavior change.
-  A desktop change may leave the starter walkthrough and picture for the
-  [documentation pass](.context/roadmap.md#after-the-desktop).
+- Use the ignored `.scratch/` directory for temporary plans.
 - For a lab trial, build the wheel into an empty folder and pair it with the
   guide from the same commit. Local builds can share a version number.
 - Write commit messages as
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for
   example `feat: detect plateau cycles` or `docs: describe window bounds`.
 - Record user-facing changes in [CHANGELOG.md](CHANGELOG.md).
+
+## Keeping documentation current
+
+When a decision or behavior changes, search for the old label, field or rule.
+Check claims about working features against the code and a relevant test.
+Replace outdated explanations in place. Where a reader needs a reminder,
+give the short answer and link to the definition.
+
+| What readers need | Where to keep it | Example |
+| --- | --- | --- |
+| How to use a working feature | Put setup instructions in `README.md`. Keep guides and reference in `docs/`. | [Export during a settings preview](docs/peaks.md#change-measurement-settings) |
+| What the library or inspector guarantees and why | Find the design document in the [context index](.context/index.md). Check its `Update when` line and record the interface change there. | [Which commands can act on the saved project](.context/design/desktop.md#command-availability) |
+| How to verify the behavior | Keep the procedure beside the relevant tests. | [Compare the exported settings with the saved settings](tests/desktop/test_settings.py) |
+
+When a proposal becomes a decision, remove the superseded plan.
+Keep the reason, limits and links to supporting or conflicting evidence.
+Give a topic its own page only when readers need it separately and it
+changes independently.
+
+After moving text or renaming a heading, check that existing links still
+lead to the right section. `uv run spctx check .` can flag missing files
+and repeated passages in context. It skips heading targets and can miss
+a rule stated two ways.
+
+Before version 1.0, update the affected guides and glossary entries in the
+same commit as a public name, setting, export column or behavior change.
+A desktop change may leave the starter walkthrough and picture for the
+[documentation pass](.context/roadmap.md#after-the-desktop).
+
+When a control or export field changes in a released version, follow the
+[practice recording](docs/getting-started.md) with the installed package.
+Check its button labels, picture and example spreadsheet row. Keep the
+Python example runnable from the same recording.
 
 ## MATLAB code
 
