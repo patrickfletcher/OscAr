@@ -1,6 +1,6 @@
 ---
 name: spctx-public-writing
-description: Write or revise text for readers outside the immediate work, using only facts the project can support. Use when asked to write or update a README, user or contributor documentation, a methods or results section, a figure or table caption, a status report, release notes, an abstract, or manuscript text — for example "update the README", "write up the results", "draft the methods", "explain this for collaborators", "prepare this for the paper". Do not use for internal context documents, code comments, or commit messages. Also use for requests such as "update the README for the new release", "write the user guide for the trace inspector", "draft the release notes", "document the feature table columns".
+description: Write or revise text for readers outside the immediate work, using only facts the project can support. Use when asked to write or update a README, user or contributor documentation, a methods or results section, a figure or table caption, a status report, release notes, an abstract, or manuscript text — for example "update the README", "write up the results", "draft the methods", "explain this for collaborators", "prepare this for the paper". Do not use for internal context documents, code comments, or commit messages. Also use for requests such as "update the README for the new release", "write the user guide for the trace inspector", "draft the release notes", "document the feature table columns", "bring the starter walkthrough up to date with the inspector".
 ---
 
 # Public Writing
