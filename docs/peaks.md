@@ -362,7 +362,7 @@ lowpass_cutoff_hz = 0.02
 This is a second-order Butterworth filter applied forward and backward.
 A steady sine wave at the cutoff retains half its amplitude away from
 the ends. Inspect whether the filter also reduces pulses you care about.
-The dashed line over the corrected signal shows the filtered detector
+The thin line over the corrected signal shows the filtered detector
 input. The peak markers use that input. The summary shows the fixed cutoff.
 The [power spectrum](spectrum.md) uses the signal before detector smoothing.
 

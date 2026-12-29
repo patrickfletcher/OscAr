@@ -1,74 +1,91 @@
 # Decision register
 
-Purpose: identify open choices, when to revisit them and what evidence would help.
-Read when: planning work that depends on an open choice or preparing the lab session.
-Update when: a choice opens, changes or closes. Put the resolved rule and its reason where they apply and remove the entry here.
+Purpose: hold the choices still open, the ideas set aside and what would bring each back.
+Read when: planning work that depends on an open choice, or considering an idea that may have come up before.
+Update when: a choice opens, changes or closes, or an idea is parked. When a choice closes, put the rule and its reason where they apply and remove the entry.
 
 ## Open decisions
 
-| Decision | Options | Recommendation | Due |
+The user decides these. Each recommendation is a proposal.
+
+| Decision | Options | Recommendation | Needed before |
 | --- | --- | --- | --- |
-| [Installation](#installation) | (a) Wheels on PyPI, installed with `uv tool install`. (b) conda-forge. (c) A bundled installer for each platform. | (a); add (c) if the lab session shows a need | Before the lab session |
+| **Statistical models.** Where does a mixed-effects model live? | (a) OscarKit exports tables and a separate package fits. (b) OscarKit also displays a fit made elsewhere. (c) OscarKit fits. | (a), with a worked hand-off. [A fit owes a report](comparison.md#statistical-models) that mostly describes the analyst's choices. Consider (b) once someone repeatedly returns from a fit to the traces. | Any fit or interval in the inspector. The [hand-off check](../roadmap.md#next) is useful under every option and informs this one. |
+| **Comparison in the inspector.** How much belongs on screen? | (a) A table export only. (b) Paired changes with links to traces, and the table. (c) Tests or intervals too. | (b). The table export is required either way. Intervals wait for the model decision. | Compare in the inspector |
+| **Summary by biological unit.** Does the comparison reduce regions of interest (ROIs) to one value per donor? | (a) Individual changes with ROI and unit counts. (b) Also the mean change within each unit. | (a) first. If (b) follows, average ROI changes within a unit, then show units. Name the weighting on screen. | Compare in the inspector |
+| **Figures.** Are the plots worth exporting? | (a) No export. (b) Save the current plot with its values. (c) Compose figure panels. | (b), for the trace and the comparison. See [what the plots lack](comparison.md#figures). | Save a figure |
+| **Independent ROI.** Can a researcher overrule the size check? | (a) Keep only parent, exclude or pending. (b) Record a reviewed "no parent" decision. | (b). It changes `rois.csv` and the inventory, so settle it before project files must stay readable. | Confirm an independent ROI |
+| **Project files.** From when must a saved project stay readable? | (a) From 1.0. (b) From the first outside trial. | (b). Add a format version first and refuse a newer one with a clear message. Curation time is the costly thing to lose. | First use by a colleague |
+| **[Installation](#installation)** | (a) Wheels on PyPI with `uv tool install`. (b) conda-forge. (c) A bundled installer. | (a). Add (c) if a colleague cannot install the wheel. | First use by a colleague |
+| **Credit and citation** | Authors, a citation file and an archive with a DOI. | None drafted. | Release 1.0 |
 
 ### Installation
 
-Use the [local wheel instructions](../../docs/install.md) for development builds.
-The PyPI option would let a researcher run `uv tool install "oscarkit[gui]"`
-to install `oscarkit-inspect` in an isolated environment.
-By default uv downloads a Python version when
-none is found on the system
-([uv documentation](https://docs.astral.sh/uv/concepts/python-versions/)).
-A researcher installs uv with one command, then OscarKit with a second, and
-starts it by typing a command. A bundled installer gives a double-click start
-and a menu entry. pyBOAT, a comparable oscillation tool, ships a Windows
-installer and a macOS disk image, and its macOS users must bypass an
-untrusted-developer warning
-([pyBOAT installation](https://github.com/tensionhead/pyBOAT/blob/master/README.md)).
-A bundle costs a build for each platform, signing and notarization on macOS,
-and a larger download. conda-forge suits labs that already use conda.
+With the PyPI option a researcher installs uv with one command and OscarKit
+with a second: `uv tool install "oscarkit[gui]"`. By default
+[uv downloads Python](https://docs.astral.sh/uv/concepts/python-versions/)
+when none is found. They start OscarKit by typing a command. A bundled
+installer gives a double-click start and a menu entry. It costs a build per
+platform, signing and notarization on macOS, and a larger download.
+conda-forge suits labs that already use conda. [pyBOAT](sources.md#similar-tools)
+ships installers, and its macOS users must bypass a warning. Until this is
+settled, use the [local wheel instructions](../../docs/install.md).
 
-## Questions with a later trigger
+## Parked ideas
 
-| When | What to settle | Evidence to bring |
-| --- | --- | --- |
-| Researchers have tried the [saved results](desktop.md#choosing-features-and-diagnostics) | Which [questions](feature-scope.md) need shortcuts, plots, a smaller additional table or a view of mixed-effects results? | A repeated task that was hard to complete from the saved project and export |
-| An experiment needs [transient response measurements](feature-scope.md#how-big-was-the-transient) | What reference and response intervals does the question need? | A marked trace and the expected result for a brief response, a dip and a gap |
-| After 1.0, or when an inspection session cannot answer how much a value depends on a setting | Sensitivity evidence: threshold sweeps, waveform recurrence and the DPSS spectrum. Until then, live settings preview in the desktop serves this purpose. | The step functions already separate detector preparation from detection, so a sweep reuses one prepared signal |
-| A lab must combine recordings that give one readout in different units | Conversion between units of one quantity, such as nM and µM, declared in the project | The recordings, and the unit each instrument reports |
-| Real use shows that notes and reasons are not enough to recall what was done | Inspection tracking beyond notes, such as an "inspected" mark | What a researcher could not reconstruct from notes, reasons and exports |
-| Files from another lab or acquisition program arrive | Does an explicit mapping suffice or do the [source conventions](architecture.md#source-types-and-responsibilities) need a new reader? | Verified sample rows, signal identities and marks reproduced in a manufactured example |
-| First proposed correction or bridge preset | Recommend subtraction for differences in ratio units, or fractional change for relative intensity, when that matches the stated question. The researcher chooses. | Show both results on the same trace. For a proposed bridge width, measure the clean cycles on both sides and reject the cycle that crosses the excluded span. Keep bridges off unless selected. |
-| First proposed preset with spectrum-guided smoothing | Whether to recommend it for new projects. | The [noise control and signal scaling check](../../tests/numerics/test_spectrum.py) show that pure noise can supply a guide and that changing signal units can remove one. |
-| First proposed lab preset | Which question the preset answers. Which size of timing error, missed pulse or extra pulse would change its use. Change the new-project support default only if the extra segments matter for that use. | Compare the candidate with existing settings on known signals and representative recordings. Show the differences in measurements and availability. Keep a reopened project's exact settings. |
-| A downstream script or frozen table needs stable fields, or users keep files from an earlier release | Which fields must stay compatible? Do [numerical rules](methods.md) or [file formats](architecture.md#public-api-and-conventions) need versions beyond the package version and source-control revision? | Reopen a saved example. Reproduce the observation, units, native indices, settings, values and reasons. A segment number is local to one calculation. Use the native sample index to locate an event. Edit a window to distinguish a changed result from the saved one. |
-| First representative serial batch | Whether measured time or memory warrants caching or parallel work, or skipping the spectrum of each segment when no guide needs it | Compare the batch with repeated single calls, including unavailable results. Profile a typical run and the slowest representative observation before choosing an optimization. |
+Each waits for the event on the left. Nothing here is planned work.
 
-## Settled
+### Comparison and hand-off
 
-For a proposed change, check the constraint it would affect.
-
-- For a name or label, check the [glossary](../../docs/glossary.md) and
-  [contributor conventions](../../CONTRIBUTING.md#conventions).
-- For a measurement, check the [method contract](methods.md) and
-  [manufactured cases](methods.md#cases-that-distinguish-the-rules).
-- For a saved decision, check its [scope](workflow.md#where-things-belong),
-  [storage](architecture.md#projects-and-curation) and [export](architecture.md#exports).
-- For a new control, check the [task it serves](feature-scope.md#what-to-finish-first)
-  and [evidence that would justify it](desktop.md#maintenance-decisions).
-
-## Lab session
-
-Ask one lab member to use the inspector on a clean machine.
-Use their answers to refine labels and priorities before 1.0.
-
-| Question | What it could change |
+| When | Then consider |
 | --- | --- |
-| Can they install and start the desktop from the guide? | The [installation decision](#installation) |
-| Can they find a missed sample or a clock reset in the import report after reopening a folder project with repeated marks? | Which import warnings need to remain visible on Traces |
-| Can they find **Condition** after inspecting a trace and notice missing labels and recording metadata on **Cohort**? | Where to prompt for missing information before comparing windows |
-| Can they find an exclusion and its reason with optional layers hidden, and distinguish visible markers from complete cycles? | The [trace controls](desktop.md#trace-controls) and summary |
-| Do they read the landmark measures, amplitude, segment, censored and support as intended? | Labels, synonyms and glossary entries |
-| Can they explain a measured raw zero beside an unavailable corrected spread, then find the ROIs behind a count? | Which values belong together and which evidence stays visible |
-| Do notes and reasons let them recall what they did and why? | Whether inspection tracking returns |
-| Can they find the baseline setting, predict which readout will change and judge its effect quickly enough? | The settings editor and the priority of sensitivity evidence |
-| Do they think in minutes or seconds? | The display default |
+| A repeated task is hard to finish from **Features** and the full export | A smaller workbook of selected features. Put values and identity first, then the evidence for each by key. Resolve field names against the saved configuration and record the row selection. A display filter must never define it silently. |
+| Readers take a filtered table for the export's scope | Name the saved project and its full scope at the export command. Check single-result and project exports. |
+| A support problem recurs and is hard to locate | Show the [shared diagnostic counts](../../src/oscarkit/desktop/results_model.py) that the model already computes. |
+| A suspected bias between commensurate features is hard to judge in **Relationship** | A difference plot. |
+| A question compares two readouts | Match recording, ROI and window across readouts, check overlapping support and count missing pairs. |
+| A question concerns events during a recording, a family of ROIs or simultaneous ROIs | Event plots over time, a linked view of a parent and its children, or ROI correlations. Shared drift also correlates, so correlation alone cannot establish synchrony. |
+| A report needs to open one observation | A link to a recording, window and ROI. |
+| Metadata must be numbers, or the unit field must persist | A column dictionary where the researcher declares identifiers, categories and measured units. Keep `001` distinct from `1`. Save the biological unit choice with it. |
+
+### Measurement
+
+| When | Then consider |
+| --- | --- |
+| A comparison might depend on a setting, or preview cannot answer how much | Repeat the comparison under each candidate setting. Threshold sweeps, waveform recurrence and the DPSS spectrum can follow. A sweep can reuse one prepared detector input. |
+| An experiment needs peak change or cumulative response | [Transient responses](comparison.md#transient-responses), starting from a marked trace and expected results for a brief response, a dip and a gap. |
+| Someone proposes a correction, a preset, a bridge width or guided smoothing for new projects | Name the question it answers and the timing error, missed pulse or extra pulse that would change its use. Compare on known signals, no-signal controls and representative recordings. For a correction, subtraction suits differences in ratio units and fractional change suits relative intensity. Keep bridges off unless selected. |
+| A recording needs a fit or threshold the settings cannot express | Savitzky–Golay or spline baselines, or more [plateau modes](methods.md#detectors). |
+| Results are published, or a tool depends on exports from several versions | A version for each numerical rule. Until then the package version and source revision identify the code. |
+
+### Import and curation
+
+| When | Then consider |
+| --- | --- |
+| Files arrive from another program | An explicit mapping first, then a [private recognizer](architecture.md#adding-a-source). A survey of other programs' export formats could precede it. |
+| A project needs a ratio the instrument did not export, or units that differ | Ratios from two channels, or a declared conversion within the project. |
+| Reopening files to change readouts costs substantial curation | Specify which settings and exclusions carry over to the new selection. |
+| Trims often remove the long periods someone wants to measure | Show usable duration while dragging a bound. A 1–10 min target with two cycles needs 20 usable minutes. Trimming the reference segment from 22 to 18 min lowers its longest measurable period from 11 to 9 min. This count tests duration alone. |
+| Adjacent exposures often need separating | **Split window**, as one undoable edit that keeps the protocol marks. Decide first how conditions, notes and exclusions divide. |
+| A question needs the same samples in two windows | Overlapping windows, with the reuse visible in every comparison. |
+| Notes and reasons are not enough to recall what was done | An "inspected" mark, review records or an edit history. |
+| Parent links cannot express a distinction | Explicit ROI roles. |
+| People edit settings files by hand in minutes | Entry units and exact decimal parsing. |
+
+### Inspector and maintenance
+
+| When | Then consider |
+| --- | --- |
+| Repeated saves slow a comparison of settings | A labelled earlier value beside one trace on the same samples. |
+| People lose their place in the settings editor | Links to sections within a readout's tab before separate dialogs. |
+| Marker totals obscure a protocol or get confused with cycle counts | Totals on hover. |
+| Projects with different readout sets need consistent channel colors | Colors independent of readout order. |
+| Another view needs a dialog that the main window owns | Give one component its opening, edits and cleanup, as the Settings menu does. |
+| One slow workbook causes a noticeable pause | Time that read, then move it to a worker. Keep choices on the main thread. |
+| A measured batch is too slow, or a project misses its opening budget | Parallel export by recording, a disk cache, or loading samples on first use. Profile a typical run and the slowest observation first. |
+| A second package wants to add methods | A plug-in registry. |
+
+## Out of scope
+
+Image processing and ROI segmentation, acquisition control, automatic
+rhythm calls, multi-user editing and study-specific reports.

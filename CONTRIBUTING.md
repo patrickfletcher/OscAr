@@ -120,7 +120,16 @@ give the short answer and link to the definition.
 | --- | --- | --- |
 | How to use a working feature | Put setup instructions in `README.md`. Keep guides and reference in `docs/`. | [Export during a settings preview](docs/peaks.md#change-measurement-settings) |
 | What the library or inspector guarantees and why | Find the design document in the [context index](.context/index.md). Check its `Update when` line and record the interface change there. | [Which commands can act on the saved project](.context/design/desktop.md#command-availability) |
+| What is ready, waiting or done | [Roadmap](.context/roadmap.md). Each item says what finishes it and what it waits for. | [Ready items](.context/roadmap.md#now) |
+| A choice still open, or an idea for later | [Decision register](.context/design/decisions.md). Give an idea the event that would bring it back. | [Parked ideas](.context/design/decisions.md#parked-ideas) |
+| A defect or limit someone could meet | [Known issues](.context/known-issues.md). Remove the entry when the fix lands. | [Breaks in the route](.context/known-issues.md#breaks-in-the-route) |
 | How to verify the behavior | Keep the procedure beside the relevant tests. | [Compare the exported settings with the saved settings](tests/desktop/test_settings.py) |
+
+**What a context passage must earn.** Keep it if it states a goal, a reason, a
+boundary, a rule, a limit, evidence or an open choice that a reader could not
+recover from the code, catalogs, tests or guides. Link to those instead of
+repeating their field lists, defaults, control names or status. A change to the
+code alone needs no context edit.
 
 When a proposal becomes a decision, remove the superseded plan.
 Keep the reason, limits and links to supporting or conflicting evidence.
@@ -135,7 +144,7 @@ a rule stated two ways.
 Before version 1.0, update the affected guides and glossary entries in the
 same commit as a public name, setting, export column or behavior change.
 A desktop change may leave the starter walkthrough and picture for the
-[documentation pass](.context/roadmap.md#after-the-desktop).
+[release](.context/roadmap.md#next).
 
 When a control or export field changes in a released version, follow the
 [practice recording](docs/getting-started.md) with the installed package.

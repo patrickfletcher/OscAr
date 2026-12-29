@@ -6,42 +6,41 @@ Update when: a numerical rule, setting, availability condition or comparison tol
 
 Use the rule names below to connect a calculation to its tests and the
 [glossary](../../docs/glossary.md). Each export identifies the package
-version and source revision. [Version individual rules](architecture.md#deferred-with-the-need-that-would-justify-each)
-when results are published or another tool depends on the exports.
+version and source revision. Versions for individual rules are [parked](decisions.md#measurement).
 
 The [tolerance module](../../src/oscarkit/_rules.py) defines the tolerances
 used during calculation. The [comparison tolerances](#comparison-normalization-and-tolerances)
-apply when checking results. A deferred method has no implementation.
+apply when checking results. Every rule below is implemented unless its row says so.
 
 ## Rules
 
-| Rule | Current convention | Status |
-| --- | --- | --- |
-| `window.membership` | `start_s <= t <= end_s`, compared exactly | Working |
-| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. | Working |
-| `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. | Working |
-| `support.reference` | The longest segment by native duration; the earlier wins a tie | Working |
-| `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. | Working |
-| `baseline.polynomial` | Least squares on centered, scaled time, degree 0 to 2. Degree 0 is the mean of the retained samples. | Working |
-| `baseline.anchored_butterworth` | A quadratic anchor. Its residual goes on a regular grid with bounded linear interpolation and through a zero-phase Butterworth filter with Gustafsson edges. The order applies per pass. | Working |
-| `baseline.fractional` | `(F - B) / B` with unit `1`. A divisor with `abs(B) <= 1e-12` leaves that sample unavailable. | Working |
-| `spectrum.grid` | Starts at the segment's first retained sample. Uses `floor(span / interval + 1e-9) + 1` points at the sampling interval with linear interpolation, and at least 10 points. The unused tail is reported. | Working |
-| `spectrum.detrend` | None, the mean, or a least-squares line on the centered, scaled sample index | Working |
-| `spectrum.periodogram` | Periodic Hann taper; `scipy.signal.periodogram` with `detrend=False`, one-sided, density scaling; `nfft = max(2048, 2**ceil(log2(n)))` | Working |
-| `spectrum.support` | Support duration `(n - 1) × interval`; resolution is its reciprocal | Working |
-| `spectrum.bands` | Integrate the piecewise-constant density over the cell around each bin centre, by exact overlap with the band. End cells are extrapolated. | Working |
-| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. | Working |
-| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. | Working |
-| `spectrum.dpss` | `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` | Deferred |
-| `detect.prepare` | [Detector input](#detector-input) | Working for off, fixed and spectrum-guided smoothing of order 2 |
-| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. | Working |
-| `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input | Working |
-| `detect.peak`, `detect.plateau` | [Detectors](#detectors) | Working for peaks and two plateau modes |
-| `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossing interpolation is optional. | Working |
-| `timing.edges` | Slope at the adjacent native sample pair ending at `searchsorted(t, crossing, "left")`. Both crossings need finite, nonzero slopes, so a pair that includes an excluded sample supplies none, also beside a bridge. The higher median slope magnitude selects the direction. Rising wins a tie. | Working |
-| `samples.summary` | Raw levels and corrected percentiles use all retained native samples. Centered RMS variation and a separate P95–P5 spread use the reference segment. Clock irregularities count steps whose absolute deviation from the window median exceeds the configured tolerance in seconds. | Working |
-| `detector.summaries` | [Availability by group](#availability-and-statuses). Only accepted cycles contribute. Censored high and low states contribute to occupancy. | Working |
-| `agreement` | [Timing and agreement](#timing-and-agreement) | Working |
+| Rule | Current convention |
+| --- | --- |
+| `window.membership` | `start_s <= t <= end_s`, compared exactly |
+| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. |
+| `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. |
+| `support.reference` | The longest segment by native duration; the earlier wins a tie |
+| `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. |
+| `baseline.polynomial` | Least squares on centered, scaled time, degree 0 to 2. Degree 0 is the mean of the retained samples. |
+| `baseline.anchored_butterworth` | A quadratic anchor. Its residual goes on a regular grid with bounded linear interpolation and through a zero-phase Butterworth filter with Gustafsson edges. The order applies per pass. |
+| `baseline.fractional` | `(F - B) / B` with unit `1`. A divisor with `abs(B) <= 1e-12` leaves that sample unavailable. |
+| `spectrum.grid` | Starts at the segment's first retained sample. Uses `floor(span / interval + 1e-9) + 1` points at the sampling interval with linear interpolation, and at least 10 points. The unused tail is reported. |
+| `spectrum.detrend` | None, the mean, or a least-squares line on the centered, scaled sample index |
+| `spectrum.periodogram` | Periodic Hann taper; `scipy.signal.periodogram` with `detrend=False`, one-sided, density scaling; `nfft = max(2048, 2**ceil(log2(n)))` |
+| `spectrum.support` | Support duration `(n - 1) × interval`; resolution is its reciprocal |
+| `spectrum.bands` | Integrate the piecewise-constant density over the cell around each bin centre, by exact overlap with the band. End cells are extrapolated. |
+| `spectrum.peak` | Bins with `low <= f <= high`. Zero power when their sum is at most 1e-30. Flat when every bin is close to the first. Tied when several bins are close to the maximum. Closeness uses `rtol = 1e-12` and `atol = 1e-30`. |
+| `spectrum.adaptive` | [Spectrum availability](#spectrum-availability) gives the search range. A peak is near an edge when closer than `half_cells / D`. |
+| `spectrum.dpss` | Deferred, with no implementation. `dpss(n, NW, Kmax=K, sym=False, norm=2)`, then the equal-weight mean of the single-taper density periodograms at the same `nfft` |
+| `detect.prepare` | [Detector input](#detector-input). The filter order is 2. |
+| `detect.guide` | Cutoff `min(multiplier × the segment's adaptive peak, nyquist_fraction × 0.5 / interval)`. A segment without a peak is detected unfiltered and flagged. |
+| `detect.percentiles` | `numpy.percentile`, linear method, on the segment's detector input |
+| `detect.peak`, `detect.plateau` | [Detectors](#detectors) |
+| `cycles.values` | Extrema, levels and slopes come from the signal interpolated at the cycle ends plus the interior samples. Slopes are adjacent differences. Crossing interpolation is optional. |
+| `timing.edges` | Slope at the adjacent native sample pair ending at `searchsorted(t, crossing, "left")`. Both crossings need finite, nonzero slopes, so a pair that includes an excluded sample supplies none, also beside a bridge. The higher median slope magnitude selects the direction. Rising wins a tie. |
+| `samples.summary` | Raw levels and corrected percentiles use all retained native samples. Centered RMS variation and a separate P95–P5 spread use the reference segment. Clock irregularities count steps whose absolute deviation from the window median exceeds the configured tolerance in seconds. |
+| `detector.summaries` | [Availability by group](#availability-and-statuses). Only accepted cycles contribute. Censored high and low states contribute to occupancy. |
+| `agreement` | [Timing and agreement](#timing-and-agreement) |
 
 ## Sampling interval, windows and segments
 

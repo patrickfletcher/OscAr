@@ -2,7 +2,7 @@
 
 ## Verify one task at a time
 
-Start each slice with one action a researcher needs to take. Name the
+Start each change with one action a researcher needs to take. Name the
 expected change and what must stay put. Check displayed measurements
 against the library results on the same manufactured samples and settings.
 Keep the reason for an interaction in the [desktop design](../../.context/design/desktop.md).
@@ -176,10 +176,42 @@ uv run oscarkit-inspect .scratch/inspect-features
    Select R2 in W3. Visit its trace and return to **Values**. Verify the sorted row and the selected window.
 7. Follow the [worked comparison](../../docs/compare-windows.md) from **Available in both**
    to the matching rows. Check that the caption keeps the ID count and repeat rule visible
-   at 960 × 620 pixels. Explain the [different sets of rows](../../.context/design/feature-scope.md#which-observations-support-a-contrast).
+   at 960 × 620 pixels. Explain the [different sets of rows](../../.context/design/comparison.md#the-case-that-catches-a-wrong-pairing).
 8. Reopen the saved project. Export with the donor count open.
    Run the example on that export. Match each side of each change to its original
    observation, units, value or reason, settings and saved revision.
+
+## Watch a first use
+
+Use this when someone other than the developer tries OscarKit for the first time.
+The [roadmap](../../.context/roadmap.md#next) says when. Ask one person to
+work on their own computer, outside a checkout.
+
+1. Build the wheel into an empty folder. Add the guides, a fresh
+   [practice project](#compare-saved-features) and the comparison example from
+   the same commit.
+2. Give each task before showing its worked answer.
+3. Record where the person hesitates or predicts something different.
+4. If a task fails, change the smallest part that explains the failure and
+   repeat that task.
+
+| Task | Check | What it could change |
+| --- | --- | --- |
+| Install and start the desktop from the guide | It opens without help | The installation decision |
+| Reopen a folder project and find a missed sample or clock reset | The import report leads to the worksheet row | Which import warnings stay visible on **Traces** |
+| Follow a value to its source | They find the [practice peak](../../docs/getting-started.md) in the export | The selected row's details |
+| Explain a raw zero beside an unavailable spread | They name the zero divisor | Which values and evidence belong together |
+| Label a window, then find missing labels and metadata | They use **Condition** on **Traces** and check **Cohort** | Where to prompt for missing information |
+| Find an exclusion with optional layers hidden | They give its reason and scope, and distinguish markers from complete cycles | The trace controls and summary |
+| Find a baseline setting | They predict which readout changes and judge the effect | The settings editor, and the priority of sensitivity evidence |
+| Compare A ? B ? A | They name the ROIs that support each switch, and explain why **Available in both** includes more. They distinguish donors from rows. | The comparison view |
+| Predict an export with a count open | They expect every planned observation, and find them in the files | Whether the export command should state its scope |
+| Return after a break | Notes and reasons let them recall what they did and why | Whether to track inspection |
+
+Ask how they read *amplitude*, *segment*, *censored* and *support*, and whether
+they think in minutes or seconds. If two people disagree about a result, compare
+their samples, rows and conclusions on the same case. A misread label needs a new
+label. Different intended quantities need both definitions kept visible.
 
 ## Check ROI positions
 

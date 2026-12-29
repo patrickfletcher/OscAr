@@ -49,13 +49,13 @@ and **OscAr** for the MATLAB toolbox and repository.
   Quote existing controls exactly. Keep other names for translation only.
   Do not introduce synonyms.
 
-### Before changing a method or starting a slice
+### Before changing a method or starting an item
 
 - **Numerical changes.** Start with the [method contract](.context/design/methods.md).
   Check the rule against an independent expected result and the relevant
   [manufactured cases](tests/reference/README.md). Compare the same samples,
   settings and units. Restructuring preserves every measurement and status.
-- **Roadmap slices.** Follow the [working rules](.context/roadmap.md#working-rules)
+- **Roadmap items.** Follow the [working rules](.context/roadmap.md#working-rules)
   and [definition of done](.context/roadmap.md#definition-of-done).
   They specify the checks, review and commit sequence.
 
@@ -104,6 +104,13 @@ is the example. These rules adapt ASD-STE100 Simplified Technical English:
 Give each fact one home. Keep operational instructions here and their
 scientific reasons in `.context/`. The generated index is the only list
 of context documents.
+
+- A new problem goes in [known issues](.context/known-issues.md).
+- A new idea or open choice goes in the [decision register](.context/design/decisions.md).
+- Work that closes a break in the route goes on the [roadmap](.context/roadmap.md).
+- Leave the context alone when only the code changed. It must
+  [earn its place](CONTRIBUTING.md#keeping-documentation-current).
+
 Use the ignored `.scratch/` directory for temporary plans.
 
 Follow the [documentation conventions](CONTRIBUTING.md#keeping-documentation-current)

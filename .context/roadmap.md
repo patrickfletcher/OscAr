@@ -1,15 +1,62 @@
-# Roadmap to version 1.0
+# Roadmap
 
-Purpose: order the remaining work and define when an implementation step is complete.
-Read when: choosing the next task or starting, reviewing or finishing a slice.
-Update when: a task lands or the scope, order or way of working changes. Remove completed tasks.
+Purpose: show what is ready, what waits and on what, and when each item is done.
+Read when: choosing the next task or starting, reviewing or finishing one.
+Update when: an item lands, a blocker clears, or the order or way of working changes. Remove completed items.
 
-Run the [saved-project trial](#project-views) alongside the
-[documentation pass](#after-the-desktop). Choose
-[installation](design/decisions.md#installation) before the lab session.
+Every item serves the [route from recording to comparison](project.md#purpose-and-useful-outcome).
+Choices that need the user are in [decisions](design/decisions.md#open-decisions).
+Ideas without a current need are [parked](design/decisions.md#parked-ideas).
+
+## Now
+
+Nothing blocks these. The first is the current focus. The others are
+independent of it, so either can fill a gap.
+
+| Item | Stream | Done when |
+| --- | --- | --- |
+| **Compare windows in the library** | Comparison | One call takes a saved project, a feature and a window pair, and returns the [comparison table](design/comparison.md#the-comparison-table). It covers every feature the inspector offers. It can apply one pairing rule to many recordings and names those where the rule fails. A CSV export carries definitions, units, settings identity and revision. The [standalone script](../docs/examples/compare_windows.py) agrees on the three features it covers and stays as the independent check. |
+| **Ship the practice project** | Delivery | The installed package creates the A → B → A project without a checkout. A test installs the built wheel and runs the route: open, save, reopen, export, compare. |
+| **Generate the reference pages** | Reference | The settings reference and column dictionary come from the catalogs, and a test fails when they are out of date. OscarKit draws a labelled peak cycle and plateau cycle from manufactured waveforms. The measurement reference distinguishes `cycle_up_to_up` from `up_to_up`, and state width from `up_to_down_s`. |
+
+## Next
+
+| Item | Stream | Waits for | Done when |
+| --- | --- | --- | --- |
+| **Confirm an independent ROI** | Curation | The [ROI decision](design/decisions.md#open-decisions) | A researcher records that a small region of interest (ROI) has no parent. Its rows reach the features. The decision survives reopening and re-import, and the export shows it. |
+| **Rehearse the route** | Delivery | The library comparison and the practice project | The user goes from a practice recording to a defended comparison using only the guides. Include one mismatch in **Relationship** and one missing value. Each hesitation becomes an edit, a known issue or nothing. |
+| **Compare in the inspector** | Comparison | The library comparison, a sketch the user has seen, and the [inspector and unit summary decisions](design/decisions.md#open-decisions) | A view shows each ROI's change across recordings. Selecting a change opens either window's trace. A one-sided value stays visible with its reason. The inspector exports the comparison table and says what it covers. |
+| **Check the hand-off to a model** | Hand-off | The library comparison | From exported tables alone, a statistics package recovers a known effect in manufactured data with donors, ROIs and shared windows. Anything the analyst had to guess is added to the export. A guide shows the steps. |
+| **Save a figure** | Hand-off | The [figure decision](design/decisions.md#open-decisions). The comparison plot also waits for its view. | A saved trace and comparison plot are usable in a talk without editing, and carry the plotted values, units and window identities. |
+| **First use by a colleague** | Delivery | The rehearsal, the comparison in the inspector, and the [installation and project file decisions](design/decisions.md#open-decisions) | Someone else completes the [first-use tasks](../tests/desktop/README.md#watch-a-first-use) on their own computer. The findings change or confirm labels, packaging and priorities. |
+| **Release 1.0** | Delivery | First use, and settled credit and citation | The guides, walkthrough and picture match the installed inspector. CI passes on Linux, macOS and Windows for the same revision. Links in the source archive's README resolve. The release is tagged. |
+
+## Streams
+
+A stream can move whenever it has a ready item. One session edits the
+repository at a time, so independence means a free choice of order.
+
+| Stream | Independent of the others? | Mostly touches |
+| --- | --- | --- |
+| Comparison | Yes. Other streams wait for its table. | A new library module, `export`, `desktop/results_model`, the **Features** views |
+| Hand-off to models and figures | Once the comparison table settles | Examples, guides, plot widgets |
+| Curation and import | Yes | `_curation`, `_project_files`, `io`, dialogs |
+| Delivery | Packaging is independent. Trials wait for the route. | `_example`, the build, CI, guides |
+| Reference | Yes | `docs/`, the settings and column catalogs |
+| Measurement methods | Yes. Nothing is planned until a [trigger](design/decisions.md#measurement) arrives. | Numerical modules, the method contract |
+
+**Where streams meet.** Settle a change to one of these before two streams
+rely on it: the [comparison table](design/comparison.md#the-comparison-table),
+the column catalog, the [project files](design/architecture.md#projects-and-curation)
+and the public API.
 
 ## Working rules
 
+- Finish the current item before starting another in the same stream.
+- Put a new idea in [parked ideas](design/decisions.md#parked-ideas) with
+  what would make it worthwhile. Put a new problem in
+  [known issues](known-issues.md). Add an item here only when it closes a
+  break in the route or makes the route easier to trust or install.
 - For a numerical change, start with the [method contract](design/methods.md).
   Derive a check from the definition. Include a case that distinguishes
   plausible answers, such as [two pulses separated by a gap](../tests/reference/README.md#two-pulses-separated-by-a-gap).
@@ -18,12 +65,13 @@ Run the [saved-project trial](#project-views) alongside the
   [file compatibility policy](design/architecture.md#public-api-and-conventions).
   Record each format change in the changelog.
 
-## How a slice is run
+### How an item is run
 
-Run one slice at a time on `main`, with one session editing a repository.
-Complete its steps back to back in that session. For each step, meet the
-definition of done and have a review agent check the diff. Make one commit
-per step. The user reviews the look and feel of desktop changes.
+Work on `main`. Split the item into steps and complete them back to back
+in one session. For each step, meet the definition of done, have a review
+agent check the diff and make one commit. The user reviews the look and feel
+of desktop changes. Then stop and report what changed, the tests added, any
+effect on results and open questions.
 
 ### Definition of done
 
@@ -34,95 +82,12 @@ per step. The user reviews the look and feel of desktop changes.
    Resolve unexplained differences before the next step.
 3. New tests follow the [test layers](../CONTRIBUTING.md#tests) and identify
    the source of each expected value.
-4. The method contract and architecture describe the implemented behavior.
+4. If a rule, reason, boundary or decision changed, update its one home in
+   the context. Otherwise leave the context alone. Code, tests and
+   catalogs already describe the implementation.
 5. Apply the [private material checks](../AGENTS.md#protected-inputs-and-private-material).
 6. The changelog records user-facing changes. Follow the
    [documentation conventions](../CONTRIBUTING.md#keeping-documentation-current)
-   for the affected topic, including its guides and glossary entries.
-7. Remove finished steps and items from this roadmap. The first remaining
-   item of each stream becomes its next task.
-
-### Prompt for an implementation agent
-
-> Implement the *name* slice in `.context/roadmap.md`, step by step. Read
-> `AGENTS.md`, `CONTRIBUTING.md`, `.context/project.md`, the slice and the
-> design sections it names. Work on `main`. Meet the definition of done
-> for each step before starting the next. Then stop and report what
-> changed, the tests added, any effect on results and open questions.
-
-### Work streams
-
-The OscarKit slices below run in order.
-
-**Optional reader survey.** In any session, use public sources to list
-other programs' export formats and whether the generic column mapping
-reads each. Stop at that list.
-
-## Desktop
-
-Use the [task checks](../tests/desktop/README.md#verify-one-task-at-a-time)
-and [desktop design](design/desktop.md). Review a changed task at laptop size.
-Keep display choices, measurement settings and curation separate.
-
-### Project views
-
-**Try the relationship plot.** Choose one readout and ROI level in a saved
-project. Compare the spectral period with both reference intervals.
-Follow a harmonic match, a mismatch and a [one-sided observation](../tests/desktop/README.md#compare-saved-features)
-to their traces when available. Can the reader explain each case and
-identify which used spectrum-guided smoothing? Stop with one comparison
-worth presenting and its contributing observations. Record what the
-reader needed to check before deciding whether to edit the project.
-
-**Choose the next analysis.** If repeat exposures are the difficulty,
-try one explicit pair of windows. If a consistent discrepancy is hard to
-judge visually, test one [difference plot](design/feature-scope.md#which-observations-would-a-figure-show).
-Before a mixed-effects view,
-recover a [single contrast](design/workflow.md#cohort-results-and-models)
-from the export with its units, contributing keys, omitted rows and reasons.
-
-**Prepare the exercise.** Give a reader the wheel, matching guides, a
-fresh [practice project](../docs/compare-windows.md) and the comparison
-script from the same checkout. The wheel includes **Open example…**.
-Creating the repeated-condition project currently needs the test helpers.
-Check the supplied folder on its own, outside the checkout. Stop when a
-reader can start with the example and open the project without developer tools.
-
-**Observe first use.** Give the tasks before showing the worked answers.
-Record where the reader hesitates or gives a different prediction.
-
-| Task | Check | What could change |
-| --- | --- | --- |
-| Follow a value to its source | Find the [practice peak](../docs/getting-started.md) in the export. In the saved project, explain a raw zero beside an unavailable spread. | If the reason is hard to find, improve the selected row's details before adding a diagnostic view. |
-| Compare A → B → A | Identify the ROIs supplying mean peak crossing intervals at each switch. Explain why **Available in both** can include more ROIs. Count donors and distinguish IDs from rows. | Check the [answer](design/feature-scope.md#which-observations-support-a-contrast). Try an occurrence selector only if finding the windows is difficult. Verify the exposure order against recording notes before generalizing. |
-| Predict the export | With the donor count open, predict which observations will appear. Compare the files with **Features** and the [inventory](design/architecture.md#exports). | Try a [scope cue](design/desktop.md#maintenance-decisions) if the prediction is wrong. A request to deliver a subset is a [separate choice](design/feature-scope.md#what-should-a-selection-change). |
-
-If a task fails, change the smallest part that explains the failure and
-repeat that task. Continue the reference guides while awaiting a reader.
-
-### Follow-up questions
-
-Keep these checks available when the relevant case arises. They can run
-alongside the first-use preparations.
-
-| Trigger | Decision and check |
-| --- | --- |
-| Known ROI families or a disputed parent | Compare [estimates and recorded outlines](design/desktop.md#optional-roi-map) with known assignments. Separate wrong links, missed children, unresolved cases and small independent ROIs held back. Decide whether to adjust suggestions or allow confirmation of an independent ROI. |
-| A support problem is hard to locate | Try [shared diagnostic counts](design/desktop.md#choosing-features-and-diagnostics) with a short window that has timing but no usable spectrum. Add a control if it helps find the contributing observations. |
-| A figure is needed for a specific question | Sketch [one intended comparison](design/feature-scope.md#which-observations-would-a-figure-show) and name the unit behind each point. Check missing values and repeated exposures before choosing new axes or feature groups. |
-| Recording metadata will drive analysis | Use the [matrix](../tests/desktop/README.md#compare-the-design) to test whether to save the biological unit choice. Revisit [column definitions](design/workflow.md#entering-recording-metadata) before consuming metadata as numbers. |
-
-Collect remaining [workflow questions](design/decisions.md#lab-session)
-during use. Keep additional styling and [maintenance](design/desktop.md#maintenance-decisions)
-tied to observed difficulty.
-
-## After the desktop
-
-| Step | Deliverable | Done when |
-| --- | --- | --- |
-| Documentation pass | Check the guides, walkthrough and picture against the inspector. List earlier names in the glossary. Draw a peak cycle and a plateau cycle with OscarKit using manufactured waveforms. In the measurement reference, distinguish `cycle_up_to_up` from `up_to_up` and state width from `up_to_down_s`. Generate the settings reference and column dictionary from the catalogs. | The starter walkthrough works from an installed wheel |
-| Lab session | Once the first-use exercise works from the installed package, the user chooses when to invite a colleague. Ask the [lab questions](design/decisions.md#lab-session) during first use. | The findings have changed or confirmed labels, packaging and priorities |
-| Release 1.0 | The changelog, settled citation and credit, and installed distributions tested on the supported platforms | The release is tagged |
-
-The user can push the [development code](project.md#sharing-and-reuse)
-at any point. Check CI on Linux, macOS and Windows before release.
+   for the affected guides and glossary entries.
+7. Remove the finished item here and any known issue it fixed. Move
+   items whose blocker cleared to [Now](#now).

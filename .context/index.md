@@ -10,24 +10,30 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
 
 <!-- BEGIN GENERATED CONTEXT INVENTORY -->
 - [design/architecture.md](design/architecture.md)
-  - Purpose: define library boundaries, data flow, public interfaces and file formats.
+  - Purpose: define library boundaries, data flow, file formats and the reasons behind them.
   - Read when: implementing or restructuring a feature, or checking whether a change fits the design.
+- [design/comparison.md](design/comparison.md)
+  - Purpose: define a comparison between windows, the evidence that stays beside each value, and what OscarKit hands to a figure or a statistical model.
+  - Read when: working on the comparison, choosing or grouping features, adding a cohort plot, or preparing data for a model.
 - [design/decisions.md](design/decisions.md)
-  - Purpose: identify open choices, when to revisit them and what evidence would help.
-  - Read when: planning work that depends on an open choice or preparing the lab session.
+  - Purpose: hold the choices still open, the ideas set aside and what would bring each back.
+  - Read when: planning work that depends on an open choice, or considering an idea that may have come up before.
 - [design/desktop.md](design/desktop.md)
-  - Purpose: define what the desktop shows, how a researcher navigates and edits, and how the desktop uses the library.
+  - Purpose: state what each view is for, the interaction rules that protect measurements and the reasons behind them.
   - Read when: changing the inspector's views, controls, navigation, drawing or background computation.
-- [design/feature-scope.md](design/feature-scope.md)
-  - Purpose: choose which research questions need space in the inspector, which the library already answers and which need new work.
-  - Read when: choosing a feature group, comparing interface designs or considering a new measurement or contrast.
 - [design/methods.md](design/methods.md)
   - Purpose: define the calculations, when each result is available and how to check it.
   - Read when: implementing or checking a measurement, interpreting its status or assessing a change in a result.
+- [design/sources.md](design/sources.md)
+  - Purpose: keep one list of the outside work behind design choices, with what was read and what OscarKit takes from it.
+  - Read when: checking the basis for a design choice, citing a source or adding one.
 - [design/workflow.md](design/workflow.md)
-  - Purpose: describe the researcher's path from one recording to an export of many, what each saved decision means and at which scope it acts.
-  - Read when: designing the starter, file mapping, adding recordings, saving, the measurability preview or the cohort view.
+  - Purpose: explain how a recording becomes curated windows and observations, what each saved decision means and at which scope it acts.
+  - Read when: changing import, windows, metadata, exclusions, saving or the cohort view.
+- [known-issues.md](known-issues.md)
+  - Purpose: list what can block, mislead or slow someone using OscarKit today.
+  - Read when: planning work, preparing a trial or explaining unexpected behavior.
 - [roadmap.md](roadmap.md)
-  - Purpose: order the remaining work and define when an implementation step is complete.
-  - Read when: choosing the next task or starting, reviewing or finishing a slice.
+  - Purpose: show what is ready, what waits and on what, and when each item is done.
+  - Read when: choosing the next task or starting, reviewing or finishing one.
 <!-- END GENERATED CONTEXT INVENTORY -->

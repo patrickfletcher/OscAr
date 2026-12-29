@@ -1,0 +1,52 @@
+# Outside sources
+
+Purpose: keep one list of the outside work behind design choices, with what was read and what OscarKit takes from it.
+Read when: checking the basis for a design choice, citing a source or adding one.
+Update when: a source is added, rechecked or no longer supports a choice.
+
+No source here sets a value that later work depends on.
+
+## Mixed-effects models
+
+These inform [what a fit owes its reader](comparison.md#statistical-models).
+The search on 29 December 2026 looked for reporting guidance and one Python
+implementation. It was brief and does not compare packages.
+
+| Source | Read | What OscarKit takes |
+| --- | --- | --- |
+| Meteyard and Davies, *Journal of Memory and Language* 112, 104092 (2020), [doi:10.1016/j.jml.2020.104092](https://doi.org/10.1016/j.jml.2020.104092) | Table 7 and section 5.1 of the [accepted manuscript](https://centaur.reading.ac.uk/88593/) | The list of items a fit should report. The field is psychology. The guidance concerns the model class and transfers. |
+| Yu et al., *Neuron* (2022), [doi:10.1016/j.neuron.2021.10.030](https://doi.org/10.1016/j.neuron.2021.10.030) | The end of example 3, example 4, resources and discussion in the [author manuscript](https://pmc.ncbi.nlm.nih.gov/articles/PMC8763600/) | Cells nested in animals need random effects. A likelihood-based model uses incomplete cases that a repeated ANOVA deletes. |
+| Harrison et al., *PeerJ* 6, e4794 (2018), [doi:10.7717/peerj.4794](https://doi.org/10.7717/peerj.4794) | The section on fit and performance | Report model fit and model adequacy separately. |
+| [statsmodels, linear mixed effects](https://www.statsmodels.org/stable/mixed_linear.html) | Overview | It handles some crossed models, by treating the whole dataset as one group. ROIs and shared windows are crossed within a recording, so check that before relying on it. |
+
+## Recording metadata
+
+A search in December 2026 covered experimental units, crossed and nested
+effects, spreadsheet consistency and autocomplete. These inform
+[metadata entry](workflow.md#recording-metadata). None sets a threshold for
+this desktop.
+
+| Source | What OscarKit takes |
+| --- | --- |
+| [Lazic, Clarke-Williams and Munafò, *PLOS Biology* (2018)](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.2005282) | Distinguish what is studied, assigned and measured when labelling counts. |
+| [Schielzeth and Nakagawa, *Methods in Ecology and Evolution* (2013)](https://doi.org/10.1111/j.2041-210x.2012.00251.x) | Nesting and crossing describe the design, separately from how effects are fitted. Preserve IDs first. |
+| Broman on [consistent codes](https://kbroman.org/dataorg/pages/consistency.html) and [column validation](https://kbroman.org/dataorg/pages/validation.html) | Check values within a field. This is practice advice, not a comparison of interfaces. |
+| [W3C combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) | Manual selection and Escape behavior, adapted to Qt. |
+| [Quinn and Zhai, CHI (2016)](https://doi.org/10.1145/2858036.2858305), abstract | More assertive suggestions saved keystrokes and slowed entry in mobile transcription. Test before claiming a benefit. |
+| [Chen, Hellerstein and Parikh, UIST (2010)](https://doi.org/10.1145/1866029.1866068), Table 4 | In a study of six clerks, gains on radio buttons did not generalize reliably to autocomplete. Keep alphabetical suggestions. |
+
+## Similar tools
+
+The comparison read the documentation and source of nine tools and two
+papers. The software was not run. None was confirmed to keep curated
+decisions in plain-text project files that round-trip completely.
+
+| Tool | What it shows | What OscarKit takes |
+| --- | --- | --- |
+| [pyBOAT](https://github.com/tensionhead/pyBOAT/blob/master/README.md) | Its desktop and API call the same spectrum code. It ships a Windows installer and a macOS disk image, and macOS warns about an untrusted developer. | One computation path with parity tests. The cost of the [installer option](decisions.md#installation). |
+| [Pynapple](https://pynapple.org/user_guide/01_introduction_to_pynapple.html) | Labelled, non-overlapping interval sets restrict time series. | Windows as closed, non-overlapping intervals of one recording. |
+| [Mesmerize](https://mesmerize.readthedocs.io/en/master/user_guides/flowchart/overview.html) | The archived desktop warns that some parameters are lost on save. [Its successor](https://github.com/nel-lab/mesmerize-core/blob/master/mesmerize_core/batch_utils.py#L23-L33) stores batches in a pandas pickle. | Plain-text project files, atomic saves and a round-trip test for every decision. |
+| [NeuroKit2](https://neuropsychology.github.io/NeuroKit/codebook.html) | A codebook describes the returned variables. | The data dictionary. |
+| [PeakCaller](https://pmc.ncbi.nlm.nih.gov/articles/PMC5644055/) | Its [script](https://hussmanautism.org/resources/software/) sets interval and frequency to zero when fewer than two peaks exist. | An unavailable value stays empty, with a reason. |
+| [MetaCycle](https://cran.r-project.org/web/packages/MetaCycle/refman/MetaCycle.html), [CaSiAn](https://pmc.ncbi.nlm.nih.gov/articles/PMC6129310/) | A period with a p-value, or a mean interval with its standard deviation. | Report support and dispersion. Never call them a confidence interval. |
+| [Suite2p](https://github.com/MouseLand/suite2p) | Its desktop [runs the pipeline in a separate process](https://github.com/MouseLand/suite2p/blob/main/suite2p/gui/rungui_utils.py#L118-L147). | A pattern to adopt if worker threads block the interface. |
