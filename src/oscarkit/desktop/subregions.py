@@ -8,8 +8,8 @@ from shapely.affinity import scale  # type: ignore[import-untyped]
 
 from oscarkit import Draft, Roi, RoiBounds, resolve_roi_bounds
 
-# Adapt the prototype's overlap rule. Inspect any second candidate covering
-# at least half the child instead of resolving a tie by file order.
+# A second candidate covering at least half the child needs review.
+# File order cannot establish which ROI is the parent.
 _CHILD_COVERAGE = 0.75
 _TOLERANCE = 0.005
 _MIN_PARENT_SHARE = 0.01

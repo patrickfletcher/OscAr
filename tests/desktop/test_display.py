@@ -967,7 +967,7 @@ def test_detector_panel_owns_its_markers_in_both_layouts(
 
 
 def test_edit_window_on_raw_traces(child_view: "Inspector") -> None:
-    # Adapt the prototype drag: grab 8 pixels away from either line. The
+    # Grab 8 pixels away from either line to test the invisible target. The
     # 6 s clock has a sample at each integer multiple from 0 through 3600 s.
     import pyqtgraph as pg  # type: ignore[import-untyped]
     from PySide6 import QtCore as C
@@ -1373,7 +1373,7 @@ def test_parent_and_sibling_traces(child_view: "Inspector") -> None:
 def test_fit_commands_follow_the_window_in_one_recording(
     child_view: "Inspector",
 ) -> None:
-    # Use the prototype's clipped-axis check on exposures with different
+    # Check for clipped axes on exposures with different
     # signal amplitudes. The active window has a 4% time margin per side.
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest

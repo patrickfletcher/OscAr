@@ -3,9 +3,9 @@
 ## Verify one task at a time
 
 Start each slice with one action a researcher needs to take. Name the
-expected change and what must stay put. For a port, try the task in both
-inspectors on the same manufactured samples and settings. Explain deliberate
-differences in the [desktop design](../../.context/design/desktop.md).
+expected change and what must stay put. Check displayed measurements
+against the library results on the same manufactured samples and settings.
+Keep the reason for an interaction in the [desktop design](../../.context/design/desktop.md).
 
 | Task | Expected change | What to protect | Automated checks |
 | --- | --- | --- | --- |
@@ -386,11 +386,10 @@ Compare coordinates and units, then inspect the rendered plots at the same
 window size. A screenshot can show clipping or clutter. It cannot establish
 the sample index or the identity of an event.
 
-On 18 December 2026, the two inspectors matched on R3's raw samples, fitted
-baseline in A, corrected signals, detector inputs and marker coordinates
-for both readouts of **comparison**. The prototype draws the baseline only
-in the active window. OscarKit keeps each calculated window's baseline
-visible so it can be compared with the corrected signal below.
+In **comparison**, inspect R3 in both readouts. Match the raw samples,
+corrected signals, detector inputs and marker coordinates to the returned
+results. Check that each calculated window keeps its fitted baseline
+visible above its corrected signal when you switch between A and B.
 
 ## Open the marked workbook
 

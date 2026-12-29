@@ -35,7 +35,7 @@ def fit_curves_y(
     symmetric: bool = False,
 ) -> bool:
     """Fit finite points on visible curves, limited to the active window if given."""
-    # Adapted from the prototype. The time margin is for drawing only.
+    # The time margin is for drawing only.
     arrays = []
     for curve in curves:
         if not curve.isVisible():
@@ -326,7 +326,7 @@ class ReadoutPlots(W.QWidget):
         self.detector_line.setVisible("detector" in layers and "separate" not in layers)
         self.baseline.setVisible("baseline" in layers)
         gap = model.analysis.settings_for(self.spec.key).sampling.max_gap_intervals
-        # As in the prototype, never draw across a skipped acquisition.
+        # Never draw across a skipped acquisition.
         # Honor a stricter analysis limit too. Neither changes the samples.
         gap_s = min(1.5, gap) * rec.timebase.sampling_interval_s
         refresh = self._source is not rec or self.gap_s != gap_s

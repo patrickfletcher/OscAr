@@ -122,8 +122,8 @@ def _initial_windows(recording: Recording) -> tuple[Window, ...]:
         )
     first, last = float(time[0]), float(time[-1])
     marks = sorted({m.time_s for m in recording.marks if first < m.time_s < last})
-    # As in the prototype, include both outer intervals. A transition
-    # sample belongs only to the new exposure because our bounds are closed.
+    # Include both outer intervals. With closed bounds, a transition
+    # sample belongs only to the new exposure.
     windows: list[Window] = []
     start = first
     for stop in [*marks, last]:

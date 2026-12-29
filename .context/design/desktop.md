@@ -14,15 +14,18 @@ A researcher who opens one recording should be able to answer "what happened
 here?" on the first screen. A researcher who measures many recordings should
 use the same screen to explain any row of the exported feature table. The
 interface should suit recordings with different readouts, conditions and
-biological units. Start with the prototype's interaction for the same task. Use the
-[inspection examples](../../tests/desktop/README.md) to show what a change
-improves. A control in an earlier inspector needs a task that justifies it.
+biological units. Start with the researcher's task. Use the
+[inspection examples](../../tests/desktop/README.md) to show which decision
+a change makes easier and what the researcher can still verify.
 
 ## Working now
 
 `oscarkit-inspect` opens a [recording, folder of workbooks or saved project](workflow.md#opening-a-recording).
 A single file opens directly on **Traces**. [Add recording](../../docs/import.md#add-a-recording)
-extends the draft. The [project views](#project-views) separate the draft from saved results.
+extends the draft. Keep the opening view focused on the selected ROI,
+its samples, bounds and settings. Offer **Open example…** alongside
+**Open recording…**. The [project views](#project-views) separate the
+draft from saved results.
 
 - **Traces** follows the selected ROI across windows on linked raw and corrected
   plots. Inspect the [ROI map](#optional-roi-map), [segments](../../docs/peaks.md#check-an-interruption),
@@ -45,23 +48,6 @@ continues. Install the rebased draft on the GUI thread only on success.
 The [desktop tests](../../tests/desktop/) check late results and navigation.
 The [inspector comparison](../../tests/integration/test_inspector_export.py)
 matches plotted events to the script export and checks failed recalculation.
-
-## Lessons from the prototype
-
-The prototype's desktop served one research project with two readouts and
-ROI families.
-
-| What the prototype does | Consequence here |
-| --- | --- |
-| It opens an imported project with one or two readouts | Open a workbook directly. Use the full width for one readout and aligned time axes for two. |
-| Its opening view gives space to review fields and progress counts | Give that space to native samples, the selected ROI, window bounds and the active settings. Offer **Open example…** beside **Open recording…**. |
-| Its event markers identify their window, including windows outside the selection | Let a researcher follow an ROI across exposures and check each event against its native time |
-| Its desktop and batch calculations produce the same records | Draw the returned coordinates and export the same stored result. A failed preview clears its superseded overlays. |
-| A save first lists the exact scopes and the values before and after | **Save project** shows the pending changes before writing |
-| Its settings form stores the detectors' shared controls twice for each readout | Give each shared setting one field ([controls](#which-controls-belong-together)) |
-| Previewed settings are visibly temporary and never exported | Label results under temporary settings **Preview**; export only saved settings |
-| One main-window class of about 2,000 lines holds the selection, results, jobs and widgets | Keep that state in a Qt-free view model, so navigation and stale-result rules are tested without widgets |
-| Review notes, spatial correlations, an oscillation check, a noise reference and a cycle-model tab serve the study | Leave them in the prototype ([parts to leave](#parts-to-lift-and-parts-to-leave)) |
 
 ## Architecture
 
@@ -121,8 +107,6 @@ The desktop uses only the public API. These calls serve its main actions.
 
 ### Background computation and stale results
 
-The prototype's mechanism works and is simple. Keep it, with a fuller key.
-
 - **Request key.** Each request is keyed by the library's
   [request key](architecture.md#what-the-desktop-needs-from-the-library).
   A trim changes the bounds. A settings preview changes the settings identity.
@@ -160,31 +144,12 @@ The prototype's mechanism works and is simple. Keep it, with a fuller key.
 - **Previews.** While a bound moves, show its exact native sample range.
   Recalculate on release so a drag makes one undoable edit. Debounce typed
   settings changes to avoid recalculating after each keystroke.
-- **Threads.** A Qt thread pool runs one trace calculation at a time, as in
-  the prototype. Saves run in the background. A separate pool writes one
+- **Threads.** A Qt thread pool runs one trace calculation at a time.
+  Saves run in the background. A separate pool writes one
   export from the saved revision or captured single result. Navigation
   can replace queued trace requests without changing an export. Wait for
   the queued completion signal before saving, switching projects or closing
   to protect the source revision and report any failure in the same session.
-
-### Parts to lift and parts to leave
-
-`.local/reference.md` names the prototype's files and line ranges.
-
-| Lift from the prototype, with small changes | Leave in the prototype |
-| --- | --- |
-| A wide invisible hit area around each draggable boundary | The review queue and review notes |
-| Plot titles that wrap when the window narrows | Spatial time courses, correlation matrices and ROI scatter plots |
-| Trace display that breaks lines at gaps, and detector traces that never join segments | The oscillation check tab |
-| Event tooltips with window, ROI, time, units, threshold and cycle | The noise reference and the background-plus-cycle model |
-| A bundle of plot items for each readout, and the dual-axis overlay | Settings forms tied to the study's configuration |
-| The event-point dialog kept in step with the **View** menu | Matplotlib report renderers |
-| A compact numeric field that keeps full precision while editing | |
-| The background job and signal pattern for calculations and exports | |
-| Navigation, view-state capture and restore, axis fit and link commands, and keyboard shortcuts | |
-| The Qt line roles and palettes of the shared plot style | |
-| The latency benchmark for loading, navigation, saving and export | |
-| The generic desktop tests | |
 
 ### Settings preview
 
@@ -263,8 +228,8 @@ edge cuts through a censored marker.
 
 ## Layout
 
-The [explorer](../../src/oscarkit/desktop/explorer.py) follows the
-prototype's recording list, chronological window list and ROI tree.
+The [explorer](../../src/oscarkit/desktop/explorer.py) shows a recording
+list, a chronological window list and an ROI tree.
 It occupies the left side from the menu down. Resize each list independently.
 Changing recordings restores that recording's last selection. Changing
 windows keeps the ROI. A single recording needs no metadata or project setup.
@@ -340,9 +305,9 @@ on the trace without a tab bar. A saved project also has **Diagnostics**
 and **Features**. Both read the same saved observations on demand.
 
 The [cohort summary](../../src/oscarkit/desktop/cohort.py) reads the draft.
-The unit field is a display choice for the open session. The prototype
-used a study-specific field. Here a metadata column can just as easily
-describe a batch, so leave the choice blank at first. Count known IDs
+The unit field is a display choice for the open session. A metadata
+column can describe a batch or a biological unit, so leave the choice
+blank at first. Count known IDs
 exactly and report missing IDs separately. See the
 [guide](../../docs/import.md#compare-groups) for the counting rules.
 Use a matrix for comparing one count across groups. Retain the compact
@@ -494,17 +459,16 @@ its descendants to avoid cycles. Use `Draft.set_roi` for a single undoable link.
 **Assign subregions.** Individual edits proved tedious in a folder trial.
 Offer [one review across recordings](../../docs/import.md#check-roi-parents),
 even when no size reminder appears. The working rule is provisional.
-Use Shapely in the desktop for the prototype's ellipse approximation
-(32 segments per quadrant) and polygon intersections.
+Use Shapely for polygon intersections. Approximate an ellipse from the
+recorded box with 32 segments per quadrant.
 Prefer [recorded outlines](architecture.md#bringing-in-roi-geometry). The centre of a
 manufactured L falls inside its ellipse and outside its recorded shape.
 
 Compare unassigned ROIs within one recording. Keep existing families
 intact. Consider strictly larger shapes covering at least half the smaller
-one so partial and competing overlaps can go to review. The prototype
-chooses the greatest child coverage, breaking ties by order. Here, suggest
-only an unambiguous parent with the prototype's 75% child coverage
-(0.5 percentage point tolerance) and 1% minimum parent overlap.
+one so partial and competing overlaps can go to review. Suggest a parent
+only when it is unambiguous. Require 75% child coverage (0.5 percentage
+point tolerance) and 1% minimum parent overlap.
 Above 50% parent overlap the two sizes may be too similar. Leave such
 pairs, possible nested families and other uncertain choices unselected.
 Show small ROIs below the overlap cutoff first, with no proposed parent.
@@ -515,7 +479,7 @@ List missing and invalid shapes separately. Apply the reviewed links
 through `Draft.set_roi_parents`. [Geometry checks](../../tests/desktop/test_roi_review.py)
 exercise the rule. Biological relationships still need independent checks.
 
-Like the prototype, fit the ROI positions at equal pixel scales, with
+Fit the ROI positions at equal pixel scales, with
 y increasing downward. Use the extent of the matched boxes for a compact
 view. The image dimensions need not be known. The [source rules](architecture.md#bringing-in-roi-geometry)
 determine which ROIs have a box.
@@ -583,13 +547,11 @@ Every calculated window shows the selected ROI's enabled markers and detector
 input, also when a child ROI is selected. Each marker identifies its window.
 Inspect a point by hovering. Keep the selected window and ROI as the edit targets. **Show points** controls visibility. **Point types…**
 chooses which markers to draw, even while hidden. Apply choices live on
-both layouts. The prototype opens the separate readouts for this dialog.
-Here, preserve the layout and zoom so a researcher can compare the same
+both layouts. Preserve the layout and zoom so a researcher can compare the same
 interval with and without markers. In the overlay, color links each point
 to its vertical axis. Shape distinguishes detector and event kind.
 
-The prototype offers plateau event points. The inspector also shows
-the intervals between them on request. Put **Plateau states** under
+Show intervals between plateau events on request. Put **Plateau states** under
 **View** to keep the toolbar compact. A state is an interval, so it
 remains visible when the researcher hides the points. Keep it below the
 last time plot and give each readout its own row in the overlay.
@@ -611,7 +573,7 @@ to the selected trace there. **Fit all** includes the visible comparisons
 without changing the selection. Center the overlay's baseline corrections
 on zero. Explicit fit commands override the scale lock.
 
-The prototype breaks lines at skipped acquisitions.
+Break lines at skipped acquisitions.
 The [segment display](../../src/oscarkit/desktop/segments.py) also uses the
 selected runs and excluded spans returned for each window. A visual break can
 fall within one selected run. Only joins between runs of a selected segment
@@ -715,9 +677,9 @@ Prefer a short explanation where the scope changes. The
 - **Case links and paired family views.** A report could open a specific
   recording, window and ROI. A view could show a parent and selected children
   across both readouts on linked time axes.
-- **ROI comparisons.** The prototype compares simultaneous samples of ROIs in
-  one window with a correlation matrix and scatter plots. These are
-  descriptive, and correlation from shared drift is not synchrony.
+- **ROI comparisons.** A correlation matrix or scatter plot could compare
+  simultaneous samples of ROIs in one window. Shared drift can also give
+  a high correlation, so this alone cannot establish synchrony.
 - **Further feature inspection.** Feature plots as in the MATLAB
   toolbox, and mixed-effects model results
   ([scoped later](decisions.md#questions-with-a-later-trigger),

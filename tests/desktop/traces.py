@@ -36,8 +36,8 @@ _UNITS = {"ratio": "ratio", "intensity": "counts"}
 
 
 def _comparison() -> Recording:
-    # Reproduce the same two exposures in both inspectors. Shift the phases
-    # so drawing a sibling in place of the child is visible after correction.
+    # Shift the phases so drawing a sibling in place of the child is
+    # visible after correction.
     minutes = np.arange(601) / 10
     rng = np.random.default_rng(20261218)
     ratio: dict[str, NDArray[np.float64]] = {}
@@ -71,8 +71,8 @@ def _comparison() -> Recording:
 
 
 def _controls() -> Recording:
-    # Adapt the prototype's 4 min sine, trapezoid and flat control. A skipped
-    # time affects every ROI. Missing values at recorded times affect R2 only.
+    # A skipped time affects every ROI. Missing values at recorded times
+    # affect R2 only. R3 is the flat control.
     time = np.delete(np.arange(0.0, 1861, 6), 60)  # No sample at 360 s.
     step = np.interp(time % 240, [0, 60, 120, 180, 240], [0, 1, 1, 0, 0])
     step[(time > 720) & (time < 840)] = np.nan

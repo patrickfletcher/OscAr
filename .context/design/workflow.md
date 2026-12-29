@@ -58,8 +58,8 @@ does not require the same ROI labels across recordings.
 
 ### Windows from protocol marks
 
-The prototype initializes windows on import. Do that once in the library
-for each new recording. A researcher can start measuring immediately
+Initialize windows in the library once when importing a recording.
+A researcher can start measuring immediately
 and trim, label or exclude windows after inspecting the protocol.
 [Exact sample assignment](methods.md#sampling-interval-windows-and-segments)
 
@@ -250,8 +250,8 @@ count opens its contributing windows, including those missing a measurement.
 ## Cohort results and models
 
 A recording table answers what was acquired. The condition table counts
-what happened. Keep both available before calculation. In the prototype,
-different outcomes could use different observations from the same design.
+what happened. Keep both available before calculation. The observations
+that support a measurement can differ between outcomes in the same design.
 Use that distinction to organize the [project views](desktop.md#project-views).
 
 | Researcher's question | Where to look | What belongs there |

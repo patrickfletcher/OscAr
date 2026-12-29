@@ -151,7 +151,7 @@ def test_live_preview_is_temporary_and_uses_saved_project_for_export(
         view.settings_action.trigger()
         dialog = view.settings_dialog
         assert dialog is not None
-        # Adapt the prototype's detector-only preview. A cutoff change must
+        # Smoothing affects only the detectors. A cutoff change must
         # update markers, leaving the spectrum of the corrected signal intact.
         cutoff = 0.75 / 60
         value = "0.75" if model.time_unit == "min" else str(cutoff)

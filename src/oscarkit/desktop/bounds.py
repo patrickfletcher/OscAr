@@ -16,7 +16,7 @@ _GRIP_RADIUS = 12
 
 
 class _BoundaryHitArea(pg.GraphicsObject):  # type: ignore[misc]
-    """Keep the prototype's 24-pixel target independent of the visible grip."""
+    """Keep the 24-pixel target independent of the visible grip."""
 
     def __init__(self, line: Any) -> None:
         super().__init__()

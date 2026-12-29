@@ -10,7 +10,6 @@ from oscarkit.settings import BaselineSettings, PolynomialFit, ReadoutSettings
 
 def create_project(tmp_path: Path) -> Project:
     """Four recordings, two readouts, three ROI parent links and one excluded window."""
-    # Adapted from the prototype's manufactured window and ROI tables.
     specs = (
         ("north", 4, ((1, 17), (21, 38), (42, 58)), (19, 40), "A"),
         ("south", 3, ((2, 27), (32, 57)), (30,), "B"),

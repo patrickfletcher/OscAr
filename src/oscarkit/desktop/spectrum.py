@@ -16,7 +16,7 @@ from .style import PlotStyle, pen
 
 
 class SpectrumPanel:
-    """Keep the prototype's active spectrum independent of time-axis zoom."""
+    """Keep the active spectrum independent of time-axis zoom."""
 
     def __init__(
         self, plot: Any, style: PlotStyle, index: int, *, overlay_view: Any = None
