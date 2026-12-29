@@ -92,6 +92,10 @@ def test_plateau_widths_and_landmarks_have_their_own_denominators() -> None:
     assert r.timing.up_to_up is not None
     assert (r.timing.up_to_up.n, r.timing.up_to_up.mean_s) == (2, 5)
     assert r.timing.up_to_up.sd_s == pytest.approx(np.sqrt(2))
+    # Cycle durations [4, 6, 8] s and rising intervals [4, 6] s give
+    # different sample standard deviations and means.
+    assert r.summary.cycle_up_to_up.cv == pytest.approx(2 / 6)
+    assert r.timing.up_to_up.cv == pytest.approx(np.sqrt(2) / 5)
     assert r.timing.down_to_down is not None
     assert r.timing.down_to_down.mean_s == 5
     assert r.summary.up_to_down_fraction_weighted == pytest.approx(7 / 18)

@@ -165,8 +165,8 @@ def _compare_records(
             for name, expected in wanted.items():
                 value = row[name]
                 if case == "constant_high" and name in ("lower_value", "upper_value"):
-                    # The exact residual of 4 minus its mean is 0. The prototype's
-                    # constant polynomial fit leaves one floating-point spacing.
+                    # Subtracting the mean gives exactly 0. The captured
+                    # constant polynomial fit left one floating-point spacing.
                     assert expected == np.spacing(4.0)
                     assert value == 0.0
                 elif expected is None or isinstance(expected, (bool, str, int)):
@@ -277,8 +277,8 @@ def test_captured_detector_records(case: str) -> None:
     _compare_spectrum(
         prepared.spectrum, expected["spectral"], expected["oscillation"]["summary"]
     )
-    # The prototype stored independent floors. Each comparison uses that detector's
-    # own captured settings on the very same prepared samples.
+    # The capture has separate floors. Check each detector with its own
+    # recorded floor on the same prepared samples.
     results = (
         detect_peaks(prepared),
         detect_plateaus(prepared, replace(settings, detector_input=_shared(plateau))),
@@ -394,7 +394,6 @@ def _compare_spectrum(
 def _compare_summaries(
     result: DetectorResult, spectrum: SpectrumResult, expected: dict[str, Any]
 ) -> None:
-    # The capture computed each statistic independently in the prototype.
     prefix = result.detector + "_"
     features = expected["events"]["summary_features"]
     summary = result.summary

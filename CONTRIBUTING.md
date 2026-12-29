@@ -47,7 +47,7 @@ signals and conditions. Keep the suite small and organize it under `tests/`.
 | `contracts/` | The data model, readers, settings, project files and the export schema |
 | `integration/` | `analyze` and exports end to end on manufactured recordings, and agreement between a script and the desktop |
 | `desktop/` | The desktop's view model without widgets, and a few offscreen widget tests |
-| `reference/` | Measurements from an earlier implementation on manufactured signals. See the [criteria for retiring a comparison](.context/design/reproduction.md#leaving-the-cross-checks). |
+| `reference/` | [Manufactured signals and captured results](tests/reference/README.md) that check complete records and summaries. |
 
 - State where each expected value comes from: an analytical result, an
   identity, a hand calculation or an independent implementation.
