@@ -22,11 +22,8 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
   - Purpose: choose which research questions need space in the inspector, which the library already answers and which need new work.
   - Read when: choosing a feature group, comparing interface designs or considering a new measurement or contrast.
 - [design/methods.md](design/methods.md)
-  - Purpose: state the numerical rules, availability conditions, statuses, intended differences and comparison tolerances that each calculation follows.
-  - Read when: implementing, porting or checking a calculation, or judging whether a change alters a reproduced value.
-- [design/reproduction.md](design/reproduction.md)
-  - Purpose: define the version 1.0 reproduction target, coverage and checks.
-  - Read when: porting or restructuring a method, comparing results or converting a prototype project.
+  - Purpose: define the calculations, when each result is available and how to check it.
+  - Read when: implementing or checking a measurement, interpreting its status or assessing a change in a result.
 - [design/workflow.md](design/workflow.md)
   - Purpose: describe the researcher's path from one recording to an export of many, what each saved decision means and at which scope it acts.
   - Read when: designing the starter, file mapping, adding recordings, saving, the measurability preview or the cohort view.

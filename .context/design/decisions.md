@@ -50,7 +50,7 @@ For a proposed change, check the constraint it would affect.
 - For a name or label, check the [glossary](../../docs/glossary.md) and
   [contributor conventions](../../CONTRIBUTING.md#conventions).
 - For a measurement, check the [method contract](methods.md) and
-  [reproduction coverage](reproduction.md#coverage).
+  [manufactured cases](methods.md#cases-that-distinguish-the-rules).
 - For a saved decision, check its [scope](workflow.md#where-things-belong),
   [storage](architecture.md#projects-and-curation) and [export](architecture.md#exports).
 - For a new control, check the [task it serves](feature-scope.md#what-to-finish-first)

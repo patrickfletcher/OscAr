@@ -36,8 +36,8 @@ distinguish those observations from the [count across conditions](#which-observa
 
 **Where to stop adding views.** Once those tasks and the remaining
 [desktop checks](../roadmap.md#project-views) work, proceed to the
-[documentation pass and handoff](../roadmap.md#after-the-desktop).
-Keep the complete [version 1.0 reproduction target](reproduction.md#the-requirement)
+[documentation pass and lab session](../roadmap.md#after-the-desktop).
+Keep the complete [version 1.0 measurement scope](architecture.md#scope)
 in the library and exports. Add another shortcut before release only for
 a specific task that remains hard to complete.
 

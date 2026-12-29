@@ -13,9 +13,9 @@ affects each value. A colleague using Python should recover the same
 samples, units, settings and results from the saved project.
 
 The [MATLAB toolbox](../matlab/README.md) supplies the detector lineage.
-An [archived redesign](design/reproduction.md#using-the-earlier-implementations)
-supplies import, curation and export failure cases. The private Python
-prototype sets the [numerical target for 1.0](design/reproduction.md#the-requirement).
+Use the [method contract](design/methods.md) to decide what each value
+means and the [researcher's task](design/feature-scope.md#what-to-finish-first)
+to decide what the inspector should show.
 
 ## Current Work
 
@@ -49,9 +49,9 @@ library for MetaFluor `.xls`, edited `.xlsx` and CSV recordings.
 ## Scientific Work, Evidence, and Outputs
 
 **Protected inputs** include the frozen `matlab/` tree and `matlab-final` tag,
-the [peak reference](../tests/reference/peak_reference.json), the
-[nine detector captures](design/reproduction.md#captured-references)
-and the prototype's original recordings and settings.
+the [peak reference and nine detector captures](../tests/reference/README.md),
+and the original recordings, settings and curation decisions of any project
+used for comparison.
 
 **Smallest useful check.** Run `uv run pytest tests/reference`.
 The [record comparison](../tests/reference/test_detector_records.py) should
@@ -59,9 +59,13 @@ match thresholds, events, cycles, plateau states and supplementary extrema.
 [Property tests](design/methods.md#invariants-for-property-tests) check sample
 selection and detector behavior on generated signals.
 
-**Evidence and limits.** The [saved-project comparison](design/reproduction.md#done-when)
-passed for the covered measurements under the prototype's settings.
-Implementation checks alone cannot validate a method for scientific use.
+**Evidence and limits.** On 29 December 2026 the [reopened project](../tests/integration/test_inspector_export.py)
+showed [two pulses separated by a gap](../tests/reference/README.md#two-pulses-separated-by-a-gap)
+and exported their peaks at native indices 2 and 7 as expected.
+The [uneven pulse test](../tests/numerics/test_summaries.py) gave the expected
+coefficients of variation for plateau cycles (1/3) and rising crossing
+intervals (√2/5). These checks verify the calculations on manufactured
+signals. Scientific use needs evidence for the intended signals and conditions.
 
 - Watch for silent changes to bounds, gaps, support or values outside test coverage.
 - One complete pulse can supply an amplitude without a crossing interval.
@@ -79,8 +83,12 @@ Implementation checks alone cannot validate a method for scientific use.
 - Both detectors keep native sample indices and account for excluded spans
   in their cycles, state intervals and measured durations.
 - The inspector and exports consume returned results and their recorded settings.
-- Each ported method reproduces the prototype under its settings, within the [comparison tolerances](design/methods.md#comparison-normalization-and-tolerances).
-- A restructuring slice leaves every reproduced value unchanged.
+- Each measurement follows its [definition](design/methods.md#rules).
+  Check that definition against independent answers. A saved output can
+  repeat an error. Resolve discrepancies on a manufactured case before
+  changing a rule or its expected result.
+- Restructuring preserves sample membership, values and availability
+  under the same settings and [comparison tolerances](design/methods.md#comparison-normalization-and-tolerances).
 
 ## Unresolved Questions
 

@@ -51,16 +51,13 @@ and **OscAr** for the MATLAB toolbox and repository.
 
 ### Before changing a method or starting a slice
 
-- **Numerical ports and restructuring.** Read the
-  [reproduction target](.context/design/reproduction.md), the
-  [method contract](.context/design/methods.md) and the untracked
-  `.local/reference.md` for the prototype location and port map.
-  Follow the [port checks](.context/design/reproduction.md#checking-a-numerical-port)
-  with an independent expected result. Compare shared quantities under
-  the prototype's settings. Restructuring preserves every reproduced value.
+- **Numerical changes.** Start with the [method contract](.context/design/methods.md).
+  Check the rule against an independent expected result and the relevant
+  [manufactured cases](tests/reference/README.md). Compare the same samples,
+  settings and units. Restructuring preserves every measurement and status.
 - **Roadmap slices.** Follow the [working rules](.context/roadmap.md#working-rules)
   and [definition of done](.context/roadmap.md#definition-of-done).
-  They specify when to review, commit and run the prototype comparison.
+  They specify the checks, review and commit sequence.
 
 ### Protected inputs and private material
 
@@ -71,11 +68,13 @@ and **OscAr** for the MATLAB toolbox and repository.
   Keep private study names, people's names, recording identities, paths, data and
   results out of tracked files and commit messages. Results include any
   finding, count or value measured on those recordings.
-- You may adapt prototype code and use its methods, settings, recording
-  designs and technical knowledge, including probe properties. Compare real
-  recordings in the prototype. Bring back only a pass or a manufactured
-  counterexample. Run the private-pattern check in `.local/reference.md`
-  before committing.
+- Keep comparisons on experimental data outside this repository. Reduce a
+  discrepancy to a manufactured case before adding it here. General methods,
+  recording designs, settings and probe properties can inform the work.
+- Check tracked files and the commit message for private material before
+  committing. Where a local pattern list is configured, also run
+  `git grep --untracked -n -i -E -f .git/info/private-patterns -- . ":!matlab" ":!uv.lock" ":!.local"`
+  and review each match. Repeat the check before a public push.
 
 ## Writing
 

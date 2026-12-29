@@ -6,15 +6,15 @@ Update when: an interface, design decision or implementation status changes.
 
 The headless library computes each measurement. Scripts, exports and the
 inspector consume the returned results. The [method contract](methods.md)
-defines the calculations and the [reproduction target](reproduction.md#coverage)
-records coverage.
+defines the calculations. [Manufactured examples](methods.md#cases-that-distinguish-the-rules)
+show how to check the results.
 
 ## Scope
 
 | Kind | Content |
 | --- | --- |
 | Users | The biologist who recorded the data, a colleague measuring the same samples in Python and a lab exporting a [project](#performance-budgets) for analysis. |
-| Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, with live settings preview, and a manufactured starter. It reproduces the prototype's core measurements ([reproduction target](reproduction.md)). |
+| Version 1.0 | Excel and CSV import. Projects of many recordings, with windows, ROI parents, inclusion decisions and notes. Baseline correction. A reference spectrum with fixed bands and an adaptive peak. Detector smoothing that is off, fixed or spectrum-guided. Peak and plateau detectors with cycle records and summaries. Event–spectrum agreement. Exports with a data dictionary. The desktop over the same API, with live settings preview, and a manufactured starter. |
 | After the desktop | Further feature inspection, comparisons across readouts and mixed-effects model results ([scoped later](decisions.md#questions-with-a-later-trigger)) |
 | Deferred | Sensitivity evidence: threshold sweeps, waveform recurrence and a discrete prolate spheroidal sequence (DPSS) spectrum. Detector preparation separate from detection keeps them cheap to add. |
 | Later, for a named need | ROI roles, ratios computed from two channels, layout recognizers for other acquisition programs, more baseline methods and plateau modes, parallel batch, figure panels |
@@ -83,7 +83,7 @@ units are strings such as `ratio`, `a.u.` or `1`. An undetermined unit is
 
 **Sampling interval.** The interval belongs to the recording, and every
 recording and observation has one. The library infers it once from the full
-time axis with the prototype's rule ([method contract](methods.md#rules)). A
+time axis using the [most frequent step](methods.md#rules). A
 declared value can override it at import, and a recording without a single
 most common step needs one. It is never a setting. The source clock is
 preserved, including a nonzero first sample. The elapsed origin supports an
@@ -144,7 +144,7 @@ Working. The file stores shared sections under `project` and one set of processi
   readout. `ReadoutSettings` holds the same sections for one readout, so each
   field is declared once. `analyze` takes it, or project settings, which it
   resolves by the observation's readout. Resolution merges nothing, because no
-  field appears in both scopes. The prototype uses the same split.
+  field appears in both scopes.
 - **Notes.** Each section can carry a short `note` that says why its values
   were chosen. The settings editor shows it beside the section, and exports
   copy it. A note replaces a comment in a hand-edited file, which the desktop
@@ -169,8 +169,8 @@ Working. The file stores shared sections under `project` and one set of processi
   floors, the longest segment and no bridges. They make no scientific choice
   for the researcher. Detector floors are literal values in the detector
   signal's units. Automatic noise-based thresholds and cohort-wide threshold
-  policies are deferred. See the [reproduction requirement](reproduction.md#the-requirement)
-  for the distinction between reference settings and presets.
+  policies are deferred. Recommending a preset requires
+  [evidence for its intended use](../scientific-practice.md#this-projects-practice).
 - **Presets** are named settings files shipped as package data and
   loaded by name, such as `demo` for the starter. A file may record
   `based_on` for provenance.
@@ -247,8 +247,7 @@ shape the core.
 
 ## Results
 
-- **Records shared by both detectors** (working). The prototype's records
-  are the model. The field names follow the
+- **Records shared by both detectors** (working). The field names follow the
   [landmark measures](../../docs/glossary.md#landmark-measures). The export schema fixes the column names. Unavailable fields are
   `None`.
 
@@ -584,7 +583,7 @@ these parts:
 1. A settings variant with field metadata.
 2. A private module, and a named rule in the method contract.
 3. Its statuses and its catalog columns.
-4. Known-answer tests, and a captured reference when the prototype has the method.
+4. A [known-answer test](../../CONTRIBUTING.md#tests) and a control that exposes a plausible error.
 5. A public guide.
 
 A plug-in registry waits until a second package needs to add methods.
@@ -603,7 +602,7 @@ A plug-in registry waits until a second package needs to add methods.
 | Explicit ROI roles | A project needs distinctions that [parent links](desktop.md#optional-roi-map) cannot express |
 | Ratios computed from two channels | A project needs a ratio the instrument did not export |
 | Review records and concerns | Real use shows that notes and reasons are not enough |
-| Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | An adopter asks for one |
+| Savitzky–Golay and spline baselines; plateau modes beyond relative range and absolute | A recording needs a fit or threshold the existing settings cannot express |
 | Parallel batch and a disk cache | A measured batch is too slow |
 | Loading each recording's samples on first use instead of when a project opens | Opening a project misses its budget in the desktop benchmark |
 | A plug-in registry and entry points | A second package adds methods |
@@ -614,9 +613,9 @@ A typical project holds about 20 recordings gathered over months.
 Each has up to a few dozen ROIs, one or two readouts and a few windows. The
 [desktop benchmark](../../tests/desktop/benchmark.md) measures reading,
 computation and drawing separately on manufactured projects. It records the
-machine, versions, workload, median wall times and longest pause. Compare desktop
-response times with the prototype on projects of similar size. The target
-is to match or improve on its times.
+machine, versions, workload, median wall times and longest pause. Check
+the budgets below. When investigating a slowdown, compare OscarKit revisions
+on the same machine and workload.
 
 | Operation | Budget |
 | --- | --- |
