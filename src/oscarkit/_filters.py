@@ -6,6 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from oscarkit._rules import FILTER_GAIN_RTOL
+from oscarkit._sampling import matches_grid
 from oscarkit.results import FilterGrid, Status
 
 type Floats = NDArray[np.float64]
@@ -26,7 +27,7 @@ def usable_lowpass(b: Floats, a: Floats, cutoff: float) -> bool:
 
 
 def fixed_lowpass(
-    time: Floats, values: Floats, interval: float, cutoff: float
+    time: Floats, values: Floats, interval: float, cutoff: float, precision: float
 ) -> tuple[FilterGrid, Floats | None]:
     """Smooth on an endpoint-preserving grid and return values at native times."""
     from scipy.signal import butter, sosfiltfilt
@@ -42,7 +43,8 @@ def fixed_lowpass(
             detail="The detector grid is too large to represent.",
         ), None
     n = max(2, round(float(intervals)) + 1)
-    step = float(elapsed[-1]) / (n - 1)
+    aligned = matches_grid(elapsed, interval, precision)
+    step = interval if aligned else float(elapsed[-1]) / (n - 1)
     grid_info = FilterGrid(Status.OK, n, step)
     if cutoff >= 0.5 / interval or cutoff >= 0.5 / step:
         return replace(
@@ -58,16 +60,18 @@ def fixed_lowpass(
             status=Status.FILTER_UNSUPPORTED,
             detail=f"The filter grid has {n} points and needs at least {padlen + 2}.",
         ), None
-    grid = np.linspace(0.0, elapsed[-1], n)
+    grid = elapsed if aligned else np.linspace(0.0, elapsed[-1], n)
     normalized = cutoff * step
     try:
         with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
             sos = butter(2, normalized, fs=1.0, output="sos")
             if not usable_lowpass(sos[0, :3], sos[0, 3:], normalized):
                 return replace(grid_info, status=Status.FILTER_UNSUPPORTED), None
-            centered = np.interp(grid, elapsed, values) - values[0]
+            centered = (
+                values if aligned else np.interp(grid, elapsed, values)
+            ) - values[0]
             smoothed = sosfiltfilt(sos, centered, padlen=padlen) + values[0]
-            fitted = np.interp(elapsed, grid, smoothed)
+            fitted = smoothed if aligned else np.interp(elapsed, grid, smoothed)
     except (ValueError, OverflowError, np.linalg.LinAlgError):
         return replace(grid_info, status=Status.FILTER_UNSUPPORTED), None
     if not np.all(np.isfinite(fitted)):

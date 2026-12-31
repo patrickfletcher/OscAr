@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 
 from oscarkit._filters import usable_lowpass
 from oscarkit._rules import FRACTIONAL_DIVISOR_ATOL, GAP_ATOL_S, GRID_FLOOR_ATOL
+from oscarkit._sampling import matches_grid
 from oscarkit._support import split_segments
 from oscarkit.model import Observation
 from oscarkit.results import BaselinePiece, BaselineResult, Status
@@ -79,6 +80,7 @@ def _fit_anchored(
     signal: Floats,
     settings: AnchoredButterworthFit,
     interval: float,
+    precision: float,
     bounds: tuple[int, int],
 ) -> tuple[BaselinePiece, Floats | None]:
     required = max(5, 2 * settings.order + 1)
@@ -111,7 +113,8 @@ def _fit_anchored(
             grid_interval_s=step,
             detail="The baseline grid is too large to represent.",
         ), None
-    n_grid = int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
+    aligned = matches_grid(elapsed, step, precision if step == interval else 0.0)
+    n_grid = n if aligned else int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
     if n_grid < required:
         return BaselinePiece(
             bounds,
@@ -124,8 +127,10 @@ def _fit_anchored(
     anchor_piece, anchor = _fit_polynomial(time, signal, settings.anchor_degree, bounds)
     if anchor is None:
         return anchor_piece, None
-    grid = np.arange(n_grid) * step
-    residual = np.interp(grid, elapsed, signal - anchor)
+    grid = elapsed if aligned else np.arange(n_grid) * step
+    residual = signal - anchor
+    if not aligned:
+        residual = np.interp(grid, elapsed, residual)
     filtered = _lowpass_residual(
         residual, settings.order, settings.transition_hz * step
     )
@@ -133,7 +138,7 @@ def _fit_anchored(
         return BaselinePiece(
             bounds, n, Status.FILTER_UNSUPPORTED, grid_interval_s=step, n_grid=n_grid
         ), None
-    fitted = anchor + np.interp(elapsed, grid, filtered)
+    fitted = anchor + (filtered if aligned else np.interp(elapsed, grid, filtered))
     rmse = float(np.hypot.reduce(np.abs(signal - fitted) / np.sqrt(n)))
     if not np.isfinite(rmse):
         return BaselinePiece(
@@ -204,7 +209,12 @@ def fit_baseline(
             piece, fitted = _fit_polynomial(t, y, baseline.fit.degree, bounds)
         else:
             piece, fitted = _fit_anchored(
-                t, y, baseline.fit, observation.sampling_interval_s, bounds
+                t,
+                y,
+                baseline.fit,
+                observation.sampling_interval_s,
+                observation.grid_precision_s,
+                bounds,
             )
         pieces.append(piece)
         if fitted is not None:

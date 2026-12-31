@@ -17,14 +17,14 @@ apply when checking results. Every rule below is implemented unless its row says
 | Rule | Current convention |
 | --- | --- |
 | `window.membership` | `start_s <= t <= end_s`, compared exactly |
-| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals (6 ms). None when no unique mode exists. The rounding [shifts most intervals](../known-issues.md#breaks-in-the-route). |
+| `sampling_interval.grouped` | Mean of the largest group of similar steps in seconds on the [full clock](#sampling-interval-windows-and-segments). A declared interval takes precedence. |
 | `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. |
 | `support.reference` | The longest segment by native duration; the earlier wins a tie |
 | `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. |
 | `baseline.polynomial` | Least squares on centered, scaled time, degree 0 to 2. Degree 0 is the mean of the retained samples. |
 | `baseline.anchored_butterworth` | A quadratic anchor. Its residual goes on a regular grid with bounded linear interpolation and through a zero-phase Butterworth filter with Gustafsson edges. The order applies per pass. |
 | `baseline.fractional` | `(F - B) / B` with unit `1`. A divisor with `abs(B) <= 1e-12` leaves that sample unavailable. |
-| `spectrum.grid` | Starts at the segment's first retained sample. Uses `floor(span / interval + 1e-9) + 1` points at the sampling interval with linear interpolation, and at least 10 points. The unused tail is reported. |
+| `spectrum.grid` | Starts at the segment's first retained sample. Use the [aligned samples](#sampling-interval-windows-and-segments) directly. Otherwise interpolate linearly at `floor(span / interval + 1e-9) + 1` points. Require at least 10 points and report the unused tail. |
 | `spectrum.detrend` | None, the mean, or a least-squares line on the centered, scaled sample index |
 | `spectrum.periodogram` | Periodic Hann taper; `scipy.signal.periodogram` with `detrend=False`, one-sided, density scaling; `nfft = max(2048, 2**ceil(log2(n)))` |
 | `spectrum.support` | Support duration `(n - 1) × interval`; resolution is its reciprocal |
@@ -44,9 +44,43 @@ apply when checking results. Every rule below is implemented unless its row says
 
 ## Sampling interval, windows and segments
 
-- The sampling interval is inferred on the full recording, never on a window.
-  A declared value overrides it. A recording without a single most common
-  step needs a declared interval, so every observation has one.
+**Sampling interval.** Count the steps within 15% of each observed step
+on the full recording. Average the largest group in seconds. For tied groups
+with a common member, average their union, counting each step once. Separate
+winners or no steps require a declared interval. A single step counts, even
+at 0.1 ms. Two steps of 15.0007 s and 14.9988 s give 14.99975 s.
+
+The tolerance keeps 2 s steps separate from 4 s gaps. On 100 manufactured
+2 s clocks with 100 ms timestamp jitter, the worst error was 10.24 ms at
+15% and 60.25 ms at 5%. Use 600 ticks plus independent normal errors with
+NumPy `default_rng` seeds 0 through 99. For odd seeds remove 60 indices
+drawn without replacement from the same generator. Rates this close together
+can merge, so declare the interval when the recording switches rates.
+
+**Rounded times.** Allow eight floating-point spacings at the largest absolute
+source time for subtraction and reconstruction. Two recurring adjacent
+multiples of a common time unit can also indicate export rounding. Require
+each step length at least twice and a unit at most 15% of the interval.
+Try a whole sampling frequency in hertz, then short decimal intervals in
+seconds. Accept a candidate only if all times fit its ticks within one
+rounding unit, allowing an offset and missing ticks. Otherwise keep the mean.
+Very coarse rounding can look exactly like missed ticks.
+
+**Aligned samples.** The spectrum and both filters use native values directly
+when each elapsed time matches its successive tick within
+`max(6e-8 s, 1e-6 × interval)`, or the spread of tick errors fits the
+recording's verified rounding unit. A short window inherits that precision.
+Use the grid span for frequency calculations and the recorded span for
+coverage. A partial tail or a skipped tick still needs regularization.
+
+On 30 December 2026 the [600-sample noise check](../../tests/numerics/test_spectrum.py)
+at 1 s gave the expected Hann-weighted mean square of 1.053725 in squared
+signal units with zero fills. The old 1.002 s grid gave 0.677573 with 596
+fills. All [nine captures](../../tests/reference/test_detector_records.py)
+recovered their recorded 15 s interval and matched the reference checks.
+
+**Windows and segments.**
+
 - Window membership is exact and closed. Two windows of one recording cannot
   share a sample.
 - On first import, start a window at the first sample and at each distinct
@@ -131,8 +165,8 @@ smoothing.
 | Adaptive peak | The search range `[max(target.low, minimum_cycles / D), min(target.high, 1 / (minimum_samples_per_cycle × interval))]` is not empty, holds bins, and its maximum is nonzero, not flat and unique | `EMPTY_SEARCH_RANGE`, `NO_FREQUENCIES_IN_BAND`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | Near an edge |
 | Relative primary power | The primary band is available, and the denominator `[primary.low, target.high]` is supported and positive | `INSUFFICIENT_DURATION`, `BAND_EXCEEDS_NYQUIST`, `ZERO_DENOMINATOR`, `NOT_APPLICABLE` | |
 
-`D` is the smaller of the reference segment's native duration and its
-spectral support duration. A missing target falls back to
+`D` is the spectral support duration. A rounded endpoint can otherwise
+move the two-cycle boundary past an exact bin. A missing target falls back to
 zero and the Nyquist frequency. The samples-per-cycle limit applies only to
 the adaptive search, never to fixed-band power.
 
@@ -160,7 +194,7 @@ let each project choose its own bands.
 
 - Smoothing acts only on the detector input. Spectra always use the
   unsmoothed corrected signal.
-- **Fixed** (`detect.prepare`). Each measured segment gets a grid
+- **Fixed** (`detect.prepare`). Use aligned samples directly. Otherwise each measured segment gets a grid
   `linspace(t0, tN, round((tN - t0) / interval) + 1)`. The filter is
   `butter(order, cutoff, fs=1/step, output="sos")`. It runs through
   `sosfiltfilt` on `x - x[0]` with SciPy's default pad length, and `x[0]` is

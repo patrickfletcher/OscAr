@@ -4,11 +4,9 @@ Purpose: list what can block, mislead or slow someone using OscarKit today.
 Read when: planning work, preparing a trial or explaining unexpected behavior.
 Update when: a problem is found, changes or is fixed. Remove a fixed entry; the changelog records the fix.
 
-One measurement is wrong on an ordinary recording: the spectrum loses
-high-frequency power when the [sampling interval](#breaks-in-the-route) is read
-inexactly. A few [numerical edges](#numerical-edges) change a discrete result at an exact tie
-or at rounding level. Record a new incorrect measurement here first, with a
-manufactured case that shows it.
+Record a new incorrect measurement here first, with a manufactured case
+that shows it. Some [numerical edges](#numerical-edges) change a discrete
+result at an exact tie or at rounding level.
 
 This page is the only list while one person develops OscarKit. When other
 people report problems, move defects to GitHub Issues and keep the limits here.
@@ -17,7 +15,6 @@ people report problems, move defects to GitHub Issues and keep the limits here.
 
 | What happens | What to do meanwhile | Where it is handled |
 | --- | --- | --- |
-| The inferred sampling interval is rounded to 0.0001 min (6 ms). A 1 s clock reads as 1.002 s, 2 s as 1.998 s and 10 ms as 12 ms. The spectrum then interpolates nearly every point. White noise sampled at 1 s loses 32% to 43% of its total power, depending on its length. A sine with 4 samples per cycle loses 33%. A sine with 40 samples per cycle loses 0.4%. Levels, events and crossing times are unchanged without smoothing. A 3 ms clock reads as 6 ms, so one missed sample no longer counts as a gap. A faster clock is refused as having no common step. | In Python, pass `sampling_interval_s`. The inspector cannot correct it. A step that is a multiple of 6 ms, such as 3, 6 or 15 s, is exact. | [Read the sampling interval exactly](roadmap.md#now) |
 | **Map recording columns** names every signal **ratio**, with the unit `ratio`. A voltage or an intensity is then mislabelled. | Start the inspector with a [mapping file](../docs/import.md#map-the-columns-yourself). For several recordings, create the project in Python. | [Open any signal by name](roadmap.md#now) |
 | A damaged workbook, a bad mapping file or a missing optional package raises a raw error. On Windows the inspector has no console, so the user sees no message. A folder import stops at the first bad file and does not name it. | Open each workbook in Excel before import, and import a folder in parts to find a bad file. | [Report every failure](roadmap.md#now) |
 | A `.xlsx` formula cell with no saved result reads as blank, and the import reports no issue. | Open and save the workbook in Excel before import. | [Report every failure](roadmap.md#now) |
@@ -78,7 +75,7 @@ use the default settings unless stated. The
 | --- | --- | --- |
 | Plateau thresholds with up equal to down, absolute 1, on `[0, 2, 1, 2, 0, 2]` at 1 s steps | A sample at the threshold gives an up and a down crossing at 2.0 s. The second cycle then counts two downward crossings and is dropped. The result is one cycle and no intervals, for two pulses. The [cycle rule](design/methods.md#detectors) says exactly one. | Set the down threshold below the up threshold. |
 | `[180, 0, 63, 0, 63, 0, 180]` | Two peak cycles. Adding 10 to every sample gives none. A reversal of 63 meets the reversal threshold of 0.35 × 180, which is 62.99999999999999 in floating point. | Check a count that sits at a threshold under a small offset. |
-| The same samples on a decimal clock at 0.1 s steps, started at a different step | The reference segment can change between two equal segments: `[4, 0, 4, 0, 4, NaN, 0, 0, 0, 0, 0]` gives 1 cycle, and the same samples two steps later give 0. A 65-sample cosine moves its adaptive frequency from 0.3125 to 0.3174 Hz when the clock starts 96 steps later. The [contract](design/methods.md#cases-that-distinguish-the-rules) has two related cases. | Use a regular clock, and check a result near a boundary. |
+| The same samples on a decimal clock at 0.1 s steps, started at a different step | The reference segment can change between two equal segments: `[4, 0, 4, 0, 4, NaN, 0, 0, 0, 0, 0]` gives 1 cycle, and the same samples two steps later give 0. The [contract](design/methods.md#cases-that-distinguish-the-rules) has two related cases. | Use a regular clock, and check a result near a boundary. |
 | `np.arange(50)` at 1 s steps, a band from the adaptive range's lower edge (2/49 Hz) to 0.1 Hz | `insufficient_duration`. The cycles at the lower edge are 1.9999999999999998, below the minimum of 2. | Start the band slightly above the edge. |
 | A constant trace of 0.1 with the mean subtracted, absolute thresholds 0 | Two samples give a high-state occupancy of 1.0. Three give 0.0, because their mean is 0.10000000000000002. A constant 1e-12 passes the divisor limit of fractional change by rounding. | Use a minimum range above zero, as the practice settings do. |
 | `[4, 0, 4, 2, 2, 0, 4]`, a missing sample, then the same samples again, with `all_segments` support | Two peak cycles, one in each segment. The timing status is `no_crossings` and the timing table has no record of the break. The [contract](design/methods.md#timing-and-agreement) says the break stays visible. | Read the cycle table. |

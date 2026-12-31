@@ -12,7 +12,7 @@ versions, the MATLAB toolbox or other software.
 | Sample | One measurement time in the acquisition. Its `sample_index` counts from zero in the imported recording. Its `source_row` gives the original worksheet or CSV row, counting from one. | |
 | Source time | The time on the acquisition clock, in seconds. An edited file can start after zero. | |
 | Protocol mark | An annotation at a time in the recording, such as a solution change. A dashed line shows the mark on the trace. | Time mark, source mark |
-| Sampling interval | The usual time between consecutive samples, in seconds. OscarKit uses the most common step, [rounded to the nearest 6 ms](import.md#check-the-sampling-interval), unless you give the interval. Its reciprocal is the sampling frequency. | Cadence |
+| Sampling interval | The usual time between consecutive samples, in seconds. OscarKit [estimates it from the recording](import.md#check-the-sampling-interval) unless you give the interval. Its reciprocal is the sampling frequency. | Cadence |
 | Channel | A signal column in the source file, such as an intensity, a voltage or a ratio calculated by the instrument. | |
 | Readout | A signal measured for every region of interest. Each readout reads one channel and has its own units and processing settings. | |
 | Region of interest (ROI) | One source of signal in a recording. In imaging it is the area you outlined, such as a cell. In other recordings it can be an electrode or a cell. | Region |

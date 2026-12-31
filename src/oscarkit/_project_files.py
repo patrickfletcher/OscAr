@@ -12,6 +12,7 @@ from dataclasses import asdict, replace
 from itertools import chain
 
 import numpy as np
+from numpy.typing import NDArray
 
 from oscarkit._curation import (
     AfterGap,
@@ -38,6 +39,7 @@ from oscarkit.model import (
     SourceSelection,
     TimeBase,
     Window,
+    infer_sampling_interval,
 )
 from oscarkit.settings import _toml, parse_settings, settings_text
 
@@ -245,6 +247,11 @@ def _recording_files(state: RecordingDecisions) -> dict[str, bytes]:
             "origin": axis.origin,
             "sampling_interval_s": axis.sampling_interval_s,
             "declared_interval_s": axis.declared_interval_s,
+            "interval_rule": (
+                "grouped"
+                if axis.declared_interval_s is None and not axis.uses_rounded_interval
+                else None
+            ),
             "import_issues": (
                 [asdict(issue) for issue in rec.import_issues]
                 if rec.import_issues is not None
@@ -344,6 +351,38 @@ def encode(state: ProjectState, *, include_source: bool = True) -> dict[str, byt
     return files
 
 
+def _saved_clock(
+    times: NDArray[np.float64],
+    *,
+    saved: float | None,
+    declared: float | None,
+    reset: float | None,
+    rule: str | None,
+) -> TimeBase:
+    """Verify the saved interval by the rule that produced it."""
+    if saved is None or isinstance(saved, bool) or not isinstance(saved, (float, int)):
+        raise ProjectError("Missing or invalid saved sampling interval.")
+    if rule is not None and (rule != "grouped" or declared is not None):
+        raise ProjectError("Unknown or conflicting sampling interval rule.")
+    if declared is None and rule is None:
+        # Older projects counted steps in minutes to four places. Reproduce
+        # that calculation only here, including its discarded short steps.
+        steps = np.round(np.diff(times / 60), decimals=4)
+        values, counts = np.unique(steps[steps > 0], return_counts=True)
+        modes = values[counts == counts.max()] if counts.size else values
+        if modes.size != 1 or saved != float(modes[0] * 60):
+            raise ProjectError("Saved samples do not match their sampling interval.")
+        if saved != infer_sampling_interval(times):
+            axis = TimeBase.from_seconds(
+                times, reset_s=reset, sampling_interval_s=saved
+            )
+            return replace(axis, declared_interval_s=None, uses_rounded_interval=True)
+    axis = TimeBase.from_seconds(times, reset_s=reset, sampling_interval_s=declared)
+    if axis.sampling_interval_s != saved:
+        raise ProjectError("Saved samples do not match their sampling interval.")
+    return axis
+
+
 def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
     metadata = tomllib.loads(files["recording.toml"].decode("utf8"))
     fields = metadata["source"]
@@ -392,18 +431,17 @@ def _decode_recording(files: dict[str, bytes], key: str) -> Recording:
     )
     if header != ["time_s", *map(_signal_header, columns)]:
         raise ValueError("Saved sample columns do not match their source mapping.")
-    axis = TimeBase.from_seconds(
-        data[:, 0],
-        sampling_interval_s=metadata.get("declared_interval_s"),
-        reset_s=(
-            metadata["elapsed_zero_s"] if metadata["origin"] == "clock_reset" else None
-        ),
-    )
-    if axis.sampling_interval_s != metadata.get("sampling_interval_s"):
-        raise ValueError("Saved samples do not match their sampling interval.")
     return Recording(
         recording_id=key,
-        timebase=axis,
+        timebase=_saved_clock(
+            data[:, 0],
+            saved=metadata.get("sampling_interval_s"),
+            declared=metadata.get("declared_interval_s"),
+            rule=metadata.get("interval_rule"),
+            reset=metadata["elapsed_zero_s"]
+            if metadata["origin"] == "clock_reset"
+            else None,
+        ),
         columns=columns,
         marks=tuple(
             ProtocolMark(

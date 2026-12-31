@@ -81,15 +81,15 @@ details of each recording.
 
 ### Check the sampling interval
 
-OscarKit uses the most common step between samples. It rounds each step to the
-nearest 6 ms, so a 1 s clock is read as 1.002 s and a 10 ms clock as 12 ms.
-Levels do not change. Cycles and crossing times do not change unless you smooth
-the signal. The [spectrum](spectrum.md) loses power at high frequencies. The inspector cannot correct this yet. In
-Python, [give the exact interval](python.md#read-a-file).
+OscarKit estimates the interval from the largest group of similar steps in the
+whole recording. It keeps the original sample times. If two groups tie,
+enter the interval from your acquisition settings in **Sampling interval**, in seconds.
 
-If **Sampling interval** opens, enter the interval from your acquisition
-settings, in seconds. OscarKit asks when no step is the most common, or when
-samples are less than about 3 ms apart.
+Use the most precise times your software can export. A 10 ms clock written in
+6 ms increments can look like a 12 ms clock with some shorter steps.
+An incorrect interval can change gaps, sample exclusions, filtering and the
+[spectrum](spectrum.md). Earlier projects may still use a rounded interval.
+In Python, [check or change the interval](python.md#read-a-file).
 
 ## Keep your protocol marks
 

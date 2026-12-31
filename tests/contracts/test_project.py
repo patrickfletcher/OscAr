@@ -622,6 +622,43 @@ def test_multi_recording_scopes_and_two_readout_round_trip(
     assert reopened.select_recording("south").current.include
 
 
+def test_saved_rounded_interval_requires_an_explicit_edit(tmp_path: Path) -> None:
+    # The old 6 ms rule lost the gap at index 3 of this 3 ms recording.
+    # Build its original untagged recording.toml with the old inferred value.
+    t = np.array([0, 1, 2, 4, 5, 6]) * 0.003
+    rec = Recording.from_arrays(t, {"light": {"R1": np.ones(6)}}, recording_id="fast")
+    old = replace(
+        rec,
+        timebase=replace(
+            rec.timebase, sampling_interval_s=0.006, uses_rounded_interval=True
+        ),
+    )
+    rule = AfterGap(readout="light", n_samples=1, reason="Allow settling.")
+    draft = Draft.start(old).set_sample_exclusions((rule,))
+    path = Project.create(tmp_path / "old", draft).path
+    assert "interval_rule" not in (path / "recordings/fast/recording.toml").read_text()
+    project = Project.open(path)
+    saved = project.draft
+    assert saved.recording == old
+    assert not saved.observation("W1", "R1", "light").excluded.any()
+    assert not saved.dirty
+    updated = saved.set_sampling_interval(None)
+    assert updated.recording == rec
+    assert updated.observation("W1", "R1", "light").excluded.nonzero()[0].tolist() == [
+        3
+    ]
+    assert updated.current.sample_exclusions == (rule,)
+    assert updated.request_key("W1", "R1", "light").sampling_interval_s == 0.003
+    assert updated.undo().recording == old
+    project.save(updated)
+    assert Project.open(path).draft.recording == rec
+    declared = updated.set_sampling_interval(0.006)
+    assert declared.recording.timebase.declared_interval_s == 0.006
+    assert not declared.recording.timebase.uses_rounded_interval
+    with pytest.raises(ValueError, match="positive, finite"):
+        saved.set_sampling_interval(0)
+
+
 def test_full_clock_exclusions_survive_window_edits_and_recording_undo(
     tmp_path: Path,
 ) -> None:

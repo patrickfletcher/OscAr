@@ -13,6 +13,7 @@ from oscarkit._rules import (
     PEAK_DENSITY_RTOL,
     sampling_tolerance_s,
 )
+from oscarkit._sampling import matches_grid
 from oscarkit.model import Observation
 from oscarkit.results import AnalysisSupport, SpectralPeak, SpectrumResult, Status
 from oscarkit.settings import ReadoutSettings, SpectrumSettings
@@ -94,7 +95,8 @@ def _estimate(
     )
     if len(indices) < 10:
         return replace(result, status=Status.TOO_FEW_SAMPLES)
-    elapsed = times[indices] - times[indices[0]]
+    native = times[indices]
+    elapsed = native - native[0]
     with np.errstate(over="ignore"):
         intervals = elapsed[-1] / interval
     if intervals >= np.iinfo(np.intp).max // np.dtype(
@@ -105,7 +107,8 @@ def _estimate(
             status=Status.NUMERICAL_LIMIT,
             detail="The spectral grid exceeds a numerical limit.",
         )
-    n_grid = int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
+    aligned = matches_grid(elapsed, interval, observation.grid_precision_s)
+    n_grid = len(native) if aligned else int(np.floor(intervals + GRID_FLOOR_ATOL)) + 1
     result = replace(result, n_grid=n_grid)
     if n_grid < 10:
         return replace(
@@ -113,24 +116,31 @@ def _estimate(
             status=Status.TOO_FEW_SAMPLES,
             detail=f"The spectral grid has {n_grid} points and needs 10.",
         )
-    grid = np.arange(n_grid, dtype=float) * interval
-    resampled = np.interp(grid, elapsed, values[indices])
-    right = np.searchsorted(elapsed, grid).clip(0, len(elapsed) - 1)
-    left = np.maximum(right - 1, 0)
-    nearest = np.minimum(np.abs(grid - elapsed[left]), np.abs(grid - elapsed[right]))
-    n_resampled = int(np.count_nonzero(nearest > sampling_tolerance_s(interval)))
-    n_inserted = int(np.maximum(0, np.rint(np.diff(elapsed) / interval) - 1).sum())
+    duration = (n_grid - 1) * interval
+    resampled = values[indices]
+    n_resampled = n_inserted = 0
+    if not aligned:
+        grid = np.arange(n_grid, dtype=float) * interval
+        resampled = np.interp(grid, elapsed, resampled)
+        right = np.searchsorted(elapsed, grid).clip(0, len(elapsed) - 1)
+        left = np.maximum(right - 1, 0)
+        nearest = np.minimum(
+            np.abs(grid - elapsed[left]), np.abs(grid - elapsed[right])
+        )
+        n_resampled = int(np.count_nonzero(nearest > sampling_tolerance_s(interval)))
+        n_inserted = int(np.maximum(0, np.rint(np.diff(elapsed) / interval) - 1).sum())
     window_duration = float(times[-1] - times[0])
+    covered = float(elapsed[-1]) if aligned else duration
     nfft = max(2048, 1 << (n_grid - 1).bit_length())
     result = replace(
         result,
         n_filled=n_resampled,
         n_inserted=n_inserted,
         n_timestamp_adjusted=max(0, n_resampled - n_inserted),
-        window_coverage=min(1.0, float(grid[-1]) / window_duration),
-        unanalyzed_duration_s=max(0.0, window_duration - float(grid[-1])),
-        unused_tail_s=max(0.0, float(elapsed[-1] - grid[-1])),
-        support_duration_s=float(grid[-1]),
+        window_coverage=min(1.0, covered / window_duration),
+        unanalyzed_duration_s=max(0.0, window_duration - covered),
+        unused_tail_s=max(0.0, float(elapsed[-1]) - covered),
+        support_duration_s=duration,
         nfft=nfft,
     )
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
@@ -190,8 +200,9 @@ def _profile(
     peak = SpectralPeak(status=spectrum.status)
     if spectrum.status == Status.OK:
         assert spectrum.support_duration_s is not None
-        assert spectrum.native_duration_s is not None
-        duration = min(spectrum.support_duration_s, spectrum.native_duration_s)
+        # The periodogram uses the grid span. Rounding of a native endpoint
+        # must not move the lower search edge past an exact two-cycle bin.
+        duration = spectrum.support_duration_s
         low = max(target[0] if target else 0.0, spec.minimum_cycles / duration)
         high = min(target_high, 1 / (spec.minimum_samples_per_cycle * interval))
         peak = _peak(spectrum, low, high)

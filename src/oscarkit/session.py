@@ -29,6 +29,7 @@ from oscarkit.model import (
     ReadoutSpec,
     Recording,
     RoiOutlines,
+    TimeBase,
     Window,
     build_observation,
 )
@@ -350,6 +351,21 @@ class Draft:
         """Replace this recording's explicit full-clock sample rules."""
         return self._edit_recording(replace(self.current, sample_exclusions=rules))
 
+    def set_sampling_interval(self, sampling_interval_s: float | None) -> Draft:
+        """Set the selected recording's sampling interval in seconds.
+
+        Pass None to infer it again from the full source clock. This can
+        change which samples an after-gap exclusion covers in any window.
+        """
+        axis = self.recording.timebase
+        updated = TimeBase.from_seconds(
+            axis.time_s,
+            reset_s=axis.elapsed_zero_s if axis.origin == "clock_reset" else None,
+            sampling_interval_s=sampling_interval_s,
+        )
+        recording = replace(self.recording, timebase=updated)
+        return self._edit_recording(replace(self.current, recording=recording))
+
     def settings_for(self, readout: str) -> ReadoutSettings:
         """Resolve shared and local settings for this observation's readout."""
         return self.settings_file.for_readout(readout)
@@ -635,6 +651,7 @@ class Draft:
                 recording.timebase,
                 sampling_interval_s=declared,
                 declared_interval_s=declared,
+                uses_rounded_interval=False,
             ),
         )
 

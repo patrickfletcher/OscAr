@@ -9,7 +9,13 @@ from typing import Any
 import numpy as np
 import pytest
 
-from oscarkit import Status, detect_peaks, detect_plateaus, prepare_detector_input
+from oscarkit import (
+    Status,
+    detect_peaks,
+    detect_plateaus,
+    infer_sampling_interval,
+    prepare_detector_input,
+)
 from oscarkit._agreement import event_spectrum_agreement
 from oscarkit.model import Observation, window_slice
 from oscarkit.results import DetectorEvent, DetectorResult, SpectrumResult
@@ -198,6 +204,7 @@ def test_captured_detector_records(case: str) -> None:
         fixture["expected"],
     )
     time, raw = np.array(source["time_s"]), np.array(source["values"], dtype=float)
+    assert infer_sampling_interval(time) == source["sampling_interval_s"]
     selected = window_slice(time, *source["bounds_s"])
     assert [selected.start, selected.stop] == expected["sample_slice"]
     mask = np.array(source["sample_exclusions"], dtype=bool)[selected]

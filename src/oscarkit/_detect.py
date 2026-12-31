@@ -87,7 +87,7 @@ def prepare_detector_input(
                 )
         status = Status.OK
         if cutoff is not None:
-            grid, filtered = fixed_lowpass(t, x, interval, cutoff)
+            grid, filtered = fixed_lowpass(t, x, interval, cutoff, obs.grid_precision_s)
             status = grid.status
             if filtered is not None:
                 values[part] = filtered

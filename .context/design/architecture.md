@@ -52,7 +52,7 @@ checks that importing `oscarkit` loads no Qt, plotting library or pandas.
 
 **Sampling interval.** It belongs to the recording, and every observation has
 one. The library infers it from the full time axis as the
-[most frequent step](methods.md#rules). A recording without one needs a
+[largest group of similar steps](methods.md#sampling-interval-windows-and-segments). A recording without one needs a
 declared value. It is never a setting. The source clock keeps a nonzero first
 sample.
 
@@ -206,6 +206,12 @@ reopen after its source moves. Display preferences stay on the computer.
   never saved. `Draft.planned()` omits those ROIs.
 - **Import issues belong to the recording.** Replacing the source replaces them.
   An absent report differs from an empty one.
+- **Reopening preserves the saved sampling interval.** A new inferred value
+  carries `interval_rule = "grouped"` in `recording.toml`. Check an untagged
+  inferred value against the old 6 ms rule. Flag it when today's inference
+  differs or needs a declaration. Changing it is an undoable recording edit,
+  because it can move after-gap exclusions. A declared interval survives
+  re-import by default. [Saved clock check](../../tests/contracts/test_project.py)
 - **One person edits at a time.** Freeze an analysis by exporting it. The export
   carries a copy of its settings and curation.
 

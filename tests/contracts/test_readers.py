@@ -504,8 +504,8 @@ def test_array_and_mapped_recordings_keep_the_declared_interval(tmp_path: Path) 
     with pytest.raises(DataError, match="inside the recording"):
         draft.reimport_recording(inferred, roi_mapping={"R1": "R1"})
     draft = draft.set_window(replace(draft.windows[0], end_s=14))
-    # Inference counts steps at 0.0001 min, so 2 s steps give 0.0333 min.
-    for use_inferred, interval in ((False, 2.5), (True, 0.0333 * 60)):
+    # The replacement clock has two exact 2 s steps.
+    for use_inferred, interval in ((False, 2.5), (True, 2.0)):
         replaced = draft.reimport_recording(
             inferred, use_inferred_interval=use_inferred, roi_mapping={"R1": "R1"}
         )

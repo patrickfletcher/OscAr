@@ -28,7 +28,7 @@ route, or makes the route easier to trust or to install.
 
 | Stage | Works today | Missing for the goal |
 | --- | --- | --- |
-| Open | MetaFluor `.xls`, edited `.xlsx` and CSV files, singly or by folder. Protocol marks start the windows. | The inspector names an unrecognized signal **ratio**. A voltage needs a mapping file, and several such recordings need Python. The [sampling interval](known-issues.md#breaks-in-the-route) is read inexactly. |
+| Open | MetaFluor `.xls`, edited `.xlsx` and CSV files, singly or by folder. Protocol marks start the windows. | The inspector names an unrecognized signal **ratio**. A voltage needs a mapping file, and several such recordings need Python. |
 | Curate | Trims, conditions, metadata, ROI parents, and exclusions with a scope and reason. Edits are undoable and saved together. | A small independent region of interest (ROI) [cannot be confirmed](known-issues.md#breaks-in-the-route). |
 | Measure | Baseline, two detectors and a reference spectrum, with live preview. The [method contract](design/methods.md) defines every value. | |
 | Explore | **Features** and **Diagnostics** follow each value, blank and count to its trace, and show each value by condition. | One answer to ["does it oscillate?"](design/oscillations.md), with its evidence |
@@ -41,7 +41,7 @@ created the project and the script made the comparison.
 
 ## Current Work
 
-**Read the sampling interval exactly**, because it changes spectral values. Then
+**Show and correct the sampling interval in the inspector.** Then
 build the comparison into the library and show it in the inspector.
 The [roadmap](roadmap.md#now) lists what else is ready, what waits and why.
 

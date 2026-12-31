@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from oscarkit import Status, analyze, estimate_spectrum
+from oscarkit import Recording, Status, analyze, estimate_spectrum
 from oscarkit.model import Observation
 from oscarkit.settings import (
     AnchoredButterworthFit,
@@ -16,6 +16,71 @@ from oscarkit.settings import (
     SpectrumSettings,
     SupportSettings,
 )
+
+
+def test_inferred_one_second_clock_retains_broadband_power() -> None:
+    # Parseval's identity for the native samples under a periodic Hann taper.
+    # A slightly wrong step interpolates most of the noise and loses power.
+    t = np.arange(600.0)
+    y = np.random.default_rng(2026).normal(size=t.size)
+    taper = 0.5 - 0.5 * np.cos(2 * np.pi * t / t.size)
+    expected = np.sum((taper * y) ** 2) / np.sum(taper**2)
+    rec = Recording.from_arrays(t, {"light": {"R1": y}}, recording_id="noise")
+    out = estimate_spectrum(rec.observation("R1", "light"), detrend="none")
+    assert out.total_power == pytest.approx(expected, rel=2e-14)
+    assert (out.n_native, out.n_grid, out.n_filled) == (600, 600, 0)
+    assert out.frequency_hz[-1] == 0.5
+
+
+def test_export_rounding_keeps_native_values_on_all_processing_grids() -> None:
+    # These are the same ticks exported to four decimal places in minutes.
+    # The last timestamp falls 2 ms short. All 600 values still belong.
+    ticks = np.arange(600.0)
+    rounded = np.round(ticks / 60, 4) * 60
+    y = np.random.default_rng(2026).normal(size=ticks.size)
+    rec = Recording.from_arrays(rounded, {"light": {"R1": y}}, recording_id="rounded")
+    obs = rec.observation("R1", "light")
+    exact = Observation.from_arrays(ticks, y, sampling_interval_s=1)
+    settings = ReadoutSettings(
+        detector_input=DetectorInputSettings(lowpass_cutoff_hz=0.2)
+    )
+    result, reference = analyze(obs, settings), analyze(exact, settings)
+    np.testing.assert_array_equal(obs.time_s, rounded)
+    np.testing.assert_array_equal(result.spectrum.psd, reference.spectrum.psd)
+    np.testing.assert_array_equal(result.prepared.values, reference.prepared.values)
+    spec = result.spectrum
+    assert (spec.n_grid, spec.n_filled, spec.unused_tail_s) == (600, 0, 0)
+    assert (spec.window_coverage, spec.unanalyzed_duration_s) == (1, 0)
+    assert spec.native_duration_s == pytest.approx(598.998)
+    assert spec.support_duration_s == 599
+    fit = AnchoredButterworthFit(transition_hz=0.05, max_interpolation_gap_s=2)
+    filtered = analyze(obs, ReadoutSettings(baseline=BaselineSettings(fit=fit)))
+    assert filtered.baseline.pieces[0].n_grid == 600
+
+
+def test_short_window_uses_the_full_recordings_export_precision() -> None:
+    # The longer of two possible steps occurs just once in this window.
+    # A fit to the first ten timestamps alone would lose the last sample.
+    t = np.round(1.003 * np.arange(600) / 60, 4) * 60
+    rec = Recording.from_arrays(t, {"light": {"R1": t}}, recording_id="rounded")
+    out = estimate_spectrum(rec.observation("R1", "light", window=(t[0], t[9])))
+    assert out.sampling_interval_s == 1.003
+    assert (out.status, out.n_grid, out.n_filled) == (Status.OK, 10, 0)
+
+
+@pytest.mark.parametrize("step", [1.0, 0.1])
+def test_two_cycle_bin_survives_a_shift_of_the_clock(step: float) -> None:
+    # 64 steps fit exactly two cycles. A rounded start can shorten the
+    # recorded span by a few ms without losing any samples.
+    ticks = np.arange(65)
+    y = np.cos(2 * np.pi * ticks / 32)
+    for start in (0, 1, 96):
+        t = (ticks + start) * step
+        if step == 1:
+            t = np.round(t / 60, 4) * 60
+        rec = Recording.from_arrays(t, {"light": {"R1": y}}, recording_id="clock")
+        out = estimate_spectrum(rec.observation("R1", "light"))
+        assert out.adaptive.frequency_hz == 2 / (64 * step)
 
 
 @pytest.mark.parametrize("scale", [1.0, 1e-24])

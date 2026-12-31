@@ -44,14 +44,15 @@ band's lowest frequency. The highest frequency must be at or below half the
 sampling frequency, and within your target range if you set one. An unsupported
 band stays blank, with a reason.
 
-**Check the sampling interval first.** OscarKit can
-[misread the interval slightly](import.md#check-the-sampling-interval). The
-spectrum then loses power at high frequencies.
+**[Check the sampling interval](import.md#check-the-sampling-interval) first.**
+Even a small error can make OscarKit interpolate between samples.
+Interpolation can reduce power at high frequencies.
 
 ## Find it in the export
 
 | Question | Column in `features.csv` |
 | --- | --- |
+| Did OscarKit use the expected interval and all grid points directly? | `spectrum_sampling_interval_s` gives the interval in seconds. `spectrum_n_filled` is zero when no points needed interpolation. |
 | Which frequency is strongest in the search range? | `adaptive_frequency_hz`, and its period `adaptive_spectral_period_s` |
 | How much power is there in total? | `spectrum_total_power` |
 | How much power lies in the band named `primary`? | `band.primary.power` |

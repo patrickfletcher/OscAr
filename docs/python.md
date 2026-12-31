@@ -72,10 +72,9 @@ print([(c.roi_id, c.channel) for c in rec.columns])
 print([(m.time_s, m.label) for m in rec.marks])
 ```
 
-**Give the sampling interval** if you know it. OscarKit otherwise rounds the step
-to the nearest 6 ms, which
-[weakens the spectrum at high frequencies](import.md#check-the-sampling-interval).
-It cannot infer a step below about 3 ms.
+**Check the sampling interval** in `rec.timebase.sampling_interval_s`.
+The [estimate](import.md#check-the-sampling-interval) uses the full recording.
+To give the interval yourself, pass `sampling_interval_s` in seconds.
 
 For a table without MetaFluor headings, name the columns. This example reads a
 voltage recording sampled every 10 ms.
@@ -126,6 +125,12 @@ window = draft.windows[0]
 draft = draft.set_window(replace(window, condition="Control"))
 draft = project.save(draft)
 ```
+
+An older project keeps its saved interval. Check
+`draft.recording.timebase.uses_rounded_interval` for an earlier estimate that
+differs from the current one. Use `draft = draft.set_sampling_interval(None)`
+to estimate it again, or pass the interval in seconds. Check gaps and
+exclusions before saving. Export the results again after a correction.
 
 ## Export a project
 

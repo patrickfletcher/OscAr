@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from numbers import Real
 from typing import Literal
@@ -14,6 +14,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from oscarkit._reader_layout import ImportIssue
+from oscarkit._sampling import grid_precision, infer_interval
 from oscarkit.errors import DataError
 
 
@@ -40,18 +41,10 @@ def _declared_interval(value: object) -> float:
 def infer_sampling_interval(time_s: ArrayLike) -> float | None:
     """Return the recording's nominal sampling interval in seconds.
 
-    Count steps on the full recording at the original precision of four decimal
-    places in minutes. Discard steps that round to zero. A tie or an empty set
-    of steps leaves the interval unknown.
+    Group similar steps across the full recording. A tie between separate
+    groups or an empty set of steps leaves the interval unknown.
     """
-    times = _time_axis(time_s)
-    steps_min = np.round(np.diff(times / 60.0), decimals=4)
-    positive = steps_min[steps_min > 0]
-    if not positive.size:
-        return None
-    values, counts = np.unique(positive, return_counts=True)
-    modes = values[counts == counts.max()]
-    return float(modes[0] * 60.0) if modes.size == 1 else None
+    return infer_interval(_time_axis(time_s))
 
 
 def window_slice(time_s: ArrayLike, start_s: float, end_s: float) -> slice:
@@ -82,6 +75,16 @@ class TimeBase:
     origin: Literal["first_sample", "clock_reset"]
     sampling_interval_s: float
     declared_interval_s: float | None = None
+    uses_rounded_interval: bool = False
+    grid_precision_s: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Keep export precision available to short windows on this clock."""
+        object.__setattr__(
+            self,
+            "grid_precision_s",
+            grid_precision(self.time_s, self.sampling_interval_s),
+        )
 
     @classmethod
     def from_seconds(
@@ -93,7 +96,7 @@ class TimeBase:
     ) -> TimeBase:
         """Retain the source clock, including a nonzero first sample.
 
-        Without a declared interval, the most common step supplies it.
+        Without a declared interval, use the largest group of similar steps.
         """
         axis = _time_axis(times)
         if not axis.size:
@@ -103,12 +106,12 @@ class TimeBase:
         interval = (
             sampling_interval_s
             if sampling_interval_s is not None
-            else infer_sampling_interval(axis)
+            else infer_interval(axis)
         )
         if interval is None:
             raise DataError(
                 "Declare the sampling interval. The recording has no single "
-                "most common step between samples."
+                "most common group of steps between samples."
             )
         return cls(
             _samples=axis.tobytes(),
@@ -524,6 +527,14 @@ class Observation:
     _values: bytes = field(repr=False)
     _excluded: bytes = field(repr=False)
     source: SourceInfo | None = field(default=None, repr=False)
+    _grid_precision_s: float | None = field(default=None, repr=False)
+
+    @property
+    def grid_precision_s(self) -> float:
+        """Use the full recording's clock when a window has too few ticks."""
+        if self._grid_precision_s is None:
+            return grid_precision(self.time_s, self.sampling_interval_s)
+        return self._grid_precision_s
 
     @classmethod
     def from_arrays(
@@ -621,7 +632,7 @@ def build_observation(
         roi_id=roi_id,
         readout=readout.key,
     )
-    return Observation.from_arrays(
+    observation = Observation.from_arrays(
         recording.timebase.time_s[indices],
         values[indices],
         key=key,
@@ -631,3 +642,4 @@ def build_observation(
         excluded=None if mask is None else mask[indices],
         source=recording.source,
     )
+    return replace(observation, _grid_precision_s=recording.timebase.grid_precision_s)
