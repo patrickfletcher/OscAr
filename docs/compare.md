@@ -1,7 +1,8 @@
 # Compare conditions
 
 You have measured each region of interest (ROI) in each window. This page takes
-you from those values to a comparison.
+you from those values to a comparison. [Plan your study](plan.md) explains which
+comparisons your design can support.
 
 Before you start, [label the windows](curate.md#set-the-windows), use
 [one group of settings](settings.md) for every recording, and save the project.
@@ -72,12 +73,12 @@ columns explain a blank.
 ### Practice: two switches, two regions
 
 This project has four ROIs and three windows, A → B → A. It shows why you should
-compare window by window. You need a [source checkout](install.md#from-a-source-checkout)
-to create it.
+compare window by window. You need the [source code](install.md#from-the-source-code)
+to create it. Run these commands in its folder.
 
 ```console
-uv run python -m tests.desktop.traces --features .scratch/compare-practice
-uv run oscarkit-inspect .scratch/compare-practice
+uv run --no-default-groups --extra gui python -m tests.desktop.traces --features .scratch/compare-practice
+uv run --no-default-groups --extra gui oscarkit-inspect .scratch/compare-practice
 ```
 
 1. Open **Features**, choose **Peak · mean crossing interval** and then
@@ -136,7 +137,7 @@ readout, ROI and window.
 - **Select one `readout_key`** before you fit.
 - **Leave blank values blank.** They are not zero.
 - **Give the model your grouping.** ROIs in one recording share a dish. Recordings
-  from one donor share a donor. They are not independent samples.
+  from one donor share a donor. They are [not independent samples](plan.md#count-the-right-samples).
 - **Model the yes-or-no answer first,** if pulses stop under a condition. Use
   [your rule](measurements.md#does-it-oscillate) for each ROI. Leave out rows whose
   `status` is `excluded` or `error`, and windows that cannot tell. A model of the

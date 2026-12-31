@@ -189,6 +189,15 @@ For example, one donor supplies two recordings, each with two top-level ROIs
 and **Low → High → Low**. One readout gives 12 planned observations, four
 recording-specific ROIs, six recording windows and one donor.
 
+**Where the numbers in [Plan your study](../../docs/plan.md#more-donors-help-more-than-more-cells)
+come from.** Each donor supplies one change per cell. The standard error is
+√(5²/donors + 10²/all cells) seconds, for normal variation with a standard
+deviation of 5 s between donors and 10 s between cells. A simulation on
+31 December 2026 agreed to within 0.03 s. A second one had no true change
+and 20,000 experiments, each with 3 donors and 40 cells from each. A one-sample
+*t*-test on the cells gave p < 0.05 in 52% of them. The same test on donor
+means gave 5%.
+
 **What a fit owes its reader.** [Reporting guidance](sources.md#mixed-effects-models)
 asks for more than an estimate:
 

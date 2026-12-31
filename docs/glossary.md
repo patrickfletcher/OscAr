@@ -28,7 +28,7 @@ versions, the MATLAB toolbox or other software.
 | Bundle | A [starting set of columns](features.md#browse-the-values) in **Values**. The columns share a question. Each has its own availability count. | |
 | Cohort | The recordings you inspect together. The [Cohort tab](curate.md#check-the-design) shows their windows, conditions and ROI counts. | |
 | Recording metadata | A set of named fields for each recording, such as donor ID, treatment group and batch. Each field has its own [column](curate.md#describe-the-recordings). | |
-| Biological unit | A biological source of interest, such as one donor or one culture. Its ID can link several recordings. | |
+| Biological unit | A biological source of interest, such as one donor or one culture. Its ID can link several recordings. [Plan your study](plan.md#count-the-right-samples) explains which unit to count. | |
 | Project | A folder that holds the samples, settings and curation decisions for one or more recordings. It reopens after the source file moves. | |
 
 ## Samples and segments

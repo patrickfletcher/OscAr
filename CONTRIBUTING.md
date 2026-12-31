@@ -123,8 +123,9 @@ give the short answer and link to the definition.
 
 | What readers need | Where to keep it | Example |
 | --- | --- | --- |
-| What OscarKit is, and its status | `README.md`. The line in bold also opens the package docstring and the description in `pyproject.toml`. Change them together. | [Status](README.md#status) |
-| Which page to read | [The guide map](docs/README.md), the only list of guides | [Work in the inspector](docs/README.md#work-in-the-inspector) |
+| What OscarKit is for, what it does, where to begin and its status | `README.md`, kept short. The line in bold also opens the package docstring and the description in `pyproject.toml`. Change them together. | [Status](README.md#status) |
+| Which page to read, and in what order | [The guide map](docs/README.md), the only complete list of guides | [Work in the inspector](docs/README.md#work-in-the-inspector) |
+| How to design a study, and what to decide before comparing | [Plan your study](docs/plan.md). Other pages link to it. | [Count the right samples](docs/plan.md#count-the-right-samples) |
 | What is measured, and what each value needs | [What OscarKit measures](docs/measurements.md). Other pages link to it. | [Does it oscillate?](docs/measurements.md#does-it-oscillate) |
 | How to do a task in the inspector | The page for that step of the workflow, in `docs/` | [Preview a settings change](docs/settings.md) |
 | How to do it in a script | [Use OscarKit in Python](docs/python.md), and no other guide | [Create a project](docs/python.md#create-a-project) |

@@ -6,6 +6,11 @@ peak detector for the selected window.
 
 ![The Traces tab with three windows. Triangles mark peaks and troughs on the corrected signal. Gray lines are the other regions of interest.](images/inspector-traces.png)
 
+**Some traces can draw at the wrong scale.** This can happen after you view a flat
+trace, or when the signal is very small, such as 1e-7 M. The measurements stay
+correct. Check a value in **Features** or the export before you judge such a trace by
+its shape. The inspector cannot save a plot yet.
+
 ## Move around
 
 | To move between | Use |

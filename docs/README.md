@@ -1,7 +1,15 @@
 # OscarKit guides
 
-New to OscarKit? Follow the first two pages in order. Then open the page for
-the step you are on.
+New to OscarKit? [Install it](install.md), then [inspect a practice recording](getting-started.md).
+After that, take the route that matches your work.
+
+| Your work | Read these pages in order |
+| --- | --- |
+| **One recording** | [Open it](import.md), [read the trace](traces.md), [choose settings](settings.md), then [read the exported tables](export.md) |
+| **A study with several recordings** | [Plan the study](plan.md), [open the recordings](import.md), [curate the project](curate.md), [choose settings](settings.md), [explore the results](features.md), then [compare conditions](compare.md) |
+| **Scripts and batch work** | [Use OscarKit in Python](python.md) |
+
+The rest of this page lists every guide.
 
 ## Start
 
@@ -9,6 +17,7 @@ the step you are on.
 | --- | --- |
 | [Install](install.md) | The inspector on your computer, or the Python library alone |
 | [Inspect a practice recording](getting-started.md) | One peak, followed from the trace to its row in Excel |
+| [Plan your study](plan.md) | A way to divide your recordings among donors, dishes and conditions |
 
 ## Work in the inspector
 

@@ -36,7 +36,7 @@ implementation. It was brief and does not compare packages.
 | --- | --- | --- |
 | Meteyard and Davies, *Journal of Memory and Language* 112, 104092 (2020), [doi:10.1016/j.jml.2020.104092](https://doi.org/10.1016/j.jml.2020.104092) | Table 7 and section 5.1 of the [accepted manuscript](https://centaur.reading.ac.uk/88593/) | The list of items a fit should report. The field is psychology. The guidance concerns the model class and transfers. |
 | Yu et al., *Neuron* (2022), [doi:10.1016/j.neuron.2021.10.030](https://doi.org/10.1016/j.neuron.2021.10.030) | The end of example 3, example 4, resources and discussion in the [author manuscript](https://pmc.ncbi.nlm.nih.gov/articles/PMC8763600/) | Cells nested in animals need random effects. A likelihood-based model uses incomplete cases that a repeated ANOVA deletes. |
-| Harrison et al., *PeerJ* 6, e4794 (2018), [doi:10.7717/peerj.4794](https://doi.org/10.7717/peerj.4794) | The section on fit and performance | Report model fit and model adequacy separately. |
+| Harrison et al., *PeerJ* 6, e4794 (2018), [doi:10.7717/peerj.4794](https://doi.org/10.7717/peerj.4794) | The section on fit and performance, and the passages on random effects with few groups | Report model fit and model adequacy separately. Use at least five groups for a robust variance estimate, as [Plan your study](../../docs/plan.md#how-many-donors-do-you-need) advises. The field is ecology, and the paper cites others for the number. |
 | [statsmodels, linear mixed effects](https://www.statsmodels.org/stable/mixed_linear.html) | Overview | It handles some crossed models, by treating the whole dataset as one group. ROIs and shared windows are crossed within a recording, so check that before relying on it. |
 | [lme4](https://cran.r-project.org/package=lme4) 2.1-0 for R, published 23 October 2026, and Bates et al., *Journal of Statistical Software* 67(1) (2015), [doi:10.18637/jss.v067.i01](https://doi.org/10.18637/jss.v067.i01) | The package description and the abstract | It fits linear and generalized linear mixed-effects models, so one package can serve a measured value and a yes-or-no answer. This is why it leads the [worked example](decisions.md#open-decisions). Crossed ROIs and windows are recalled as supported. Check that in the manual first. |
 | [Bambi](https://bambinos.github.io/bambi/) for Python | The home page and the list of examples | It fits Bayesian mixed-effects models with formulas. The examples include crossed random effects and a hierarchical logistic regression. It needs Python 3.12 or later. |
@@ -44,6 +44,17 @@ implementation. It was brief and does not compare packages.
 
 No comparison established which package is best. lme4 is the proposal because it
 covers both kinds of response and is widely taught, which is a recalled judgement.
+
+## Study design
+
+These support [Plan your study](../../docs/plan.md), with Harrison et al. above.
+They were read on 31 December 2026. The search checked known sources and did not
+survey the field.
+
+| Source | Read | What OscarKit takes |
+| --- | --- | --- |
+| Lazic, Clarke-Williams and Munafò, *PLOS Biology* 16(4), e2005282 (2018), [doi:10.1371/journal.pbio.2005282](https://doi.org/10.1371/journal.pbio.2005282) | The definitions, the three criteria for replication and the in vitro and ex vivo examples | The sample size is the number of units that receive a treatment independently. Cells in one dish share it, so the dish is the smallest such unit. Generalizing to donors needs several donors. A multilevel model cannot repair the wrong replicate. Distinguish what is studied, assigned and measured when labelling counts. |
+| Aarts et al., *BMC Neuroscience* 16 (2015), [doi:10.1186/s12868-015-0228-5](https://doi.org/10.1186/s12868-015-0228-5) | The results for designs where each cluster receives both conditions, the section on power and the discussion | Power depends on the number of clusters more than on the observations in each. Ignoring variation in the effect between clusters inflates false positives. A paired test on cluster means keeps the false positive rate and can lose power. Its estimates need equal group sizes. |
 
 ## Recording metadata
 
@@ -54,7 +65,6 @@ this desktop.
 
 | Source | What OscarKit takes |
 | --- | --- |
-| [Lazic, Clarke-Williams and Munafò, *PLOS Biology* (2018)](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.2005282) | Distinguish what is studied, assigned and measured when labelling counts. |
 | [Schielzeth and Nakagawa, *Methods in Ecology and Evolution* (2013)](https://doi.org/10.1111/j.2041-210x.2012.00251.x) | Nesting and crossing describe the design, separately from how effects are fitted. Preserve IDs first. |
 | Broman on [consistent codes](https://kbroman.org/dataorg/pages/consistency.html) and [column validation](https://kbroman.org/dataorg/pages/validation.html) | Check values within a field. This is practice advice, not a comparison of interfaces. |
 | [W3C combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) | Manual selection and Escape behavior, adapted to Qt. |

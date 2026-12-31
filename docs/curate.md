@@ -84,7 +84,8 @@ and keeps `001` as text. A solution that changes during a recording belongs in
 ## Check the design
 
 The **Cohort** tab has one row for each recording. It appears once you save a project
-or open several recordings. Check it before you compare anything.
+or open several recordings. Check it against [your plan](plan.md) before you compare
+anything.
 
 1. Read **Protocol**, the sequence of conditions in each recording. **Unlabelled**
    means that a window has no condition.

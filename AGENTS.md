@@ -88,6 +88,8 @@ is the example. These rules adapt ASD-STE100 Simplified Technical English:
 - Give every value its units. Define abbreviations on first use.
 - Use tables for comparisons and numbered lists for sequences. Keep paragraphs to five sentences or fewer.
 - Lead guides and reports with the task or the observed behavior.
+- Teach a practice through an example, a question or a step, with its reason.
+  Leave out slogans and statements of what OscarKit always or never does.
 - For a working feature, give the control's on-screen name, one result the
   reader can verify and the meaning of a blank or unavailable value. Keep
   future controls and implementation plans in the project context.

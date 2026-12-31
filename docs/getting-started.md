@@ -1,8 +1,13 @@
 # Inspect a practice recording
 
-In this recording, one region of interest (ROI) pulses every two minutes. A
-second ROI drifts without a repeating pulse. You will find one peak on the
-trace, then find the same peak in a table.
+This walkthrough uses a small manufactured recording, so you need no data of your
+own. You will find one peak on a trace, find the same peak in Excel, then save your
+edits and reopen them.
+
+The recording has two regions of interest (ROIs), such as two cells. One pulses every
+two minutes. The other drifts without a repeating pulse. A mark made during
+acquisition divides the recording into two *windows*. A window is the part of a
+recording that you measure under one condition.
 
 ## Find the peak on the trace
 
@@ -71,6 +76,8 @@ you open an export of your own recordings in Excel.
 
 ## Next
 
-- [Open your own recordings](import.md).
-- See values [by condition](compare.md).
-- Learn [what each value needs](measurements.md) from a trace.
+| You want to | Go to |
+| --- | --- |
+| Look at a recording of your own | [Open your recordings](import.md) |
+| Compare conditions across cells, dishes or donors | [Plan your study](plan.md) |
+| Know what the values mean | [What OscarKit measures](measurements.md) |
