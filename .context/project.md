@@ -6,23 +6,34 @@ Update when: the goal, a stage of the route, the current focus, protected inputs
 
 ## Purpose and Useful Outcome
 
-**Goal.** A biologist takes fluorescence recordings from the acquisition
-folder to a comparison they can defend, without writing code. They open,
-curate, measure, interpret, compare and hand off in one application.
+**Goal.** A biologist takes recordings of a signal over time, such as calcium
+imaging or voltage, from the acquisition folder to a comparison between
+conditions that they can defend. They open, curate, measure, explore and
+compare in one application, without writing code. The route ends with a
+statistical model of the comparison, or with a table that is ready for one.
 A colleague using Python recovers the same samples, units, settings and
 results from the saved project.
+
+**What it measures.** OscAr began as an *Oscillation Analyzer*, and "does it
+oscillate?" and "how many oscillate?" remain leading questions. Many traces
+respond to a condition without an oscillation that can be timed. OscarKit
+therefore reports level, variation, time in the high state and the spectrum
+beside cycles and their timing. Today it supplies the evidence for an
+oscillation and leaves the judgement to the reader. [Helping with that
+judgement](design/oscillations.md) is planned work. The public account is
+[What OscarKit measures](../docs/measurements.md).
 
 Work belongs on the [roadmap](roadmap.md) if it closes a break in this
 route, or makes the route easier to trust or to install.
 
 | Stage | Works today | Missing for the goal |
 | --- | --- | --- |
-| Open | MetaFluor `.xls`, edited `.xlsx` and CSV files, singly or by folder. Protocol marks start the windows. | A table with several signals per region of interest (ROI) needs a Python mapping. |
-| Curate | Trims, conditions, metadata, ROI parents, and exclusions with a scope and reason. Edits are undoable and saved together. | A small independent ROI [cannot be confirmed](known-issues.md#breaks-in-the-route). |
+| Open | MetaFluor `.xls`, edited `.xlsx` and CSV files, singly or by folder. Protocol marks start the windows. | The inspector names an unrecognized signal **ratio**. A voltage needs a mapping file, and several such recordings need Python. The [sampling interval](known-issues.md#breaks-in-the-route) is read inexactly. |
+| Curate | Trims, conditions, metadata, ROI parents, and exclusions with a scope and reason. Edits are undoable and saved together. | A small independent region of interest (ROI) [cannot be confirmed](known-issues.md#breaks-in-the-route). |
 | Measure | Baseline, two detectors and a reference spectrum, with live preview. The [method contract](design/methods.md) defines every value. | |
-| Interpret | **Features** and **Diagnostics** follow each value, blank and count to its trace. | No view shows each ROI's change across recordings. |
-| Compare | An [example script](../docs/compare.md) pairs windows for 3 of the 14 features in the inspector. | [The comparison](design/comparison.md) in the library and the inspector. |
-| Hand off | The full export, with definitions, settings and sources. | A comparison table from the inspector. Plots cannot be saved. |
+| Explore | **Features** and **Diagnostics** follow each value, blank and count to its trace, and show each value by condition. | One answer to ["does it oscillate?"](design/oscillations.md), with its evidence |
+| Compare | An [example script](../docs/compare.md) pairs windows for 3 of the 14 features in the inspector. | [The comparison](design/comparison.md) in the library and the inspector. Plots cannot be saved. |
+| Model | `features.csv` has one row per observation, with its condition and metadata. | A [checked hand-off](design/comparison.md#statistical-models) to a mixed-effects model. Whether OscarKit also fits one is [open](design/decisions.md#open-decisions). |
 
 On 29 December 2026 the built package ran from saved project to comparison
 in a clean Windows environment, on eight manufactured recordings. Python
@@ -30,7 +41,8 @@ created the project and the script made the comparison.
 
 ## Current Work
 
-**Build the comparison into the library**, then show it in the inspector.
+**Read the sampling interval exactly**, because it changes spectral values. Then
+build the comparison into the library and show it in the inspector.
 The [roadmap](roadmap.md#now) lists what else is ready, what waits and why.
 
 ## Scientific Work, Evidence, and Outputs

@@ -10,8 +10,9 @@ The user decides these. Each recommendation is a proposal.
 
 | Decision | Options | Recommendation | Needed before |
 | --- | --- | --- | --- |
+| **Statistical models.** A table that is ready for a mixed-effects model is in scope. Who fits the model? | (a) OscarKit prepares the table, and a statistics package fits. (b) OscarKit also displays a fit made elsewhere. (c) OscarKit fits a small set of models. | (a) for 1.0, with a worked example in R with lme4 and a second in Python with Bambi. See [the packages](sources.md#mixed-effects-models). [A fit owes a report](comparison.md#statistical-models) that mostly describes the analyst's choices. Decide on (b) or (c) once an example has been used on a real question. | Any fit or interval in the inspector |
 | **[Sampling interval](#inferring-the-sampling-interval).** How is the interval inferred from the times? | (a) Round each step more finely. (b) Group the steps near the most common one and average them. (c) Always ask. | (b). It recovered every regular clock in a test. | Read the sampling interval exactly |
-| **Statistical models.** Where does a mixed-effects model live? | (a) OscarKit exports tables and a separate package fits. (b) OscarKit also displays a fit made elsewhere. (c) OscarKit fits. | (a), with a worked hand-off. [A fit owes a report](comparison.md#statistical-models) that mostly describes the analyst's choices. Consider (b) once someone repeatedly returns from a fit to the traces. | Any fit or interval in the inspector. The [hand-off check](../roadmap.md#next) is useful under every option and informs this one. |
+| **Judging an oscillation.** How does OscarKit answer "does it oscillate?" | (a) Evidence side by side. (b) A named rule with three outcomes and visible checks. (c) A test against a null. (d) A judgement by eye, saved as curation. | (b) with (d) beside it, and (c) to measure it. See [the design](oscillations.md). | Support an oscillation judgement |
 | **Comparison in the inspector.** How much belongs on screen? | (a) A table export only. (b) Paired changes with links to traces, and the table. (c) Tests or intervals too. | (b). The table export is required either way. Intervals wait for the model decision. | Compare in the inspector |
 | **Summary by biological unit.** Does the comparison reduce regions of interest (ROIs) to one value per donor? | (a) Individual changes with ROI and unit counts. (b) Also the mean change within each unit. | (a) first. If (b) follows, average ROI changes within a unit, then show units. Name the weighting on screen. | Compare in the inspector |
 | **Figures.** Are the plots worth exporting? | (a) No export. (b) Save the current plot with its values. (c) Compose figure panels. | (b), for the trace and the comparison. See [what the plots lack](comparison.md#figures). | Save a figure |
@@ -75,7 +76,7 @@ Each waits for the event on the left. Nothing here is planned work.
 | Readers take a filtered table for the export's scope | Name the saved project and its full scope at the export command. Check single-result and project exports. |
 | A support problem recurs and is hard to locate | Show the [shared diagnostic counts](../../src/oscarkit/desktop/results_model.py) that the model already computes. |
 | A suspected bias between commensurate features is hard to judge in **Relationship** | A difference plot. |
-| A question compares two readouts | Match recording, ROI and window across readouts, check overlapping support and count missing pairs. |
+| A question compares two readouts | A paired view of one feature across readouts, and the delay between their events. Match recording, ROI and window, check overlapping support and count missing pairs. See [what agreement can show](oscillations.md#two-readouts). |
 | A question concerns events during a recording, a family of ROIs or simultaneous ROIs | Event plots over time, a linked view of a parent and its children, or ROI correlations. Shared drift also correlates, so correlation alone cannot establish synchrony. |
 | A report needs to open one observation | A link to a recording, window and ROI. |
 | Metadata must be numbers, or the unit field must persist | A column dictionary where the researcher declares identifiers, categories and measured units. Keep `001` distinct from `1`. Save the biological unit choice with it. |
@@ -96,6 +97,7 @@ Each waits for the event on the left. Nothing here is planned work.
 
 | When | Then consider |
 | --- | --- |
+| A voltage recording is long or sampled fast | Reading a binary acquisition format, display downsampling and measuring in chunks. Try one through [NumPy or CSV](../../docs/python.md#read-a-file) first. |
 | Files arrive from another program | An explicit mapping first, then a [private recognizer](architecture.md#adding-a-source). A survey of other programs' export formats could precede it. |
 | A project needs a ratio the instrument did not export, or units that differ | Ratios from two channels, or a declared conversion within the project. |
 | Reopening files to change readouts costs substantial curation | Specify which settings and exclusions carry over to the new selection. |
@@ -120,8 +122,9 @@ Each waits for the event on the left. Nothing here is planned work.
 | A trace of tens of thousands of samples draws slowly | Display downsampling that keeps each pixel column's minimum and maximum, so a narrow peak stays visible. Draw from the library's arrays, and measure first. See [performance](../known-issues.md#performance). |
 | People open a project from a read-only or shared folder | A read-only open that takes no lock and recovers no pending save. Every open now takes a write lock on `.oscarkit/lock`. |
 | A second package wants to add methods | A plug-in registry. |
+| The guides outgrow reading on GitHub | A documentation site built from `docs/`, with search and the [generated reference](../roadmap.md#now). |
 
 ## Out of scope
 
-Image processing and ROI segmentation, acquisition control, automatic
-rhythm calls, multi-user editing and study-specific reports.
+Image processing and ROI segmentation, spike sorting, acquisition control,
+multi-user editing and study-specific reports.

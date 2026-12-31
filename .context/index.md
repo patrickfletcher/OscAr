@@ -24,6 +24,9 @@ To add a document, create it under `.context/` with `Purpose`, `Read when`, and 
 - [design/methods.md](design/methods.md)
   - Purpose: define the calculations, when each result is available and how to check it.
   - Read when: implementing or checking a measurement, interpreting its status or assessing a change in a result.
+- [design/oscillations.md](design/oscillations.md)
+  - Purpose: work out how OscarKit should help someone answer "does it oscillate?" and "how many oscillate?".
+  - Read when: changing how detector and spectrum evidence is combined, named, displayed or counted, or writing guidance about it.
 - [design/sources.md](design/sources.md)
   - Purpose: keep one list of the outside work behind design choices, with what was read and what OscarKit takes from it.
   - Read when: checking the basis for a design choice, citing a source or adding one.

@@ -157,6 +157,21 @@ readily rebuild, so it has the strongest case for export.
 
 ## Statistical models
 
+A table that a mixed-effects model can use is part of the route. Fitting is
+[still open](decisions.md#open-decisions).
+
+**What the table lacks today.** `features.csv` has the condition, the window
+start and every metadata field. The ROI parent is only in `inventory.csv`.
+Exposure order must be derived from the window start. The biological unit is a
+display choice that nobody saves.
+
+**A missing interval carries information.** With a suitable minimum range, an
+interval exists only where pulses repeat. Without one, noise supplies short
+intervals, and a condition that stops the pulses looks like one that speeds them
+up. In a test, 50 noise traces gave a mean of 17.7 s against 60 s for the pulses. If a condition stops the pulses in some ROIs, the rest can look
+unchanged. Model whether there was a value, or whether the trace
+[supports an oscillation](oscillations.md), before the timing of those that do.
+
 **Hand over all observations, not only pairs.** The comparison table keeps a
 one-sided value but cannot give it a change. A mixed-effects model can use
 incomplete cases ([Yu et al.](sources.md#mixed-effects-models)). Give the analyst
@@ -187,8 +202,8 @@ asks for more than an estimate:
 - the analysis script and, where possible, the data.
 
 OscarKit can supply the second and third items for its own part. The rest are
-the analyst's choices, which is why a fit stays outside OscarKit in the
-[current recommendation](decisions.md#open-decisions). If OscarKit ever shows
+the analyst's choices, which is why the
+[recommendation for 1.0](decisions.md#open-decisions) leaves the fit outside. If OscarKit ever shows
 a fit, keep that report with it, along with its source revision and the
 observations it used or omitted. If the project has moved to another revision,
 label the fit as describing earlier data. A display filter cannot change a fit.

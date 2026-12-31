@@ -38,6 +38,12 @@ implementation. It was brief and does not compare packages.
 | Yu et al., *Neuron* (2022), [doi:10.1016/j.neuron.2021.10.030](https://doi.org/10.1016/j.neuron.2021.10.030) | The end of example 3, example 4, resources and discussion in the [author manuscript](https://pmc.ncbi.nlm.nih.gov/articles/PMC8763600/) | Cells nested in animals need random effects. A likelihood-based model uses incomplete cases that a repeated ANOVA deletes. |
 | Harrison et al., *PeerJ* 6, e4794 (2018), [doi:10.7717/peerj.4794](https://doi.org/10.7717/peerj.4794) | The section on fit and performance | Report model fit and model adequacy separately. |
 | [statsmodels, linear mixed effects](https://www.statsmodels.org/stable/mixed_linear.html) | Overview | It handles some crossed models, by treating the whole dataset as one group. ROIs and shared windows are crossed within a recording, so check that before relying on it. |
+| [lme4](https://cran.r-project.org/package=lme4) 2.1-0 for R, published 23 October 2026, and Bates et al., *Journal of Statistical Software* 67(1) (2015), [doi:10.18637/jss.v067.i01](https://doi.org/10.18637/jss.v067.i01) | The package description and the abstract | It fits linear and generalized linear mixed-effects models, so one package can serve a measured value and a yes-or-no answer. This is why it leads the [worked example](decisions.md#open-decisions). Crossed ROIs and windows are recalled as supported. Check that in the manual first. |
+| [Bambi](https://bambinos.github.io/bambi/) for Python | The home page and the list of examples | It fits Bayesian mixed-effects models with formulas. The examples include crossed random effects and a hierarchical logistic regression. It needs Python 3.12 or later. |
+| MATLAB `fitlme` and `fitglme` | Not read. The site refused the request on 30 December 2026. | Recalled as the mixed-effects functions of the Statistics and Machine Learning Toolbox. Confirm before a guide names them. |
+
+No comparison established which package is best. lme4 is the proposal because it
+covers both kinds of response and is widely taught, which is a recalled judgement.
 
 ## Recording metadata
 
