@@ -10,6 +10,7 @@ The user decides these. Each recommendation is a proposal.
 
 | Decision | Options | Recommendation | Needed before |
 | --- | --- | --- | --- |
+| **[Sampling interval](#inferring-the-sampling-interval).** How is the interval inferred from the times? | (a) Round each step more finely. (b) Group the steps near the most common one and average them. (c) Always ask. | (b). It recovered every regular clock in a test. | Read the sampling interval exactly |
 | **Statistical models.** Where does a mixed-effects model live? | (a) OscarKit exports tables and a separate package fits. (b) OscarKit also displays a fit made elsewhere. (c) OscarKit fits. | (a), with a worked hand-off. [A fit owes a report](comparison.md#statistical-models) that mostly describes the analyst's choices. Consider (b) once someone repeatedly returns from a fit to the traces. | Any fit or interval in the inspector. The [hand-off check](../roadmap.md#next) is useful under every option and informs this one. |
 | **Comparison in the inspector.** How much belongs on screen? | (a) A table export only. (b) Paired changes with links to traces, and the table. (c) Tests or intervals too. | (b). The table export is required either way. Intervals wait for the model decision. | Compare in the inspector |
 | **Summary by biological unit.** Does the comparison reduce regions of interest (ROIs) to one value per donor? | (a) Individual changes with ROI and unit counts. (b) Also the mean change within each unit. | (a) first. If (b) follows, average ROI changes within a unit, then show units. Name the weighting on screen. | Compare in the inspector |
@@ -19,6 +20,36 @@ The user decides these. Each recommendation is a proposal.
 | **Exact ties and rounding.** What should a count do when a sample sits at a threshold, or a clock offset moves a boundary by one rounding step? | (a) Document the [cases](../known-issues.md#numerical-edges). (b) Change the plateau rule so a coincident up and down crossing gives one cycle, and settle the other ties one at a time. (c) Compare within a stated tolerance. | (a) now. Then (b) for the coincident crossing, which drops a real pulse on integer data. (c) needs a tolerance with a measured basis. Each change follows the [method contract](methods.md) and the scientific-change procedure, with a manufactured case for each tie. | Publishing a count that sits at a threshold |
 | **[Installation](#installation)** | (a) Wheels on PyPI with `uv tool install`. (b) conda-forge. (c) A bundled installer. | (a). Add (c) if a colleague cannot install the wheel. | First use by a colleague |
 | **Credit and citation** | Authors, a citation file and an archive with a DOI. | None drafted. | Release 1.0 |
+
+### Inferring the sampling interval
+
+The current rule rounds each step to 0.0001 min. That hides small clock errors and
+the rounding in exported times, and it [shifts most intervals](../known-issues.md#breaks-in-the-route).
+A test on 30 December 2026 compared it with option (b), using 600 samples and groups
+of steps within 5%.
+
+| Clock | Current rule | Option (b) |
+| --- | --- | --- |
+| Regular, 15 s and 6 s | Exact | Exact |
+| Regular, 2 s to 10 ms | Wrong by 0.1% to 20% | Exact |
+| Regular, 1 ms and 0.1 ms | Refused | Exact |
+| 1 s, written in minutes to 4 decimals | 1.002 s | 0.999997 s |
+| 2 s with 20 ms jitter | 1.992 s | 2.0007 s |
+| 2 s with 100 ms jitter | Refused | 2.010 s |
+| 2 s with 10% of samples missing | 1.998 s | Exact |
+
+Settle these before coding.
+
+- **The tolerance.** It must join jittered steps and keep 2 s apart from 4 s. Give it
+  a measured basis.
+- **A tie between two steps** still needs a declared interval.
+- **Tidy values.** A mean such as 0.999997 s gives a grid that misses the samples.
+  Decide when to return the tidy value, and how the [grid](methods.md#rules) treats a
+  small residual.
+- **An existing test** expects exactly 15.0 s from steps of 15.0007 s and 14.9988 s.
+  Decide whether that is a requirement or a side effect of the rounding.
+- **Saved projects** store the interval. Decide whether reopening one keeps the old
+  value, and say so where the user can see it.
 
 ### Installation
 

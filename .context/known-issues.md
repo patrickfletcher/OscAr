@@ -4,8 +4,9 @@ Purpose: list what can block, mislead or slow someone using OscarKit today.
 Read when: planning work, preparing a trial or explaining unexpected behavior.
 Update when: a problem is found, changes or is fixed. Remove a fixed entry; the changelog records the fix.
 
-No incorrect measurement is known on a generic signal. A few
-[numerical edges](#numerical-edges) change a discrete result at an exact tie
+One measurement is wrong on an ordinary recording: the spectrum loses
+high-frequency power when the [sampling interval](#breaks-in-the-route) is read
+inexactly. A few [numerical edges](#numerical-edges) change a discrete result at an exact tie
 or at rounding level. Record a new incorrect measurement here first, with a
 manufactured case that shows it.
 
@@ -16,6 +17,8 @@ people report problems, move defects to GitHub Issues and keep the limits here.
 
 | What happens | What to do meanwhile | Where it is handled |
 | --- | --- | --- |
+| The inferred sampling interval is rounded to 0.0001 min (6 ms). A 1 s clock reads as 1.002 s, 2 s as 1.998 s and 10 ms as 12 ms. The spectrum then interpolates nearly every point. White noise sampled at 1 s loses 32% to 43% of its total power, depending on its length. A sine with 4 samples per cycle loses 33%. A sine with 40 samples per cycle loses 0.4%. Levels, events and crossing times are unchanged without smoothing. A 3 ms clock reads as 6 ms, so one missed sample no longer counts as a gap. A faster clock is refused as having no common step. | In Python, pass `sampling_interval_s`. The inspector cannot correct it. A step that is a multiple of 6 ms, such as 3, 6 or 15 s, is exact. | [Read the sampling interval exactly](roadmap.md#now) |
+| **Map recording columns** names every signal **ratio**, with the unit `ratio`. A voltage or an intensity is then mislabelled. | Start the inspector with a [mapping file](../docs/import.md#map-the-columns-yourself). For several recordings, create the project in Python. | [Open any signal by name](roadmap.md#now) |
 | A damaged workbook, a bad mapping file or a missing optional package raises a raw error. On Windows the inspector has no console, so the user sees no message. A folder import stops at the first bad file and does not name it. | Open each workbook in Excel before import, and import a folder in parts to find a bad file. | [Report every failure](roadmap.md#now) |
 | A `.xlsx` formula cell with no saved result reads as blank, and the import reports no issue. | Open and save the workbook in Excel before import. | [Report every failure](roadmap.md#now) |
 | Some traces draw wrongly. After a flat ROI, the overlay and the vertical fit use clipped display data. A manufactured trace of ±397.8 drew as ±20. A signal in small units, such as 1e-7 M, looks flat. Exports are unaffected. | Check a value in **Features** or the export before judging a trace by its shape. | [Draw and keep what the library computed](roadmap.md#now) |
@@ -37,6 +40,14 @@ people report problems, move defects to GitHub Issues and keep the limits here.
   See the [controls](../tests/numerics/test_spectrum.py). A perfectly straight
   line with linear detrending leaves 5e-27 of power in rounding noise and
   still supplies an adaptive peak and a guide.
+- At the default settings, noise gives crossing intervals. All 200 seeded
+  white-noise traces of 300 samples gave a mean interval and met the
+  two-interval minimum. The minimum range and minimum reversal are zero until
+  someone sets them. A condition that stops the pulses then looks like one that
+  speeds them up.
+- High-state occupancy uses thresholds relative to each segment's own range by
+  default. A sine and the same sine plus 100 give the same value, so occupancy
+  does not show a change in level.
 - Agreement between crossings and the spectrum under spectrum-guided
   smoothing reuses the same evidence.
 - One large pulse can hide smaller ones, because the reversal threshold is

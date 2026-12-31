@@ -17,7 +17,7 @@ apply when checking results. Every rule below is implemented unless its row says
 | Rule | Current convention |
 | --- | --- |
 | `window.membership` | `start_s <= t <= end_s`, compared exactly |
-| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals. None when no unique mode exists. |
+| `sampling_interval.modal` | The unique most frequent positive step on the full recording, after rounding each step in minutes to four decimals (6 ms). None when no unique mode exists. The rounding [shifts most intervals](../known-issues.md#breaks-in-the-route). |
 | `support.gap` | A step ends a segment when it exceeds the gap limit times the sampling interval plus a tolerance. The tolerance is 1e-9 min (6e-8 s) for exclusion runs and after-gap rule expansion, and `max(1e-9 min, 1e-6 × interval)` in detector preparation and regularization. |
 | `support.reference` | The longest segment by native duration; the earlier wins a tie |
 | `excluded_span` | [Excluded spans and bridges](#excluded-spans-and-bridges). Bridge width is compared with a 6e-8 s tolerance. |

@@ -10,12 +10,15 @@ Ideas without a current need are [parked](design/decisions.md#parked-ideas).
 
 ## Now
 
-Nothing blocks these. The first is the current focus. The others are
+Nothing blocks these. The first is the current focus, because it changes values
+that a comparison would use. The others are
 independent of it, so either can fill a gap.
 
 | Item | Stream | Done when |
 | --- | --- | --- |
+| **Read the sampling interval exactly** | Measurement methods | A regular clock from 0.1 ms to 15 s gives its own interval. So does one whose times were rounded on export, and one with jitter or missing samples. The spectrum of a regular 1 s recording needs no interpolation. The chosen [rule](design/decisions.md#inferring-the-sampling-interval) states its tolerance and reason in the [method contract](design/methods.md#rules). Follow the scientific-change procedure. Show the effect on the reference captures, on [broadband power](known-issues.md#breaks-in-the-route) and on saved projects, which store the old interval. |
 | **Compare windows in the library** | Comparison | One call takes a saved project, a feature and a window pair, and returns the [comparison table](design/comparison.md#the-comparison-table). It covers every feature the inspector offers. It can apply one pairing rule to many recordings and names those where the rule fails. A CSV export carries definitions, units, settings identity and revision. The [standalone script](../docs/examples/compare_windows.py) agrees on the three features it covers and stays as the independent check. |
+| **Open any signal by name** | Curation and import | **Map recording columns** asks for the name and unit of the signal. A folder of voltage CSV files becomes a project without Python. The inspector shows the sampling interval at import and accepts a correction. |
 | **Ship the practice project** | Delivery | The installed package creates the A → B → A project without a checkout. A test installs the built wheel and runs the route: open, save, reopen, export, compare. |
 | **Generate the reference pages** | Reference | The settings reference and column dictionary come from the catalogs, and a test fails when they are out of date. OscarKit draws a labelled peak cycle and plateau cycle from manufactured waveforms. The measurement reference distinguishes `cycle_up_to_up` from `up_to_up`, and state width from `up_to_down_s`. |
 | **Report every failure** | Delivery | A damaged workbook, a bad mapping file, a missing optional package, an unreadable project and an uncached formula cell each give a message that names the file and the cause. The library raises an `OscarKitError` or an import issue. The inspector shows the message in a dialog and writes any other error to a log file, because the Windows build has no console. A folder import names the file where it stopped. A test covers each case with a manufactured file. The [known issues](known-issues.md#breaks-in-the-route) lose these rows. |
