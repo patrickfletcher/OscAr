@@ -1,4 +1,4 @@
-"""Measure and inspect oscillations in imaging time series.
+"""Analyze oscillations and other activity in biological time series.
 
 The numerical library never imports the optional desktop application, so
 scripts and batch jobs run without Qt installed.

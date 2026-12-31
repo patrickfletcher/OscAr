@@ -110,7 +110,9 @@ the system-level rules these serve.
 - Write commit messages as
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for
   example `feat: detect plateau cycles` or `docs: describe window bounds`.
-- Record user-facing changes in [CHANGELOG.md](CHANGELOG.md).
+- Keep the unreleased section of [CHANGELOG.md](CHANGELOG.md) as a short summary
+  of what OscarKit offers. After the first release, record each change that a user
+  would notice. Leave out changes between development builds.
 
 ## Keeping documentation current
 
@@ -121,12 +123,27 @@ give the short answer and link to the definition.
 
 | What readers need | Where to keep it | Example |
 | --- | --- | --- |
-| How to use a working feature | Put setup instructions in `README.md`. Keep guides and reference in `docs/`. | [Export during a settings preview](docs/peaks.md#change-measurement-settings) |
+| What OscarKit is, and its status | `README.md`. The line in bold also opens the package docstring and the description in `pyproject.toml`. Change them together. | [Status](README.md#status) |
+| Which page to read | [The guide map](docs/README.md), the only list of guides | [Work in the inspector](docs/README.md#work-in-the-inspector) |
+| What is measured, and what each value needs | [What OscarKit measures](docs/measurements.md). Other pages link to it. | [Does it oscillate?](docs/measurements.md#does-it-oscillate) |
+| How to do a task in the inspector | The page for that step of the workflow, in `docs/` | [Preview a settings change](docs/settings.md) |
+| How to do it in a script | [Use OscarKit in Python](docs/python.md), and no other guide | [Create a project](docs/python.md#create-a-project) |
+| What a label or column means | [Glossary](docs/glossary.md) | [Landmark measures](docs/glossary.md#landmark-measures) |
 | What the library or inspector guarantees and why | Find the design document in the [context index](.context/index.md). Check its `Update when` line and record the interface change there. | [Which commands can act on the saved project](.context/design/desktop.md#command-availability) |
 | What is ready, waiting or done | [Roadmap](.context/roadmap.md). Each item says what finishes it and what it waits for. | [Ready items](.context/roadmap.md#now) |
 | A choice still open, or an idea for later | [Decision register](.context/design/decisions.md). Give an idea the event that would bring it back. | [Parked ideas](.context/design/decisions.md#parked-ideas) |
 | A defect or limit someone could meet | [Known issues](.context/known-issues.md). Remove the entry when the fix lands. | [Breaks in the route](.context/known-issues.md#breaks-in-the-route) |
 | How to verify the behavior | Keep the procedure beside the relevant tests. | [Compare the exported settings with the saved settings](tests/desktop/test_settings.py) |
+
+**Give each guide one job.** A guide covers one step for one reader. Start with
+the task, keep the reasons short and link to the page that owns a fact. Leave
+out rare cases that the inspector already explains on screen. Name a limit where
+a reader would meet it. A guide can say what is planned in one sentence. The
+design belongs in the context.
+
+**Redraw the pictures** with `uv run python -m tests.desktop.pictures` when the
+inspector's layout changes. The [script](tests/desktop/pictures.py) uses
+manufactured recordings and follows the walkthrough.
 
 **What a context passage must earn.** Keep it if it states a goal, a reason, a
 boundary, a rule, a limit, evidence or an open choice that a reader could not

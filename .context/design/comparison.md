@@ -5,7 +5,7 @@ Read when: working on the comparison, choosing or grouping features, adding a co
 Update when: the pairing rule, the comparison table, the evidence beside a feature or the boundary with modelling changes.
 
 OscarKit pairs observations, subtracts them and explains every missing
-side. A statistics package fits models. The [example script](../../docs/compare-windows.md)
+side. A statistics package fits models. The [example script](../../docs/compare.md)
 does this today for three features. The library and inspector
 [come next](../roadmap.md#now).
 

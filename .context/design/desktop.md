@@ -6,7 +6,7 @@ Update when: a view's purpose, an interaction rule or a reason changes. Control 
 
 A researcher who opens one recording should see what happened on the first
 screen. One who measures many should use the same screen to explain any row
-of the exported table. The [guide](../../docs/peaks.md) describes the
+of the exported table. The [guide](../../docs/README.md#work-in-the-inspector) describes the
 controls and the [inspection tasks](../../tests/desktop/README.md) check them.
 
 ## What each view answers

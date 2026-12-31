@@ -21,7 +21,7 @@ people report problems, move defects to GitHub Issues and keep the limits here.
 | Some traces draw wrongly. After a flat ROI, the overlay and the vertical fit use clipped display data. A manufactured trace of ±397.8 drew as ±20. A signal in small units, such as 1e-7 M, looks flat. Exports are unaffected. | Check a value in **Features** or the export before judging a trace by its shape. | [Draw and keep what the library computed](roadmap.md#now) |
 | Typed text in the condition or a bound is lost, without a message, when you click a view toggle or choose **Re-import source…** before you press Enter. | Press Enter before any other command. | [Draw and keep what the library computed](roadmap.md#now) |
 | A small region of interest (ROI) that belongs to no other ROI stays **Pending**. Clearing its parent does not help, so its measurements never reach the feature table. A 30 px box far from a 100 px box shows this. | Inspect its trace. Never assign a false parent to release the rows. | [ROI decision](design/decisions.md#open-decisions) |
-| A change between windows needs a Python script. It covers raw mean, corrected spread and mean peak crossing interval. Each window pair is typed by hand, so 8 recordings with 2 switches need 16 pairs. | Follow the [worked comparison](../docs/compare-windows.md). | [Compare windows in the library](roadmap.md#now) |
+| A change between windows needs a Python script. It covers raw mean, corrected spread and mean peak crossing interval. Each window pair is typed by hand, so 8 recordings with 2 switches need 16 pairs. | Follow the [worked comparison](../docs/compare.md). | [Compare windows in the library](roadmap.md#now) |
 | **Open example…** has no conditions. The A → B → A practice project needs a source checkout. | Create it in a checkout and copy the folder. It opens and exports in the installed package. | [Ship the practice project](roadmap.md#now) |
 | No plot can be saved or copied. | Take a screenshot, or plot the export elsewhere. | [Figure decision](design/decisions.md#open-decisions) |
 
@@ -41,7 +41,7 @@ people report problems, move defects to GitHub Issues and keep the limits here.
   smoothing reuses the same evidence.
 - One large pulse can hide smaller ones, because the reversal threshold is
   0.35 of the range. Five pulses of height 1, 1, 4, 1 and 1 gave no cycles.
-  See [Choose a minimum range](../docs/peaks.md#choose-a-minimum-range).
+  See [Choose a minimum range](../docs/settings.md#choose-a-minimum-range).
 - Fractional change accepts any baseline whose magnitude exceeds 1e-12. A
   baseline near zero or below zero gives very large or negative values with
   status `ok`.
@@ -78,7 +78,7 @@ use the default settings unless stated. The
 
 | Limit | Workaround |
 | --- | --- |
-| **Map recording columns** accepts one ratio column per ROI. | Use the [Python mapping](../docs/import.md#optional-python-import). |
+| **Map recording columns** accepts one ratio column per ROI. | Use the [Python mapping](../docs/import.md#map-the-columns-yourself). |
 | The measured readouts are fixed at import. | Start a new project from the workbooks. |
 | One included ROI without a readout's channel blocks the whole project export. | Exclude that ROI with a reason. This removes its other readouts too. |
 | A project refuses a recording whose unit differs for a readout, unless a unit is blank or `unknown`. It converts nothing. | Convert before import. |

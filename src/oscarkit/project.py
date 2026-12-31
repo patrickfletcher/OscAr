@@ -1,4 +1,4 @@
-"""Save and reopen one recording with recoverable local file transactions."""
+"""Save and reopen a project with recoverable local file transactions."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Open a fluorescence recording from Excel or a delimited text table."""
+"""Open a recording from Excel or a delimited text table."""
 
 from __future__ import annotations
 

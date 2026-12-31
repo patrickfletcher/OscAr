@@ -1,21 +1,16 @@
-# Install and open the inspector
+# Install OscarKit
 
-If the inspector already opens on your computer, go straight to the
-[practice recording](getting-started.md). The desktop can read Excel files
-on a computer without Microsoft Excel.
+You need Python 3.13 or later. You do not need Microsoft Excel. If the inspector
+already opens on your computer, go to the [practice recording](getting-started.md).
 
-## If a colleague gave you a package file
+## From a package file
 
-The current development package comes as a file ending in `.whl`. Keep
-it in a folder you can write to. You need Python 3.13 or later. The first
-installation also downloads the Excel readers and desktop components.
-Use the commands for your computer. Substitute the filename you received
-if it differs from the one shown.
+OscarKit currently comes as a file ending in `.whl`. Put it in a folder you can
+write to. If your filename differs from the one below, use yours. The first
+installation also downloads the desktop components.
 
-### Windows
-
-Open the folder containing the file in File Explorer. Type `powershell`
-in the address bar and press Enter. Run these commands in that window.
+**Windows.** Open the folder in File Explorer. Type `powershell` in the address
+bar and press Enter. Run these commands.
 
 ```powershell
 python --version
@@ -24,9 +19,8 @@ python -m venv .venv
 .\.venv\Scripts\oscarkit-inspect.exe
 ```
 
-### macOS or Linux
-
-Run these commands in a terminal opened in the folder containing the file.
+**macOS or Linux.** Open a terminal in the folder. Run these commands. They have
+not been tried on a lab computer yet.
 
 ```sh
 python3 --version
@@ -35,23 +29,25 @@ python3 -m venv .venv
 .venv/bin/oscarkit-inspect
 ```
 
-The first command shows your Python version. If it is older than 3.13 or
-the command is unavailable, use a lab Python installation that meets that
-version before continuing. The second command creates a private environment
-for this application in the folder. To open the inspector next time, return
-to the same folder and run just the last command.
+The first command shows your Python version. If it is older than 3.13, install a
+newer Python first. The second command creates a private environment in this
+folder. To open the inspector next time, return to the folder and run only the
+last command.
 
-## If you have an OscAr source checkout
+## Without the desktop
 
-From the checkout, run the following commands with `uv` installed.
+To use only the [Python library](python.md), replace `[gui]` with `[excel]` in the
+third command and skip the fourth. Delete `[excel]` too if you need only NumPy
+arrays and CSV files.
+
+## From a source checkout
+
+With [uv](https://docs.astral.sh/uv/) installed, run these commands from the
+repository root.
 
 ```console
 uv sync --no-default-groups --extra gui
 uv run oscarkit-inspect
 ```
 
-The opening window has **Open recording…** and **Open example…**. Choose
-**Open example…** to start with a writable practice file. [Follow the walkthrough](getting-started.md)
-
-The development build has been exercised on Windows. The macOS and Linux
-instructions await a lab-machine trial.
+Next, [inspect a practice recording](getting-started.md).

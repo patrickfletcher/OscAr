@@ -344,7 +344,7 @@ values. A disagreement can start well before the step that reports it.
 | Initial windows | A mark at 70 s on a 10, 40, 70, 100, 130 s clock gives [windows of 10–40 s and 70–130 s](../../tests/contracts/test_project.py). Distinct marks stay separate. |
 | Edited windows | The inspector [records mark crossings](architecture.md#data-model). In the [marked workbook](../../tests/desktop/test_inspector.py), extending W2 through 216 s moves the start of W3 to 222 s in the same edit. |
 | After-gap rules | The recording stores the count, readout and ROI scope, gap threshold and reason. On a [2-to-7 s gap](../../tests/contracts/test_project.py), a two-sample rule still excludes the sample at 8 s after moving the window start. |
-| ROI assignment | A small ROI outside all larger boxes can still need [parent review](../../docs/import.md#check-roi-parents). The [export check](../../tests/integration/test_project_export.py) holds back its feature rows across readouts and windows. An included ROI missing a readout column blocks export before computation. |
+| ROI assignment | A small ROI outside all larger boxes can still need [parent review](../../docs/rois.md#release-an-roi-that-waits-for-review). The [export check](../../tests/integration/test_project_export.py) holds back its feature rows across readouts and windows. An included ROI missing a readout column blocks export before computation. |
 | Readout settings | [Two readouts](../../tests/contracts/test_settings.py) share sampling and support. One uses subtraction and the other fractional change. Notes and labels do not change the settings identity. |
 
 ### Detector input, cycles and timing

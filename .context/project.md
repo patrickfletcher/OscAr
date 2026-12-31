@@ -21,7 +21,7 @@ route, or makes the route easier to trust or to install.
 | Curate | Trims, conditions, metadata, ROI parents, and exclusions with a scope and reason. Edits are undoable and saved together. | A small independent ROI [cannot be confirmed](known-issues.md#breaks-in-the-route). |
 | Measure | Baseline, two detectors and a reference spectrum, with live preview. The [method contract](design/methods.md) defines every value. | |
 | Interpret | **Features** and **Diagnostics** follow each value, blank and count to its trace. | No view shows each ROI's change across recordings. |
-| Compare | An [example script](../docs/compare-windows.md) pairs windows for 3 of the 14 features in the inspector. | [The comparison](design/comparison.md) in the library and the inspector. |
+| Compare | An [example script](../docs/compare.md) pairs windows for 3 of the 14 features in the inspector. | [The comparison](design/comparison.md) in the library and the inspector. |
 | Hand off | The full export, with definitions, settings and sources. | A comparison table from the inspector. Plots cannot be saved. |
 
 On 29 December 2026 the built package ran from saved project to comparison

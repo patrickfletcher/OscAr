@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "oscarkit"
 version = "0.2.0.dev0"
-description = "Measure and inspect oscillations in imaging time series, from scripts or a desktop application"
+description = "Analyze oscillations and other activity in biological time series"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -26,8 +26,8 @@ classifiers = [
 keywords = [
     "oscillations",
     "time series",
-    "fluorescence imaging",
     "calcium imaging",
+    "electrophysiology",
     "spectral analysis",
     "event detection",
 ]
