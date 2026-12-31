@@ -9,7 +9,7 @@ from PySide6.QtGui import QAction
 
 from oscarkit import Draft, PendingChange, Project
 
-from .import_report import import_summary, show_report
+from .import_report import import_summary, interval_text, show_report
 
 
 class SaveButton(W.QPushButton):
@@ -120,7 +120,13 @@ class SaveDialog(W.QDialog):
                 rec = entry.recording
                 names = ", ".join(rec.raw_filenames) or "Normalized samples only"
                 rows.append(
-                    PendingChange(rec.recording_id, "Recording", "Inputs", "", names)
+                    PendingChange(
+                        rec.recording_id,
+                        "Recording",
+                        "Inputs",
+                        "",
+                        f"{names}\n{interval_text(rec)}",
+                    )
                 )
         rows.extend(changes)
         label = "New project" if project is None else "Project"

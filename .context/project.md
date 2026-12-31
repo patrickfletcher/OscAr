@@ -41,8 +41,7 @@ created the project and the script made the comparison.
 
 ## Current Work
 
-**Show and correct the sampling interval in the inspector.** Then
-build the comparison into the library and show it in the inspector.
+**Compare windows in the library.** Then show the comparison in the inspector.
 The [roadmap](roadmap.md#now) lists what else is ready, what waits and why.
 
 ## Scientific Work, Evidence, and Outputs

@@ -10,13 +10,11 @@ Ideas without a current need are [parked](design/decisions.md#parked-ideas).
 
 ## Now
 
-Nothing blocks these. The first is the current focus, because it changes values
-that a comparison would use. The others are
-independent of it, so any of them can fill a gap.
+Nothing blocks these. The library comparison comes first because the
+inspector comparison and the model hand-off both need its table.
 
 | Item | Stream | Done when |
 | --- | --- | --- |
-| **Read the sampling interval exactly** | Measurement methods | Show the [recording interval](design/methods.md#sampling-interval-windows-and-segments) in the inspector. Flag an earlier rounded value and let the user correct it. Check a saved project from the trace through export. |
 | **Compare windows in the library** | Comparison | One call takes a saved project, a feature and a window pair, and returns the [comparison table](design/comparison.md#the-comparison-table). It covers every feature the inspector offers. It can apply one pairing rule to many recordings and names those where the rule fails. A CSV export carries definitions, units, settings identity and revision. The [standalone script](../docs/examples/compare_windows.py) agrees on the three features it covers and stays as the independent check. |
 | **Open any signal by name** | Curation and import | **Map recording columns** asks for the name and unit of the signal. A folder of voltage CSV files becomes a project without Python. |
 | **Ship the practice project** | Delivery | The installed package creates the A → B → A project without a checkout. A test installs the built wheel and runs the route: open, save, reopen, export, compare. |

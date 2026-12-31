@@ -3,14 +3,15 @@
 import ntpath
 import re
 from dataclasses import dataclass, replace
+from math import isfinite
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal, cast, override
 from zipfile import BadZipFile
 
 from PySide6 import QtWidgets as W
 from PySide6.QtCore import Qt
 
-from oscarkit import DataError
+from oscarkit import DataError, Recording, infer_sampling_interval
 from oscarkit.io import (
     AmbiguousRowsError,
     CandidateRow,
@@ -26,6 +27,81 @@ from oscarkit.io import (
 from .dialogs import dialog_buttons
 
 type MappingOptions = ColumnMapping | LayoutOptions
+
+
+class SamplingIntervalDialog(W.QDialog):
+    """Check one recording's estimate or enter the acquisition interval."""
+
+    def __init__(
+        self, parent: W.QWidget, name: str, recording: Recording | None = None
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Sampling interval")
+        self.interval_s: float | None = None
+        layout = W.QVBoxLayout(self)
+        title = W.QLabel()
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        title.setWordWrap(True)
+        title.setText(name)
+        layout.addWidget(title)
+        estimate = declared = None
+        if recording is not None:
+            axis = recording.timebase
+            estimate = infer_sampling_interval(axis.time_s)
+            declared = axis.declared_interval_s
+            note = " (earlier rounded estimate)" if axis.uses_rounded_interval else ""
+            layout.addWidget(
+                W.QLabel(f"Current interval · {axis.sampling_interval_s} s{note}")
+            )
+            warning = W.QLabel(
+                "A change applies to all windows and readouts in this recording. "
+                "Check gaps, exclusions, filtering and spectra before saving."
+            )
+            warning.setWordWrap(True)
+            layout.addWidget(warning)
+        self.estimated = W.QRadioButton("Use estimate")
+        if estimate is None:
+            self.estimated.setText("No single estimate from the sample times")
+            self.estimated.setEnabled(False)
+        else:
+            self.estimated.setText(f"Use estimate · {estimate} s")
+        layout.addWidget(self.estimated)
+        self.manual = W.QRadioButton("Enter interval (s)")
+        self.seconds = W.QLineEdit("" if declared is None else str(declared))
+        self.seconds.setAccessibleName("Sampling interval (s)")
+        self.seconds.setPlaceholderText("From acquisition settings")
+        row = W.QHBoxLayout()
+        row.addWidget(self.manual)
+        row.addWidget(self.seconds)
+        layout.addLayout(row)
+        self.manual.toggled.connect(self.seconds.setEnabled)
+        self.manual.setChecked(declared is not None or estimate is None)
+        self.estimated.setChecked(not self.manual.isChecked())
+        self.seconds.setEnabled(self.manual.isChecked())
+        if self.manual.isChecked():
+            self.seconds.selectAll()
+            self.seconds.setFocus()
+        layout.addWidget(dialog_buttons(self))
+        self.resize(430, self.sizeHint().height())
+
+    @override
+    def accept(self) -> None:
+        """Keep the entered precision when the acquisition gives a short step."""
+        if self.manual.isChecked():
+            try:
+                interval = float(self.seconds.text())
+            except ValueError:
+                interval = 0.0
+            if not isfinite(interval) or interval <= 0:
+                W.QMessageBox.warning(
+                    self,
+                    self.windowTitle(),
+                    "Enter a positive, finite interval in seconds.",
+                )
+                self.seconds.setFocus()
+                return
+            self.interval_s = interval
+        super().accept()
 
 
 def recording_id(path: Path) -> str:
@@ -304,17 +380,13 @@ def read_path(
                     parent, "Could not open recording", f"{location}\n{exc}"
                 )
                 return None
-            interval, ok = W.QInputDialog.getDouble(
-                parent,
-                "Sampling interval",
-                f"{location}\n{exc}\n\nSeconds",
-                1.0,
-                1e-6,
-                1e9,
-                6,
-            )
-            if not ok:
-                return None
+            dialog = SamplingIntervalDialog(parent, f"{location}\n{exc}")
+            try:
+                if dialog.exec() != W.QDialog.DialogCode.Accepted:
+                    return None
+                interval = dialog.interval_s
+            finally:
+                dialog.deleteLater()
         # An incomplete Excel archive can lack a required entry or contain
         # invalid XML. Both supported XML parsers raise SyntaxError subclasses.
         except (BadZipFile, KeyError, SyntaxError) as exc:

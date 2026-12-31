@@ -21,10 +21,22 @@ def import_summary(draft: Draft) -> str:
     parts = [f"{label} · {counts[key]}" for key, label in labels.items() if counts[key]]
     if resets:
         parts.insert(0, f"Clock resets · {resets}. Earlier rows were left out.")
+    rounded = sum(rec.timebase.uses_rounded_interval for rec in records)
+    if rounded:
+        parts.append(f"Check earlier sampling intervals · {rounded}")
     missing = sum(rec.import_issues is None for rec in records)
     if missing:
         parts.append(f"No issue report · {missing}")
     return "    ".join(parts) or "No import issues reported."
+
+
+def interval_text(rec: Recording) -> str:
+    """Show how the recording got the value used in its measurements."""
+    axis = rec.timebase
+    origin = "estimated" if axis.declared_interval_s is None else "entered"
+    if axis.uses_rounded_interval:
+        origin = "earlier rounded estimate · check Edit → Sampling interval…"
+    return f"Sampling interval · {axis.sampling_interval_s} s ({origin})"
 
 
 def _details(rec: Recording) -> str:
@@ -32,6 +44,7 @@ def _details(rec: Recording) -> str:
     selected = source.selection
     lines = [
         f"{rec.recording_id}  ·  {source.filename}",
+        interval_text(rec),
         f"Samples · {len(source.sample_rows)}    Protocol marks · {len(rec.marks)}",
     ]
     if source.sheet:

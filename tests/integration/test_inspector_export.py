@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ from tests.desktop.traces import create_segment_project
 from oscarkit import (
     Draft,
     Project,
+    Recording,
     analyze,
     create_example,
     export_results,
@@ -22,6 +24,100 @@ from oscarkit import (
     read_csv,
 )
 from oscarkit.io import ColumnMapping, load_column_mapping
+
+
+def test_inspector_corrects_a_saved_interval_through_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A unit cosine sampled at 1 Hz with four samples per cycle has mean square 1/2.
+    # The old grid mixed adjacent values, reducing this power.
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets as W
+    from tests.desktop.saving import confirm_save
+
+    from oscarkit.desktop import Inspector
+    from oscarkit.desktop.model import SynchronousCompute
+    from oscarkit.desktop.sources import SamplingIntervalDialog
+
+    t = np.arange(600.0)
+    y = np.tile([1, 0, -1, 0], 150)
+    rec = Recording.from_arrays(t, {"light": {"R1": y}}, recording_id="clock")
+    previous = replace(
+        rec.timebase, sampling_interval_s=1.002, uses_rounded_interval=True
+    )
+    path = Project.create(
+        tmp_path / "project", Draft.start(replace(rec, timebase=previous))
+    ).path
+    app = W.QApplication.instance() or W.QApplication([])
+    view = Inspector(SynchronousCompute())
+    accept = False
+
+    def choose(dialog: SamplingIntervalDialog) -> int:
+        assert "1.0 s" in dialog.estimated.text()
+        assert dialog.estimated.isChecked()
+        if accept:
+            dialog.accept()
+        else:
+            dialog.reject()
+        return dialog.result()
+
+    monkeypatch.setattr(SamplingIntervalDialog, "exec", choose)
+    monkeypatch.setattr(
+        W.QMessageBox, "question", lambda *_: W.QMessageBox.StandardButton.Discard
+    )
+    try:
+        assert view.open_project(path)
+        view.show()
+        view.view_menu.options["spectrum"].setChecked(True)
+        app.processEvents()
+        assert "Check sampling interval · 1.002 s" in view.interval_button.text()
+        original = view.result
+        assert original is not None
+        assert original.spectrum.n_filled == 596
+        view.interval_button.click()
+        canceled = view.draft
+        assert canceled is not None
+        assert not canceled.dirty
+        accept = True
+        view.interval_action.trigger()
+        app.processEvents()
+        assert view.draft is not None
+        assert view.draft.dirty
+        assert not view.export_action.isEnabled()
+        assert view.draft.recording == rec
+        assert "Earlier sampling intervals" not in view.statusBar().currentMessage()
+        assert view.result is not None
+        spec = view.result.spectrum
+        assert (spec.sampling_interval_s, spec.n_grid, spec.n_filled) == (1, 600, 0)
+        assert spec.total_power == pytest.approx(0.5, abs=1e-12)
+        spectrum = view.plots["light"].spectrum
+        assert spectrum is not None
+        for action in view.view_menu._units.actions():
+            if action.data() == "s":
+                action.trigger()
+        np.testing.assert_array_equal(spectrum.curve.xData, spec.frequency_hz)
+        np.testing.assert_array_equal(spectrum.curve.yData, spec.psd)
+        view.undo_action.trigger()
+        assert view.result == original
+        view.redo_action.trigger()
+        confirm_save()
+        assert view.save_project()
+        assert view.open_project(path)
+        assert view.result is not None
+        assert view.result.spectrum == spec
+        assert "Check" not in view.interval_button.text()
+        folder = Project.open(path).export(tmp_path / "output")
+        with (folder / "features.csv").open(encoding="utf-8-sig") as stream:
+            (row,) = csv.DictReader(stream)
+        assert float(row["spectrum_sampling_interval_s"]) == 1
+        assert int(row["spectrum_n_filled"]) == 0
+        assert float(row["spectrum_total_power"]) == pytest.approx(0.5)
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        assert manifest["observations"][0]["sampling_interval_s"] == 1
+    finally:
+        view.close()
 
 
 def test_plateau_display_matches_export_across_interruptions(tmp_path: Path) -> None:

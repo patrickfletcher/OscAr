@@ -55,7 +55,7 @@ from .sample_exclusions import SampleExclusionsDialog
 from .save import SaveButton, SaveDialog, new_project
 from .settings import SettingsDialog
 from .settings_menu import SettingsMenu
-from .sources import MappingOptions, read_path
+from .sources import MappingOptions, SamplingIntervalDialog, read_path
 from .spectrum import SpectrumPanel
 from .style import PlotStyle
 from .subregion_dialog import assign_subregions
@@ -109,6 +109,13 @@ class Inspector(W.QMainWindow):
         self.metadata_action = edit_menu.addAction(
             "Recording metadata…", self._edit_metadata
         )
+        self.interval_action = edit_menu.addAction(
+            "Sampling interval…", self._edit_interval
+        )
+        self.interval_button = W.QPushButton()
+        self.interval_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.interval_button.clicked.connect(self.interval_action.trigger)
+        self.statusBar().insertPermanentWidget(1, self.interval_button)
         self.parent_action = edit_menu.addAction("ROI parent…", self._edit_parent)
         self.subregions_action = edit_menu.addAction(
             "Assign subregions…", self._assign_subregions
@@ -990,6 +997,22 @@ class Inspector(W.QMainWindow):
         self.add_recording_action.setEnabled(commands.edit_project)
         self.report_action.setEnabled(draft is not None)
         self.metadata_action.setEnabled(commands.edit_project)
+        self.interval_action.setEnabled(commands.edit_selection)
+        self.interval_button.setEnabled(commands.edit_selection)
+        self.interval_button.setVisible(draft is not None and not self.results.active)
+        if draft is not None:
+            axis = draft.recording.timebase
+            label = (
+                "Check sampling interval"
+                if axis.uses_rounded_interval
+                else "Sampling interval"
+            )
+            self.interval_button.setText(f"{label} · {axis.sampling_interval_s} s")
+            self.interval_button.setToolTip(
+                "Earlier rounded estimate. Check the acquisition settings."
+                if axis.uses_rounded_interval
+                else "Check or change this recording's sampling interval"
+            )
         self.cohort.edit_metadata.setEnabled(commands.edit_project)
         self.reimport_action.setEnabled(commands.edit_selection)
         self.inclusion_menu.setEnabled(commands.edit_selection)
@@ -1071,6 +1094,21 @@ class Inspector(W.QMainWindow):
             )
             if changed is not None:
                 model.apply(lambda draft: draft.set_roi(changed))
+
+    def _edit_interval(self) -> None:
+        model = self.model
+        if model is None or not self._finish_window():
+            return
+        rec = model.draft.recording
+        dialog = SamplingIntervalDialog(self, rec.recording_id, rec)
+        try:
+            if dialog.exec() == W.QDialog.DialogCode.Accepted:
+                model.apply(
+                    lambda draft: draft.set_sampling_interval(dialog.interval_s)
+                )
+                self.statusBar().clearMessage()
+        finally:
+            dialog.deleteLater()
 
     def _edit_metadata(self) -> None:
         model = self.model
@@ -1177,7 +1215,18 @@ class Inspector(W.QMainWindow):
             W.QMessageBox.warning(self, "Could not open project", message)
             return False
         self._open(project.draft, project)
-        self.statusBar().showMessage(f"Opened project {project.path.name}")
+        rounded = sum(
+            entry.recording.timebase.uses_rounded_interval
+            for entry in project.draft.recordings
+        )
+        if rounded:
+            self.statusBar().showMessage(
+                f"Earlier sampling intervals at open · {rounded}. "
+                "See File → Import report…",
+                15000,
+            )
+        else:
+            self.statusBar().showMessage(f"Opened project {project.path.name}")
         return True
 
     def save_project(self, *, save_as: bool = False) -> bool:

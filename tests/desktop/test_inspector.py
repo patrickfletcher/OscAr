@@ -35,19 +35,22 @@ def test_inspector_asks_for_an_undeclared_sampling_interval(
     mapping = ColumnMapping(
         header=True, time_column="time", time_unit="s", channels={"ratio": {"R1": 2}}
     )
-    asked: list[object] = []
+    from oscarkit.desktop.sources import SamplingIntervalDialog
 
-    def answer(*args: object) -> tuple[float, bool]:
-        asked.append(args)
-        return 2.5, True
+    def answer(dialog: SamplingIntervalDialog) -> int:
+        assert not dialog.estimated.isEnabled()
+        assert dialog.manual.isChecked()
+        dialog.seconds.setText("2.500000123")
+        dialog.accept()
+        return dialog.result()
 
-    monkeypatch.setattr(W.QInputDialog, "getDouble", answer)
+    monkeypatch.setattr(SamplingIntervalDialog, "exec", answer)
     view = Inspector(SynchronousCompute())
     try:
         assert view.open_path(path, mapping)
         assert view.recording is not None
-        assert view.recording.timebase.sampling_interval_s == 2.5
-        assert len(asked) == 1
+        assert view.recording.timebase.declared_interval_s == 2.500000123
+        assert "2.500000123 s" in view.interval_button.text()
     finally:
         view.close()
 

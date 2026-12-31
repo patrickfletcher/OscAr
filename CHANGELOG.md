@@ -40,7 +40,8 @@ describe each part.
 - OscarKit estimates the [sampling interval](docs/import.md#check-the-sampling-interval)
   in seconds. Regular samples go directly to the spectrum and filters.
   `recording.toml` identifies the new inference rule. Older projects keep
-  their saved interval until you change it.
+  their saved interval until you change it in **Edit → Sampling interval…**
+  or with `Draft.set_sampling_interval`.
 - The MATLAB toolbox moved to `matlab/` and is frozen. The tag `matlab-final`
   marks its last commit at the repository root. The [glossary](docs/glossary.md)
   lists the toolbox's names beside the new ones.

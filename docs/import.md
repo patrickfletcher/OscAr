@@ -82,13 +82,25 @@ details of each recording.
 ### Check the sampling interval
 
 OscarKit estimates the interval from the largest group of similar steps in the
-whole recording. It keeps the original sample times. If two groups tie,
-enter the interval from your acquisition settings in **Sampling interval**, in seconds.
+whole recording. It keeps the original sample times. If **Sampling interval**
+opens during import, OscarKit found no single estimate. Enter the interval from
+your acquisition settings in seconds.
+
+1. On **Traces**, select the recording. Check **Sampling interval** beside the
+   save button. For a folder, **File → Import report…** lists every interval.
+2. Choose **Edit → Sampling interval…**. Compare the current interval with
+   your acquisition settings.
+3. Choose **Use estimate** or **Enter interval (s)**. Choose **OK**.
+4. Check gaps, exclusions, filtering and the [spectrum](spectrum.md) in the
+   affected windows. Use **Edit → Undo** to reverse the change.
+5. Save the project and export the results again.
+
+**Check sampling interval** marks an earlier rounded estimate. Opening the
+project keeps that value. For example, an earlier project may show 1.002 s
+for a recording sampled every 1 s.
 
 Use the most precise times your software can export. A 10 ms clock written in
 6 ms increments can look like a 12 ms clock with some shorter steps.
-An incorrect interval can change gaps, sample exclusions, filtering and the
-[spectrum](spectrum.md). Earlier projects may still use a rounded interval.
 In Python, [check or change the interval](python.md#read-a-file).
 
 ## Keep your protocol marks

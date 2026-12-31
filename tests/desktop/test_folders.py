@@ -410,6 +410,7 @@ def test_folder_import_reports_clock_resets_and_catches_broken_excel(
         assert not (tmp_path / "inputs-project").exists()
         summary = summaries.pop()
         assert "B  ·  Sheet1.xls" in summary
+        assert "Sampling interval · 1.0 s (estimated)" in summary
         assert "A  ·" not in summary
         assert "row 4" in summary
         assert "Earlier rows" in summary
