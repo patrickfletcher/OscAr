@@ -22,7 +22,7 @@ people report problems, move defects to GitHub Issues and keep the limits here.
 | Typed text in the condition or a bound is lost, without a message, when you click a view toggle or choose **Re-import source…** before you press Enter. | Press Enter before any other command. | [Draw and keep what the library computed](roadmap.md#now) |
 | A small region of interest (ROI) that belongs to no other ROI stays **Pending**. Clearing its parent does not help, so its measurements never reach the feature table. A 30 px box far from a 100 px box shows this. | Inspect its trace. Never assign a false parent to release the rows. | [ROI decision](design/decisions.md#open-decisions) |
 | A change between windows needs a Python script. It covers raw mean, corrected spread and mean peak crossing interval. Each window pair is typed by hand, so 8 recordings with 2 switches need 16 pairs. | Follow the [worked comparison](../docs/compare.md). | [Compare windows in the library](roadmap.md#now) |
-| **Open example…** has no conditions. The A → B → A practice project needs a source checkout. | Create it in a checkout and copy the folder. It opens and exports in the installed package. | [Ship the practice project](roadmap.md#now) |
+| **Open example…** has no conditions. The A → B → A practice project needs a source checkout. The README picture shows a cohort that users cannot open. | Create the practice project in a checkout and copy the folder. It opens and exports in the installed package. | [Ship the teaching examples](roadmap.md#next) |
 | No plot can be saved or copied. | Take a screenshot, or plot the export elsewhere. | [Figure decision](design/decisions.md#open-decisions) |
 
 ## Easy to misread
