@@ -18,6 +18,8 @@ independent of it, so either can fill a gap.
 | **Compare windows in the library** | Comparison | One call takes a saved project, a feature and a window pair, and returns the [comparison table](design/comparison.md#the-comparison-table). It covers every feature the inspector offers. It can apply one pairing rule to many recordings and names those where the rule fails. A CSV export carries definitions, units, settings identity and revision. The [standalone script](../docs/examples/compare_windows.py) agrees on the three features it covers and stays as the independent check. |
 | **Ship the practice project** | Delivery | The installed package creates the A → B → A project without a checkout. A test installs the built wheel and runs the route: open, save, reopen, export, compare. |
 | **Generate the reference pages** | Reference | The settings reference and column dictionary come from the catalogs, and a test fails when they are out of date. OscarKit draws a labelled peak cycle and plateau cycle from manufactured waveforms. The measurement reference distinguishes `cycle_up_to_up` from `up_to_up`, and state width from `up_to_down_s`. |
+| **Report every failure** | Delivery | A damaged workbook, a bad mapping file, a missing optional package, an unreadable project and an uncached formula cell each give a message that names the file and the cause. The library raises an `OscarKitError` or an import issue. The inspector shows the message in a dialog and writes any other error to a log file, because the Windows build has no console. A folder import names the file where it stopped. A test covers each case with a manufactured file. The [known issues](known-issues.md#breaks-in-the-route) lose these rows. |
+| **Draw and keep what the library computed** | Inspector | Every plotted trace and its vertical fit come from the library's arrays. A flat ROI and a signal in 1e-7 M draw as the export does. Typed text commits before a view toggle or **Re-import source…**, and a re-import changes the current draft. A test covers each case. The [known issues](known-issues.md#breaks-in-the-route) lose these rows, and a saved figure can rely on the same arrays. |
 
 ## Next
 
@@ -28,8 +30,8 @@ independent of it, so either can fill a gap.
 | **Compare in the inspector** | Comparison | The library comparison, a sketch the user has seen, and the [inspector and unit summary decisions](design/decisions.md#open-decisions) | A view shows each ROI's change across recordings. Selecting a change opens either window's trace. A one-sided value stays visible with its reason. The inspector exports the comparison table and says what it covers. |
 | **Check the hand-off to a model** | Hand-off | The library comparison | From exported tables alone, a statistics package recovers a known effect in manufactured data with donors, ROIs and shared windows. Anything the analyst had to guess is added to the export. A guide shows the steps. |
 | **Save a figure** | Hand-off | The [figure decision](design/decisions.md#open-decisions). The comparison plot also waits for its view. | A saved trace and comparison plot are usable in a talk without editing, and carry the plotted values, units and window identities. |
-| **First use by a colleague** | Delivery | The rehearsal, the comparison in the inspector, and the [installation and project file decisions](design/decisions.md#open-decisions) | Someone else completes the [first-use tasks](../tests/desktop/README.md#watch-a-first-use) on their own computer. The findings change or confirm labels, packaging and priorities. |
-| **Release 1.0** | Delivery | First use, and settled credit and citation | The guides, walkthrough and picture match the installed inspector. CI passes on Linux, macOS and Windows for the same revision. Links in the source archive's README resolve. The release is tagged. |
+| **First use by a colleague** | Delivery | The rehearsal, the comparison in the inspector, the two failure and drawing items above, and the [installation and project file decisions](design/decisions.md#open-decisions) | Someone else completes the [first-use tasks](../tests/desktop/README.md#watch-a-first-use) on their own computer. The findings change or confirm labels, packaging and priorities. |
+| **Release 1.0** | Delivery | First use, and settled credit and citation | The guides, walkthrough and picture match the installed inspector. CI passes on Linux, macOS and Windows for the same revision. Links in the source archive's README and in the package description resolve. The release is tagged. |
 
 ## Streams
 
@@ -41,7 +43,8 @@ repository at a time, so independence means a free choice of order.
 | Comparison | Yes. Other streams wait for its table. | A new library module, `export`, `desktop/results_model`, the **Features** views |
 | Hand-off to models and figures | Once the comparison table settles | Examples, guides, plot widgets |
 | Curation and import | Yes | `_curation`, `_project_files`, `io`, dialogs |
-| Delivery | Packaging is independent. Trials wait for the route. | `_example`, the build, CI, guides |
+| Delivery | Packaging is independent. Trials wait for the route. | `_example`, the build, CI, guides, `errors` and the readers' failure paths |
+| Inspector | Yes | `desktop/plots`, `desktop/overlay`, `desktop/inspector`, `desktop/model` |
 | Reference | Yes | `docs/`, the settings and column catalogs |
 | Measurement methods | Yes. Nothing is planned until a [trigger](design/decisions.md#measurement) arrives. | Numerical modules, the method contract |
 

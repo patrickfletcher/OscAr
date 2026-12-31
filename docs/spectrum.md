@@ -97,7 +97,8 @@ Band power measures variation at those frequencies, including any noise
 in the band. The calculation includes the fraction of each bin that falls
 inside the requested edges. By default the segment must span at least two
 cycles at the lower edge. You can change this with `minimum_cycles`.
-The upper edge must be at or below half the sampling frequency.
+The upper edge must be at or below half the sampling frequency, and at or
+below the upper edge of the target range when the settings give one.
 A supported band on a flat trace gives zero. A band outside either limit
 has an empty power value and a reason.
 

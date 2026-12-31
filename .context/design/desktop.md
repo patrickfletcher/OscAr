@@ -44,6 +44,15 @@ controls and the [inspection tasks](../../tests/desktop/README.md) check them.
   with its reason, and measured with zero events.
 - **Name the target and scope of an edit** before it is accepted. Use a modal
   editor where navigation could redirect it.
+- **Draw from the library's arrays, never from a plot item.** A plot item's
+  `getData()` returns its clipped display dataset, not the values it was
+  given. The overlay and the vertical fit still read it, so a flat ROI
+  changes what the next trace shows
+  ([known issue](../known-issues.md#breaks-in-the-route)). A saved figure
+  must draw from library arrays too.
+- **An edit is a function of the current draft.** Re-import builds its draft
+  from a copy taken before its file dialog and replaces the draft
+  whole. Rebase such an edit on the current draft, and commit typed text first.
 
 ### Command availability
 
@@ -89,7 +98,11 @@ events and lost measurements.
   result must recalculate to the same records.
 - Recalculate on release of a dragged bound and after a pause in typing.
 - Traces, saves and exports run on workers. Only the main thread installs a
-  rebased draft, and only after a successful save.
+  rebased draft, and only after a successful save. Opening a project,
+  reading a source file and drawing a trace run on the main thread, so a long
+  trace pauses the window ([measured](../known-issues.md#performance)).
+  Test a worker's result with a real event loop, never a polling loop of
+  `QTest.qWait`.
 
 ## Traces
 
@@ -150,9 +163,10 @@ decides what the details show.
 - **Neither overlap, draw order nor size establishes a parent.** Ask which ROI
   to select where shapes overlap.
 - **A small unassigned ROI waits for review.** The library withholds its rows
-  from feature tables and records no exclusion. The size check is
-  independent of whether an ellipse suggests a parent, because an ellipse can
-  fit poorly. The [thresholds](../../src/oscarkit/desktop/subregions.py) are provisional.
+  from feature tables and records no exclusion. The [size check](../../src/oscarkit/_curation.py)
+  is independent of whether an ellipse suggests a parent, because an ellipse can
+  fit poorly. An ROI with no recorded box is never checked. The size thresholds
+  and the [suggestion thresholds](../../src/oscarkit/desktop/subregions.py) are provisional.
 - **Suggest a parent only when one candidate is unambiguous.** Leave partial
   overlaps, similar sizes and nested families unselected. Resolve an outer ROI
   first, because a link to an inner one can silently clear the outer's review.

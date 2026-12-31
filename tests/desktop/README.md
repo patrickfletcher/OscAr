@@ -204,7 +204,7 @@ work on their own computer, outside a checkout.
 | Label a window, then find missing labels and metadata | They use **Condition** on **Traces** and check **Cohort** | Where to prompt for missing information |
 | Find an exclusion with optional layers hidden | They give its reason and scope, and distinguish markers from complete cycles | The trace controls and summary |
 | Find a baseline setting | They predict which readout changes and judge the effect | The settings editor, and the priority of sensitivity evidence |
-| Compare A ? B ? A | They name the ROIs that support each switch, and explain why **Available in both** includes more. They distinguish donors from rows. | The comparison view |
+| Compare A → B → A | They name the ROIs that support each switch, and explain why **Available in both** includes more. They distinguish donors from rows. | The comparison view |
 | Predict an export with a count open | They expect every planned observation, and find them in the files | Whether the export command should state its scope |
 | Return after a break | Notes and reasons let them recall what they did and why | Whether to track inspection |
 

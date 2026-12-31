@@ -55,6 +55,9 @@ signals and conditions. Keep the suite small and organize it under `tests/`.
   implementations would disagree on it, or when a bug showed that it matters.
 - Use manufactured data only. Keep the numerics layer fast enough to run on
   every change, for example with `uv run pytest tests/numerics`.
+- In a desktop test, wait for a worker with `app.processEvents()` or a
+  `QEventLoop` driven by a timer. A loop of `QTest.qWait(50)` made one
+  export take 52 s against 0.81 s in a real event loop.
 
 ## Design
 

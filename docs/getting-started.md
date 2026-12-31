@@ -42,7 +42,9 @@ shows zero complete cycles and unavailable timing.
 1. Select **R1** again. Choose **File → Export result…** and select a
    destination folder. The status bar shows the new `export-…` folder.
 2. Open `events.csv` from that folder in Excel or another spreadsheet
-   program. Find the peak detector row with `kind` equal to `maximum`
+   program. The practice files hold no text that starts with `=`, `+`, `-` or `@`.
+   For your own recordings, read [the tables](peaks.md#read-the-tables) first.
+   Find the peak detector row with `kind` equal to `maximum`
    and `time_s` equal to 315. Check that `window_id` is `W2`.
 3. Compare `value` (7) and `confirmed_s` (345) with the screen.
    `source_row` is 23 in the example worksheet. `sample_index` is 20

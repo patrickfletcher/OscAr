@@ -106,6 +106,13 @@ excluded samples at native indices `i..j`.
   and $1/\sqrt{2}$ within a relative error of $10^{-6}$. Otherwise the fit is
   unavailable. The result reports the grid interval, the point count and the
   unused tail.
+- The anchored fit applies `filtfilt` to transfer-function coefficients,
+  because SciPy offers Gustafsson edges there and not in `sosfiltfilt`. SciPy
+  [prefers second-order sections](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.filtfilt.html)
+  for fewer numerical problems, and the detector input uses them. A high order
+  at a very low cutoff fails the gain check above. At 0.001 of the Nyquist
+  frequency, order 4 failed and order 3 passed. See the
+  [known limit](../known-issues.md#limits-with-a-workaround).
 - Corrected values are `NaN` at missing, excluded, unfitted and zero-divisor
   samples. The result counts the unfitted and zero-divisor samples.
 
@@ -118,14 +125,14 @@ smoothing.
 
 | Branch | Available when | Unavailable statuses | Qualifications |
 | --- | --- | --- | --- |
-| Regular grid | At least 10 retained samples, a positive span, no gap above the limit and at least 10 grid points | `TOO_FEW_SAMPLES`, `GAP_EXCEEDS_LIMIT` | Filled count and unused tail |
+| Regular grid | The reference segment has at least 10 retained samples, a positive span and at least 10 grid points. A gap above the limit has already ended the segment. | `TOO_FEW_SAMPLES`, `NUMERICAL_LIMIT`, or the status of the support or baseline step. The anchored fit can report `GAP_EXCEEDS_LIMIT`. | Filled count and unused tail |
 | Fixed band power, per band | The spectrum is available. The upper edge is at most the Nyquist frequency and at most the target's upper edge. The support duration times the lower edge reaches `minimum_cycles`. | `BAND_EXCEEDS_NYQUIST`, `INSUFFICIENT_DURATION` | Support tier: cycles at the lower edge. Samples per cycle at the upper edge are reported only. |
 | Fixed-band peak | The band power is available, the band holds bins, and its maximum is nonzero, not flat and unique | `NO_FREQUENCIES_IN_BAND`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | |
 | Adaptive peak | The search range `[max(target.low, minimum_cycles / D), min(target.high, 1 / (minimum_samples_per_cycle × interval))]` is not empty, holds bins, and its maximum is nonzero, not flat and unique | `EMPTY_SEARCH_RANGE`, `NO_FREQUENCIES_IN_BAND`, `ZERO_POWER`, `FLAT_SPECTRUM`, `TIED_MAXIMUM` | Near an edge |
 | Relative primary power | The primary band is available, and the denominator `[primary.low, target.high]` is supported and positive | `INSUFFICIENT_DURATION`, `BAND_EXCEEDS_NYQUIST`, `ZERO_DENOMINATOR`, `NOT_APPLICABLE` | |
 
-`D` is the smallest of the reference segment's native duration, the spectral
-support duration and the regularized duration. A missing target falls back to
+`D` is the smaller of the reference segment's native duration and its
+spectral support duration. A missing target falls back to
 zero and the Nyquist frequency. The samples-per-cycle limit applies only to
 the adaptive search, never to fixed-band power.
 
@@ -160,8 +167,9 @@ let each project choose its own bands.
   added back. Linear interpolation maps the result to native times. The
   segment has no detector input, and its counts are unavailable, if any of
   these holds:
-  - its grid has at most pad length + 1 points;
-  - the cutoff is at or above the grid's Nyquist frequency;
+  - its grid has at most pad length + 1 points, or is too large to represent;
+  - the cutoff is at or above the Nyquist frequency of the recording or of the grid;
+  - the filter fails the stability and gain check;
   - the output is not finite.
 
   Other segments still give measurements.
@@ -189,7 +197,9 @@ keep the first sample. Terminal candidates are censored. A cycle runs between
 consecutive confirmed minima with exactly one confirmed maximum between them.
 Its amplitude is the maximum minus the mean of the two minima, which is the
 trough level. The span runs between the first and last samples at or above
-`trough level + span_level × amplitude`. It is unavailable when it reaches
+`trough level + span_level × amplitude`. Its rising and falling times are
+crossing times, interpolated unless interpolation is off, in which case the
+fall is the first sample below the level. It is unavailable when it reaches
 either end of the cycle.
 
 **Plateau detector** (`detect.plateau`). Thresholds are resolved for each
@@ -282,7 +292,7 @@ Detector groups pool the measured segments. Cycles never span segments.
 | Amplitude | Mean, median | 1 complete cycle | `NO_COMPLETE_CYCLES` |
 | `up_to_down_fraction` (peak) | Mean, count | 1 cycle with both crossings | `NO_CROSSINGS` |
 | `up_to_down_fraction` (plateau) | Mean, count | 1 complete cycle | `NO_COMPLETE_CYCLES` |
-| Weighted `up_to_down_fraction` | Sum of `up_to_down_s` over the sum of cycle durations | 1 cycle with that duration | `NO_CROSSINGS` |
+| Weighted `up_to_down_fraction` | Sum of `up_to_down_s` over the sum of cycle durations | 1 cycle with that duration | `NO_CROSSINGS` (peak), `NO_COMPLETE_CYCLES` (plateau) |
 | Slopes | Means of the maximum and minimum slopes | 1 complete cycle | `NO_COMPLETE_CYCLES` |
 | Occupancy (plateau) | High-state occupancy, known duration | Known high plus low time above zero | `NO_STATE_SUPPORT` |
 | Occupancy bounds (plateau) | Lower, upper, unknown duration | Analyzed duration above zero | `NO_SAMPLES` |
@@ -304,7 +314,7 @@ standard deviation divided by the mean when the mean is nonzero.
 | `BELOW_MINIMUM_RANGE` | signal | Segment range at or below the minimum range. Counts stay available. |
 | `NO_COMPLETE_CYCLES`, `TOO_FEW_CYCLES`, `NO_CROSSINGS`, `TOO_FEW_INTERVALS` | signal | Too few cycles, crossings or intervals for this group |
 | `NO_STATE_SUPPORT`, `NO_COMPLETE_STATES` | signal | No known high or low time, or no complete state of a kind |
-| `ZERO_DENOMINATOR` | signal | A zero relative-power denominator, or a near-zero divisor in fractional change |
+| `ZERO_DENOMINATOR` | signal | A zero relative-power denominator, or fractional change with no usable divisor |
 | `CROSSES_EXCLUSION`, `SEPARATE_CYCLE_RUNS` | signal | A cycle or interval overlaps an excluded span, or a break separates its landmarks. |
 | `FILTER_UNSUPPORTED`, `FIT_FAILED`, `NUMERICAL_LIMIT` | method | The filter or baseline cannot run on this observation, or a grid or result exceeds what the method can represent |
 | `NOT_APPLICABLE`, `NOT_REQUESTED`, `UPSTREAM_UNAVAILABLE` | method | Not meaningful here, not requested, or an earlier step unavailable |
@@ -342,7 +352,7 @@ values. A disagreement can start well before the step that reports it.
 | Case | Expected result |
 | --- | --- |
 | Constant input | Subtracting the arithmetic mean of the [constant 4-unit trace](../../tests/reference/test_detector_records.py) gives exactly zero. The captured polynomial fit left one floating-point spacing at 4. Both yield the same high state with the recorded absolute thresholds. |
-| Baseline failure | A near-zero fractional divisor gives `NaN` at that sample, a count and `ZERO_DENOMINATOR`. If the fit cannot run, report `FIT_FAILED` or `GAP_EXCEEDS_LIMIT`. Steps that need it report `UPSTREAM_UNAVAILABLE`. |
+| Baseline failure | A near-zero fractional divisor gives `NaN` at that sample and a count. The status stays `OK` unless no sample has a usable divisor, which gives `ZERO_DENOMINATOR`. A divisor below zero is usable and reverses the sign of the change. If the fit cannot run, report `FIT_FAILED` or `GAP_EXCEEDS_LIMIT`. Steps that need it report `UPSTREAM_UNAVAILABLE`. |
 | Unsupported filter | A fixed cutoff at or above the Nyquist frequency gives `FILTER_UNSUPPORTED` on the detector branch only. A [64 s high segment](../../tests/numerics/test_summaries.py) and a separate unsupported 3 s segment give occupancy bounds of one because only analyzed time contributes. |
 | Partial support | A flat segment and an isolated sample give zero events and [one unanalyzed segment](../../tests/integration/test_starter.py). On [one sample](../../tests/numerics/test_summaries.py), the irregular-step count is unavailable because there is no median step. |
 | Segment selection | For [25 samples with one central exclusion](../../tests/numerics/test_spectrum.py), count both available segments even when only the earlier one is measured. Keep cycles crossing exclusions with `CROSSES_EXCLUSION` and omit them from summaries. |
@@ -377,6 +387,16 @@ records the reason when a pair spans separated runs. The
 contains three measured pooled intervals and a gap with an unavailable duration.
 The manifest gives explicit sample exclusions as half-open native index ranges,
 including for a curated-out observation with recorded samples.
+
+## Conventions without a measured basis
+
+No document records a measurement behind these. Test a result that depends
+on one with known signals.
+
+- A spectrum needs a grid of at least 10 points, and the transform pads to at
+  least 2048 bins.
+- Spectrum-guided smoothing, an explicit option, sets its cutoff at 4 times
+  the adaptive peak, capped at 0.8 of the Nyquist frequency.
 
 ## Comparison normalization and tolerances
 

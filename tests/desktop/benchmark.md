@@ -62,6 +62,8 @@ apply to this workload.
 
 The initial raw view took 265.11 ms. Selecting the largest recording
 took 170.31 ms to reach idle. Each ran once. The save time above used the original synchronous library call.
+The table is the 18 December run. Later full runs gave longest pauses of 50.57
+to 61.30 ms, above the budget (see [Trace history](#trace-history)).
 
 On 19 December 2026 the same project took a median 1.44 s to save a
 note from the desktop in three trials. The longest pause during

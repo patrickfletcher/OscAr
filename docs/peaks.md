@@ -333,7 +333,11 @@ If a quiet control spans 0.02 ratio units, for example, setting
 `minimum_range = 0.02` skips segments whose selected range is that small
 or smaller. A noisy segment that contains one large pulse can still pass.
 Use `minimum_reversal` to require a minimum rise or fall for **each**
-turning point. Both numbers use the detector input's units. Start from a
+turning point. The reversal threshold is also 0.35 of the segment's range
+by default (`reversal_fraction`). One large pulse can therefore hide smaller
+ones. In a manufactured trace of five pulses, with heights 1, 1, 4, 1 and 1,
+the detector reported 3 events and no cycles. Five pulses of height 1 gave
+17 events. `minimum_range` and `minimum_reversal` use the detector input's units. Start from a
 quiet interval recorded and processed in the same way as the signal of interest.
 Regions of interest (ROIs) of different sizes can have different noise
 levels. Check a proposed threshold across representative ROIs before

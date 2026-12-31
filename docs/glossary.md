@@ -26,7 +26,7 @@ in other software. OscarKit's guides use the term in the first column.
 | Condition | A label for what the protocol applied during a window, such as a solution. It never changes a calculation. | Baseline period |
 | Protocol | In [Cohort](import.md#check-a-cohort), the sequence of window conditions in time order. It includes repeats, unlabelled windows and excluded windows. | |
 | Commanded exposure | The interval in which the protocol applied a window's condition. A window can be trimmed inside it. | |
-| Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation. | |
+| Observation | One measurement unit: one readout of one ROI in one window of one recording. Each row of `features.csv` is one observation, except that an ROI [awaiting a parent decision](peaks.md#read-the-tables) has no row. | |
 | Bundle | A [starting set of columns](peaks.md#choose-a-bundle) in **Values**. The columns share a question. Each has its own availability count. | |
 | Cohort | The recordings you inspect together. The [Cohort tab](import.md#check-a-cohort) shows their windows, conditions and ROI counts. | |
 | Recording metadata | A set of named fields for each recording, such as donor ID, treatment group and batch. Each field has its own [column](import.md#enter-recording-metadata). | |

@@ -6,6 +6,26 @@ Update when: a source is added, rechecked or no longer supports a choice.
 
 No source here sets a value that later work depends on.
 
+## Numerical methods
+
+These explain library calls in the [method contract](methods.md). The first
+table was read. The second lists leads that a Crossref record confirmed to
+exist. Read one before citing it or taking a rule from it.
+
+| Source | Read | What OscarKit takes |
+| --- | --- | --- |
+| SciPy [`filtfilt`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.filtfilt.html) | The page, including its notes | Gustafsson edges, the anchored fit's [edge rule](methods.md#baseline), exist here and not in `sosfiltfilt`. The page prefers second-order sections for fewer numerical problems. |
+| SciPy [`sosfiltfilt`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.sosfiltfilt.html) | The page | The detector input's zero-phase smoothing, with padded edges. |
+| SciPy [`periodogram`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.periodogram.html) | The page | Its defaults are a boxcar window and a constant detrend, so OscarKit names its Hann window and `detrend=False`. The page points to `lombscargle` and `welch` for other estimates. |
+
+| Lead | For |
+| --- | --- |
+| Gustafsson, *IEEE Trans. Signal Process.* 44, pp. 988–992 (1996), [doi:10.1109/78.492552](https://doi.org/10.1109/78.492552). The SciPy page prints volume 46. | The Gustafsson edge method. |
+| Harris, *Proc. IEEE* 66 (1978), [doi:10.1109/PROC.1978.10837](https://doi.org/10.1109/PROC.1978.10837) | The Hann taper and its leakage against other windows. |
+| Thomson, *Proc. IEEE* 70 (1982), [doi:10.1109/PROC.1982.12433](https://doi.org/10.1109/PROC.1982.12433) | The DPSS multitaper estimate, [parked](decisions.md#measurement). |
+| Lomb, *Astrophys. Space Sci.* 39 (1976), [doi:10.1007/BF00648343](https://doi.org/10.1007/BF00648343), and Scargle, *Astrophys. J.* 263 (1982), [doi:10.1086/160554](https://doi.org/10.1086/160554) | A spectrum from uneven samples, without interpolating to a grid. |
+| Mönke, Sorgenfrei and Schmal, bioRxiv preprint (2020), [doi:10.1101/2020.04.29.067744](https://doi.org/10.1101/2020.04.29.067744) | Time–frequency analysis of a rhythm whose period drifts. Check for a published version first. |
+
 ## Mixed-effects models
 
 These inform [what a fit owes its reader](comparison.md#statistical-models).

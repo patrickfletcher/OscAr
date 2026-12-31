@@ -46,7 +46,7 @@ to the same folder and run just the last command.
 From the checkout, run the following commands with `uv` installed.
 
 ```console
-uv sync --extra gui
+uv sync --no-default-groups --extra gui
 uv run oscarkit-inspect
 ```
 
