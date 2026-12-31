@@ -3,18 +3,38 @@
 If the inspector already opens on your computer, go to the
 [practice recording](getting-started.md). You do not need Microsoft Excel.
 
-| What you have | Follow |
+| You want to | Follow |
 | --- | --- |
-| Nothing yet | [From the source code](#from-the-source-code) |
-| A file ending in `.whl` that someone gave you | [From a package file](#from-a-package-file) |
+| Try OscarKit | [Quick run](#quick-run) |
+| Keep the same version for a whole study | [From the source code](#from-the-source-code) |
+| Use a file ending in `.whl` that someone gave you | [From a package file](#from-a-package-file) |
 
-OscarKit has no public download yet. Version 0.1.0 under **Releases** on GitHub is the
-earlier MATLAB toolbox.
+OscarKit is not on PyPI yet. Version 0.1.0 under **Releases** on GitHub is the earlier
+MATLAB toolbox.
+
+## Quick run
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), a free tool
+   that runs Python programs. It also supplies Python if your computer needs it.
+2. Open a new terminal. On Windows, open the Start menu, type `powershell` and press
+   Enter.
+3. Run this command.
+
+```console
+uvx --python 3.13 --from "oscarkit[gui] @ https://github.com/patrickfletcher/OscAr/archive/refs/heads/main.zip" oscarkit-inspect
+```
+
+The inspector opens. The first run downloads OscarKit and the desktop components. To
+open the inspector again, run the same command. To get the newest version, add
+`--refresh` after `uvx`.
+
+To open a recording or a project directly, add its path to the end of the command.
 
 ## From the source code
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It also
-   supplies Python if your computer needs it.
+Your copy stays the same until you replace it, so a study can keep one version.
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. On the [repository page](https://github.com/patrickfletcher/OscAr), choose
    **Code → Download ZIP**. Extract the file into a folder you can write to.
 3. Open a terminal in the extracted folder that contains `pyproject.toml`. On Windows,
@@ -26,7 +46,10 @@ earlier MATLAB toolbox.
 uv run --no-default-groups --extra gui oscarkit-inspect
 ```
 
-The inspector opens. To open it next time, run the same command in the same folder.
+To open the inspector next time, run the same command in the same folder.
+
+Write down the date of your download. Exports from a ZIP copy do not record the exact
+source version. If you use Git, clone the repository instead. Exports then record it.
 
 ## From a package file
 

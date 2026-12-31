@@ -11,7 +11,8 @@ recording that you measure under one condition.
 
 ## Find the peak on the trace
 
-1. [Open the inspector](install.md).
+1. Open the inspector. If you do not have it yet, use the
+   [quick run](install.md#quick-run).
 2. Choose **Open example…** and select a folder where you can save files.
    OscarKit creates an `oscarkit-example` folder there and opens
    `recording.xlsx`.

@@ -23,8 +23,8 @@ its shape. The inspector cannot save a plot yet.
 the next one. **Fit all** (Ctrl+0) shows the whole recording. Zoom in to see each
 sample. **Explorer** hides the lists to give the plots more room.
 
-Everything under **View** changes only the display, including **Dark plots**. OscarKit remembers it for each
-project on your computer.
+Everything under **View** changes only the display, including **Dark plots**. OscarKit
+remembers it for each project on your computer.
 
 ## Read the markers
 
@@ -64,8 +64,9 @@ signal high or low.
 
 If a project has two readouts, **Overlay** draws both on one plot, each with its own
 scale. Match the color of a trace to its axis. Each readout has its own summary line,
-and its own baseline and thresholds in [**Measurement settings…**](settings.md). **Lock overlay scales** keeps the scales as you
-change ROI. Turn **Overlay** off if the lines hide each other.
+and its own baseline and thresholds in [**Measurement settings…**](settings.md).
+**Lock overlay scales** keeps the scales as you change ROI. Turn **Overlay** off if the
+lines hide each other.
 
 [Compare two readouts](compare.md#compare-two-readouts) explains what their agreement
 can and cannot show.

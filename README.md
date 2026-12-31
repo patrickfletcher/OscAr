@@ -31,8 +31,15 @@ also help you plan recordings that can support a conclusion.
 
 **Get started**
 
-- [Install OscarKit](docs/install.md)
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), a free tool that
+runs Python programs. Then run this command in a terminal to open the inspector.
+
+```console
+uvx --python 3.13 --from "oscarkit[gui] @ https://github.com/patrickfletcher/OscAr/archive/refs/heads/main.zip" oscarkit-inspect
+```
+
 - [Inspect a practice recording](docs/getting-started.md)
+- [Install OscarKit](docs/install.md), with each step and other ways to do it
 
 **Work with your own recordings**
 

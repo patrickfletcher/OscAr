@@ -63,8 +63,8 @@ far a measured average typically falls from the true one.
 | 3 | 400 | 1,200 | 2.9 s |
 | 12 | 10 | 120 | 1.7 s |
 
-Ten times as many cells barely improve the estimate. Four times as many donors
-improve it by more than 40%, with the same number of cells in total.
+Ten times as many cells barely improve the estimate. Four times as many donors cut the
+standard error by more than 40%, with the same number of cells in total.
 
 Now treat the 120 cells from three donors as independent. The standard error appears
 to be only 1.0 s. If the drug has no effect, a *t*-test on the changes in those cells

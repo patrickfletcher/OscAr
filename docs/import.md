@@ -149,8 +149,9 @@ cell1 = "Vm"
 voltage = "mV"
 ```
 
-Start the inspector with both files. From an installed package on Windows, run
-this command in its folder.
+Start the inspector with both files. With the [quick run](install.md#quick-run), open the
+terminal in the folder that holds them. Add `cell.csv --mapping mapping.toml` to the end
+of the command. From an installed package on Windows, run this command in its folder.
 
 ```powershell
 .\.venv\Scripts\oscarkit-inspect.exe cell.csv --mapping mapping.toml

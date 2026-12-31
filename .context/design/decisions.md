@@ -31,7 +31,11 @@ installer gives a double-click start and a menu entry. It costs a build per
 platform, signing and notarization on macOS, and a larger download.
 conda-forge suits labs that already use conda. [pyBOAT](sources.md#similar-tools)
 ships installers, and its macOS users must bypass a warning. Until this is
-settled, use the [local wheel instructions](../../docs/install.md).
+settled, the [install page](../../docs/install.md#quick-run) runs the current
+source from GitHub with `uvx`. The command names Python 3.13 because
+[uv tools ignore](https://docs.astral.sh/uv/concepts/tools/#python-versions)
+the version a package requires. A computer that defaults to an older Python
+would otherwise fail. The PyPI command needs the same option.
 
 ## Parked ideas
 

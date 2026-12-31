@@ -62,6 +62,9 @@ else.
 python -X utf8 compare_windows.py tables changes.csv --readout ratio --pair "Recording 1" W1 W2
 ```
 
+If you installed uv and not Python, replace `python` with
+`uv run --no-project --python 3.13 python`.
+
 Copy the readout name from `readout_key` in `inventory.csv`. For a MetaFluor ratio
 it is often `R1`. The script compares top-level ROIs. Add `--level child` for child
 ROIs.

@@ -91,6 +91,7 @@ use the default settings unless stated. The
 | One included ROI without a readout's channel blocks the whole project export. | Exclude that ROI with a reason. This removes its other readouts too. |
 | A project refuses a recording whose unit differs for a readout, unless a unit is blank or `unknown`. It converts nothing. | Convert before import. |
 | Recording metadata is text. | Convert types in the analysis script. |
+| An export from a GitHub ZIP copy, including the [quick run](../docs/install.md#quick-run), has a blank source revision in `manifest.json`. Development builds share a version number, so nothing else identifies the code. | For a study, clone the repository with Git, or use a wheel built from a checkout. |
 | A project has no format version. A later build may fail to open it, and an earlier build drops the keys and columns it does not know when it saves. | Open a project in the build that saved it, and keep the original workbooks. See the [project file decision](design/decisions.md#open-decisions). |
 | An anchored baseline of order 4 or more can report `filter_unsupported` when its transition frequency is very low. Order 4 failed at 0.001 of the Nyquist frequency and order 6 at 0.01. | Use a lower order, or a polynomial baseline. |
 | A CSV read with `decimal=","` also accepts `1.5` and `1_000`, and reports no issue. | Check a decimal-comma import against its source. |
